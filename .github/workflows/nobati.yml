@@ -1,0 +1,24 @@
+name: نوباتي
+
+on:
+  schedule:
+    - cron: "30 4 * * *"   # 05:30 بتوقيت روما (شتاء)
+    - cron: "0 15 * * *"   # 16:00 تحديث ثاني
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/fetch.mjs
+        env:
+          PLANILO_USER: ${{ secrets.PLANILO_USER }}
+          PLANILO_PASS: ${{ secrets.PLANILO_PASS }}
+          NOBATI_WEBHOOK: ${{ secrets.NOBATI_WEBHOOK }}

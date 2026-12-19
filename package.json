@@ -1,0 +1,8 @@
+{
+  "name": "nobati-planilo",
+  "private": true,
+  "type": "module",
+  "description": "بوت يدخل Planilo كل يوم ويجيب نوبات أمين",
+  "scripts": { "start": "node scripts/fetch.mjs" },
+  "dependencies": { "playwright": "^1.49.0" }
+}
