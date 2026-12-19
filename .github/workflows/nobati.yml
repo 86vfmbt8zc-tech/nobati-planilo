@@ -19,6 +19,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node scripts/fetch.mjs
         env:
-          PLANILO_USER: ${{ secrets.PLANILO_USER }}
+          PLANILO_USER: ${{ secrets.AMINE_DHAHRI }}
           PLANILO_PASS: ${{ secrets.PLANILO_PASS }}
           NOBATI_WEBHOOK: ${{ secrets.NOBATI_WEBHOOK }}
