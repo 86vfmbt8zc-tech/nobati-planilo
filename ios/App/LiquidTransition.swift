@@ -121,8 +121,8 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private var frames = 0
 	private var skipped = 0
 	private var noDrawable = 0
-	private var firstID = -1
-	private var lastID = -1
+	private var changes = 0
+	private var lastDrawable: ObjectIdentifier?
 
 	// MARK: - التركيب
 
@@ -498,8 +498,8 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		frames = 0
 		skipped = 0
 		noDrawable = 0
-		firstID = -1
-		lastID = -1
+		changes = 0
+		lastDrawable = nil
 		let parentName = box.superview.map { String(describing: type(of: $0)) } ?? "nil"
 		liquidLog("start \(c.index)->\(newIdx) flip=\(fromLeft) size=\(Int(ml.drawableSize.width))x\(Int(ml.drawableSize.height)) parent=\(parentName)")
 
@@ -531,7 +531,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func finish() {
-		liquidLog("finish frames=\(frames) skipped=\(skipped) noDrawable=\(noDrawable) drawables=\(firstID)...\(lastID) time=\(String(format: "%.2f", CACurrentMediaTime() - startTime))")
+		liquidLog("finish frames=\(frames) skipped=\(skipped) noDrawable=\(noDrawable) drawableChanges=\(changes) time=\(String(format: "%.2f", CACurrentMediaTime() - startTime))")
 		link?.invalidate()
 		link = nil
 		let mine = token
@@ -603,8 +603,10 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 			cb.commit()
 		}
 		frames += 1
-		if firstID < 0 { firstID = drawable.drawableID }
-		lastID = drawable.drawableID
+		// نعد كم مرة تبدل الـdrawable (لازم يتبدل كل إطار)
+		let oid = ObjectIdentifier(drawable)
+		if oid != lastDrawable { changes += 1 }
+		lastDrawable = oid
 	}
 
 	private func snapshot(_ v: UIView, afterUpdates: Bool) -> UIImage? {
@@ -650,7 +652,8 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 			win.addSubview(v)
 		}
 		let d = v.currentDrawable
-		liquidLog("probe MTKView step=\(step) drawableID=\(d?.drawableID ?? -1)")
+		let ptr = d.map { String(describing: Unmanaged.passUnretained($0 as AnyObject).toOpaque()) } ?? "nil"
+		liquidLog("probe MTKView step=\(step) drawable=\(ptr)")
 		d?.present()
 		if step < 3 {
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
