@@ -66,27 +66,25 @@ try {
     await alertWebhook("session-lost");
     process.exit(5);
   }
-  const ui = await page.evaluate(() =>
-    [...document.querySelectorAll("a,button,input,select,[role=button],[onclick]")]
-      .map((e) => [e.tagName, (e.innerText || "").trim().slice(0, 25), e.getAttribute("aria-label") || "",
-        e.getAttribute("title") || "", e.className.toString().slice(0, 60), (e.getAttribute("href") || "").slice(0, 80),
-        e.getAttribute("name") || "", e.type || ""].join("~"))
-      .slice(0, 80).join("\n"));
-  await fetch(NOBATI_WEBHOOK, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text: `UI|\n${ui}` }),
-  }).catch(() => {});
-  const text = await page.evaluate(() => document.body.innerText);
-  console.log(`طول النص: ${text.length}`);
-
-  const res = await fetch(NOBATI_WEBHOOK, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text: `SHIFTS|${new Date().toISOString()}\n${text}` }),
-  });
-  console.log(`Zapier: ${res.status}`);
-  if (!res.ok) process.exit(4);
+  const WEEKS = 5; // الأسبوع الحالي + 4 جاية
+  const next = page.locator("a.ml-3.no-offline").first();
+  const weekLabel = () => page.evaluate(() => (document.body.innerText.match(/\d\d\.\d\d - \d\d\.\d\d\.\d\d/) || [""])[0]);
+  for (let i = 0; i < WEEKS; i++) {
+    const label = await weekLabel();
+    const text = await page.evaluate(() => document.body.innerText);
+    console.log(`أسبوع ${i}: ${label} (${text.length})`);
+    const res = await fetch(NOBATI_WEBHOOK, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: `SHIFTS|${new Date().toISOString()}|week${i}|${label}\n${text}` }),
+    });
+    console.log(`Zapier: ${res.status}`);
+    if (!res.ok) process.exit(4);
+    if (i === WEEKS - 1) break;
+    await next.click();
+    await page.waitForFunction((old) => !document.body.innerText.includes(old), label, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+  }
 } catch (e) {
   console.error("خطأ:", e.message.split("\n")[0]);
   await alertWebhook("error");
