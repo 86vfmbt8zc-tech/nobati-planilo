@@ -115,6 +115,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private var lastTime: CFTimeInterval = 0
 	private var lastPos: Float = 0
 	private var token = 0
+	private var dogToken = 0
 	private let duration: Double = 1.35
 
 	// إحصاء لكل انتقال (للسجل)
@@ -128,7 +129,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	func install() {
 		let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-		liquidLog("install build=\(build) ios=\(UIDevice.current.systemVersion) reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
+		liquidLog("install build=\(build) ios=\(UIDevice.current.systemVersion) reduceMotion=\(UIAccessibility.isReduceMotionEnabled) lab=\(ProcessInfo.processInfo.arguments.contains("-liquidLab"))")
 		if !listening {
 			listening = true
 			// لو تبدّل شريط التبويبات (رجوع من الخلفية مثلا) نعاود نربط
@@ -395,13 +396,19 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		cached = nil
 		token += 1
 		let mine = token
-		// صمام أمان: مهما صار، الطبقة تتشال
-		DispatchQueue.main.asyncAfter(deadline: .now() + duration + 1.5) { [weak self] in
-			guard let self = self, self.token == mine, self.container != nil else { return }
+		watchdog(after: 3)
+		begin(c, mine: mine, attempt: 0)
+	}
+
+	// صمام أمان: مهما صار، الطبقة تتشال بعد المدة هذي (كل نداء جديد يلغي اللي قبلو)
+	private func watchdog(after seconds: Double) {
+		dogToken += 1
+		let mine = dogToken
+		DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+			guard let self = self, self.dogToken == mine, self.container != nil else { return }
 			liquidLog("watchdog")
 			self.cancel()
 		}
-		begin(c, mine: mine, attempt: 0)
 	}
 
 	// نحط الطبقة فوق المحتوى وتحت شريط التبويبات، وين ما كان الشريط في الشجرة
@@ -492,6 +499,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		metalView = mv
 
 		phase = .running
+		watchdog(after: duration + 1.2)
 		startTime = 0
 		lastTime = 0
 		lastPos = 0
@@ -546,6 +554,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	// يشيل الطبقة فقط (الصورة المحفوظة تبقى)
 	private func teardown() {
 		token += 1
+		dogToken += 1
 		link?.invalidate()
 		link = nil
 		container?.removeFromSuperview()

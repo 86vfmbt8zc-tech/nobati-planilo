@@ -72,6 +72,7 @@ struct RootView: View {
 // نسخة تجربة فقط (المحاكي): نفس تركيب تبويبات «ختم» (Tab API الجديد)، باش نجربو الانتقال عليها
 @available(iOS 18.0, *)
 struct LabRootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("lab.tabCustomization") private var customization = TabViewCustomization()
     var body: some View {
         VStack(spacing: 0) {
@@ -79,6 +80,18 @@ struct LabRootView: View {
                 Tab("اليوم", systemImage: "house.fill") { TodayView() }
                 Tab("الفريق", systemImage: "person.3.fill") { TeamView() }
                 Tab("الإعدادات", systemImage: "gearshape.fill") { SettingsView() }
+                Tab("إضافي", systemImage: "star") { Text("إضافي") }
+                    .customizationID("tab.extra")
+                    .defaultVisibility(.hidden, for: .tabBar)
+                    .customizationBehavior(.reorderable, for: .tabBar, .sidebar)
+                    .hidden(horizontalSizeClass == .compact)
+                TabSection("قسم") {
+                    Tab("الكل", systemImage: "globe.desk") {
+                        NavigationStack { Text("الكل") }
+                    }
+                }
+                .defaultVisibility(.hidden, for: .tabBar)
+                .hidden(horizontalSizeClass == .compact)
             }
             .tabViewStyle(.sidebarAdaptable)
             .tabViewCustomization($customization)
