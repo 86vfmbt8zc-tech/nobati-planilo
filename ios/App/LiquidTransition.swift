@@ -116,7 +116,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private var lastPos: Float = 0
 	private var token = 0
 	private var dogToken = 0
-	private let duration: Double = 1.35
+	private let duration: Double = 1.05
 
 	// إحصاء لكل انتقال (للسجل)
 	private var frames = 0
@@ -436,9 +436,11 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		}
 	}
 
-	// ننتظر لين UIKit يكمل التبديل (الدورة الجاية)، وبعدها نبدأ
+	// ننتظر لين التبديل يوصل للشاشة فعلا (تحت الطبقة)، وبعدها نصور الصفحة الجديدة ونبدأ.
+	// نستعمل Timer موش GCD: الـTimer يتنادى بعد ما الواجهة تتحدث، فنصورو الصفحة الجديدة
+	// بدون ما نجبرو تحديث للشاشة (التحديث المجبور كان يبيّن الصفحة الجديدة لحظة قبل الانتقال).
 	private func begin(_ c: Cached, mine: Int, attempt: Int) {
-		let work = { [weak self] in
+		let timer = Timer(timeInterval: attempt == 0 ? 0.03 : 0.016, repeats: false) { [weak self] _ in
 			guard let self = self, self.phase == .armed, self.token == mine else { return }
 			guard let tbc = self.tabController, let vc = tbc.selectedViewController else {
 				self.cancel()
@@ -453,16 +455,13 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 				self.cancel()
 			}
 		}
-		if attempt == 0 {
-			DispatchQueue.main.async(execute: work)
-		} else {
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: work)
-		}
+		RunLoop.main.add(timer, forMode: .common)
 	}
 
 	private func start(from c: Cached, to vc: UIViewController) {
+		// الصفحة الجديدة موجودة تحت الطبقة: نصوروها كيما هي، بدون تحديث مجبور
 		guard let tbc = tabController, let device = device, let box = container,
-			  let imgB = snapshot(vc.view, afterUpdates: true),
+			  let imgB = snapshot(vc.view, afterUpdates: false) ?? snapshot(vc.view, afterUpdates: true),
 			  let a = texture(c.image), let b = texture(imgB) else {
 			liquidLog("start FAILED")
 			cancel()
@@ -491,7 +490,10 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		ml.device = device
 		ml.pixelFormat = .bgra8Unorm
 		ml.framebufferOnly = true
-		ml.isOpaque = true
+		// شفافة لين يوصل أول إطار: صورة الصفحة القديمة تبقى باينة تحتها (بدون أي وميض)
+		ml.isOpaque = false
+		mv.isOpaque = false
+		mv.backgroundColor = .clear
 		ml.contentsScale = scale
 		ml.drawableSize = CGSize(width: (box.bounds.width * scale).rounded(),
 								 height: (box.bounds.height * scale).rounded())
@@ -511,10 +513,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		let parentName = box.superview.map { String(describing: type(of: $0)) } ?? "nil"
 		liquidLog("start \(c.index)->\(newIdx) flip=\(fromLeft) size=\(Int(ml.drawableSize.width))x\(Int(ml.drawableSize.height)) parent=\(parentName)")
 
-		// أول إطار يطلع مع نفس تحديث الواجهة (بدون وميض)
-		ml.presentsWithTransaction = true
-		draw(sync: true)
-		ml.presentsWithTransaction = false
+		draw()
 
 		let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
 		l.preferredFramesPerSecond = 60
@@ -534,7 +533,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		uniforms.velocity += (inst - uniforms.velocity) * (1 - expf(-dt / 0.035))
 		lastPos = pos
 		uniforms.progress = pos
-		draw(sync: false)
+		draw()
 		if t >= 1 { finish() }
 	}
 
@@ -573,7 +572,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	// MARK: - الرسم
 
-	private func draw(sync: Bool) {
+	private func draw() {
 		guard let ml = metalView?.metal, let queue = queue, let pso = pipeline,
 			  let a = texA, let b = texB else { return }
 		// ما نرسم إلا لو الـGPU فاضي: ما نوقفوش الواجهة أبدا
@@ -603,14 +602,8 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 		enc.endEncoding()
 		cb.addCompletedHandler { [inflight] _ in inflight.signal() }
-		if sync {
-			cb.commit()
-			cb.waitUntilScheduled()
-			drawable.present()
-		} else {
-			cb.present(drawable)
-			cb.commit()
-		}
+		cb.present(drawable)
+		cb.commit()
 		frames += 1
 		// نعد كم مرة تبدل الـdrawable (لازم يتبدل كل إطار)
 		let oid = ObjectIdentifier(drawable)
