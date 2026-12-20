@@ -24,6 +24,26 @@ private struct CountText: View {
 private struct LockCard: View {
     let state: MiqatAttributes.ContentState
     var body: some View {
+        if state.phase == "alert" {
+            HStack(spacing: 14) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ميقات يحتاجك")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                    Text(state.timeText)
+                        .font(.system(size: 19, weight: .heavy))
+                        .foregroundStyle(.white)
+                }
+                Spacer()
+            }
+            .padding(16)
+            .environment(\.layoutDirection, .rightToLeft)
+        } else { normal }
+    }
+    var normal: some View {
         HStack(spacing: 14) {
             ZStack {
                 Circle().fill(MiqatColor.green.opacity(0.25)).frame(width: 52, height: 52)
@@ -66,6 +86,12 @@ struct MiqatLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
+                    if context.state.phase == "alert" {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 28, weight: .bold))
+                            .foregroundStyle(.orange)
+                            .padding(.leading, 4)
+                    } else {
                     ZStack {
                         Circle().fill(MiqatColor.green).frame(width: 44, height: 44)
                         Image(systemName: context.state.phase == "working" ? "figure.walk" : "alarm.fill")
@@ -73,8 +99,10 @@ struct MiqatLiveActivity: Widget {
                             .foregroundStyle(.white)
                     }
                     .padding(.leading, 4)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
+                    if context.state.phase != "alert" {
                     VStack(alignment: .trailing, spacing: 3) {
                         Text("\(context.state.earn) يورو")
                             .font(.system(size: 18, weight: .heavy, design: .rounded))
@@ -84,8 +112,15 @@ struct MiqatLiveActivity: Widget {
                             .foregroundStyle(.white.opacity(0.6))
                     }
                     .padding(.trailing, 4)
+                    }
                 }
                 DynamicIslandExpandedRegion(.center) {
+                    if context.state.phase == "alert" {
+                        Text(context.state.timeText)
+                            .font(.system(size: 17, weight: .heavy))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.white)
+                    } else {
                     VStack(spacing: 1) {
                         Text(context.state.phase == "working" ? "ينتهي بعد" : "نوبتك بعد")
                             .font(.system(size: 12, weight: .medium))
@@ -94,8 +129,14 @@ struct MiqatLiveActivity: Widget {
                             .font(.system(size: 30, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
                     }
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
+                    if context.state.phase == "alert" {
+                        Text("افتح ميقات وحدّث كلمة السر")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.orange)
+                    } else {
                     HStack(spacing: 8) {
                         Image(systemName: "clock.fill")
                             .foregroundStyle(MiqatColor.green)
@@ -110,18 +151,23 @@ struct MiqatLiveActivity: Widget {
                     }
                     .padding(.horizontal, 6)
                     .padding(.top, 4)
+                    }
                 }
             } compactLeading: {
-                Image(systemName: "alarm.fill")
-                    .foregroundStyle(MiqatColor.green)
+                Image(systemName: context.state.phase == "alert" ? "exclamationmark.triangle.fill" : "alarm.fill")
+                    .foregroundStyle(context.state.phase == "alert" ? Color.orange : MiqatColor.green)
             } compactTrailing: {
+                if context.state.phase == "alert" {
+                    Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(.orange)
+                } else {
                 CountText(state: context.state)
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(MiqatColor.mint)
                     .frame(maxWidth: 52)
+                }
             } minimal: {
-                Image(systemName: "alarm.fill")
-                    .foregroundStyle(MiqatColor.green)
+                Image(systemName: context.state.phase == "alert" ? "exclamationmark.triangle.fill" : "alarm.fill")
+                    .foregroundStyle(context.state.phase == "alert" ? Color.orange : MiqatColor.green)
             }
             .keylineTint(MiqatColor.green)
         }

@@ -3,13 +3,58 @@ import SwiftUI
 private let dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
 private let monthNames = ["يناير", "فبراير", "مارس", "أبريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 
+// MARK: زجاج سائل (Liquid Glass) مع بديل للإصدارات الأقدم
+extension View {
+    @ViewBuilder
+    func glass(_ radius: CGFloat = 28, tint: Color? = nil) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            if let tint {
+                self.glassEffect(.regular.tint(tint), in: shape)
+            } else {
+                self.glassEffect(.regular, in: shape)
+            }
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+        }
+        #else
+        self.background(.ultraThinMaterial, in: shape)
+        #endif
+    }
+}
+
+struct GlassGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 14) { content }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+// خلفية ملونة ليظهر الزجاج فوقها
 struct Backdrop: View {
     var body: some View {
-        LinearGradient(colors: [Color(red: 0.81, green: 0.93, blue: 0.85),
-                                Color(red: 0.91, green: 0.97, blue: 0.93),
-                                Color(red: 0.97, green: 0.99, blue: 0.98)],
-                       startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.74, green: 0.91, blue: 0.82),
+                                    Color(red: 0.86, green: 0.96, blue: 0.91),
+                                    Color(red: 0.96, green: 0.99, blue: 0.97)],
+                           startPoint: .top, endPoint: .bottom)
+            Circle().fill(Color(red: 0.13, green: 0.64, blue: 0.36).opacity(0.55))
+                .frame(width: 320).blur(radius: 70).offset(x: -120, y: -250)
+            Circle().fill(Color(red: 0.20, green: 0.72, blue: 0.75).opacity(0.40))
+                .frame(width: 280).blur(radius: 70).offset(x: 150, y: 40)
+            Circle().fill(Color(red: 0.98, green: 0.80, blue: 0.35).opacity(0.35))
+                .frame(width: 240).blur(radius: 70).offset(x: -140, y: 330)
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -19,8 +64,7 @@ struct Card<Content: View>: View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white.opacity(0.92)))
-            .shadow(color: MiqatColor.deep.opacity(0.10), radius: 12, y: 6)
+            .glass(26)
     }
 }
 
@@ -39,27 +83,27 @@ struct RootView: View {
 struct TodayView: View {
     @EnvironmentObject var store: Store
 
-    var todayPlan: DayPlan? {
-        store.days.first { rome.isDateInToday($0.date) }
-    }
+    var todayPlan: DayPlan? { store.weekDays().first }
 
     var body: some View {
         ZStack {
             Backdrop()
             ScrollView {
-                VStack(spacing: 14) {
-                    header
-                    hero
-                    guests
-                    balance
-                    if !store.status.isEmpty {
-                        Text(store.status).font(.footnote).foregroundStyle(.secondary)
+                GlassGroup {
+                    VStack(spacing: 14) {
+                        header
+                        if let a = store.alert { alertCard(a) }
+                        hero
+                        guests
+                        balance
+                        if !store.status.isEmpty {
+                            Text(store.status).font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .refreshable { await store.refresh() }
         }
     }
 
@@ -83,57 +127,83 @@ struct TodayView: View {
         .padding(.top, 8)
     }
 
-    @ViewBuilder var hero: some View {
-        let iv = todayPlan?.intervals.first ?? store.nextShift
-        let isToday = todayPlan?.intervals.first != nil
+    func alertCard(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(isToday ? "نوبتك اليوم" : "نوبتك الجاية")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(MiqatColor.mint)
-                Spacer()
-                if let p = todayPlan, let l = store.label(p) {
-                    Label(l, systemImage: l == "المساء" ? "moon.fill" : "sun.max.fill")
-                        .font(.system(size: 14, weight: .bold))
-                        .padding(.horizontal, 12).padding(.vertical, 4)
-                        .background(Capsule().fill(.white.opacity(0.2)))
+            Label(text, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.white)
+            if let url = URL(string: Store.secretsPage) {
+                Link(destination: url) {
+                    Text("افتح GitHub وحدّث كلمة السر")
+                        .font(.system(size: 15, weight: .bold))
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(Capsule().fill(.white.opacity(0.25)))
                         .foregroundStyle(.white)
                 }
             }
-            if let p = todayPlan, p.isOff {
-                Text("راحة اليوم").font(.system(size: 40, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-            } else if let iv {
-                Text(todayPlan?.intervals.map { $0.text }.joined(separator: " , ") ?? iv.text)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(26, tint: Color.orange.opacity(0.75))
+    }
+
+    @ViewBuilder var hero: some View {
+        let today = todayPlan
+        let hasToday = !(today?.intervals.isEmpty ?? true)
+        let nextIv = store.nextShift
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(hasToday ? "نوبتك اليوم" : "اليوم")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                if let p = today, let l = store.label(p) {
+                    Label(l, systemImage: l == "المساء" ? "moon.fill" : "sun.max.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .padding(.horizontal, 12).padding(.vertical, 4)
+                        .background(Capsule().fill(.white.opacity(0.22)))
+                        .foregroundStyle(.white)
+                }
+            }
+            if hasToday, let p = today {
+                Text(p.intervals.map { $0.text }.joined(separator: " , "))
                     .font(.system(size: 42, weight: .heavy, design: .rounded))
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(.white)
-                Divider().overlay(.white.opacity(0.25))
+                Divider().overlay(.white.opacity(0.3))
                 HStack {
                     Label {
-                        if iv.start > Date() {
-                            Text(timerInterval: Date()...iv.start, countsDown: true, showsHours: true)
+                        if let first = p.intervals.first, first.start > Date() {
+                            Text(timerInterval: Date()...first.start, countsDown: true, showsHours: true)
                                 .monospacedDigit()
                         } else {
                             Text("أنت في النوبة")
                         }
                     } icon: { Image(systemName: "clock") }
                         .font(.system(size: 14))
-                        .foregroundStyle(MiqatColor.mint)
+                        .foregroundStyle(.white.opacity(0.85))
                     Spacer()
-                    Text("تكسب \(store.earn((todayPlan?.intervals ?? [iv]).reduce(0) { $0 + $1.hours })) يورو")
+                    Text("تكسب \(store.earn(p.intervals.reduce(0) { $0 + $1.hours })) يورو")
                         .font(.system(size: 17, weight: .heavy))
                         .foregroundStyle(.white)
                 }
             } else {
-                Text("ما فيش نوبة جاية").font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
+                Text("راحة")
+                    .font(.system(size: 44, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                if let n = nextIv {
+                    Divider().overlay(.white.opacity(0.3))
+                    HStack {
+                        Text("نوبتك الجاية").font(.system(size: 14)).foregroundStyle(.white.opacity(0.85))
+                        Spacer()
+                        Text(n.text).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                    }
+                }
             }
         }
         .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(LinearGradient(colors: [MiqatColor.green, MiqatColor.deep], startPoint: .topLeading, endPoint: .bottomTrailing))
-        )
-        .shadow(color: MiqatColor.deep.opacity(0.3), radius: 16, y: 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(32, tint: MiqatColor.green.opacity(0.78))
     }
 
     @ViewBuilder var guests: some View {
@@ -194,39 +264,40 @@ struct WeekView: View {
         ZStack {
             Backdrop()
             ScrollView {
-                VStack(spacing: 14) {
-                    HStack {
-                        Text("الأسبوع")
-                            .font(.system(size: 34, weight: .heavy, design: .rounded))
-                            .foregroundStyle(MiqatColor.deep)
-                        Spacer()
-                    }
-                    .padding(.top, 8)
-                    Card {
-                        VStack(spacing: 0) {
-                            ForEach(Array(week.enumerated()), id: \.offset) { i, d in
-                                row(d)
-                                if i < week.count - 1 { Divider() }
+                GlassGroup {
+                    VStack(spacing: 14) {
+                        HStack {
+                            Text("الأسبوع")
+                                .font(.system(size: 34, weight: .heavy, design: .rounded))
+                                .foregroundStyle(MiqatColor.deep)
+                            Spacer()
+                        }
+                        .padding(.top, 8)
+                        Card {
+                            VStack(spacing: 0) {
+                                ForEach(Array(week.enumerated()), id: \.offset) { i, d in
+                                    row(d)
+                                    if i < week.count - 1 { Divider().opacity(0.5) }
+                                }
                             }
                         }
-                    }
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("مجموع الأسبوع").font(.system(size: 15, weight: .medium)).foregroundStyle(MiqatColor.mint)
-                            Text("بعد الضرائب").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text("مجموع الأسبوع").font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                                Text("بعد الضرائب").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65))
+                            }
+                            Spacer()
+                            Text("\(total) يورو")
+                                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.white)
                         }
-                        Spacer()
-                        Text("\(total) يورو")
-                            .font(.system(size: 30, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white)
+                        .padding(20)
+                        .glass(28, tint: MiqatColor.ink.opacity(0.85))
                     }
-                    .padding(20)
-                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(MiqatColor.ink))
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .refreshable { await store.refresh() }
         }
     }
 
@@ -244,14 +315,12 @@ struct WeekView: View {
                 }
             }
             Spacer()
-            if d.isOff {
-                Label("راحة", systemImage: "arrow.right")
-                    .font(.system(size: 14))
-                    .padding(.horizontal, 12).padding(.vertical, 3)
+            if d.isRest {
+                Label("راحة", systemImage: "moon.zzz.fill")
+                    .font(.system(size: 14, weight: .medium))
+                    .padding(.horizontal, 12).padding(.vertical, 4)
                     .background(Capsule().fill(MiqatColor.mint.opacity(0.6)))
-                    .foregroundStyle(.secondary)
-            } else if d.intervals.isEmpty {
-                Text("ما فيش معلومات").font(.system(size: 13)).foregroundStyle(.secondary)
+                    .foregroundStyle(MiqatColor.deep)
             } else {
                 HStack(spacing: 8) {
                     if let l = store.label(d) {
@@ -293,23 +362,25 @@ struct SettingsView: View {
                     Button("جرّب الآن (إشعار وجزيرة وتنبيه)") {
                         Task { await store.testNow(); done = true }
                     }
-                    Button("حدّث الجدول الآن") { Task { await store.refresh() } }
                 }
-                Section("الفلوس") {
-                    Stepper(value: $store.netPerHour, in: 5...15, step: 0.5) {
-                        HStack { Text("صافي الساعة بعد الضرائب"); Spacer(); Text(String(format: "%.1f يورو", store.netPerHour)) }
-                    }
+                Section("رصيد الساعات") {
                     Stepper(value: $store.hoursBalance, in: -100...100, step: 0.25) {
-                        HStack { Text("رصيد الساعات"); Spacer(); Text(String(format: "%.2f", store.hoursBalance)) }
+                        HStack { Text("الرصيد"); Spacer(); Text(String(format: "%.2f", store.hoursBalance)) }
                     }
                 }
                 Section("الجزيرة") {
                     Button("أوقف الجزيرة") { store.stopActivity() }
                 }
-                if !store.updated.isEmpty {
-                    Section("آخر تحديث للبوت") { Text(store.updated).font(.footnote) }
+                Section("التحديث") {
+                    Text("يتحدّث الجدول لوحدو كل يوم بعد ما يدخل البوت لـ Planilo، وكل مرة تفتح التطبيق.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if !store.updated.isEmpty {
+                        Text("آخر تحديث للبوت: " + store.updated).font(.footnote)
+                    }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Backdrop())
             .navigationTitle("الإعدادات")
             .alert("تمام", isPresented: $done) {
                 Button("حسنا", role: .cancel) {}

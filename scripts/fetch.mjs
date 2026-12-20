@@ -4,9 +4,18 @@
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 
+function writeStatus(ok, reason = "") {
+  mkdirSync("data", { recursive: true });
+  writeFileSync("data/status.json", JSON.stringify({ ok, reason, at: new Date().toISOString() }));
+}
+function fail(code, reason) {
+  writeStatus(false, reason);
+  process.exit(code);
+}
+
 const { PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK } = process.env;
 for (const [k, v] of Object.entries({ PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK })) {
-  if (!v) { console.error(`ناقص السر: ${k}`); process.exit(2); }
+  if (!v) { console.error(`ناقص السر: ${k}`); fail(2, "secrets"); }
 }
 
 const LOGIN = "https://app.planilo.it/it/login";
@@ -79,7 +88,7 @@ try {
       .filter((l) => !/^(Nome|Password|Login|powered by)/i.test(l)).slice(0, 5).join(" / ");
     console.error("فشل الدخول: " + hint);
     await alertWebhook("login-failed: " + hint.slice(0, 80) + " | net: " + net.slice(0, 6).join(", ") + " | reply: " + loginReply + " | url: " + new URL(page.url()).pathname);
-    process.exit(3);
+    fail(3, "login");
   }
   console.log("الدخول نجح");
 
@@ -87,7 +96,7 @@ try {
   await page.waitForTimeout(3000);
   if (await pwBox.isVisible().catch(() => false)) {
     await alertWebhook("session-lost");
-    process.exit(5);
+    fail(5, "session");
   }
   const WEEKS = 5; // الأسبوع الحالي + 4 جاية
   const next = page.locator("a.mr-3.no-offline").first().locator('xpath=following::a[contains(@class,"ml-3")][1]');
@@ -111,11 +120,12 @@ try {
   }
   mkdirSync("data", { recursive: true });
   writeFileSync("data/shifts.json", JSON.stringify({ updated: new Date().toISOString(), days: [...allDays.values()].filter((d) => Math.abs(new Date(d.date) - Date.now()) < 50 * 86400000).sort((a, b) => a.date.localeCompare(b.date)) }, null, 1));
+  writeStatus(true);
   console.log(`كتبت data/shifts.json: ${allDays.size} يوم`);
 } catch (e) {
   console.error("خطأ:", e.message.split("\n")[0]);
   await alertWebhook("error: " + e.message.split("\n")[0].slice(0, 150));
-  process.exit(1);
+  fail(1, "error");
 } finally {
   await browser.close();
 }

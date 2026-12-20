@@ -1,9 +1,22 @@
+import BackgroundTasks
 import SwiftUI
 
 @main
 struct MiqatApp: App {
-    @StateObject private var store = Store()
+    @ObservedObject private var store = Store.shared
     @Environment(\.scenePhase) private var phase
+
+    init() {
+        // تحديث تلقائي يومي في الخلفية بعد ما يخلّص البوت
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Store.refreshID, using: nil) { task in
+            guard let task = task as? BGAppRefreshTask else { return }
+            let work = Task { @MainActor in
+                await Store.shared.refresh()
+                task.setTaskCompleted(success: true)
+            }
+            task.expirationHandler = { work.cancel() }
+        }
+    }
 
     var body: some Scene {
         WindowGroup {

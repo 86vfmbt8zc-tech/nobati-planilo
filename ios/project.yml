@@ -33,6 +33,7 @@ targets:
         NSSupportsLiveActivitiesFrequentUpdates: false
         NSAlarmKitUsageDescription: ينبّهك التطبيق بتنبيه قوي قبل نوبة العمل بنصف ساعة.
         UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.miqat.refresh]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Light

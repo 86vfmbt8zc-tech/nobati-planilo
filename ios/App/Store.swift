@@ -1,4 +1,5 @@
 import ActivityKit
+import BackgroundTasks
 import Foundation
 import SwiftUI
 import UserNotifications
@@ -32,7 +33,7 @@ struct DayPlan: Identifiable {
     var date: Date
     var intervals: [Interval]
     var isOff: Bool { raw.off ?? false }
-    var hasData: Bool { isOff || !intervals.isEmpty }
+    var isRest: Bool { intervals.isEmpty }
 }
 
 let rome: Calendar = {
@@ -41,16 +42,28 @@ let rome: Calendar = {
     return c
 }()
 
+struct BotStatus: Codable {
+    var ok: Bool
+    var reason: String?
+    var at: String?
+}
+
 @MainActor
 final class Store: ObservableObject {
+    static let shared = Store()
+    static let refreshID = "com.dh4hr1.miqat.refresh"
+    static let statusURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/status.json"
+    static let secretsPage = "https://github.com/86vfmbt8zc-tech/nobati-planilo/settings/secrets/actions"
+    // صافي الساعة بعد الضرائب حسب كشوف الراتب (تقدير ثابت، من غير إعداد)
+    let netPerHour: Double = 7.8
     static let dataURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/shifts.json"
 
     @Published var days: [DayPlan] = []
     @Published var updated: String = ""
     @Published var loading = false
     @Published var status = ""
+    @Published var alert: String? = nil
 
-    @AppStorage("netPerHour") var netPerHour: Double = 8
     @AppStorage("hoursBalance") var hoursBalance: Double = -7.84
     @AppStorage("simpleMinutes") var simpleMinutes: Int = 60
     @AppStorage("strongMinutes") var strongMinutes: Int = 30
@@ -80,8 +93,66 @@ final class Store: ObservableObject {
             updated = file.updated ?? ""
             days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
         }
+        await checkBot()
         await schedule()
         startActivityIfNeeded()
+        scheduleBackgroundRefresh()
+    }
+
+    // هل البوت دخل Planilo؟ وإلا نبّه أمين
+    func checkBot() async {
+        var problem: String? = nil
+        if let url = URL(string: Store.statusURL + "?t=\(Int(Date().timeIntervalSince1970))") {
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.timeoutInterval = 15
+            if let d = try? await URLSession.shared.data(for: req).0,
+               let st = try? JSONDecoder().decode(BotStatus.self, from: d), !st.ok {
+                switch st.reason ?? "" {
+                case "login", "session": problem = "Planilo طلب كلمة السر. حدّثها"
+                case "secrets": problem = "ناقص سر في GitHub. حدّثه"
+                default: problem = "البوت فشل اليوم. افتح التطبيق وتأكد"
+                }
+            }
+        }
+        if problem == nil, !updated.isEmpty {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let f2 = ISO8601DateFormatter()
+            if let t = f.date(from: updated) ?? f2.date(from: updated), Date().timeIntervalSince(t) > 30 * 3600 {
+                problem = "النوبات ما تحدّثتش من أكثر من يوم"
+            }
+        }
+        alert = problem
+        if let p = problem {
+            let key = "alertSent"
+            let stamp = rome.component(.day, from: Date())
+            if UserDefaults.standard.integer(forKey: key) != stamp {
+                UserDefaults.standard.set(stamp, forKey: key)
+                let c = UNMutableNotificationContent()
+                c.title = "ميقات: لازم تتدخل"
+                c.body = p
+                c.sound = .default
+                c.interruptionLevel = .timeSensitive
+                try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+                    identifier: "botalert", content: c,
+                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
+            }
+        }
+    }
+
+    // تحديث يومي تلقائي: بعد البوت (5:30 و16:00 بتوقيت روما)
+    func scheduleBackgroundRefresh() {
+        let now = Date()
+        var best: Date?
+        for (h, m) in [(5, 50), (16, 10)] {
+            var d = rome.date(bySettingHour: h, minute: m, second: 0, of: now)!
+            if d <= now { d = rome.date(byAdding: .day, value: 1, to: d)! }
+            if best == nil || d < best! { best = d }
+        }
+        let req = BGAppRefreshTaskRequest(identifier: Store.refreshID)
+        req.earliestBeginDate = best
+        try? BGTaskScheduler.shared.submit(req)
     }
 
     static func plan(_ r: RemoteDay) -> DayPlan? {
@@ -173,7 +244,7 @@ final class Store: ObservableObject {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = strong ? .defaultCritical : .default
+        content.sound = strong ? .default : .default
         content.interruptionLevel = strong ? .timeSensitive : .active
         let comps = rome.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
@@ -225,6 +296,16 @@ final class Store: ObservableObject {
     // MARK: الجزيرة (تبدأ كي تفتح التطبيق)
     func startActivityIfNeeded(force: Bool = false) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        if let a = alert {
+            let now = Date()
+            let st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: a, earn: 0, phase: "alert")
+            Task {
+                for x in Activity<MiqatAttributes>.activities { await x.end(nil, dismissalPolicy: .immediate) }
+                _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"),
+                                          content: ActivityContent(state: st, staleDate: now.addingTimeInterval(6 * 3600)))
+            }
+            return
+        }
         let target: Interval
         if let n = nextShift, n.start.timeIntervalSinceNow < 24 * 3600 {
             target = n
