@@ -90,7 +90,7 @@ async function readTeam(page, me) {
     const text = await page.evaluate(() => document.body.innerText);
     const d = parseTeamDay(text);
     if (d) {
-      d.people.forEach((p) => { p.mine = p.name.toLowerCase() === me.toLowerCase(); });
+      d.people.forEach((p) => { p.mine = /^io$/i.test(p.name.trim()) || p.name.toLowerCase() === me.toLowerCase(); });
       out.push(d);
     }
     if (i === 3) break;
