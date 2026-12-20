@@ -18,26 +18,12 @@ private struct LiquidUniforms {
 	var pad: Float = 0
 }
 
-/// يراقب اللمس بدون ما يعطّل أي شي (ما يعترف بحركة أبدا)
-private final class TouchWatcher: UIGestureRecognizer {
-	var onBegan: ((CGPoint) -> Void)?
-	var onEnded: ((CGPoint) -> Void)?
-	var onCancelled: (() -> Void)?
-
-	override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-		if let t = touches.first, let v = view { onBegan?(t.location(in: v)) }
-	}
-
-	override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-		if let t = touches.first, let v = view { onEnded?(t.location(in: v)) }
-		state = .failed
-	}
-
-	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-		onCancelled?()
-		state = .failed
-	}
-
+/// يسجل وقت آخر لمسة فقط (ما يعطّل أي شي): نستعمله باش نعرفو إلا التبديل جاي من ضغطة حقيقية
+private final class TouchStamp: UIGestureRecognizer {
+	var onTouch: (() -> Void)?
+	override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { onTouch?() }
+	override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { onTouch?(); state = .failed }
+	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
 	override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 	override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }
@@ -61,7 +47,6 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	// الربط مع شريط التبويبات
 	private weak var tabController: UITabBarController?
-	private var watcher: TouchWatcher?
 	private var observation: NSKeyValueObservation?
 	private var tries = 0
 	private var cached: Cached?
@@ -83,7 +68,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	// MARK: - التركيب
 
 	func install() {
-		if let w = watcher, w.view != nil, tabController != nil { return }
+		if observation != nil, tabController != nil { return }
 		guard setupMetal() else {
 			return
 		}
@@ -147,69 +132,38 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func attach(to tbc: UITabBarController) {
-		watcher?.view?.removeGestureRecognizer(watcher!)
 		tabController = tbc
-		let w = TouchWatcher(target: nil, action: nil)
-		w.cancelsTouchesInView = false
-		w.delaysTouchesBegan = false
-		w.delaysTouchesEnded = false
-		w.delegate = self
-		w.onBegan = { [weak self] p in self?.touchBegan(p) }
-		w.onEnded = { [weak self] p in self?.touchEnded(p) }
-		w.onCancelled = { [weak self] in self?.touchCancelled() }
-		tbc.view.addGestureRecognizer(w)
-		watcher = w
-
-		// المحرك الأساسي: نراقب تبديل التبويب نفسه (ما نعتمدوش على اللمس)
+		let g = TouchStamp(target: nil, action: nil)
+		g.cancelsTouchesInView = false
+		g.delaysTouchesBegan = false
+		g.delaysTouchesEnded = false
+		g.delegate = self
+		g.onTouch = { [weak self] in self?.lastTouch = CACurrentMediaTime() }
+		tbc.view.addGestureRecognizer(g)
+		stamp = g
+		// نراقب تبديل التبويب نفسه فقط (بدون أي مراقبة للمس)
 		observation = tbc.observe(\.selectedViewController, options: [.prior]) { [weak self] _, change in
-			guard let self = self else { return }
-			if change.isPrior {
-				self.willSwitch()
-			} else {
-				self.didSwitch()
-			}
+			if change.isPrior { self?.willSwitch() }
 		}
 	}
 
-	private func willSwitch() {
-		guard !UIAccessibility.isReduceMotionEnabled else { return }
-		if armed || running { cancel() }
-		capture()
-	}
-
-	private func didSwitch() {
-		guard !armed, !running, let tbc = tabController,
-			  let c = cached, c.vc !== tbc.selectedViewController,
-			  CACurrentMediaTime() - c.time < 4 else { return }
-		arm(c)
-	}
-
+	private var inCallback = false
+	private var stamp: TouchStamp?
+	private var lastTouch: CFTimeInterval = 0
+	private var token = 0
 
 	func gestureRecognizer(_ g: UIGestureRecognizer,
 						   shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
-	// MARK: - اللمس
-
-	private func inZone(_ p: CGPoint) -> Bool {
-		guard let v = tabController?.view else { return false }
-		return p.y > v.bounds.height - 150
-	}
-
-	private func touchBegan(_ p: CGPoint) {
-		guard inZone(p), !UIAccessibility.isReduceMotionEnabled else { return }
-		if armed || running { cancel() }
+	private func willSwitch() {
+		// حماية من التكرار: لو الانتقال شغال أو هذا النداء داخل نداء آخر، نتجاهل
+		guard !inCallback, !armed, !running,
+			  CACurrentMediaTime() - lastTouch < 0.8,
+			  !UIAccessibility.isReduceMotionEnabled else { return }
+		inCallback = true
+		defer { inCallback = false }
 		capture()
-	}
-
-	private func touchEnded(_ p: CGPoint) {
-		guard inZone(p), !armed, !running,
-			  let c = cached, CACurrentMediaTime() - c.time < 4 else { return }
-		arm(c)
-	}
-
-	private func touchCancelled() {
-		if armed && !running { cancel() }
-		cached = nil
+		if let c = cached { arm(c) }
 	}
 
 	// نصور الصفحة الحالية لما يبدأ اللمس (قبل ما يبدل التبويب)
@@ -257,6 +211,13 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		container = box
 		mtk = m
 		armed = true
+		token += 1
+		let mine = token
+		// صمام أمان: مهما صار، الطبقة تتشال بعد ثانيتين
+		DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+			guard let self = self, self.token == mine, self.container != nil else { return }
+			self.cancel()
+		}
 		poll(from: c, attempt: 0)
 	}
 
@@ -338,6 +299,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func cancel() {
+		token += 1
 		link?.invalidate()
 		link = nil
 		container?.removeFromSuperview()
