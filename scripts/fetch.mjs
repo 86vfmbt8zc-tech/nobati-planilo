@@ -2,6 +2,7 @@
 // الأسرار (تتحط في GitHub Secrets من أمين بيده): PLANILO_USER، PLANILO_PASS، NOBATI_WEBHOOK
 // ما نطبعوش في اللوغ أي محتوى من النوبات أو الباسورد.
 import { chromium } from "playwright";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const { PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK } = process.env;
 for (const [k, v] of Object.entries({ PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK })) {
@@ -18,6 +19,28 @@ async function alertWebhook(reason) {
     body: JSON.stringify({ text: `ALERT|${reason}` }),
   }).catch(() => {});
 }
+
+
+// يحوّل نص أسبوع Planilo إلى أيام: التاريخ + أوقات النوبة أو راحة
+const DAY = /^[ \t]*(lun|mar|mer|gio|ven|sab|dom)[ \t]*\n[ \t]*(\d{1,2})[ \t]*$/gm;
+function parseWeek(label, text) {
+  const m = label.match(/(\d\d)\.(\d\d) - (\d\d)\.(\d\d)\.(\d\d)/);
+  if (!m) return [];
+  const [, d1, m1, d2, m2, yy] = m.map(Number);
+  const endYear = 2000 + yy;
+  const startYear = m1 > m2 ? endYear - 1 : endYear;
+  const start = new Date(Date.UTC(startYear, m1 - 1, d1));
+  const marks = [...text.matchAll(DAY)].map((x) => ({ i: x.index, end: x.index + x[0].length }));
+  const out = [];
+  for (let k = 0; k < marks.length && k < 7; k++) {
+    const chunk = text.slice(marks[k].end, k + 1 < marks.length ? marks[k + 1].i : undefined);
+    const dt = new Date(start.getTime() + k * 86400000).toISOString().slice(0, 10);
+    const times = [...chunk.matchAll(/(\d\d:\d\d)\s*-\s*(\d\d:\d\d)/g)].map((t) => [t[1], t[2]]);
+    out.push({ date: dt, off: /giorno libero|ferie|assenza/i.test(chunk) && !times.length, times });
+  }
+  return out;
+}
+const allDays = new Map();
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({
@@ -73,6 +96,7 @@ try {
     const label = await weekLabel();
     const text = await page.evaluate(() => document.body.innerText);
     console.log(`أسبوع ${i}: ${label} (${text.length})`);
+    for (const d of parseWeek(label, text)) allDays.set(d.date, d);
     const res = await fetch(NOBATI_WEBHOOK, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -85,6 +109,9 @@ try {
     await page.waitForFunction((old) => !document.body.innerText.includes(old), label, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(1500);
   }
+  mkdirSync("data", { recursive: true });
+  writeFileSync("data/shifts.json", JSON.stringify({ updated: new Date().toISOString(), days: [...allDays.values()].sort((a, b) => a.date.localeCompare(b.date)) }, null, 1));
+  console.log(`كتبت data/shifts.json: ${allDays.size} يوم`);
 } catch (e) {
   console.error("خطأ:", e.message.split("\n")[0]);
   await alertWebhook("error: " + e.message.split("\n")[0].slice(0, 150));

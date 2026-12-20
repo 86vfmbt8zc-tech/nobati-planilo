@@ -1,0 +1,60 @@
+name: Miqat IPA
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/miqat-ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: miqat-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build app (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -project Miqat.xcodeproj -scheme Miqat -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee /tmp/miqat-xcode.log | tail -n 80
+      - name: Show errors
+        if: failure()
+        run: grep -E "error:" /tmp/miqat-xcode.log | head -30 || true
+      - name: Package IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Miqat.app
+          test -d "$APP/PlugIns/MiqatWidget.appex"
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry Miqat.ipa Payload
+          ls -la Miqat.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Miqat-ipa-${{ matrix.runner }}
+          path: ios/Miqat.ipa
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="miqat-${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
+          gh release create "$TAG" Miqat.ipa --title "ميقات $TAG" --notes "IPA غير موقّع. وقّعه بـ eSign."

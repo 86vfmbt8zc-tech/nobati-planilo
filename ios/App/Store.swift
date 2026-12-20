@@ -1,0 +1,256 @@
+import ActivityKit
+import Foundation
+import SwiftUI
+import UserNotifications
+#if canImport(AlarmKit)
+import AlarmKit
+#endif
+
+// شكل ملف النوبات اللي يكتبه البوت: data/shifts.json
+struct RemoteDay: Codable {
+    var date: String            // 2026-12-20
+    var off: Bool?
+    var times: [[String]]?      // [["17:00","22:15"]]
+    var guestsMorning: Int?
+    var guestsEvening: Int?
+}
+struct RemoteFile: Codable {
+    var updated: String?
+    var days: [RemoteDay]
+}
+
+struct Interval: Hashable {
+    var start: Date
+    var end: Date
+    var text: String
+    var hours: Double { end.timeIntervalSince(start) / 3600 }
+}
+
+struct DayPlan: Identifiable {
+    var id: String { raw.date + "-\(date.timeIntervalSince1970)" }
+    var raw: RemoteDay
+    var date: Date
+    var intervals: [Interval]
+    var isOff: Bool { raw.off ?? false }
+    var hasData: Bool { isOff || !intervals.isEmpty }
+}
+
+let rome: Calendar = {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "Europe/Rome")!
+    return c
+}()
+
+@MainActor
+final class Store: ObservableObject {
+    static let dataURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/shifts.json"
+
+    @Published var days: [DayPlan] = []
+    @Published var updated: String = ""
+    @Published var loading = false
+    @Published var status = ""
+
+    @AppStorage("netPerHour") var netPerHour: Double = 8
+    @AppStorage("hoursBalance") var hoursBalance: Double = -7.84
+    @AppStorage("simpleMinutes") var simpleMinutes: Int = 60
+    @AppStorage("strongMinutes") var strongMinutes: Int = 30
+    @AppStorage("remindersOn") var remindersOn: Bool = true
+
+    func earn(_ hours: Double) -> Int { Int((hours * netPerHour).rounded()) }
+
+    // MARK: التحميل
+    func refresh() async {
+        loading = true
+        defer { loading = false }
+        var data: Data?
+        if let url = URL(string: Store.dataURL + "?t=\(Int(Date().timeIntervalSince1970))") {
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.timeoutInterval = 15
+            data = try? await URLSession.shared.data(for: req).0
+        }
+        if let d = data, (try? JSONDecoder().decode(RemoteFile.self, from: d)) != nil {
+            UserDefaults.standard.set(d, forKey: "cachedShifts")
+            status = ""
+        } else {
+            data = UserDefaults.standard.data(forKey: "cachedShifts")
+            status = data == nil ? "ما فيش بيانات بعد" : "بدون إنترنت، آخر نسخة محفوظة"
+        }
+        if let d = data, let file = try? JSONDecoder().decode(RemoteFile.self, from: d) {
+            updated = file.updated ?? ""
+            days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
+        }
+        await schedule()
+        startActivityIfNeeded()
+    }
+
+    static func plan(_ r: RemoteDay) -> DayPlan? {
+        let f = DateFormatter()
+        f.calendar = rome
+        f.timeZone = rome.timeZone
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let day = f.date(from: r.date) else { return nil }
+        var list: [Interval] = []
+        for t in r.times ?? [] where t.count == 2 {
+            guard let s = Store.time(t[0], on: day), var e = Store.time(t[1], on: day) else { continue }
+            if e <= s { e = rome.date(byAdding: .day, value: 1, to: e)! }
+            list.append(Interval(start: s, end: e, text: twelveHour(t[0]) + " - " + twelveHour(t[1])))
+        }
+        return DayPlan(raw: r, date: day, intervals: list)
+    }
+
+    static func time(_ hhmm: String, on day: Date) -> Date? {
+        let p = hhmm.split(separator: ":")
+        guard p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
+        return rome.date(bySettingHour: h, minute: m, second: 0, of: day)
+    }
+
+    // MARK: عرض
+    var upcoming: [Interval] {
+        days.flatMap { $0.intervals }.filter { $0.end > Date() }.sorted { $0.start < $1.start }
+    }
+    var nextShift: Interval? { upcoming.first }
+
+    // اليوم فقط مساء -> «المساء» ، صباح ومساء -> بدون وسم ، صباح فقط -> «الصباح»
+    func label(_ d: DayPlan) -> String? {
+        let evening = d.intervals.filter { rome.component(.hour, from: $0.start) >= 14 }.count
+        let morning = d.intervals.count - evening
+        if evening > 0 && morning == 0 { return "المساء" }
+        if morning > 0 && evening == 0 { return "الصباح" }
+        return nil
+    }
+
+    func weekDays() -> [DayPlan] {
+        let start = rome.startOfDay(for: Date())
+        return (0..<7).map { i in
+            let d = rome.date(byAdding: .day, value: i, to: start)!
+            if let p = days.first(where: { rome.isDate($0.date, inSameDayAs: d) }) { return p }
+            return DayPlan(raw: RemoteDay(date: "-", off: false, times: nil), date: d, intervals: [])
+        }
+    }
+
+    // MARK: التذكيرات
+    func requestPermissions() async {
+        _ = try? await UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
+    }
+
+    func schedule() async {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        await cancelAlarms()
+        guard remindersOn else { return }
+        await requestPermissions()
+        var count = 0
+        for iv in upcoming.prefix(12) {
+            let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
+            if simple > Date() {
+                await add(center, id: "s\(count)", at: simple,
+                          title: "نوبتك بعد " + duration(simpleMinutes), body: iv.text, strong: false)
+            }
+            let strong = iv.start.addingTimeInterval(-Double(strongMinutes) * 60)
+            if strong > Date() {
+                let ok = await scheduleAlarm(at: strong, text: iv.text)
+                if !ok {
+                    await add(center, id: "x\(count)", at: strong,
+                              title: "انتبه: نوبتك بعد " + duration(strongMinutes), body: iv.text, strong: true)
+                }
+            }
+            count += 1
+        }
+    }
+
+    func duration(_ minutes: Int) -> String {
+        if minutes == 60 { return "ساعة" }
+        if minutes == 30 { return "نصف ساعة" }
+        if minutes % 60 == 0 { return "\(minutes / 60) ساعات" }
+        return "\(minutes) دقيقة"
+    }
+
+    private func add(_ c: UNUserNotificationCenter, id: String, at date: Date,
+                     title: String, body: String, strong: Bool) async {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = strong ? .defaultCritical : .default
+        content.interruptionLevel = strong ? .timeSensitive : .active
+        let comps = rome.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        try? await c.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+    }
+
+    // تنبيه قوي (يظهر في الجزيرة) على iOS 26
+    private func scheduleAlarm(at date: Date, text: String) async -> Bool {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            let mgr = AlarmManager.shared
+            guard let state = try? await mgr.requestAuthorization(), state == .authorized else { return false }
+            let title = "نوبتك بعد " + duration(strongMinutes) + " • " + text
+            let alert = AlarmPresentation.Alert(
+                title: LocalizedStringResource(stringLiteral: title),
+                stopButton: AlarmButton(text: "تمام", textColor: .white, systemImageName: "checkmark")
+            )
+            let attrs = AlarmAttributes<MiqatAlarmData>(presentation: AlarmPresentation(alert: alert), tintColor: .green)
+            let cfg = AlarmManager.AlarmConfiguration.alarm(schedule: .fixed(date), attributes: attrs)
+            return (try? await mgr.schedule(id: UUID(), configuration: cfg)) != nil
+        }
+        #endif
+        return false
+    }
+
+    private func cancelAlarms() async {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            for a in (try? AlarmManager.shared.alarms) ?? [] { try? AlarmManager.shared.cancel(id: a.id) }
+        }
+        #endif
+    }
+
+    // تجربة فورية: إشعار بعد 5 ثواني وتنبيه قوي بعد 20 ثانية وجزيرة
+    func testNow() async {
+        await requestPermissions()
+        let c = UNUserNotificationCenter.current()
+        let content = UNMutableNotificationContent()
+        content.title = "تجربة ميقات"
+        content.body = "هكا يوصلك التذكير قبل النوبة"
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        let t = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+        try? await c.add(UNNotificationRequest(identifier: "test", content: content, trigger: t))
+        _ = await scheduleAlarm(at: Date().addingTimeInterval(20), text: "تجربة")
+        startActivityIfNeeded(force: true)
+    }
+
+    // MARK: الجزيرة (تبدأ كي تفتح التطبيق)
+    func startActivityIfNeeded(force: Bool = false) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let target: Interval
+        if let n = nextShift, n.start.timeIntervalSinceNow < 24 * 3600 {
+            target = n
+        } else if force {
+            let s = Date().addingTimeInterval(90 * 60)
+            target = Interval(start: s, end: s.addingTimeInterval(5 * 3600), text: "5:00 - 10:15")
+        } else {
+            return
+        }
+        let phase = target.start <= Date() ? "working" : "before"
+        let state = MiqatAttributes.ContentState(
+            start: target.start, end: target.end, timeText: target.text,
+            earn: earn(target.hours), phase: phase)
+        let content = ActivityContent(state: state, staleDate: target.end)
+        Task {
+            for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
+        }
+    }
+
+    func stopActivity() {
+        Task { for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
+    }
+}
+
+#if canImport(AlarmKit)
+@available(iOS 26.0, *)
+struct MiqatAlarmData: AlarmMetadata {}
+#endif
