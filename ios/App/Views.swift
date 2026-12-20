@@ -64,6 +64,7 @@ struct RootView: View {
             SettingsView().tabItem { Label("الإعدادات", systemImage: "gearshape.fill") }
         }
         .tint(.green)
+        .onAppear { LiquidTransition.shared.install() }
     }
 }
 
