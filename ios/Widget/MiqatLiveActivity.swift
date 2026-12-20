@@ -13,12 +13,21 @@ private let warn = Color.orange
 // الهدف: بداية النوبة قبلها، ونهايتها وقت الشغل
 private func target(_ s: MiqatAttributes.ContentState) -> Date { s.phase == "working" ? s.end : s.start }
 
+// أصفر لما يبقى ٣ ساعات أو أقل، أحمر لما يبقى ساعتين أو أقل
+private func urgency(_ s: MiqatAttributes.ContentState) -> Color {
+    let left = target(s).timeIntervalSinceNow
+    if left <= 2 * 3600 { return Color(red: 1.0, green: 0.27, blue: 0.23) }
+    if left <= 3 * 3600 { return Color(red: 1.0, green: 0.80, blue: 0.0) }
+    return .white
+}
+
 private struct Count: View {
     let state: MiqatAttributes.ContentState
     var body: some View {
         let t = target(state)
         Text(timerInterval: min(Date(), t)...t, pauseTime: nil, countsDown: true, showsHours: true)
             .monospacedDigit()
+            .foregroundStyle(urgency(state))
             .multilineTextAlignment(.center)
     }
 }
@@ -156,7 +165,7 @@ struct MiqatLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     if alert {
-                        Text("افتح ميقات وحدّث كلمة السر").font(.system(size: 13, weight: .semibold)).foregroundStyle(warn)
+                        Text("ميقات").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                     } else {
                         HStack {
                             Image(systemName: "clock.fill").foregroundStyle(accent)

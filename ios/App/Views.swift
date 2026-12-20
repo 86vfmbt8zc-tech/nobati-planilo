@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+let dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
 private let monthNames = ["يناير", "فبراير", "مارس", "أبريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 
 // MARK: زجاج سائل مع بديل للإصدارات الأقدم
@@ -60,7 +60,7 @@ struct RootView: View {
     var body: some View {
         TabView {
             TodayView().tabItem { Label("اليوم", systemImage: "house.fill") }
-            WeekView().tabItem { Label("الأسبوع", systemImage: "calendar") }
+            TeamView().tabItem { Label("الفريق", systemImage: "person.3.fill") }
             SettingsView().tabItem { Label("الإعدادات", systemImage: "gearshape.fill") }
         }
         .tint(.green)
@@ -92,9 +92,7 @@ struct TodayView: View {
                         if let a = store.alert { alertCard(a) }
                         hero
                         stats
-                        teamSection
-                        upcoming
-                        guests
+                        miniWeeks
                         balance
                     }
                 }
@@ -221,61 +219,43 @@ struct TodayView: View {
         return f.date(from: s)
     }
 
-    // معاك في الشغل: اليوم واللي بعده واللي بعده
-    @ViewBuilder var teamSection: some View {
-        if store.teamState == "nokey" || store.teamState == "badkey" {
-            TeamKeyCard(bad: store.teamState == "badkey")
-        } else if !store.team.isEmpty {
-            VStack(spacing: 12) {
-                ForEach(Array(store.team.prefix(3).enumerated()), id: \.offset) { _, td in
-                    if let date = Self.parse(td.date) {
-                        TeamDayCard(day: td, date: date, mine: week.first(where: { rome.isDate($0.date, inSameDayAs: date) }))
-                    }
-                }
-            }
-        }
-    }
+    func total(_ w: [DayPlan]) -> Int { w.reduce(0) { $0 + store.earn($1.intervals.reduce(0) { $0 + $1.hours }) } }
+    func hours(_ w: [DayPlan]) -> Double { w.reduce(0) { $0 + $1.intervals.reduce(0) { $0 + $1.hours } } }
 
-    @ViewBuilder var upcoming: some View {
-        let next = week.dropFirst().filter { !$0.intervals.isEmpty }.prefix(3)
-        if !next.isEmpty {
+    // جدولي مصغّر: هذا الأسبوع والأسابيع اللي فيها بيانات
+    @ViewBuilder var miniWeeks: some View {
+        let weeks = (0..<5).map { store.weekDays($0) }.enumerated()
+            .filter { $0.offset == 0 || $0.element.contains { !$0.intervals.isEmpty } }
+        ForEach(Array(weeks.prefix(3).enumerated()), id: \.offset) { _, item in
             Card {
                 VStack(alignment: .leading, spacing: 0) {
-                    Label("الأيام الجاية", systemImage: "calendar")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        .padding(.bottom, 8)
-                    ForEach(Array(next.enumerated()), id: \.offset) { i, d in
-                        HStack(alignment: .top) {
-                            Text(dayTitle(d.date)).font(.body.weight(.semibold))
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                ForEach(Array(d.intervals.enumerated()), id: \.offset) { _, iv in
-                                    Text(ltr(iv.text)).font(.callout)
-                                }
+                    Text(item.offset == 0 ? "هذا الأسبوع" : item.offset == 1 ? "الأسبوع الجاي" : "بعد " + loc("\(item.offset)") + " أسابيع")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.bottom, 4)
+                    ForEach(Array(item.element.enumerated()), id: \.offset) { i, d in
+                        let isToday = rome.isDateInToday(d.date)
+                        HStack(spacing: 8) {
+                            Text(dayTitle(d.date)).font(.footnote.weight(.semibold))
+                                .foregroundStyle(isToday ? Color.green : Color.primary)
+                                .frame(width: 84, alignment: .leading)
+                            if d.isRest {
+                                Label("راحة", systemImage: "moon.zzz.fill").font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                Text(d.intervals.map { ltr($0.text) }.joined(separator: "  ")).font(.footnote)
                             }
+                            Spacer()
+                            let m = store.earn(d.intervals.reduce(0) { $0 + $1.hours })
+                            if m > 0 { Text(loc("\(m)") + "€").font(.caption).foregroundStyle(.secondary) }
                         }
-                        .padding(.vertical, 8)
-                        if i < next.count - 1 { Divider() }
+                        .padding(.vertical, 5)
+                        if i < item.element.count - 1 { Divider() }
                     }
+                    HStack {
+                        Label("بعد الضرائب", systemImage: "eurosign.circle.fill").font(.footnote).foregroundStyle(.green)
+                        Spacer()
+                        Text(loc("\(total(item.element))") + " يورو").font(.subheadline.weight(.bold))
+                        Text("· " + loc(String(format: "%.1f", hours(item.element))) + " ساعة").font(.caption).foregroundStyle(.secondary)
+                    }.padding(.top, 8)
                 }
-            }
-        }
-    }
-
-    @ViewBuilder var guests: some View {
-        if let g = todayPlan?.raw, g.guestsMorning != nil || g.guestsEvening != nil {
-            HStack(spacing: 12) {
-                guestCard("ضيوف الصباح", g.guestsMorning, "sun.max.fill", .orange)
-                guestCard("ضيوف المساء", g.guestsEvening, "moon.fill", .indigo)
-            }
-        }
-    }
-
-    func guestCard(_ title: String, _ n: Int?, _ icon: String, _ color: Color) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(title, systemImage: icon).font(.subheadline).foregroundStyle(color)
-                Text(n.map { loc("\($0)") } ?? "-").font(.largeTitle.weight(.bold))
             }
         }
     }
@@ -305,65 +285,30 @@ struct TodayView: View {
     }
 }
 
-// MARK: الأسبوع
-struct WeekView: View {
+// MARK: الفريق
+struct TeamView: View {
     @EnvironmentObject var store: Store
-
-    func total(_ w: [DayPlan]) -> Int { w.reduce(0) { $0 + store.earn($1.intervals.reduce(0) { $0 + $1.hours }) } }
-    func hours(_ w: [DayPlan]) -> Double { w.reduce(0) { $0 + $1.intervals.reduce(0) { $0 + $1.hours } } }
-
     var body: some View {
-        // نعرض الأسابيع اللي فيها بيانات حقيقية فقط
-        let weeks = (0..<5).map { store.weekDays($0) }.enumerated().filter { $0.offset == 0 || $0.element.contains { !$0.intervals.isEmpty } }
         NavigationStack {
-            List {
-                ForEach(Array(weeks.enumerated()), id: \.offset) { _, item in
-                    Section {
-                        ForEach(Array(item.element.enumerated()), id: \.offset) { _, d in row(d) }
-                        HStack {
-                            Label("بعد الضرائب", systemImage: "eurosign.circle.fill").foregroundStyle(.green)
-                            Spacer()
-                            Text(loc("\(total(item.element))") + " يورو").font(.headline)
-                            Text("· " + loc(String(format: "%.1f", hours(item.element))) + " ساعة")
-                                .font(.caption).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 12) {
+                    if store.teamState == "nokey" || store.teamState == "badkey" {
+                        TeamKeyCard(bad: store.teamState == "badkey")
+                    } else if store.team.isEmpty {
+                        Text("ما فما بيانات للفريق بعد").foregroundStyle(.secondary).padding(.top, 40)
+                    } else {
+                        ForEach(Array(store.team.prefix(3).enumerated()), id: \.offset) { _, td in
+                            if let date = TodayView.parse(td.date) {
+                                TeamDayCard(day: td, date: date, mine: store.weekDays().first(where: { rome.isDate($0.date, inSameDayAs: date) }))
+                            }
                         }
-                    } header: {
-                        Text(item.offset == 0 ? "هذا الأسبوع" : item.offset == 1 ? "الأسبوع الجاي" : "بعد " + loc("\(item.offset)") + " أسابيع")
                     }
                 }
+                .padding(.horizontal, 16).padding(.bottom, 24)
             }
-            .navigationTitle("الأسبوع")
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("الفريق")
         }
-    }
-
-    func row(_ d: DayPlan) -> some View {
-        let money = store.earn(d.intervals.reduce(0) { $0 + $1.hours })
-        let today = rome.isDateInToday(d.date)
-        return HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(dayTitle(d.date))
-                    .font(.headline)
-                    .foregroundStyle(today ? Color.green : Color.primary)
-                if money > 0 {
-                    Text(loc("\(money)") + " يورو").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if d.isRest {
-                Label("راحة", systemImage: "moon.zzz.fill")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .trailing, spacing: 3) {
-                    if let l = store.label(d) {
-                        Text(l).font(.caption.weight(.semibold)).foregroundStyle(.green)
-                    }
-                    ForEach(Array(d.intervals.enumerated()), id: \.offset) { _, iv in
-                        Text(ltr(iv.text)).font(.callout.weight(.medium))
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 4)
     }
 }
 
@@ -469,7 +414,7 @@ struct TeamDayCard: View {
     private func line(_ p: TeamPerson, morning: Bool) -> some View {
         let ts = p.times.filter { (startHour($0) < 14) == morning }
         return HStack(alignment: .firstTextBaseline) {
-            Text(p.name).font(.callout)
+            Text(teamLabel(p.name)).font(.callout)
             Spacer()
             Text(ts.map { ltr(twelveHour($0[0]) + " - " + twelveHour($0[1])) }.joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary)
         }
@@ -501,4 +446,16 @@ struct TeamDayCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
+}
+
+
+// الاسم الأول + إيموجي ولد أو بنت (تخمين من الاسم)
+func teamLabel(_ full: String) -> String {
+    let first = full.split(separator: " ").first.map(String.init) ?? full
+    let l = first.lowercased()
+    let maleA: Set<String> = ["luca", "nicola", "mustafa", "andrea", "elia", "mattia", "joshua", "hamza", "talha", "zakaria", "osama", "moussa", "mosa", "ibrahima", "jonah", "seba", "saba"]
+    var female = false
+    if maleA.contains(l) { female = false }
+    else if l.hasSuffix("a") || l.hasSuffix("e") || l.hasSuffix("ie") || l.hasSuffix("ah") || l.hasSuffix("een") { female = true }
+    return (female ? "👩 " : "👨 ") + first
 }

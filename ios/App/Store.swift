@@ -78,7 +78,7 @@ final class Store: ObservableObject {
     @AppStorage("simpleMinutes") var simpleMinutes: Int = 60
     @AppStorage("strongMinutes") var strongMinutes: Int = 30
     @AppStorage("remindersOn") var remindersOn: Bool = true
-    @AppStorage("islandStyle") var islandStyle: Int = 4   // 0-3 شكل ثابت، 4 يتغيّر كل يوم
+    @AppStorage("islandStyle") var islandStyle: Int = 3   // 0-3 شكل ثابت، 4 يتغيّر كل يوم
     var styleToday: Int { islandStyle < 4 ? islandStyle : rome.ordinality(of: .day, in: .era, for: Date())! % 4 }
 
     func earn(_ hours: Double) -> Int { Int((hours * netPerHour).rounded()) }
@@ -104,6 +104,7 @@ final class Store: ObservableObject {
         if let d = data, let file = try? JSONDecoder().decode(RemoteFile.self, from: d) {
             updated = file.updated ?? ""
             days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
+            await announceChanges()
         }
         await checkBot()
         await loadTeam()
@@ -162,14 +163,7 @@ final class Store: ObservableObject {
             let stamp = rome.component(.day, from: Date())
             if UserDefaults.standard.integer(forKey: key) != stamp {
                 UserDefaults.standard.set(stamp, forKey: key)
-                let c = UNMutableNotificationContent()
-                c.title = "ميقات: لازم تتدخل"
-                c.body = p
-                c.sound = .default
-                c.interruptionLevel = .timeSensitive
-                try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
-                    identifier: "botalert", content: c,
-                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
+                await announce(p)
             }
         }
     }
@@ -250,7 +244,7 @@ final class Store: ObservableObject {
         var count = 0
         for iv in upcoming.prefix(12) {
             let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
-            if simple > Date() {
+            if simple > Date(), !ActivityAuthorizationInfo().areActivitiesEnabled {
                 await add(center, id: "s\(count)", at: simple,
                           title: "نوبتك بعد " + loc(duration(simpleMinutes)), body: ltr(iv.text), strong: false)
             }
@@ -322,15 +316,19 @@ final class Store: ObservableObject {
         content.sound = .default
         content.interruptionLevel = .timeSensitive
         let t = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
-        try? await c.add(UNNotificationRequest(identifier: "test", content: content, trigger: t))
+        if !ActivityAuthorizationInfo().areActivitiesEnabled {
+            try? await c.add(UNNotificationRequest(identifier: "test", content: content, trigger: t))
+        } else {
+            Task { try? await Task.sleep(nanoseconds: 4_000_000_000); await announce("تجربة: هكا يوصلك التنبيه في الجزيرة") }
+        }
         _ = await scheduleAlarm(at: Date().addingTimeInterval(20), text: "تجربة")
         startActivityIfNeeded(force: true)
     }
 
     // MARK: الجزيرة (تبدأ كي تفتح التطبيق)
-    func startActivityIfNeeded(force: Bool = false) {
+    func startActivityIfNeeded(force: Bool = false, skipAlert: Bool = false) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        if let a = alert {
+        if !skipAlert, let a = alert {
             let now = Date()
             let st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: a, earn: 0, phase: "alert", style: 0)
             Task {
@@ -357,6 +355,54 @@ final class Store: ObservableObject {
         Task {
             for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
             _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
+        }
+    }
+
+    // تنبيه يفتح الجزيرة كبيرة ثم تصغر لحالها. إشعار عادي فقط إذا الجزيرة غير متاحة
+    func announce(_ text: String) async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            let c = UNMutableNotificationContent()
+            c.title = "ميقات"; c.body = text; c.sound = .default
+            c.interruptionLevel = .timeSensitive
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+                identifier: "ann" + UUID().uuidString, content: c,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
+            return
+        }
+        let now = Date()
+        let st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: text, earn: 0, phase: "alert", style: 0)
+        let content = ActivityContent(state: st, staleDate: now.addingTimeInterval(3600))
+        let cfg = AlertConfiguration(title: "ميقات", body: LocalizedStringResource(stringLiteral: text), sound: .default)
+        if let a = Activity<MiqatAttributes>.activities.first {
+            await a.update(content, alertConfiguration: cfg)
+        } else {
+            _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
+        }
+        // ترجع للشكل العادي بعد ثواني
+        try? await Task.sleep(nanoseconds: 9_000_000_000)
+        startActivityIfNeeded(force: false, skipAlert: true)
+    }
+
+    // إذا تغيّرت نوباتك في الأيام الجاية، الجزيرة تفتح وتقول
+    func announceChanges() async {
+        let start = rome.startOfDay(for: Date())
+        var byDate: [String: String] = [:]
+        for i in 0..<7 {
+            let d = rome.date(byAdding: .day, value: i, to: start)!
+            byDate[String(Int(d.timeIntervalSince1970))] = days.first(where: { rome.isDate($0.date, inSameDayAs: d) })?.intervals.map { $0.text }.joined(separator: ",") ?? ""
+        }
+        let key = "shiftSig"
+        let old = UserDefaults.standard.dictionary(forKey: key) as? [String: String]
+        UserDefaults.standard.set(byDate, forKey: key)
+        guard let old else { return }
+        for i in 0..<7 {
+            let d = rome.date(byAdding: .day, value: i, to: start)!
+            let k = String(Int(d.timeIntervalSince1970))
+            guard let o = old[k], let n = byDate[k], o != n else { continue }
+            let when = i == 0 ? "اليوم" : i == 1 ? "غدوة" : dayNames[rome.component(.weekday, from: d) - 1]
+            let what = n.isEmpty ? "راحة" : ltr(n.replacingOccurrences(of: ",", with: "  "))
+            await announce("تغيّرت نوبتك \(when): \(what)")
+            return
         }
     }
 
