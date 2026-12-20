@@ -79,7 +79,7 @@ final class Store: ObservableObject {
     @AppStorage("strongMinutes") var strongMinutes: Int = 30
     @AppStorage("remindersOn") var remindersOn: Bool = true
     @AppStorage("islandStyle") var islandStyle: Int = 3   // 0-3 شكل ثابت، 4 يتغيّر كل يوم
-    var styleToday: Int { islandStyle < 4 ? islandStyle : rome.ordinality(of: .day, in: .era, for: Date())! % 4 }
+    var styleToday: Int { 3 }
 
     func earn(_ hours: Double) -> Int { Int((hours * netPerHour).rounded()) }
 
