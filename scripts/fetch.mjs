@@ -66,6 +66,17 @@ try {
     await alertWebhook("session-lost");
     process.exit(5);
   }
+  const ui = await page.evaluate(() =>
+    [...document.querySelectorAll("a,button,input,select,[role=button],[onclick]")]
+      .map((e) => [e.tagName, (e.innerText || "").trim().slice(0, 25), e.getAttribute("aria-label") || "",
+        e.getAttribute("title") || "", e.className.toString().slice(0, 60), (e.getAttribute("href") || "").slice(0, 80),
+        e.getAttribute("name") || "", e.type || ""].join("~"))
+      .slice(0, 80).join("\n"));
+  await fetch(NOBATI_WEBHOOK, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: `UI|\n${ui}` }),
+  }).catch(() => {});
   const text = await page.evaluate(() => document.body.innerText);
   console.log(`طول النص: ${text.length}`);
 
