@@ -234,7 +234,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		token += 1
 		let mine = token
 		// صمام أمان: مهما صار، الطبقة تتشال بعد ثانيتين
-		DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+		DispatchQueue.main.asyncAfter(deadline: .now() + duration + 1.5) { [weak self] in
 			guard let self = self, self.token == mine, self.container != nil else { return }
 			self.cancel()
 		}
@@ -338,7 +338,13 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	// MARK: - الرسم
 
+	private let inflight = DispatchSemaphore(value: 2)
+
 	private func render() {
+		// ما نرسم إلا لو الـGPU فاضي: نتفادى توقف الواجهة لو الرسم تأخر
+		guard inflight.wait(timeout: .now()) == .success else { return }
+		var submitted = false
+		defer { if !submitted { inflight.signal() } }
 		guard let m = mtk, let drawable = m.currentDrawable,
 			  let rpd = m.currentRenderPassDescriptor,
 			  let cb = queue?.makeCommandBuffer(),
@@ -352,8 +358,10 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		enc.setFragmentBytes(&u, length: MemoryLayout<LiquidUniforms>.stride, index: 0)
 		enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 		enc.endEncoding()
+		cb.addCompletedHandler { [inflight] _ in inflight.signal() }
 		cb.present(drawable)
 		cb.commit()
+		submitted = true
 	}
 
 	private func snapshot(_ v: UIView, afterUpdates: Bool) -> UIImage? {
