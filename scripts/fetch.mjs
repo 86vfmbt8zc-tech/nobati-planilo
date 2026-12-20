@@ -40,7 +40,7 @@ page.on("response", async (r) => {
 });
 
 try {
-  await page.goto(LOGIN, { waitUntil: "networkidle", timeout: 60000 });
+  await page.goto(LOGIN, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.getByPlaceholder(/nome cognome/i).pressSequentially(PLANILO_USER.trim(), { delay: 60 });
   await page.getByPlaceholder(/password/i).pressSequentially(PLANILO_PASS.trim(), { delay: 60 });
   await page.getByRole("button", { name: /login/i }).click();
@@ -60,7 +60,7 @@ try {
   }
   console.log("الدخول نجح");
 
-  await page.goto(SHIFTS, { waitUntil: "networkidle", timeout: 60000 });
+  await page.goto(SHIFTS, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(3000);
   if (await pwBox.isVisible().catch(() => false)) {
     await alertWebhook("session-lost");
