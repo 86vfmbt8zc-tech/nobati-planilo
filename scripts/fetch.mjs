@@ -33,18 +33,26 @@ try {
   await page.getByPlaceholder(/password/i).fill(PLANILO_PASS);
   await page.getByRole("button", { name: /login/i }).click();
 
-  // نستنّاو يخرج من صفحة اللوغين
-  await page.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 30000 })
-    .catch(() => {});
-  if (page.url().includes("/login")) {
-    console.error("فشل الدخول (باسورد غالط أو الموقع صدّ البوت)");
-    await alertWebhook("login-failed");
+  // نستنّاو لين تختفي خانة الباسورد (يعني دخلنا) أو يطلع خطأ
+  const pwBox = page.locator('input[type="password"]');
+  await pwBox.waitFor({ state: "hidden", timeout: 25000 }).catch(() => {});
+  await page.waitForTimeout(2000);
+  if (await pwBox.isVisible().catch(() => false)) {
+    const hint = (await page.evaluate(() => document.body.innerText))
+      .split("\n").map((l) => l.trim()).filter(Boolean)
+      .filter((l) => !/^(Nome|Password|Login|powered by)/i.test(l)).slice(0, 5).join(" / ");
+    console.error("فشل الدخول: " + hint);
+    await alertWebhook("login-failed: " + hint.slice(0, 200));
     process.exit(3);
   }
   console.log("الدخول نجح");
 
   await page.goto(SHIFTS, { waitUntil: "networkidle", timeout: 60000 });
   await page.waitForTimeout(3000);
+  if (await pwBox.isVisible().catch(() => false)) {
+    await alertWebhook("session-lost");
+    process.exit(5);
+  }
   const text = await page.evaluate(() => document.body.innerText);
   console.log(`طول النص: ${text.length}`);
 
