@@ -9,6 +9,10 @@ struct MiqatWidgetBundle: WidgetBundle {
 
 private let accent = Color(red: 0.19, green: 0.82, blue: 0.40)
 private let warn = Color.orange
+private func alertColor(_ s: MiqatAttributes.ContentState) -> Color {
+    switch s.style { case 1: return Color(red: 1.0, green: 0.27, blue: 0.23); case 2: return Color(red: 0.19, green: 0.82, blue: 0.40); case 3: return Color(red: 1.0, green: 0.80, blue: 0.0); default: return .orange }
+}
+private func alertIcon(_ s: MiqatAttributes.ContentState) -> String { s.style == 0 ? "exclamationmark.triangle.fill" : "figure.walk" }
 
 // الهدف: بداية النوبة قبلها، ونهايتها وقت الشغل
 private func target(_ s: MiqatAttributes.ContentState) -> Date { s.phase == "working" ? s.end : s.start }
@@ -79,7 +83,7 @@ private struct LockCard: View {
         Group {
             if state.phase == "alert" {
                 HStack(spacing: 14) {
-                    Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 30, weight: .bold)).foregroundStyle(warn)
+                    Image(systemName: alertIcon(state)).font(.system(size: 30, weight: .bold)).foregroundStyle(alertColor(state))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("ميقات").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                         Text(state.timeText).font(.system(size: 19, weight: .heavy)).foregroundStyle(.white)
@@ -122,7 +126,7 @@ struct MiqatLiveActivity: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     if alert {
-                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(warn).padding(.leading, 4)
+                        Image(systemName: alertIcon(st)).font(.system(size: 26, weight: .bold)).foregroundStyle(alertColor(st)).padding(.leading, 4)
                     } else {
                         EuroBadge(size: 40).padding(.leading, 4)
                     }
@@ -137,7 +141,10 @@ struct MiqatLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     if alert {
-                        Text(st.timeText).font(.system(size: 16, weight: .heavy)).multilineTextAlignment(.center).foregroundStyle(.white)
+                        VStack(spacing: 2) {
+                            Text(st.timeText).font(.system(size: 16, weight: .heavy)).multilineTextAlignment(.center).foregroundStyle(alertColor(st))
+                            if st.style > 0 { Count(state: st).font(.system(size: 22, weight: .bold, design: .rounded)) }
+                        }
                     } else {
                         VStack(spacing: 0) {
                             Text("راح تربح بعد الضرائب").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
@@ -161,20 +168,20 @@ struct MiqatLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                if alert { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(warn) }
+                if alert { Image(systemName: alertIcon(st)).foregroundStyle(alertColor(st)) }
                 else { EuroBadge(size: 22) }
             } compactTrailing: {
                 if alert {
-                    Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(warn)
+                    if st.style > 0 { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(warn) }
                 } else {
                     Text(plus(st) + "€").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(accent)
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
             } minimal: {
-                if alert { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(warn) }
+                if alert { Image(systemName: alertIcon(st)).foregroundStyle(alertColor(st)) }
                 else { EuroBadge(size: 20) }
             }
-            .keylineTint(alert ? warn : accent)
+            .keylineTint(alert ? alertColor(st) : accent)
         }
     }
 }

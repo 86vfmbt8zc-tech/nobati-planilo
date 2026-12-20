@@ -242,6 +242,32 @@ final class Store: ObservableObject {
         guard remindersOn else { return }
         await requestPermissions()
         var count = 0
+        let cm = Commute.shared
+        if cm.configured {
+            // وضع الطريق: تنبيه التحضير ثم «اخرج الآن» محسوبين من مدة المشي الحقيقية
+            var seen = Set<Int>()
+            for iv in upcoming.prefix(8) {
+                let day = rome.ordinality(of: .day, in: .era, for: iv.start) ?? 0
+                if seen.contains(day) { continue }
+                seen.insert(day)
+                guard let p = await cm.plan(for: iv.start) else { continue }
+                if p.prep > Date() {
+                    let t = "حضّر ملابسك، تخرج بعد " + loc("\(p.prepMinutes)") + " دقايق"
+                    if await scheduleAlarm(at: p.prep, text: iv.text, title: t) == false {
+                        await add(center, id: "p\(count)", at: p.prep, title: t, body: ltr(iv.text), strong: true)
+                    }
+                }
+                if p.leave > Date() {
+                    let t = "اخرج الآن، المشي " + loc("\(p.walk)") + " دقيقة"
+                    if await scheduleAlarm(at: p.leave, text: iv.text, title: t) == false {
+                        await add(center, id: "l\(count)", at: p.leave, title: t, body: ltr(iv.text), strong: true)
+                    }
+                }
+                count += 1
+            }
+            await cm.refreshNextLeave()
+            return
+        }
         for iv in upcoming.prefix(12) {
             let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
             if simple > Date(), !ActivityAuthorizationInfo().areActivitiesEnabled {
@@ -280,12 +306,12 @@ final class Store: ObservableObject {
     }
 
     // تنبيه قوي (يظهر في الجزيرة) على iOS 26
-    private func scheduleAlarm(at date: Date, text: String) async -> Bool {
+    private func scheduleAlarm(at date: Date, text: String, title custom: String? = nil) async -> Bool {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             let mgr = AlarmManager.shared
             guard let state = try? await mgr.requestAuthorization(), state == .authorized else { return false }
-            let title = "نوبتك بعد " + loc(duration(strongMinutes)) + " • " + ltr(text)
+            let title = custom ?? ("نوبتك بعد " + loc(duration(strongMinutes)) + " • " + ltr(text))
             let alert = AlarmPresentation.Alert(
                 title: LocalizedStringResource(stringLiteral: title),
                 stopButton: AlarmButton(text: "تمام", textColor: .white, systemImageName: "checkmark")
@@ -359,7 +385,7 @@ final class Store: ObservableObject {
     }
 
     // تنبيه يفتح الجزيرة كبيرة ثم تصغر لحالها. إشعار عادي فقط إذا الجزيرة غير متاحة
-    func announce(_ text: String) async {
+    func announce(_ text: String, kind: Int = 0, until: Date? = nil) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             let c = UNMutableNotificationContent()
             c.title = "ميقات"; c.body = text; c.sound = .default
@@ -370,7 +396,7 @@ final class Store: ObservableObject {
             return
         }
         let now = Date()
-        let st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: text, earn: 0, phase: "alert", style: 0)
+        let st = MiqatAttributes.ContentState(start: until ?? now, end: now.addingTimeInterval(3600), timeText: text, earn: 0, phase: "alert", style: kind)
         let content = ActivityContent(state: st, staleDate: now.addingTimeInterval(3600))
         let cfg = AlertConfiguration(title: "ميقات", body: LocalizedStringResource(stringLiteral: text), sound: .default)
         if let a = Activity<MiqatAttributes>.activities.first {
@@ -403,6 +429,26 @@ final class Store: ObservableObject {
             let what = n.isEmpty ? "راحة" : ltr(n.replacingOccurrences(of: ",", with: "  "))
             await announce("تغيّرت نوبتك \(when): \(what)")
             return
+        }
+    }
+
+    // حالة الطريق: تبقى ظاهرة في الجزيرة طول المشي، وتنبّه بصوت فقط لما تتغيّر الحالة
+    func commuteStatus(_ text: String, kind: Int, until: Date, alert: Bool) async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            if alert { await announce(text) }
+            return
+        }
+        let now = Date()
+        let st = MiqatAttributes.ContentState(start: until, end: until, timeText: text, earn: 0, phase: "alert", style: kind)
+        let content = ActivityContent(state: st, staleDate: now.addingTimeInterval(600))
+        if let a = Activity<MiqatAttributes>.activities.first {
+            if alert {
+                await a.update(content, alertConfiguration: AlertConfiguration(title: "ميقات", body: LocalizedStringResource(stringLiteral: text), sound: .default))
+            } else {
+                await a.update(content)
+            }
+        } else {
+            _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
         }
     }
 

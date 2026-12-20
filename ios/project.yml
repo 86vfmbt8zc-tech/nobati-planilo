@@ -32,7 +32,9 @@ targets:
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: false
         NSAlarmKitUsageDescription: ينبّهك التطبيق بتنبيه قوي قبل نوبة العمل بنصف ساعة.
-        UIBackgroundModes: [fetch]
+        NSLocationWhenInUseUsageDescription: يحتاج التطبيق موقعك ليحسب وقت خروجك للشغل.
+        NSLocationAlwaysAndWhenInUseUsageDescription: يتابعك التطبيق في الطريق للشغل، وينبّهك لو تأخرت.
+        UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.miqat.refresh]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

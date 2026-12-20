@@ -91,6 +91,7 @@ struct TodayView: View {
                         header
                         if let a = store.alert { alertCard(a) }
                         hero
+                        leaveCard
                         stats
                         miniWeeks
                         balance
@@ -192,6 +193,24 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass(28, tint: Color.green.opacity(0.85))
+    }
+
+    @ViewBuilder var leaveCard: some View {
+        if let l = Commute.shared.leaveAt, l > Date() {
+            Card {
+                HStack {
+                    Label("اخرج من البيت", systemImage: "figure.walk").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(ltr(Self.hm(l))).font(.title3.weight(.bold)).foregroundStyle(.green)
+                    Text("· مشي " + loc("\(Commute.shared.walkMinutes)") + " د").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    static func hm(_ d: Date) -> String {
+        let h = rome.component(.hour, from: d), m = rome.component(.minute, from: d)
+        return twelveHour(String(format: "%02d:%02d", h, m))
     }
 
     var stats: some View {
@@ -336,6 +355,7 @@ struct SettingsView: View {
                         Label("جرّب الآن", systemImage: "bell.badge")
                     }
                 }
+                CommuteSettings()
                 Section("رصيد الساعات") {
                     Stepper(value: $store.hoursBalance, in: -100...100, step: 0.25) {
                         HStack { Text("الرصيد"); Spacer(); Text(loc(String(format: "%.2f", store.hoursBalance))) }
@@ -449,4 +469,29 @@ func teamLabel(_ full: String) -> String {
     if maleA.contains(l) { female = false }
     else if l.hasSuffix("a") || l.hasSuffix("e") || l.hasSuffix("ie") || l.hasSuffix("ah") || l.hasSuffix("een") { female = true }
     return (female ? "👩 " : "👨 ") + first
+}
+
+
+struct CommuteSettings: View {
+    @ObservedObject var c = Commute.shared
+    var body: some View {
+        Section("الطريق للشغل") {
+            Button { c.setHere(home: true) } label: {
+                Label(c.homeSet ? "بيتي محفوظ ✓ (حدّثه من هنا)" : "هذا بيتي (اضغط وأنت في البيت)", systemImage: "house.fill")
+            }
+            Button { c.setHere(home: false) } label: {
+                Label(c.workSet ? "شغلي محفوظ ✓ (حدّثه من هنا)" : "هذا شغلي (اضغط وأنت في الشغل)", systemImage: "briefcase.fill")
+            }
+            Picker("دائرة البيت", selection: $c.zoneRadius) {
+                Text(loc("50") + " متر").tag(50.0)
+                Text(loc("100") + " متر").tag(100.0)
+                Text(loc("150") + " متر").tag(150.0)
+            }
+            if c.auth != .authorizedAlways {
+                Button { c.requestAlways() } label: {
+                    Label("اسمح بالموقع «دائمًا»", systemImage: "location.fill").foregroundStyle(.orange)
+                }
+            }
+        }
+    }
 }
