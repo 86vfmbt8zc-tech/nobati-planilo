@@ -110,7 +110,7 @@ try {
     await page.waitForTimeout(1500);
   }
   mkdirSync("data", { recursive: true });
-  writeFileSync("data/shifts.json", JSON.stringify({ updated: new Date().toISOString(), days: [...allDays.values()].sort((a, b) => a.date.localeCompare(b.date)) }, null, 1));
+  writeFileSync("data/shifts.json", JSON.stringify({ updated: new Date().toISOString(), days: [...allDays.values()].filter((d) => Math.abs(new Date(d.date) - Date.now()) < 50 * 86400000).sort((a, b) => a.date.localeCompare(b.date)) }, null, 1));
   console.log(`كتبت data/shifts.json: ${allDays.size} يوم`);
 } catch (e) {
   console.error("خطأ:", e.message.split("\n")[0]);
