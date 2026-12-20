@@ -218,14 +218,14 @@ final class Store: ObservableObject {
             let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
             if simple > Date() {
                 await add(center, id: "s\(count)", at: simple,
-                          title: "نوبتك بعد " + duration(simpleMinutes), body: iv.text, strong: false)
+                          title: "نوبتك بعد " + loc(duration(simpleMinutes)), body: ltr(iv.text), strong: false)
             }
             let strong = iv.start.addingTimeInterval(-Double(strongMinutes) * 60)
             if strong > Date() {
                 let ok = await scheduleAlarm(at: strong, text: iv.text)
                 if !ok {
                     await add(center, id: "x\(count)", at: strong,
-                              title: "انتبه: نوبتك بعد " + duration(strongMinutes), body: iv.text, strong: true)
+                              title: "انتبه: نوبتك بعد " + loc(duration(strongMinutes)), body: ltr(iv.text), strong: true)
                 }
             }
             count += 1
@@ -257,7 +257,7 @@ final class Store: ObservableObject {
         if #available(iOS 26.0, *) {
             let mgr = AlarmManager.shared
             guard let state = try? await mgr.requestAuthorization(), state == .authorized else { return false }
-            let title = "نوبتك بعد " + duration(strongMinutes) + " • " + text
+            let title = "نوبتك بعد " + loc(duration(strongMinutes)) + " • " + ltr(text)
             let alert = AlarmPresentation.Alert(
                 title: LocalizedStringResource(stringLiteral: title),
                 stopButton: AlarmButton(text: "تمام", textColor: .white, systemImageName: "checkmark")

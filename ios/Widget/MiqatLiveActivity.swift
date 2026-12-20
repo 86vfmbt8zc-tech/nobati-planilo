@@ -16,7 +16,6 @@ private struct CountText: View {
         let target = state.phase == "working" ? state.end : state.start
         let from = min(Date(), target)
         Text(timerInterval: from...target, pauseTime: nil, countsDown: true, showsHours: true)
-            .environment(\.locale, enLocale)
             .monospacedDigit()
     }
 }
@@ -61,11 +60,10 @@ private struct LockCard: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
-                Text(state.timeText)
+                Text(ltr(state.timeText))
                     .font(.system(size: 17, weight: .bold))
-                    .environment(\.locale, enLocale)
-                    .foregroundStyle(.white)
-                Text("\(state.earn) يورو")
+                            .foregroundStyle(.white)
+                Text(loc("\(state.earn)") + " يورو")
                     .font(.system(size: 13, weight: .semibold))
                     .padding(.horizontal, 10).padding(.vertical, 3)
                     .background(Capsule().fill(MiqatColor.green))
@@ -104,7 +102,7 @@ struct MiqatLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     if context.state.phase != "alert" {
                     VStack(alignment: .trailing, spacing: 3) {
-                        Text("\(context.state.earn) يورو")
+                        Text(loc("\(context.state.earn)") + " يورو")
                             .font(.system(size: 18, weight: .heavy, design: .rounded))
                             .foregroundStyle(MiqatColor.mint)
                         Text("بعد الضرائب")
@@ -140,10 +138,9 @@ struct MiqatLiveActivity: Widget {
                     HStack(spacing: 8) {
                         Image(systemName: "clock.fill")
                             .foregroundStyle(MiqatColor.green)
-                        Text(context.state.timeText)
+                        Text(ltr(context.state.timeText))
                             .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .environment(\.locale, enLocale)
-                            .foregroundStyle(.white)
+                                            .foregroundStyle(.white)
                         Spacer()
                         Text("ميقات")
                             .font(.system(size: 12, weight: .semibold))

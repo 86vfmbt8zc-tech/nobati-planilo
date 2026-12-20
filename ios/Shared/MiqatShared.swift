@@ -14,11 +14,25 @@ struct MiqatAttributes: ActivityAttributes {
 }
 
 enum MiqatColor {
-    static let deep = Color(red: 0.06, green: 0.42, blue: 0.22)
-    static let green = Color(red: 0.13, green: 0.64, blue: 0.36)
-    static let mint = Color(red: 0.81, green: 0.94, blue: 0.85)
-    static let ink = Color(red: 0.06, green: 0.19, blue: 0.12)
+    static let deep = Color.primary
+    static let green = Color.green
+    static let mint = Color.green.opacity(0.25)
+    static let ink = Color.black
 }
+
+// أرقام حسب إعداد الهاتف (غربية أو عربية شرقية) وتبقى من اليسار لليمين
+func loc(_ s: String) -> String {
+    let f = NumberFormatter()
+    f.locale = Locale.current
+    f.numberStyle = .none
+    var out = ""
+    for ch in s {
+        if let d = ch.wholeNumberValue, ch.isASCII, let t = f.string(from: NSNumber(value: d)) { out += t } else { out.append(ch) }
+    }
+    return out
+}
+// مدى زمني يبقى مرتبا: البداية يسار والنهاية يمين مهما كان شكل الأرقام
+func ltr(_ s: String) -> String { "\u{2066}" + loc(s) + "\u{2069}" }
 
 // 17:00 -> 5:00 ، 06:00 -> 6:00 ، 00:15 -> 12:15 (بدون صباحا أو مساء)
 func twelveHour(_ hhmm: String) -> String {

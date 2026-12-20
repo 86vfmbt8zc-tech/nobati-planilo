@@ -23,7 +23,6 @@ struct MiqatApp: App {
             RootView()
                 .environmentObject(store)
                 .environment(\.layoutDirection, .rightToLeft)
-                .environment(\.locale, Locale(identifier: "en_US"))
                 .task { await store.refresh() }
                 .onChange(of: phase) { p in
                     if p == .active { Task { await store.refresh() } }

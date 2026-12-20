@@ -36,7 +36,6 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.miqat.refresh]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIUserInterfaceStyle: Light
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.miqat
