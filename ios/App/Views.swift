@@ -68,6 +68,27 @@ struct RootView: View {
     }
 }
 
+#if DEBUG
+// نسخة تجربة فقط (المحاكي): نفس تركيب تبويبات «ختم» (Tab API الجديد)، باش نجربو الانتقال عليها
+@available(iOS 18.0, *)
+struct LabRootView: View {
+    @AppStorage("lab.tabCustomization") private var customization = TabViewCustomization()
+    var body: some View {
+        VStack(spacing: 0) {
+            TabView {
+                Tab("اليوم", systemImage: "house.fill") { TodayView() }
+                Tab("الفريق", systemImage: "person.3.fill") { TeamView() }
+                Tab("الإعدادات", systemImage: "gearshape.fill") { SettingsView() }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+            .tabViewCustomization($customization)
+        }
+        .tint(.green)
+        .onAppear { LiquidTransition.shared.install() }
+    }
+}
+#endif
+
 private func dayTitle(_ d: Date) -> String {
     let wd = rome.component(.weekday, from: d) - 1
     return "\(dayNames[wd]) \(loc(String(rome.component(.day, from: d))))"
@@ -378,6 +399,8 @@ struct SettingsView: View {
                         Text("آخر تحديث للبوت: " + loc(String(store.updated.prefix(16)).replacingOccurrences(of: "T", with: " ")))
                             .font(.footnote)
                     }
+                    Text("الإصدار " + loc(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("الإعدادات")

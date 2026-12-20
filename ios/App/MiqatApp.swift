@@ -20,7 +20,21 @@ struct MiqatApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                #if DEBUG
+                if #available(iOS 18.0, *) {
+                    if ProcessInfo.processInfo.arguments.contains("-liquidLab") {
+                        LabRootView()
+                    } else {
+                        RootView()
+                    }
+                } else {
+                    RootView()
+                }
+                #else
+                RootView()
+                #endif
+            }
                 .environmentObject(store)
                 .environment(\.layoutDirection, .rightToLeft)
                 .task { await store.refresh() }
