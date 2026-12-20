@@ -62,26 +62,23 @@ try {
   await page.waitForTimeout(6000);
   await page.goto(SHIFTS, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(3000);
-  // بنية الصفحة فقط (بدون أسماء)
-  const info = await page.evaluate(() => ({
-    buttons: [...document.querySelectorAll("button,a.btn,.nav-link,[role=tab]")].map((e) => (e.innerText || "").trim().slice(0, 30)).filter(Boolean),
-    selects: [...document.querySelectorAll("select")].map((s) => [...s.options].map((o) => o.text.trim().slice(0, 30))),
-    inputs: [...document.querySelectorAll("input")].map((i) => i.type + ":" + (i.placeholder || i.name || "")).slice(0, 12),
-  }));
-  console.log("STRUCT " + JSON.stringify(info));
-  await post("TEAMRAW0", await page.evaluate(() => document.body.innerText));
-  for (const rx of [/^totale$/i, /^tutti/i, /^team/i, /^generale/i]) {
-    const t = page.getByText(rx).first();
-    if (await t.isVisible().catch(() => false)) {
-      await t.click(); await page.waitForTimeout(2500);
-      console.log("clicked " + rx);
-      const info2 = await page.evaluate(() => ({
-        buttons: [...document.querySelectorAll("button,a.btn,.nav-link,[role=tab]")].map((e) => (e.innerText || "").trim().slice(0, 30)).filter(Boolean),
-        selects: [...document.querySelectorAll("select")].map((s) => [...s.options].map((o) => o.text.trim().slice(0, 30))),
-        dateInputs: [...document.querySelectorAll("input")].map((i) => i.type + ":" + (i.value || "").slice(0, 12)).slice(0, 8),
-      }));
-      console.log("STRUCT2 " + JSON.stringify(info2));
-      await post("TEAMRAW1", await page.evaluate(() => document.body.innerText));
+  await page.getByText(/^totale$/i).first().click();
+  await page.waitForTimeout(2500);
+  await page.locator("select").nth(1).selectOption({ label: "Service" }).catch((e) => console.log("sel " + e.message.slice(0, 80)));
+  await page.waitForTimeout(2500);
+  const dateBox = page.locator('input[type="text"]').filter({ hasText: "" }).locator("visible=true");
+  const vals = await page.evaluate(() => [...document.querySelectorAll("input")].map((i, n) => n + ":" + i.type + ":" + i.value.slice(0, 12) + ":" + i.className.slice(0, 30)));
+  console.log("INPUTS " + JSON.stringify(vals.filter((v) => /\d\d\.\d\d\.\d{4}/.test(v))));
+  const arrows = await page.evaluate(() => [...document.querySelectorAll("a,button")].filter((e) => e.querySelector("svg,i") && !(e.innerText || "").trim()).map((e) => e.tagName + "." + e.className.slice(0, 40)));
+  console.log("ARROWS " + JSON.stringify(arrows));
+  await post("TEAMDAY0", await page.evaluate(() => document.body.innerText));
+  // نجرب السهم الأيمن (اليوم التالي)
+  for (const sel of ["a.ml-3", "a.btn-next", "button.next"]) {
+    const el = page.locator(sel).last();
+    if (await el.isVisible().catch(() => false)) {
+      await el.click(); await page.waitForTimeout(2500);
+      console.log("arrow ok " + sel);
+      await post("TEAMDAY1", await page.evaluate(() => document.body.innerText));
       break;
     }
   }
