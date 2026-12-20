@@ -1,5 +1,6 @@
 import ActivityKit
 import BackgroundTasks
+import CryptoKit
 import Foundation
 import SwiftUI
 import UserNotifications
@@ -42,6 +43,11 @@ let rome: Calendar = {
     return c
 }()
 
+struct TeamPerson: Codable { var name: String; var times: [[String]]; var mine: Bool? }
+struct TeamDay: Codable { var date: String; var people: [TeamPerson] }
+struct TeamFile: Codable { var v: Int; var updated: String?; var data: String }
+struct TeamPayload: Codable { var days: [TeamDay] }
+
 struct BotStatus: Codable {
     var ok: Bool
     var reason: String?
@@ -63,6 +69,10 @@ final class Store: ObservableObject {
     @Published var loading = false
     @Published var status = ""
     @Published var alert: String? = nil
+    @Published var team: [TeamDay] = []
+    @Published var teamState = ""      // "" جاهز، "nokey" ما فما مفتاح، "badkey" مفتاح غلط، "empty" ما فما بيانات
+    @AppStorage("teamKey") var teamKey: String = ""
+    static let teamURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/team.enc"
 
     @AppStorage("hoursBalance") var hoursBalance: Double = -7.84
     @AppStorage("simpleMinutes") var simpleMinutes: Int = 60
@@ -96,9 +106,30 @@ final class Store: ObservableObject {
             days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
         }
         await checkBot()
+        await loadTeam()
         await schedule()
         startActivityIfNeeded()
         scheduleBackgroundRefresh()
+    }
+
+    // زملاء الشغل: ملف مشفّر ما يتفتح كان بالمفتاح اللي عندك
+    func loadTeam() async {
+        let key = teamKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if key.isEmpty { teamState = "nokey"; return }
+        guard let url = URL(string: Store.teamURL + "?t=\(Int(Date().timeIntervalSince1970))") else { return }
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 15
+        guard let (d, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let file = try? JSONDecoder().decode(TeamFile.self, from: d),
+              let raw = Data(base64Encoded: file.data) else { teamState = "empty"; return }
+        let k = SymmetricKey(data: SHA256.hash(data: Data(key.utf8)))
+        guard let box = try? AES.GCM.SealedBox(combined: raw),
+              let plain = try? AES.GCM.open(box, using: k),
+              let payload = try? JSONDecoder().decode(TeamPayload.self, from: plain) else { teamState = "badkey"; return }
+        team = payload.days
+        teamState = ""
     }
 
     // هل البوت دخل Planilo؟ وإلا نبّه أمين

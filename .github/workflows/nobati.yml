@@ -27,10 +27,11 @@ jobs:
           PLANILO_USER: ${{ secrets.AMINE_DHAHRI }}
           PLANILO_PASS: ${{ secrets.PLANILO_PASS }}
           NOBATI_WEBHOOK: ${{ secrets.NOBATI_WEBHOOK }}
+          TEAM_KEY: ${{ secrets.TEAM_KEY }}
       - name: حفظ النوبات للتطبيق
         if: always()
         run: |
           git config user.name "nobati-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add data/shifts.json data/status.json
+          git add data/shifts.json data/status.json data/team.enc 2>/dev/null || git add data/shifts.json data/status.json
           git diff --cached --quiet || (git commit -m "تحديث النوبات [skip ci]" && git push)

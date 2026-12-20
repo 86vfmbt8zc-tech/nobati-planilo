@@ -3,6 +3,7 @@
 // ما نطبعوش في اللوغ أي محتوى من النوبات أو الباسورد.
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 
 function writeStatus(ok, reason = "") {
   mkdirSync("data", { recursive: true });
@@ -48,6 +49,62 @@ function parseWeek(label, text) {
     out.push({ date: dt, off: /giorno libero|ferie|assenza/i.test(chunk) && !times.length, times });
   }
   return out;
+}
+
+// ===== زملاء الشغل (قسم Service) لأول 4 أيام، يتشفّر قبل ما يتحط في الريبو =====
+const TIME_RX = /^(\d\d:\d\d)\s*-\s*(\d\d:\d\d)$/;
+function cleanName(l) {
+  const w = l.trim().split(/\s+/);
+  if (w.length >= 3 && w[0].length <= 4 && w[0][0].toLowerCase() === w[1][0].toLowerCase()) w.shift();
+  return w.join(" ");
+}
+function parseTeamDay(text) {
+  const dm = text.match(/[a-zé]{3}\.\s+(\d\d)\.(\d\d)\.(\d\d)/i);
+  if (!dm) return null;
+  const date = `20${dm[3]}-${dm[2]}-${dm[1]}`;
+  const lines = text.slice(dm.index + dm[0].length).split("\n").map((l) => l.trim()).filter(Boolean);
+  const end = lines.findIndex((l) => /^(powered by|©)/i.test(l));
+  const body = end >= 0 ? lines.slice(0, end) : lines;
+  const T = body.map((l, i) => (TIME_RX.test(l) ? i : -1)).filter((i) => i >= 0);
+  const people = new Map();
+  T.forEach((ti, k) => {
+    const [, a, b] = body[ti].match(TIME_RX);
+    const stop = k + 1 < T.length ? T[k + 1] - 1 : body.length;
+    for (const l of body.slice(ti + 1, stop)) {
+      const name = cleanName(l);
+      if (!name) continue;
+      const e = people.get(name) || { name, times: [] };
+      e.times.push([a, b]);
+      people.set(name, e);
+    }
+  });
+  return { date, people: [...people.values()] };
+}
+async function readTeam(page, me) {
+  await page.getByText(/^totale$/i).first().click();
+  await page.waitForTimeout(2500);
+  await page.locator("select").nth(1).selectOption({ label: "Service" });
+  await page.waitForTimeout(2500);
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const text = await page.evaluate(() => document.body.innerText);
+    const d = parseTeamDay(text);
+    if (d) {
+      d.people.forEach((p) => { p.mine = p.name.toLowerCase() === me.toLowerCase(); });
+      out.push(d);
+    }
+    if (i === 3) break;
+    await page.locator("a.ml-3.no-offline").last().click();
+    await page.waitForTimeout(2500);
+  }
+  return out;
+}
+function encryptTeam(obj, pass) {
+  const key = createHash("sha256").update(pass.trim()).digest();
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key, iv);
+  const ct = Buffer.concat([c.update(JSON.stringify(obj), "utf8"), c.final()]);
+  return Buffer.concat([iv, ct, c.getAuthTag()]).toString("base64");
 }
 const allDays = new Map();
 
@@ -117,6 +174,16 @@ try {
     await next.click();
     await page.waitForFunction((old) => !document.body.innerText.includes(old), label, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(1500);
+  }
+  if (process.env.TEAM_KEY) {
+    try {
+      const team = await readTeam(page, PLANILO_USER.trim());
+      mkdirSync("data", { recursive: true });
+      writeFileSync("data/team.enc", JSON.stringify({ v: 1, updated: new Date().toISOString(), data: encryptTeam({ days: team }, process.env.TEAM_KEY) }));
+      console.log(`الفريق: ${team.length} أيام`);
+    } catch (e) {
+      console.log("الفريق فشل: " + String(e.message).slice(0, 100));
+    }
   }
   mkdirSync("data", { recursive: true });
   writeFileSync("data/shifts.json", JSON.stringify({ updated: new Date().toISOString(), days: [...allDays.values()].filter((d) => Math.abs(new Date(d.date) - Date.now()) < 50 * 86400000).sort((a, b) => a.date.localeCompare(b.date)) }, null, 1));

@@ -92,6 +92,7 @@ struct TodayView: View {
                         if let a = store.alert { alertCard(a) }
                         hero
                         stats
+                        teamSection
                         upcoming
                         guests
                         balance
@@ -212,6 +213,27 @@ struct TodayView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    static func parse(_ s: String) -> Date? {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = rome.timeZone
+        return f.date(from: s)
+    }
+
+    // معاك في الشغل: اليوم واللي بعده واللي بعده
+    @ViewBuilder var teamSection: some View {
+        if store.teamState == "nokey" || store.teamState == "badkey" {
+            TeamKeyCard(bad: store.teamState == "badkey")
+        } else if !store.team.isEmpty {
+            VStack(spacing: 12) {
+                ForEach(Array(store.team.prefix(3).enumerated()), id: \.offset) { _, td in
+                    if let date = Self.parse(td.date) {
+                        TeamDayCard(day: td, date: date, mine: week.first(where: { rome.isDate($0.date, inSameDayAs: date) }))
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder var upcoming: some View {
@@ -383,6 +405,10 @@ struct SettingsView: View {
                         HStack { Text("الرصيد"); Spacer(); Text(loc(String(format: "%.2f", store.hoursBalance))) }
                     }
                 }
+                Section("زملاء الشغل") {
+                    SecureField("مفتاح الفريق", text: $store.teamKey)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                }
                 Section("الجزيرة") {
                     Button(role: .destructive) { store.stopActivity() } label: {
                         Label("أوقف الجزيرة", systemImage: "stop.circle")
@@ -404,5 +430,75 @@ struct SettingsView: View {
                 Text("بعد " + loc("5") + " ثواني يجيك إشعار، وبعد " + loc("20") + " ثانية تنبيه قوي، والجزيرة تبان توّا.")
             }
         }
+    }
+}
+
+
+struct TeamKeyCard: View {
+    @EnvironmentObject var store: Store
+    @State private var text = ""
+    let bad: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(bad ? "المفتاح غلط، جرّب مرة ثانية" : "باش تشوف زملاءك لازم المفتاح", systemImage: "key.fill")
+                .font(.headline)
+            TextField("الصق المفتاح هنا", text: $text)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .padding(12)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Button {
+                store.teamKey = text
+                Task { await store.loadTeam() }
+            } label: {
+                Text("حفظ").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
+            }
+            .buttonStyle(.borderedProminent).tint(.green)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+struct TeamDayCard: View {
+    let day: TeamDay
+    let date: Date
+    let mine: DayPlan?
+
+    private func startHour(_ t: [String]) -> Int { Int(t.first?.prefix(2) ?? "0") ?? 0 }
+    private func line(_ p: TeamPerson, morning: Bool) -> some View {
+        let ts = p.times.filter { (startHour($0) < 14) == morning }
+        return HStack(alignment: .firstTextBaseline) {
+            Text(p.name).font(.callout)
+            Spacer()
+            Text(ts.map { ltr(twelveHour($0[0]) + " - " + twelveHour($0[1])) }.joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    var body: some View {
+        let others = day.people.filter { !($0.mine ?? false) }
+        let morning = others.filter { $0.times.contains { startHour($0) < 14 } }
+        let evening = others.filter { $0.times.contains { startHour($0) >= 14 } }
+        let myText = (mine?.intervals.isEmpty ?? true) ? "راحة" : mine!.intervals.map { ltr($0.text) }.joined(separator: "  ")
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(dayTitle(date)).font(.headline)
+                Spacer()
+                Label(myText, systemImage: (mine?.intervals.isEmpty ?? true) ? "moon.zzz.fill" : "person.fill.checkmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle((mine?.intervals.isEmpty ?? true) ? Color.secondary : Color.green)
+            }
+            if !morning.isEmpty {
+                Label("الصباح", systemImage: "sun.max.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                ForEach(Array(morning.enumerated()), id: \.offset) { _, p in line(p, morning: true) }
+            }
+            if !evening.isEmpty {
+                Label("المساء", systemImage: "moon.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.indigo).padding(.top, 4)
+                ForEach(Array(evening.enumerated()), id: \.offset) { _, p in line(p, morning: false) }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
