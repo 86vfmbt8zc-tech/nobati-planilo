@@ -1,0 +1,24 @@
+name: استكشاف
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/explore.mjs
+        env:
+          PLANILO_USER: ${{ secrets.AMINE_DHAHRI }}
+          PLANILO_PASS: ${{ secrets.PLANILO_PASS }}
+          NOBATI_WEBHOOK: ${{ secrets.NOBATI_WEBHOOK }}
