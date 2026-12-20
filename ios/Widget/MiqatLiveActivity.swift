@@ -114,7 +114,7 @@ struct MiqatLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: MiqatAttributes.self) { context in
             LockCard(state: context.state)
-                .activityBackgroundTint(.black)
+                .activityBackgroundTint(Color.white.opacity(0.12))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let st = context.state
