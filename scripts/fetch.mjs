@@ -27,17 +27,22 @@ const ctx = await browser.newContext({
 });
 const page = await ctx.newPage();
 const net = [];
-page.on("response", (r) => {
+let loginReply = "";
+page.on("response", async (r) => {
   const req = r.request();
   if (["POST", "PUT"].includes(req.method())) {
-    net.push(`${req.method()} ${new URL(r.url()).pathname} ${r.status()}`);
+    const path = new URL(r.url()).pathname;
+    net.push(`${req.method()} ${path} ${r.status()}`);
+    if (path === "/it/post") {
+      loginReply = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160);
+    }
   }
 });
 
 try {
   await page.goto(LOGIN, { waitUntil: "networkidle", timeout: 60000 });
-  await page.getByPlaceholder(/nome cognome/i).fill(PLANILO_USER.trim());
-  await page.getByPlaceholder(/password/i).fill(PLANILO_PASS.trim());
+  await page.getByPlaceholder(/nome cognome/i).pressSequentially(PLANILO_USER.trim(), { delay: 60 });
+  await page.getByPlaceholder(/password/i).pressSequentially(PLANILO_PASS.trim(), { delay: 60 });
   await page.getByRole("button", { name: /login/i }).click();
   await page.waitForTimeout(4000);
 
@@ -50,7 +55,7 @@ try {
       .split("\n").map((l) => l.trim()).filter(Boolean)
       .filter((l) => !/^(Nome|Password|Login|powered by)/i.test(l)).slice(0, 5).join(" / ");
     console.error("فشل الدخول: " + hint);
-    await alertWebhook("login-failed: " + hint.slice(0, 80) + " | net: " + net.slice(0, 6).join(", ") + " | url: " + new URL(page.url()).pathname);
+    await alertWebhook("login-failed: " + hint.slice(0, 80) + " | net: " + net.slice(0, 6).join(", ") + " | reply: " + loginReply + " | url: " + new URL(page.url()).pathname);
     process.exit(3);
   }
   console.log("الدخول نجح");
