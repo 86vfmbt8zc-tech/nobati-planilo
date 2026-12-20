@@ -169,8 +169,8 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private func willSwitch() {
 		liquidLog("willSwitch armed=\(armed) running=\(running) cb=\(inCallback)")
 		// نصور الصفحة الحالية قبل التبديل. نتجاهل النداءات المتكررة والمتداخلة
-		guard !inCallback, !armed, !running,
-			  !UIAccessibility.isReduceMotionEnabled else { return }
+		liquidLog("reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
+		guard !inCallback, !armed, !running else { return }
 		if let c = cached, CACurrentMediaTime() - c.time < 0.15, c.vc === tabController?.selectedViewController { return }
 		inCallback = true
 		defer { inCallback = false }
