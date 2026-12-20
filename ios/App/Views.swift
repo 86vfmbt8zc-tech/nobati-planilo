@@ -287,22 +287,26 @@ struct TodayView: View {
 struct WeekView: View {
     @EnvironmentObject var store: Store
 
+    func total(_ w: [DayPlan]) -> Int { w.reduce(0) { $0 + store.earn($1.intervals.reduce(0) { $0 + $1.hours }) } }
+    func hours(_ w: [DayPlan]) -> Double { w.reduce(0) { $0 + $1.intervals.reduce(0) { $0 + $1.hours } } }
+
     var body: some View {
-        let week = store.weekDays()
-        let total = week.reduce(0) { $0 + store.earn($1.intervals.reduce(0) { $0 + $1.hours }) }
+        // نعرض الأسابيع اللي فيها بيانات حقيقية فقط
+        let weeks = (0..<5).map { store.weekDays($0) }.enumerated().filter { $0.offset == 0 || $0.element.contains { !$0.intervals.isEmpty } }
         NavigationStack {
             List {
-                Section {
-                    ForEach(Array(week.enumerated()), id: \.offset) { _, d in
-                        row(d)
-                    }
-                }
-                Section {
-                    HStack {
-                        Label("مجموع الأسبوع بعد الضرائب", systemImage: "eurosign.circle.fill")
-                            .foregroundStyle(.green)
-                        Spacer()
-                        Text(loc("\(total)") + " يورو").font(.title3.weight(.bold))
+                ForEach(Array(weeks.enumerated()), id: \.offset) { _, item in
+                    Section {
+                        ForEach(Array(item.element.enumerated()), id: \.offset) { _, d in row(d) }
+                        HStack {
+                            Label("بعد الضرائب", systemImage: "eurosign.circle.fill").foregroundStyle(.green)
+                            Spacer()
+                            Text(loc("\(total(item.element))") + " يورو").font(.headline)
+                            Text("· " + loc(String(format: "%.1f", hours(item.element))) + " ساعة")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        Text(item.offset == 0 ? "هذا الأسبوع" : item.offset == 1 ? "الأسبوع الجاي" : "بعد " + loc("\(item.offset)") + " أسابيع")
                     }
                 }
             }

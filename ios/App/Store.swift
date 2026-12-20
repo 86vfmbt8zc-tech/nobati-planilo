@@ -192,9 +192,10 @@ final class Store: ObservableObject {
         return nil
     }
 
-    func weekDays() -> [DayPlan] {
+    // أسبوع رقم k من اليوم (0 = هذا الأسبوع، 1 = اللي بعده ...)
+    func weekDays(_ k: Int = 0) -> [DayPlan] {
         let start = rome.startOfDay(for: Date())
-        return (0..<7).map { i in
+        return (k * 7..<(k * 7 + 7)).map { i in
             let d = rome.date(byAdding: .day, value: i, to: start)!
             if let p = days.first(where: { rome.isDate($0.date, inSameDayAs: d) }) { return p }
             return DayPlan(raw: RemoteDay(date: "-", off: false, times: nil), date: d, intervals: [])

@@ -33,7 +33,7 @@ async function alertWebhook(reason) {
 // يحوّل نص أسبوع Planilo إلى أيام: التاريخ + أوقات النوبة أو راحة
 const DAY = /^[ \t]*(lun|mar|mer|gio|ven|sab|dom)[ \t]*\n[ \t]*(\d{1,2})[ \t]*$/gm;
 function parseWeek(label, text) {
-  const m = label.match(/(\d\d)\.(\d\d) - (\d\d)\.(\d\d)\.(\d\d)/);
+  const m = label.match(/(\d\d)\.(\d\d)(?:\.\d\d)? - (\d\d)\.(\d\d)\.(\d\d)/);
   if (!m) return [];
   const [, d1, m1, d2, m2, yy] = m.map(Number);
   const endYear = 2000 + yy;
@@ -100,7 +100,7 @@ try {
   }
   const WEEKS = 5; // الأسبوع الحالي + 4 جاية
   const next = page.locator("a.mr-3.no-offline").first().locator('xpath=following::a[contains(@class,"ml-3")][1]');
-  const weekLabel = () => page.evaluate(() => (document.body.innerText.match(/\d\d\.\d\d - \d\d\.\d\d\.\d\d/) || [""])[0]);
+  const weekLabel = () => page.evaluate(() => (document.body.innerText.match(/\d\d\.\d\d(?:\.\d\d)? - \d\d\.\d\d\.\d\d/) || [""])[0]);
   for (let i = 0; i < WEEKS; i++) {
     const label = await weekLabel();
     const text = await page.evaluate(() => document.body.innerText);
