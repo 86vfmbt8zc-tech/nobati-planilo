@@ -242,9 +242,8 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		box.addSubview(iv)
 
 		let m = MTKView(frame: box.bounds, device: device)
-		m.isOpaque = false
-		m.backgroundColor = .clear
-		m.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+		m.isOpaque = true
+		m.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
 		m.colorPixelFormat = .bgra8Unorm
 		m.framebufferOnly = true
 		m.isPaused = true
@@ -296,23 +295,26 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		uniforms = LiquidUniforms()
 		uniforms.flip = fromLeft ? 1 : 0
 
-		let scale = m.contentScaleFactor
+		let scale = min(m.contentScaleFactor, 2)
 		m.drawableSize = CGSize(width: box.bounds.width * scale, height: box.bounds.height * scale)
 
 		armed = false
 		running = true
-		startTime = CACurrentMediaTime()
-		lastTime = startTime
+		startTime = 0
+		lastTime = 0
 		lastPos = 0
 
 		let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+		l.preferredFramesPerSecond = 60
 		l.add(to: .main, forMode: .common)
 		link = l
 		render()
+		if let iv = box.subviews.first(where: { $0 is UIImageView }) { iv.removeFromSuperview() }
 	}
 
 	@objc private func tick(_ link: CADisplayLink) {
 		let now = CACurrentMediaTime()
+		if startTime == 0 { startTime = now; lastTime = now }
 		let dt = Float(min(max(now - lastTime, 0.001), 0.05))
 		lastTime = now
 		let t = Float(min(max((now - startTime) / duration, 0), 1))
@@ -328,7 +330,9 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private func finish() {
 		link?.invalidate()
 		link = nil
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
+		UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut]) { [weak self] in
+			self?.container?.alpha = 0
+		} completion: { [weak self] _ in
 			self?.cancel()
 		}
 	}
@@ -370,6 +374,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		guard v.bounds.width > 0, v.bounds.height > 0 else { return nil }
 		let f = UIGraphicsImageRendererFormat.default()
 		f.opaque = true
+		f.scale = min(UIScreen.main.scale, 2)
 		f.preferredRange = .standard
 		return UIGraphicsImageRenderer(size: v.bounds.size, format: f).image { _ in
 			v.drawHierarchy(in: v.bounds, afterScreenUpdates: afterUpdates)
