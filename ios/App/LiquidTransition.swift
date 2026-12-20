@@ -12,9 +12,9 @@ private struct LiquidUniforms {
 	var velocity: Float = 0
 	var pointerY: Float = 0.5
 	var flip: Float = 0
-	var distortion: Float = 1
-	var dispersion: Float = 1
-	var shine: Float = 1
+	var distortion: Float = 2
+	var dispersion: Float = 1.95
+	var shine: Float = 2
 	var pad: Float = 0
 }
 
@@ -26,6 +26,20 @@ private final class TouchStamp: UIGestureRecognizer {
 	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
 	override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 	override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+}
+
+func liquidLog(_ text: String) {
+	NSLog("LIQUID %@", text)
+	guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+	let url = dir.appendingPathComponent("liquid.log")
+	let line = String(format: "%.2f ", CACurrentMediaTime()) + text + "\n"
+	if let h = try? FileHandle(forWritingTo: url) {
+		h.seekToEndOfFile()
+		h.write(line.data(using: .utf8) ?? Data())
+		try? h.close()
+	} else {
+		try? line.write(to: url, atomically: true, encoding: .utf8)
+	}
 }
 
 final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
@@ -63,15 +77,18 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private var lastPos: Float = 0
 	private var armed = false
 	private var running = false
-	private let duration: Double = 0.85
+	private let duration: Double = 1.35
 
 	// MARK: - التركيب
 
 	func install() {
+		liquidLog("install")
 		if observation != nil, tabController != nil { return }
 		guard setupMetal() else {
+			liquidLog("setupMetal FAILED device=\(String(describing: device))")
 			return
 		}
+		liquidLog("setupMetal ok")
 		tries = 0
 		findAndAttach()
 	}
@@ -110,6 +127,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 				self?.findAndAttach()
 			}
 		} else {
+			liquidLog("tab controller NOT FOUND")
 		}
 	}
 
@@ -132,6 +150,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func attach(to tbc: UITabBarController) {
+		liquidLog("attach tbc=\(type(of: tbc)) vcs=\(tbc.viewControllers?.count ?? -1)")
 		tabController = tbc
 		// نراقب تبديل التبويب نفسه فقط (بدون أي مراقبة للمس)
 		observation = tbc.observe(\.selectedViewController, options: [.prior]) { [weak self] _, change in
@@ -148,6 +167,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 						   shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
 	private func willSwitch() {
+		liquidLog("willSwitch armed=\(armed) running=\(running) cb=\(inCallback)")
 		// نصور الصفحة الحالية قبل التبديل. نتجاهل النداءات المتكررة والمتداخلة
 		guard !inCallback, !armed, !running,
 			  !UIAccessibility.isReduceMotionEnabled else { return }
@@ -158,6 +178,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func didSwitch() {
+		liquidLog("didSwitch cached=\(cached != nil) same=\(cached?.vc === tabController?.selectedViewController)")
 		guard !inCallback, !armed, !running, let tbc = tabController,
 			  let c = cached, c.vc !== tbc.selectedViewController,
 			  CACurrentMediaTime() - c.time < 2 else { return }
@@ -179,6 +200,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	// نحط صورة الصفحة القديمة فوق المحتوى فورا، حتى ما تظهر الجديدة قبل الانتقال
 	private func arm(_ c: Cached) {
+		liquidLog("arm")
 		guard let tbc = tabController, let device = device else { return }
 		let host: UIView = tbc.view
 		let frame: CGRect
@@ -234,6 +256,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func start(from c: Cached) {
+		liquidLog("start")
 		guard let tbc = tabController, let vc = tbc.selectedViewController,
 			  let box = container, let m = mtk,
 			  let imgB = snapshot(vc.view, afterUpdates: true),
@@ -288,6 +311,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func finish() {
+		liquidLog("finish")
 		link?.invalidate()
 		link = nil
 		UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut]) { [weak self] in
@@ -298,6 +322,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func cancel() {
+		liquidLog("cancel")
 		token += 1
 		link?.invalidate()
 		link = nil
