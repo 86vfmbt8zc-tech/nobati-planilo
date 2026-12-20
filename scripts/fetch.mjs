@@ -67,7 +67,7 @@ try {
     process.exit(5);
   }
   const WEEKS = 5; // الأسبوع الحالي + 4 جاية
-  const next = page.locator("a.ml-3.no-offline").first();
+  const next = page.locator("a.mr-3.no-offline").first().locator('xpath=following::a[contains(@class,"ml-3")][1]');
   const weekLabel = () => page.evaluate(() => (document.body.innerText.match(/\d\d\.\d\d - \d\d\.\d\d\.\d\d/) || [""])[0]);
   for (let i = 0; i < WEEKS; i++) {
     const label = await weekLabel();
@@ -87,7 +87,7 @@ try {
   }
 } catch (e) {
   console.error("خطأ:", e.message.split("\n")[0]);
-  await alertWebhook("error");
+  await alertWebhook("error: " + e.message.split("\n")[0].slice(0, 150));
   process.exit(1);
 } finally {
   await browser.close();
