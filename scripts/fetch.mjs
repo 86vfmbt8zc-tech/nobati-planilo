@@ -36,8 +36,8 @@ page.on("response", (r) => {
 
 try {
   await page.goto(LOGIN, { waitUntil: "networkidle", timeout: 60000 });
-  await page.getByPlaceholder(/nome cognome/i).fill(PLANILO_USER);
-  await page.getByPlaceholder(/password/i).fill(PLANILO_PASS);
+  await page.getByPlaceholder(/nome cognome/i).fill(PLANILO_USER.trim());
+  await page.getByPlaceholder(/password/i).fill(PLANILO_PASS.trim());
   await page.getByRole("button", { name: /login/i }).click();
   await page.waitForTimeout(4000);
 
