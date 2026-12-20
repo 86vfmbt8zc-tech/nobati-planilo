@@ -28,6 +28,8 @@ jobs:
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl privacy "$UDID" grant location-always com.dh4hr1.miqat || true
+          xcrun simctl privacy "$UDID" grant location com.dh4hr1.miqat || true
       - name: Record and test
         run: |
           set +e
