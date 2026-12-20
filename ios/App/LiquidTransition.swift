@@ -133,17 +133,9 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	private func attach(to tbc: UITabBarController) {
 		tabController = tbc
-		let g = TouchStamp(target: nil, action: nil)
-		g.cancelsTouchesInView = false
-		g.delaysTouchesBegan = false
-		g.delaysTouchesEnded = false
-		g.delegate = self
-		g.onTouch = { [weak self] in self?.lastTouch = CACurrentMediaTime() }
-		tbc.view.addGestureRecognizer(g)
-		stamp = g
 		// نراقب تبديل التبويب نفسه فقط (بدون أي مراقبة للمس)
 		observation = tbc.observe(\.selectedViewController, options: [.prior]) { [weak self] _, change in
-			if change.isPrior { self?.willSwitch() }
+			if change.isPrior { self?.willSwitch() } else { self?.didSwitch() }
 		}
 	}
 
@@ -156,14 +148,20 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 						   shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
 	private func willSwitch() {
-		// حماية من التكرار: لو الانتقال شغال أو هذا النداء داخل نداء آخر، نتجاهل
+		// نصور الصفحة الحالية قبل التبديل. نتجاهل النداءات المتكررة والمتداخلة
 		guard !inCallback, !armed, !running,
-			  CACurrentMediaTime() - lastTouch < 0.8,
 			  !UIAccessibility.isReduceMotionEnabled else { return }
+		if let c = cached, CACurrentMediaTime() - c.time < 0.15, c.vc === tabController?.selectedViewController { return }
 		inCallback = true
 		defer { inCallback = false }
 		capture()
-		if let c = cached { arm(c) }
+	}
+
+	private func didSwitch() {
+		guard !inCallback, !armed, !running, let tbc = tabController,
+			  let c = cached, c.vc !== tbc.selectedViewController,
+			  CACurrentMediaTime() - c.time < 2 else { return }
+		arm(c)
 	}
 
 	// نصور الصفحة الحالية لما يبدأ اللمس (قبل ما يبدل التبويب)
@@ -276,6 +274,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	@objc private func tick(_ link: CADisplayLink) {
 		let now = CACurrentMediaTime()
 		if startTime == 0 { startTime = now; lastTime = now }
+		if now - startTime > duration + 0.5 { finish(); return }
 		let dt = Float(min(max(now - lastTime, 0.001), 0.05))
 		lastTime = now
 		let t = Float(min(max((now - startTime) / duration, 0), 1))
