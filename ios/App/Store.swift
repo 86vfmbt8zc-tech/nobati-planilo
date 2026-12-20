@@ -68,6 +68,8 @@ final class Store: ObservableObject {
     @AppStorage("simpleMinutes") var simpleMinutes: Int = 60
     @AppStorage("strongMinutes") var strongMinutes: Int = 30
     @AppStorage("remindersOn") var remindersOn: Bool = true
+    @AppStorage("islandStyle") var islandStyle: Int = 4   // 0-3 شكل ثابت، 4 يتغيّر كل يوم
+    var styleToday: Int { islandStyle < 4 ? islandStyle : rome.ordinality(of: .day, in: .era, for: Date())! % 4 }
 
     func earn(_ hours: Double) -> Int { Int((hours * netPerHour).rounded()) }
 
@@ -299,7 +301,7 @@ final class Store: ObservableObject {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         if let a = alert {
             let now = Date()
-            let st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: a, earn: 0, phase: "alert")
+            let st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: a, earn: 0, phase: "alert", style: 0)
             Task {
                 for x in Activity<MiqatAttributes>.activities { await x.end(nil, dismissalPolicy: .immediate) }
                 _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"),
@@ -319,7 +321,7 @@ final class Store: ObservableObject {
         let phase = target.start <= Date() ? "working" : "before"
         let state = MiqatAttributes.ContentState(
             start: target.start, end: target.end, timeText: target.text,
-            earn: earn(target.hours), phase: phase)
+            earn: earn(target.hours), phase: phase, style: styleToday)
         let content = ActivityContent(state: state, staleDate: target.end)
         Task {
             for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }

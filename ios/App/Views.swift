@@ -369,6 +369,15 @@ struct SettingsView: View {
                         Label("جرّب الآن", systemImage: "bell.badge")
                     }
                 }
+                Section("شكل الجزيرة") {
+                    Picker("الشكل", selection: $store.islandStyle) {
+                        Text("يتغيّر كل يوم").tag(4)
+                        Text("كلاسيكي").tag(0)
+                        Text("حلقة").tag(1)
+                        Text("بسيط").tag(2)
+                        Text("المال").tag(3)
+                    }
+                }
                 Section("رصيد الساعات") {
                     Stepper(value: $store.hoursBalance, in: -100...100, step: 0.25) {
                         HStack { Text("الرصيد"); Spacer(); Text(loc(String(format: "%.2f", store.hoursBalance))) }
