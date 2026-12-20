@@ -437,8 +437,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	// ننتظر لين التبديل يوصل للشاشة فعلا (تحت الطبقة)، وبعدها نصور الصفحة الجديدة ونبدأ.
-	// نستعمل Timer موش GCD: الـTimer يتنادى بعد ما الواجهة تتحدث، فنصورو الصفحة الجديدة
-	// بدون ما نجبرو تحديث للشاشة (التحديث المجبور كان يبيّن الصفحة الجديدة لحظة قبل الانتقال).
+	// نستعمل Timer موش GCD: الـTimer يتنادى بعد ما الواجهة تتحدث والطبقة فوق كل شي.
 	private func begin(_ c: Cached, mine: Int, attempt: Int) {
 		let timer = Timer(timeInterval: attempt == 0 ? 0.03 : 0.016, repeats: false) { [weak self] _ in
 			guard let self = self, self.phase == .armed, self.token == mine else { return }
@@ -459,9 +458,9 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func start(from c: Cached, to vc: UIViewController) {
-		// الصفحة الجديدة موجودة تحت الطبقة: نصوروها كيما هي، بدون تحديث مجبور
+		// الصفحة الجديدة مغطية بالطبقة، فلازم afterUpdates: true (بدونها الصورة تطلع كحلة)
 		guard let tbc = tabController, let device = device, let box = container,
-			  let imgB = snapshot(vc.view, afterUpdates: false) ?? snapshot(vc.view, afterUpdates: true),
+			  let imgB = snapshot(vc.view, afterUpdates: true),
 			  let a = texture(c.image), let b = texture(imgB) else {
 			liquidLog("start FAILED")
 			cancel()
