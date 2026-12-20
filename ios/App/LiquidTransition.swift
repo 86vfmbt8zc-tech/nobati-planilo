@@ -62,6 +62,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	// الربط مع شريط التبويبات
 	private weak var tabController: UITabBarController?
 	private var watcher: TouchWatcher?
+	private var observation: NSKeyValueObservation?
 	private var tries = 0
 	private var cached: Cached?
 
@@ -83,7 +84,10 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	func install() {
 		if let w = watcher, w.view != nil, tabController != nil { return }
-		guard setupMetal() else { return }
+		guard setupMetal() else {
+			status("السائل: الشيدر ما اشتغلش")
+			return
+		}
 		tries = 0
 		findAndAttach()
 	}
@@ -121,6 +125,8 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
 				self?.findAndAttach()
 			}
+		} else {
+			status("السائل: ما لقيت شريط التبويبات")
 		}
 	}
 
@@ -155,6 +161,50 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		w.onCancelled = { [weak self] in self?.touchCancelled() }
 		tbc.view.addGestureRecognizer(w)
 		watcher = w
+
+		// المحرك الأساسي: نراقب تبديل التبويب نفسه (ما نعتمدوش على اللمس)
+		observation = tbc.observe(\.selectedViewController, options: [.prior]) { [weak self] _, change in
+			guard let self = self else { return }
+			if change.isPrior {
+				self.willSwitch()
+			} else {
+				self.didSwitch()
+			}
+		}
+		status("السائل: جاهز")
+	}
+
+	private func willSwitch() {
+		guard !UIAccessibility.isReduceMotionEnabled else { return }
+		if armed || running { cancel() }
+		capture()
+	}
+
+	private func didSwitch() {
+		guard !armed, !running, let tbc = tabController,
+			  let c = cached, c.vc !== tbc.selectedViewController,
+			  CACurrentMediaTime() - c.time < 4 else { return }
+		arm(c)
+	}
+
+	// شريط صغير بالعربي يبين الحالة ثانيتين
+	private func status(_ text: String) {
+		DispatchQueue.main.async {
+			guard let win = UIApplication.shared.connectedScenes
+				.compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) }).first else { return }
+			let l = UILabel()
+			l.text = "  " + text + "  "
+			l.font = .systemFont(ofSize: 13, weight: .semibold)
+			l.textColor = .white
+			l.backgroundColor = UIColor.black.withAlphaComponent(0.75)
+			l.layer.cornerRadius = 12
+			l.clipsToBounds = true
+			l.sizeToFit()
+			l.frame.size.height = 26
+			l.center = CGPoint(x: win.bounds.midX, y: win.safeAreaInsets.top + 40)
+			win.addSubview(l)
+			UIView.animate(withDuration: 0.4, delay: 2.4, options: []) { l.alpha = 0 } completion: { _ in l.removeFromSuperview() }
+		}
 	}
 
 	func gestureRecognizer(_ g: UIGestureRecognizer,
@@ -252,6 +302,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 			  let box = container, let m = mtk,
 			  let imgB = snapshot(vc.view, afterUpdates: true),
 			  let a = texture(c.image), let b = texture(imgB) else {
+			status("السائل: فشل التصوير")
 			cancel()
 			return
 		}
