@@ -1,6 +1,8 @@
 name: نوباتي
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "30 4 * * *"   # 05:30 بتوقيت روما (شتاء)
     - cron: "0 15 * * *"   # 16:00 تحديث ثاني

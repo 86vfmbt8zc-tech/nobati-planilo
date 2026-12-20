@@ -26,12 +26,20 @@ const ctx = await browser.newContext({
   viewport: { width: 1400, height: 900 },
 });
 const page = await ctx.newPage();
+const net = [];
+page.on("response", (r) => {
+  const req = r.request();
+  if (["POST", "PUT"].includes(req.method())) {
+    net.push(`${req.method()} ${new URL(r.url()).pathname} ${r.status()}`);
+  }
+});
 
 try {
   await page.goto(LOGIN, { waitUntil: "networkidle", timeout: 60000 });
   await page.getByPlaceholder(/nome cognome/i).fill(PLANILO_USER);
   await page.getByPlaceholder(/password/i).fill(PLANILO_PASS);
   await page.getByRole("button", { name: /login/i }).click();
+  await page.waitForTimeout(4000);
 
   // نستنّاو لين تختفي خانة الباسورد (يعني دخلنا) أو يطلع خطأ
   const pwBox = page.locator('input[type="password"]');
@@ -42,7 +50,7 @@ try {
       .split("\n").map((l) => l.trim()).filter(Boolean)
       .filter((l) => !/^(Nome|Password|Login|powered by)/i.test(l)).slice(0, 5).join(" / ");
     console.error("فشل الدخول: " + hint);
-    await alertWebhook("login-failed: " + hint.slice(0, 200));
+    await alertWebhook("login-failed: " + hint.slice(0, 80) + " | net: " + net.slice(0, 6).join(", ") + " | url: " + new URL(page.url()).pathname);
     process.exit(3);
   }
   console.log("الدخول نجح");
