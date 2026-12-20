@@ -383,9 +383,20 @@ final class Store: ObservableObject {
             return
         }
         let phase = target.start <= Date() ? "working" : "before"
+        // معلومات «بعد النوبة»: غدوة، النوبة الجاية، مجموع الأسبوع
+        let endDay = rome.startOfDay(for: target.end)
+        let tmr = rome.date(byAdding: .day, value: 1, to: endDay)!
+        let tomorrow = days.first(where: { rome.isDate($0.date, inSameDayAs: tmr) })?.intervals.map { $0.text }.joined(separator: " و ") ?? ""
+        var nextDay = "", nextText = ""
+        if let n = upcoming.first(where: { $0.start >= target.end }) {
+            nextText = n.text
+            nextDay = rome.isDate(n.start, inSameDayAs: tmr) ? "غدوة" : dayNames[rome.component(.weekday, from: n.start) - 1]
+        }
+        let weekSum = weekDays(0).reduce(0) { $0 + earn($1.intervals.reduce(0) { $0 + $1.hours }) }
         let state = MiqatAttributes.ContentState(
             start: target.start, end: target.end, timeText: target.text,
-            earn: earn(target.hours), phase: phase, style: styleToday)
+            earn: earn(target.hours), phase: phase, style: styleToday,
+            tomorrow: tomorrow, nextDay: nextDay, next: nextText, week: weekSum)
         // الجزيرة تتجدّد وحدها عند أقرب عتبة: ٣ ساعات، ساعتين، البداية، النهاية
         let marks = [target.start.addingTimeInterval(-3 * 3600), target.start.addingTimeInterval(-2 * 3600), target.start,
                      target.end.addingTimeInterval(-3 * 3600), target.end.addingTimeInterval(-2 * 3600), target.end]

@@ -47,15 +47,16 @@ private struct Count: View {
                 .monospacedDigit()
                 .foregroundStyle(urgency(state))
                 .multilineTextAlignment(.center)
+                .environment(\.locale, Locale(identifier: state.arab ? "ar@numbers=arab" : "ar@numbers=latn"))
         }
     }
 }
 
-private func plus(_ s: MiqatAttributes.ContentState) -> String { "+" + loc("\(s.earn)") }
+private func plus(_ s: MiqatAttributes.ContentState) -> String { "+" + digits("\(s.earn)", arab: s.arab) }
 private func head(_ s: MiqatAttributes.ContentState) -> String {
     switch stage(s) { case "done": return "انتهت نوبتك"; case "working": return "ينتهي بعد"; default: return "نوبتك بعد" }
 }
-private func earnLine(_ s: MiqatAttributes.ContentState) -> String { isDone(s) ? "ربحت بعد الضرائب" : "راح تربح بعد الضرائب" }
+private func earnLine(_ s: MiqatAttributes.ContentState) -> String { isDone(s) ? "أنت في فترة راحة · ربحت" : "راح تربح بعد الضرائب" }
 
 // شريط يمتلئ لحاله كل ما قربت النوبة ويتغيّر لونه
 private struct Bar: View {
@@ -69,6 +70,30 @@ private struct Bar: View {
             ProgressView(timerInterval: min(from, Date())...t, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                 .progressViewStyle(.linear)
                 .tint(urgency(state) == .white ? accent : urgency(state))
+        }
+    }
+}
+
+// بعد انتهاء النوبة: غدوة والنوبة الجاية ومجموع الأسبوع
+private struct DoneInfo: View {
+    let state: MiqatAttributes.ContentState
+    var body: some View {
+        VStack(spacing: 3) {
+            HStack {
+                Text("غدوة").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                Text(state.tomorrow.isEmpty ? "راحة" : ltrd(state.tomorrow, arab: state.arab)).font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                Spacer()
+                Text("الأسبوع").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                Text(digits("\(state.week)", arab: state.arab) + " €").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(accent)
+            }
+            if !state.next.isEmpty {
+                HStack {
+                    Text("الجاية").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                    Text(state.nextDay).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    Text(ltrd(state.next, arab: state.arab)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                }
+            }
         }
     }
 }
@@ -124,10 +149,10 @@ private struct LockCard: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(head(state)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                             Count(state: state).font(.system(size: 22, weight: .bold, design: .rounded))
-                            Text(ltr(state.timeText)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                            Text(ltrd(state.timeText, arab: state.arab)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
                         }
                     }
-                    Bar(state: state)
+                    if isDone(state) { DoneInfo(state: state) } else { Bar(state: state) }
                 }
             }
         }
@@ -179,10 +204,10 @@ struct MiqatLiveActivity: Widget {
                         Text("ميقات").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                     } else {
                         VStack(spacing: 6) {
-                            Bar(state: st)
+                            if isDone(st) { DoneInfo(state: st) } else { Bar(state: st) }
                             HStack {
                                 Image(systemName: "clock.fill").foregroundStyle(accent)
-                                Text(ltr(st.timeText)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                Text(ltrd(st.timeText, arab: st.arab)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 Spacer()
                                 Text("ميقات").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
                             }

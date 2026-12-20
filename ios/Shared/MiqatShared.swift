@@ -10,6 +10,11 @@ struct MiqatAttributes: ActivityAttributes {
         var earn: Int          // يورو بعد الضرائب
         var phase: String      // "before" أو "working" أو "alert"
         var style: Int = 0     // شكل الجزيرة: 0 كلاسيكي 1 حلقة 2 بسيط 3 مال
+        var tomorrow: String = ""   // أوقات نوبة غدوة، أو فاضي إذا راحة
+        var nextDay: String = ""    // يوم النوبة الجاية
+        var next: String = ""       // أوقات النوبة الجاية
+        var week: Int = 0           // مجموع الأسبوع بعد الضرائب
+        var arab: Bool = phoneArabicDigits()   // الهاتف على الأرقام العربية الشرقية؟
     }
     var name: String
 }
@@ -43,3 +48,19 @@ func twelveHour(_ hhmm: String) -> String {
     if h12 == 0 { h12 = 12 }
     return "\(h12):" + (m < 10 ? "0\(m)" : "\(m)")
 }
+
+
+// هل الهاتف مضبوط على الأرقام العربية الشرقية؟ (يُحسب في التطبيق ويُرسل للجزيرة)
+func phoneArabicDigits() -> Bool {
+    let f = NumberFormatter()
+    f.locale = Locale.current
+    f.numberStyle = .none
+    return (f.string(from: NSNumber(value: 1)) ?? "1") != "1"
+}
+// تحويل الأرقام حسب الإعداد المرسل داخل الحالة (الجزيرة ما تعرف إعداد الهاتف لحالها)
+func digits(_ s: String, arab: Bool) -> String {
+    guard arab else { return s }
+    let m: [Character: Character] = ["0": "٠", "1": "١", "2": "٢", "3": "٣", "4": "٤", "5": "٥", "6": "٦", "7": "٧", "8": "٨", "9": "٩"]
+    return String(s.map { m[$0] ?? $0 })
+}
+func ltrd(_ s: String, arab: Bool) -> String { "\u{2066}" + digits(s, arab: arab) + "\u{2069}" }
