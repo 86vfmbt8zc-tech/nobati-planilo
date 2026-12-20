@@ -200,13 +200,15 @@ struct TodayView: View {
                 Divider().overlay(.white.opacity(0.35))
                 HStack {
                     Label {
-                        if let first = p.intervals.first, first.start > Date() {
-                            Text(timerInterval: Date()...first.start, countsDown: true, showsHours: true)
+                        if p.intervals.contains(where: { $0.start <= Date() && $0.end > Date() }) {
+                            Text("أنت في النوبة")
+                        } else if let nxt = p.intervals.first(where: { $0.start > Date() }) {
+                            Text(timerInterval: Date()...nxt.start, countsDown: true, showsHours: true)
                                 .monospacedDigit()
                         } else {
-                            Text("أنت في النوبة")
+                            Text("انتهت نوبتك")
                         }
-                    } icon: { Image(systemName: "timer") }
+                    } icon: { Image(systemName: p.intervals.allSatisfy { $0.end <= Date() } ? "checkmark.circle.fill" : "timer") }
                         .font(.subheadline)
                     Spacer()
                     Label(loc("\(store.earn(p.intervals.reduce(0) { $0 + $1.hours }))") + " يورو", systemImage: "eurosign.circle.fill")
@@ -234,7 +236,7 @@ struct TodayView: View {
         if let l = Commute.shared.leaveAt, l > Date() {
             Card {
                 HStack {
-                    Label("اخرج من البيت", systemImage: "figure.walk").font(.subheadline.weight(.semibold))
+                    Label("اخرج من البيت" + (rome.isDateInToday(l) ? "" : " " + (rome.isDateInTomorrow(l) ? "غدوة" : dayNames[rome.component(.weekday, from: l) - 1])), systemImage: "figure.walk").font(.subheadline.weight(.semibold))
                     Spacer()
                     Text(ltr(Self.hm(l))).font(.title3.weight(.bold)).foregroundStyle(.green)
                     Text("· مشي " + loc("\(Commute.shared.walkMinutes)") + " د").font(.caption).foregroundStyle(.secondary)

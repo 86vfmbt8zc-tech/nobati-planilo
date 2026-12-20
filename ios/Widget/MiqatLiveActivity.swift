@@ -14,11 +14,22 @@ private func alertColor(_ s: MiqatAttributes.ContentState) -> Color {
 }
 private func alertIcon(_ s: MiqatAttributes.ContentState) -> String { s.style == 0 ? "exclamationmark.triangle.fill" : "figure.walk" }
 
+// المرحلة تُحسب من الوقت الحالي كل ما تُرسم الجزيرة، فما تبقى عالقة على نوبة انتهت
+private func stage(_ s: MiqatAttributes.ContentState) -> String {
+    if s.phase == "alert" { return "alert" }
+    let n = Date()
+    if n >= s.end { return "done" }
+    if n >= s.start { return "working" }
+    return "before"
+}
+private func isDone(_ s: MiqatAttributes.ContentState) -> Bool { stage(s) == "done" }
+
 // الهدف: بداية النوبة قبلها، ونهايتها وقت الشغل
-private func target(_ s: MiqatAttributes.ContentState) -> Date { s.phase == "working" ? s.end : s.start }
+private func target(_ s: MiqatAttributes.ContentState) -> Date { stage(s) == "before" ? s.start : s.end }
 
 // أصفر لما يبقى ٣ ساعات أو أقل، أحمر لما يبقى ساعتين أو أقل
 private func urgency(_ s: MiqatAttributes.ContentState) -> Color {
+    if isDone(s) { return accent }
     let left = target(s).timeIntervalSinceNow
     if left <= 2 * 3600 { return Color(red: 1.0, green: 0.27, blue: 0.23) }
     if left <= 3 * 3600 { return Color(red: 1.0, green: 0.80, blue: 0.0) }
@@ -29,25 +40,36 @@ private struct Count: View {
     let state: MiqatAttributes.ContentState
     var body: some View {
         let t = target(state)
-        Text(timerInterval: min(Date(), t)...t, pauseTime: nil, countsDown: true, showsHours: true)
-            .monospacedDigit()
-            .foregroundStyle(urgency(state))
-            .multilineTextAlignment(.center)
+        if isDone(state) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(accent)
+        } else {
+            Text(timerInterval: min(Date(), t)...t, pauseTime: nil, countsDown: true, showsHours: true)
+                .monospacedDigit()
+                .foregroundStyle(urgency(state))
+                .multilineTextAlignment(.center)
+        }
     }
 }
 
 private func plus(_ s: MiqatAttributes.ContentState) -> String { "+" + loc("\(s.earn)") }
-private func head(_ s: MiqatAttributes.ContentState) -> String { s.phase == "working" ? "ينتهي بعد" : "نوبتك بعد" }
+private func head(_ s: MiqatAttributes.ContentState) -> String {
+    switch stage(s) { case "done": return "انتهت نوبتك"; case "working": return "ينتهي بعد"; default: return "نوبتك بعد" }
+}
+private func earnLine(_ s: MiqatAttributes.ContentState) -> String { isDone(s) ? "ربحت بعد الضرائب" : "راح تربح بعد الضرائب" }
 
 // شريط يمتلئ لحاله كل ما قربت النوبة ويتغيّر لونه
 private struct Bar: View {
     let state: MiqatAttributes.ContentState
     var body: some View {
         let t = target(state)
-        let from = state.phase == "working" ? state.start : t.addingTimeInterval(-3 * 3600)
-        ProgressView(timerInterval: min(from, Date())...t, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            .progressViewStyle(.linear)
-            .tint(urgency(state) == .white ? accent : urgency(state))
+        let from = stage(state) == "before" ? t.addingTimeInterval(-3 * 3600) : state.start
+        if isDone(state) {
+            ProgressView(value: 1.0).progressViewStyle(.linear).tint(accent)
+        } else {
+            ProgressView(timerInterval: min(from, Date())...t, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                .progressViewStyle(.linear)
+                .tint(urgency(state) == .white ? accent : urgency(state))
+        }
     }
 }
 
@@ -95,7 +117,7 @@ private struct LockCard: View {
                     HStack(spacing: 12) {
                         EuroBadge(size: 46)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("راح تربح بعد الضرائب").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65))
+                            Text(earnLine(state)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.65))
                             Money(state: state, size: 34)
                         }
                         Spacer()
@@ -147,7 +169,7 @@ struct MiqatLiveActivity: Widget {
                         }
                     } else {
                         VStack(spacing: 0) {
-                            Text("راح تربح بعد الضرائب").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                            Text(earnLine(st)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                             Money(state: st, size: 34)
                         }
                     }

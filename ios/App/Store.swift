@@ -371,13 +371,26 @@ final class Store: ObservableObject {
             let s = Date().addingTimeInterval(90 * 60)
             target = Interval(start: s, end: s.addingTimeInterval(5 * 3600), text: "5:00 - 10:15")
         } else {
+            // ما فيش نوبة قريبة: نقفل الجزيرة القديمة (بعد ٣ ساعات من نهاية النوبة نخلّيها تظهر «ربحت»)
+            Task {
+                for a in Activity<MiqatAttributes>.activities {
+                    let c = a.content.state
+                    if c.phase == "alert" || Date().timeIntervalSince(c.end) > 3 * 3600 {
+                        await a.end(nil, dismissalPolicy: .immediate)
+                    }
+                }
+            }
             return
         }
         let phase = target.start <= Date() ? "working" : "before"
         let state = MiqatAttributes.ContentState(
             start: target.start, end: target.end, timeText: target.text,
             earn: earn(target.hours), phase: phase, style: styleToday)
-        let content = ActivityContent(state: state, staleDate: target.end)
+        // الجزيرة تتجدّد وحدها عند أقرب عتبة: ٣ ساعات، ساعتين، البداية، النهاية
+        let marks = [target.start.addingTimeInterval(-3 * 3600), target.start.addingTimeInterval(-2 * 3600), target.start,
+                     target.end.addingTimeInterval(-3 * 3600), target.end.addingTimeInterval(-2 * 3600), target.end]
+        let stale = marks.filter { $0 > Date().addingTimeInterval(5) }.min() ?? target.end
+        let content = ActivityContent(state: state, staleDate: stale)
         Task {
             for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
             _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
