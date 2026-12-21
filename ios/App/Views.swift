@@ -507,7 +507,41 @@ func teamLabel(_ full: String) -> String {
     var female = false
     if maleA.contains(l) { female = false }
     else if l.hasSuffix("a") || l.hasSuffix("e") || l.hasSuffix("ie") || l.hasSuffix("ah") || l.hasSuffix("een") { female = true }
-    return (female ? "👩 " : "👨 ") + first
+    return (female ? "👩 " : "👨 ") + arabicName(first)
+}
+
+/// يكتب الاسم اللاتيني بحروف عربية (قاموس للأسماء الشائعة، وإلا تحويل حرف بحرف)
+func arabicName(_ name: String) -> String {
+    let known: [String: String] = [
+        "luca": "لوكا", "nicola": "نيكولا", "mustafa": "مصطفى", "andrea": "أندريا", "elia": "إيليا",
+        "mattia": "ماتيا", "joshua": "جوشوا", "hamza": "حمزة", "talha": "طلحة", "zakaria": "زكريا",
+        "osama": "أسامة", "moussa": "موسى", "mosa": "موسى", "ibrahima": "إبراهيما", "jonah": "يونا",
+        "seba": "سيبا", "saba": "سابا", "marco": "ماركو", "paolo": "باولو", "giulia": "جوليا",
+        "sara": "سارة", "sarah": "سارة", "anna": "آنا", "maria": "ماريا", "martina": "مارتينا",
+        "alessia": "أليسيا", "elena": "إيلينا", "laura": "لورا", "julia": "جوليا", "lisa": "ليزا",
+        "mohamed": "محمد", "mohammed": "محمد", "ahmed": "أحمد", "ali": "علي", "omar": "عمر",
+        "amine": "أمين", "yassine": "ياسين", "karim": "كريم", "youssef": "يوسف", "samir": "سمير"
+    ]
+    let l = name.lowercased()
+    if let k = known[l] { return k }
+    let digraphs: [(String, String)] = [("sch", "سك"), ("ch", "ك"), ("sh", "ش"), ("th", "ث"), ("gh", "غ"), ("kh", "خ"), ("ph", "ف"), ("ou", "و"), ("oo", "و"), ("ee", "ي"), ("ie", "ي"), ("ck", "ك"), ("ll", "ل"), ("ss", "س"), ("tt", "ت"), ("nn", "ن"), ("mm", "م"), ("rr", "ر")]
+    let single: [Character: String] = ["a": "ا", "b": "ب", "c": "ك", "d": "د", "e": "ي", "f": "ف", "g": "ج", "h": "ه", "i": "ي", "j": "ج", "k": "ك", "l": "ل", "m": "م", "n": "ن", "o": "و", "p": "ب", "q": "ق", "r": "ر", "s": "س", "t": "ت", "u": "و", "v": "ف", "w": "و", "x": "كس", "y": "ي", "z": "ز"]
+    var out = ""
+    var i = l.startIndex
+    outer: while i < l.endIndex {
+        for (d, a) in digraphs where l[i...].hasPrefix(d) {
+            out += a
+            i = l.index(i, offsetBy: d.count)
+            continue outer
+        }
+        let ch = l[i]
+        if let a = single[ch] {
+            // حرف علّة داخل الاسم لا نكرره
+            if (ch == "a" || ch == "e" || ch == "i" || ch == "o" || ch == "u" || ch == "y"), out.last.map({ "اويى".contains($0) }) == true, i != l.startIndex, a == String(out.last!) { } else { out += a }
+        } else if ch.isLetter { out += String(ch) }
+        i = l.index(after: i)
+    }
+    return out.isEmpty ? name : out
 }
 
 
