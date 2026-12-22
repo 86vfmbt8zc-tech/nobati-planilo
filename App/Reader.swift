@@ -125,7 +125,7 @@ struct MRZ: Equatable {
             guard (28...32).contains(lines[i + 1].count), let exp = date(b, 8, 14) else { continue }
             let num = part(a, 5, 14)
             guard check(num) == digit(a, 14) || check(part(b, 8, 14)) == digit(b, 14) else { continue }
-            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(c), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp)
+            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(String(c)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp)
         }
         return nil
     }
