@@ -64,6 +64,7 @@ jobs:
           mkdir -p Feather/Views KhatmIsland
           cp ../Lab/*.swift ../Shared/*.swift Feather/Views/
           cp ../Resources/Localizable.xcstrings Feather/Resources/
+          echo "placeholder" > Feather/Resources/ellekit.deb
           cp ../Widget/KhatmIslandWidget.swift ../Shared/KhatmInstallAttributes.swift KhatmIsland/
           find . -type f | grep -v xcodeproj | sort
       - name: Build and package like the real Makefile
