@@ -447,7 +447,7 @@ private struct RouteCard: View {
             Text(r.by.how)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text(r.arrival.map { "تصل " + ltr(clockText($0)) } ?? " ")
+            Text(arrival(r))
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
@@ -459,6 +459,11 @@ private struct RouteCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func arrival(_ r: Commute.Route) -> String {
+        guard let t = r.arrival, let s = r.seconds, s <= 24 * 3600 else { return " " }
+        return (rome.isDateInTomorrow(t) ? "تصل غدًا " : "تصل ") + ltr(clockText(t))
     }
 
     private func duration(_ s: TimeInterval) -> String {
