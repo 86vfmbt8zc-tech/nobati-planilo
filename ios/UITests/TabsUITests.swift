@@ -36,6 +36,17 @@ final class TabsUITests: XCTestCase {
 	func test1Legacy() throws { run(lab: false) }
 	func test2Lab() throws { run(lab: true) }
 
+	// تبديل سريع ورا بعضو (التطبيق يبدّل وحدو)، ونشوفو السجل
+	func test4Rapid() throws {
+		let app = XCUIApplication()
+		app.launchArguments += ["-liquidRapid"]
+		app.launch()
+		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+		sleep(11)
+		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-rapid.png"))
+		app.terminate()
+	}
+
 	// الجزيرة: طريق، ثم تبدأ النوبة والتطبيق في الخلفية، ثم يتجدّد المبلغ
 	func test3Island() throws {
 		let app = XCUIApplication()

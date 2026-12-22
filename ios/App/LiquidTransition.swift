@@ -5,21 +5,19 @@ import QuartzCore
 import UIKit.UIGestureRecognizerSubclass
 
 // انتقال «القطرة» بين التبويبات: الصفحة الجديدة تتفتح من الزر اللي ضغطته.
-// نصور الصفحة القديمة والجديدة، ونرسم بينهم الشيدر (LiquidTransition.metal)
-// فوق المحتوى وتحت شريط التبويبات. يشتغل من مستوى UITabBarController،
-// وما يحتاج أي تغيير في صفحات SwiftUI.
 //
-// الرسم: طبقة CAMetalLayer خاصة بينا، وكل إطار ياخذ drawable جديد (nextDrawable).
-// قبل كنا نستعمل MTKView.currentDrawable خارج دورة الرسم متاعو، فكان يرجع نفس
-// الـdrawable كل مرة والشاشة الحقيقية ما تتحدثش (تبان مليحة في تسجيل الشاشة فقط).
+// نصوّر الصفحة القديمة فقط، ونرسمها بطبقة Metal فوق المحتوى وتحت شريط التبويبات.
+// الطبقة شفافة من داخل القطرة: اللي يبان هناك هو الصفحة الجديدة الحقيقية، فما فماش انتظار قبل الحركة.
+// الرسم يمشي في خيط خاص بيه على 120 إطار في الثانية، فما يتقطعش وقت الواجهة تحضّر الصفحة.
+// كل ضغطة على الشريط تبدأ من حالة نظيفة: الانتقال الجاري يكمل في لحظتو والجديد ياخذ مكانو.
 
 private struct LiquidUniforms {
 	var progress: Float = 0
 	var originX: Float = 0.5
 	var originY: Float = 0.94
 	var aspect: Float = 2
+	var blur: Float = 0
 	var lens: Float = 1
-	var dispersion: Float = 1
 	var shine: Float = 1
 	var pad: Float = 0
 }
@@ -53,20 +51,151 @@ private final class TouchWatcher: UIGestureRecognizer {
 	override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }
 
-func liquidLog(_ text: String) {
-	NSLog("LIQUID %@", text)
-	guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-	let url = dir.appendingPathComponent("liquid.log")
-	if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 300_000 {
-		try? FileManager.default.removeItem(at: url)
+// سجل للتجربة في المحاكي فقط. في نسخة الهاتف ما يكتب شي
+func liquidLog(_ text: @autoclosure () -> String) {
+	#if DEBUG
+	let line = String(format: "%.3f ", CACurrentMediaTime()) + text() + "\n"
+	liquidLogQueue.async {
+		guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+		let url = dir.appendingPathComponent("liquid.log")
+		if let h = try? FileHandle(forWritingTo: url) {
+			h.seekToEndOfFile()
+			h.write(line.data(using: .utf8) ?? Data())
+			try? h.close()
+		} else {
+			try? line.write(to: url, atomically: true, encoding: .utf8)
+		}
 	}
-	let line = String(format: "%.3f ", CACurrentMediaTime()) + text + "\n"
-	if let h = try? FileHandle(forWritingTo: url) {
-		h.seekToEndOfFile()
-		h.write(line.data(using: .utf8) ?? Data())
-		try? h.close()
-	} else {
-		try? line.write(to: url, atomically: true, encoding: .utf8)
+	#endif
+}
+#if DEBUG
+private let liquidLogQueue = DispatchQueue(label: "miqat.liquid.log", qos: .utility)
+#endif
+
+/// انتقال واحد. يرسم في خيط خاص بيه، وما يلمس من الواجهة حتى شي
+private final class LiquidRun: NSObject {
+	let layer: CAMetalLayer
+	let armedAt = CACurrentMediaTime()
+	var onDone: ((Int, Double) -> Void)?      // في الخيط الرئيسي: عدد الإطارات والمدة
+
+	private let texture: MTLTexture
+	private let queue: MTLCommandQueue
+	private let pipeline: MTLRenderPipelineState
+	private let sampler: MTLSamplerState
+	private let uniforms: LiquidUniforms
+	private let duration: Double
+
+	private let lock = NSLock()
+	private var stopped = false
+	private var link: CADisplayLink?
+
+	// خيط الرسم فقط
+	private var startTime: CFTimeInterval = 0
+	private var last: Float = 0
+	private var frames = 0
+
+	init(layer: CAMetalLayer, texture: MTLTexture, queue: MTLCommandQueue, pipeline: MTLRenderPipelineState,
+		 sampler: MTLSamplerState, uniforms: LiquidUniforms, duration: Double) {
+		self.layer = layer
+		self.texture = texture
+		self.queue = queue
+		self.pipeline = pipeline
+		self.sampler = sampler
+		self.uniforms = uniforms
+		self.duration = duration
+	}
+
+	// أول إطار (الصفحة القديمة كاملة) يطلع مع نفس تحديث الواجهة: ما فماش وميض
+	func drawFirst() -> Bool {
+		layer.presentsWithTransaction = true
+		guard let drawable = layer.nextDrawable(), let cb = encode(drawable, progress: 0, blur: 0) else { return false }
+		cb.commit()
+		cb.waitUntilScheduled()
+		drawable.present()
+		return true
+	}
+
+	func start() {
+		layer.presentsWithTransaction = false
+		let thread = Thread { [self] in
+			let l = CADisplayLink(target: self, selector: #selector(step(_:)))
+			l.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+			l.add(to: .current, forMode: .default)
+			lock.lock()
+			link = l
+			let dead = stopped
+			lock.unlock()
+			if dead { l.invalidate() }
+			// الحلقة تخرج وحدها كي يتوقف الـdisplay link
+			while RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.2)) {
+				if isStopped { break }
+			}
+		}
+		thread.name = "miqat.liquid"
+		thread.qualityOfService = .userInteractive
+		thread.start()
+	}
+
+	// من الخيط الرئيسي
+	func stop() {
+		onDone = nil
+		lock.lock()
+		stopped = true
+		let l = link
+		link = nil
+		lock.unlock()
+		l?.invalidate()
+	}
+
+	private var isStopped: Bool {
+		lock.lock()
+		defer { lock.unlock() }
+		return stopped
+	}
+
+	// بداية ناعمة قصيرة من الزر، بعدها سريعة، وتهدّي في الآخر
+	private func ease(_ t: Double) -> Double { 1 - pow(1 - pow(t, 1.35), 2.6) }
+
+	@objc private func step(_ link: CADisplayLink) {
+		if isStopped { link.invalidate(); return }
+		autoreleasepool {
+			if startTime == 0 { startTime = link.timestamp }
+			// نحسبو على وقت ظهور الإطار، موش وقت رسمو: الحركة تبقى منتظمة
+			let t = min(max((link.targetTimestamp - startTime) / duration, 0), 1)
+			let p = Float(ease(t))
+			if let drawable = layer.nextDrawable(), let cb = encode(drawable, progress: p, blur: p - last) {
+				cb.present(drawable)
+				cb.commit()
+				frames += 1
+			}
+			last = p
+			guard t >= 1 else { return }
+			link.invalidate()
+			lock.lock()
+			stopped = true
+			lock.unlock()
+			let count = frames, time = CACurrentMediaTime() - startTime
+			DispatchQueue.main.async { [self] in onDone?(count, time) }
+		}
+	}
+
+	private func encode(_ drawable: CAMetalDrawable, progress: Float, blur: Float) -> MTLCommandBuffer? {
+		guard let cb = queue.makeCommandBuffer() else { return nil }
+		let rpd = MTLRenderPassDescriptor()
+		rpd.colorAttachments[0].texture = drawable.texture
+		rpd.colorAttachments[0].loadAction = .dontCare
+		rpd.colorAttachments[0].storeAction = .store
+		guard let enc = cb.makeRenderCommandEncoder(descriptor: rpd) else { return nil }
+		var u = uniforms
+		u.progress = progress
+		u.blur = blur
+		enc.setRenderPipelineState(pipeline)
+		enc.setFragmentTexture(texture, index: 0)
+		enc.setFragmentSamplerState(sampler, index: 0)
+		enc.setFragmentBytes(&u, length: MemoryLayout<LiquidUniforms>.stride, index: 0)
+		enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+		enc.endEncoding()
+		return cb
 	}
 }
 
@@ -81,15 +210,12 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		let time: CFTimeInterval
 	}
 
-	private enum Phase { case idle, armed, running }
-
 	// Metal
 	private let device = MTLCreateSystemDefaultDevice()
 	private var queue: MTLCommandQueue?
 	private var pipeline: MTLRenderPipelineState?
 	private var sampler: MTLSamplerState?
 	private var loader: MTKTextureLoader?
-	private let inflight = DispatchSemaphore(value: 2)
 
 	// الربط مع شريط التبويبات
 	private weak var tabController: UITabBarController?
@@ -97,38 +223,25 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private var watcher: TouchWatcher?
 	private var tries = 0
 	private var listening = false
-	private var cached: Cached?
-	private var inCallback = false
+	private var cached: Cached?            // صورة الصفحة اللي قدّامك، جاهزة للتبديل الجاي
+	private var capturing = false
 	private var touchInBar = false
 	private var watchToken = 0
+	private var lastTouch: (point: CGPoint, time: CFTimeInterval)?   // بإحداثيات النافذة
 
-	// حالة الانتقال
-	private var phase = Phase.idle
+	// الانتقال الجاري
+	private var run: LiquidRun?
 	private var container: UIView?
-	private var metalView: LiquidLayerView?
-	private var texA: MTLTexture?
-	private var texB: MTLTexture?
-	private var imageB: UIImage?
-	private var link: CADisplayLink?
-	private var uniforms = LiquidUniforms()
-	private var startTime: CFTimeInterval = 0
-	private var lastTouch: (point: CGPoint, time: CFTimeInterval)?   // آخر ضغطة على الشريط (بإحداثيات النافذة)
+	private var boxFrame = CGRect.zero
+	private weak var settled: UIView?
 	private var token = 0
 	private var dogToken = 0
-	private let duration: Double = 0.24
-
-	// إحصاء لكل انتقال (للسجل)
-	private var frames = 0
-	private var skipped = 0
-	private var noDrawable = 0
-	private var changes = 0
-	private var lastDrawable: ObjectIdentifier?
+	private let duration: Double = 0.30
 
 	// MARK: - التركيب
 
 	func install() {
-		let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-		liquidLog("install build=\(build) ios=\(UIDevice.current.systemVersion) reduceMotion=\(UIAccessibility.isReduceMotionEnabled) lab=\(ProcessInfo.processInfo.arguments.contains("-liquidLab"))")
+		liquidLog("install ios=\(UIDevice.current.systemVersion) reduceMotion=\(UIAccessibility.isReduceMotionEnabled) fps=\(UIScreen.main.maximumFramesPerSecond)")
 		if !listening {
 			listening = true
 			// لو تبدّل شريط التبويبات (رجوع من الخلفية مثلا) نعاود نربط
@@ -243,7 +356,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		let wins = (tbc.view.window?.windowScene?.windows ?? []).map { String(describing: type(of: $0)) }.joined(separator: ",")
 		liquidLog("attach tbc=\(type(of: tbc)) vcs=\(tbc.viewControllers?.count ?? -1) host=[\(subs)] bar=\(Self.chain(tbc.tabBar, upTo: host)) barInHost=\(tbc.tabBar.isDescendant(of: host)) windows=[\(wins)]")
 		#if DEBUG
-		DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.probeMTKView(step: 0, view: nil) }
+		if ProcessInfo.processInfo.arguments.contains("-liquidRapid") { rapidDemo() }
 		#endif
 	}
 
@@ -265,7 +378,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 
 	private func kvo(_ source: String, prior: Bool) {
 		if prior {
-			willSwitch(source)
+			prepare(source, fromTouch: false)
 		} else {
 			didSwitch(source)
 		}
@@ -284,49 +397,39 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	private func touchBegan(_ t: UITouch) {
-		let inBar = isInTabBar(t)
-		touchInBar = inBar
-		if let win = t.window, t.location(in: win).y > win.bounds.height - 170 {
-			liquidLog("touchBegan inBar=\(inBar) hit=\(Self.chain(t.view))")
-		}
-		if inBar {
-			lastTouch = (t.location(in: nil), CACurrentMediaTime())
-			willSwitch("touch")
-		}
+		touchInBar = isInTabBar(t)
+		guard touchInBar else { return }
+		lastTouch = (t.location(in: nil), CACurrentMediaTime())
+		watchToken += 1          // أي متابعة قديمة تتلغى
+		prepare("touch", fromTouch: true)
 	}
 
 	private func touchEnded(_ t: UITouch) {
 		guard touchInBar else { return }
 		touchInBar = false
 		guard let tbc = tabController else { return }
-		liquidLog("touchEnded phase=\(phase) cached=\(cached != nil)")
-		if phase == .idle {
+		let now = CACurrentMediaTime()
+		lastTouch = (t.location(in: nil), now)
+		if run == nil {
 			if let c = cached, c.vc !== tbc.selectedViewController {
-				// التبويب تبدل قبل ما نرفعو الصبع: نبدأ فقط لو الصورة طازجة، وإلا نخليوه بدون انتقال
-				if CACurrentMediaTime() - c.time < 0.35, didSwitch("touchUp") { return }
+				// التبويب تبدل قبل ما ترفع صبعك
+				if now - c.time < 0.35, didSwitch("touchUp") { return }
 				cached = nil
 				return
-			} else if cached == nil || CACurrentMediaTime() - (cached?.time ?? 0) > 0.25 {
-				// نحدّث الصورة لحظة رفع الصبع (قبل ما يتبدل التبويب)
-				inCallback = true
-				capture()
-				inCallback = false
+			} else if cached == nil || now - (cached?.time ?? 0) > 0.25 {
+				capture()        // الصفحة تنجم تتبدل والصبع محطوط
 			}
 		}
 		watchToken += 1
 		watchStep(watchToken, 0)
 	}
 
-	// بعد رفع الصبع نتبعو التبويب لمدة قصيرة: لو تبدل نبدأ الانتقال
+	// بعد رفع الصبع نتبعو التبويب لمدة قصيرة: لو تبدل وما وصلتناش الإشارة نبدأ الانتقال
 	private func watchStep(_ mine: Int, _ n: Int) {
 		let work = { [weak self] in
-			guard let self = self, mine == self.watchToken, self.phase == .idle else { return }
+			guard let self = self, mine == self.watchToken, self.run == nil else { return }
 			if self.didSwitch("watch\(n)") { return }
-			if n < 24 {
-				self.watchStep(mine, n + 1)
-			} else {
-				self.cached = nil // ما صار تبديل: ما نخليوش الصورة في الذاكرة
-			}
+			if n < 30 { self.watchStep(mine, n + 1) }
 		}
 		if n == 0 {
 			DispatchQueue.main.async(execute: work)
@@ -335,44 +438,40 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		}
 	}
 
-	// قبل التبديل: نصور الصفحة الحالية
-	private func willSwitch(_ source: String) {
-		guard !inCallback, let tbc = tabController, let vc = tbc.selectedViewController else { return }
-		liquidLog("willSwitch[\(source)] phase=\(phase)")
-		switch phase {
-		case .armed:
-			return
-		case .running:
-			// انتقال شغال: صورة الصفحة الحالية هي نفسها صورة نهاية الانتقال
-			if let img = imageB, let box = container {
-				cached = Cached(image: img, vc: vc, index: tbc.selectedIndex,
-								frame: tbc.view.convert(box.bounds, from: box), time: CACurrentMediaTime())
-			}
-		case .idle:
-			if let c = cached, CACurrentMediaTime() - c.time < 0.15, c.vc === vc { return }
-			inCallback = true
-			capture()
-			inCallback = false
+	// قبل التبديل: الانتقال الجاري يكمل في لحظتو، ونصوّرو الصفحة اللي قدّامك
+	private func prepare(_ source: String, fromTouch: Bool) {
+		guard !capturing, let tbc = tabController, let vc = tbc.selectedViewController else { return }
+		let now = CACurrentMediaTime()
+		if let r = run {
+			// نفس التبديل يبعث أكثر من إشارة: ما نقطعوش انتقال توّا بدا
+			if !fromTouch, now - r.armedAt < 0.12 { return }
+			liquidLog("prepare[\(source)] cuts the running transition")
+			teardown()
 		}
+		if let c = cached, c.vc === vc, now - c.time < 0.6 { return }
+		capture()
 	}
 
 	// بعد التبديل: نبدأ الانتقال
 	@discardableResult
 	private func didSwitch(_ source: String) -> Bool {
-		guard !inCallback, phase != .armed, let tbc = tabController,
-			  let c = cached, let vc = tbc.selectedViewController, c.vc !== vc,
-			  CACurrentMediaTime() - c.time < 4 else { return false }
-		liquidLog("didSwitch[\(source)] phase=\(phase) \(c.index)->\(tbc.selectedIndex)")
+		guard !capturing, let tbc = tabController, let c = cached,
+			  let vc = tbc.selectedViewController, c.vc !== vc else { return false }
+		guard CACurrentMediaTime() - c.time < 4, !UIAccessibility.isReduceMotionEnabled else {
+			cached = nil
+			return false
+		}
 		watchToken += 1
-		if phase == .running { teardown() }
-		arm(c, newPage: vc.isViewLoaded ? vc.view : nil)
+		if run != nil { teardown() }
+		arm(c, to: vc, index: tbc.selectedIndex, source: source)
 		return true
 	}
 
 	private func capture() {
+		capturing = true
+		defer { capturing = false }
 		guard let tbc = tabController, let vc = tbc.selectedViewController,
-			  vc.isViewLoaded, vc.view.window != nil,
-			  let img = snapshot(vc.view, afterUpdates: false) else {
+			  vc.isViewLoaded, vc.view.window != nil, let img = snapshot(vc.view) else {
 			cached = nil
 			return
 		}
@@ -380,26 +479,115 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 						frame: vc.view.convert(vc.view.bounds, to: tbc.view), time: CACurrentMediaTime())
 	}
 
-	// MARK: - تجهيز الطبقة
+	// MARK: - الانتقال
 
-	// نحط صورة الصفحة القديمة فوق المحتوى فورا، حتى ما تظهر الجديدة قبل الانتقال
-	private func arm(_ c: Cached, newPage: UIView?) {
-		guard let tbc = tabController else { return }
+	// الطبقة تتحط فوق المحتوى في نفس لحظة التبديل، وفيها الصفحة القديمة كاملة
+	private func arm(_ c: Cached, to vc: UIViewController, index: Int, source: String) {
+		cached = nil
+		guard let tbc = tabController, let device = device, let queue = queue, let pipeline = pipeline,
+			  let sampler = sampler, c.frame.width > 0, c.frame.height > 0, let tex = texture(c.image) else { return }
 		let box = UIView(frame: c.frame)
 		box.isUserInteractionEnabled = false
 		box.clipsToBounds = true
-		let iv = UIImageView(image: c.image)
-		iv.frame = box.bounds
-		box.addSubview(iv)
-		place(box, frameInHost: c.frame, tbc: tbc, content: newPage)
+		let mv = LiquidLayerView(frame: box.bounds)
+		mv.isUserInteractionEnabled = false
+		mv.isOpaque = false
+		mv.backgroundColor = .clear
+		let scale = min(tbc.view.window?.screen.scale ?? UIScreen.main.scale, 2)
+		let ml = mv.metal
+		ml.device = device
+		ml.pixelFormat = .bgra8Unorm
+		ml.framebufferOnly = true
+		ml.isOpaque = false
+		ml.contentsScale = scale
+		ml.drawableSize = CGSize(width: (c.frame.width * scale).rounded(), height: (c.frame.height * scale).rounded())
+		box.addSubview(mv)
+		place(box, frameInHost: c.frame, tbc: tbc, content: vc.isViewLoaded ? vc.view : nil)
 
+		// القطرة تبدأ من مكان الضغطة، ولو ما فماش ضغطة قريبة تبدأ من وسط الشريط
+		var u = LiquidUniforms()
+		u.aspect = Float(c.frame.height / c.frame.width)
+		if let touch = lastTouch, CACurrentMediaTime() - touch.time < 1.5 {
+			let q = box.convert(touch.point, from: nil)
+			u.originX = Float(min(max(q.x / c.frame.width, 0), 1))
+			u.originY = Float(min(max(q.y / c.frame.height, 0), 1))
+		}
+
+		let r = LiquidRun(layer: ml, texture: tex, queue: queue, pipeline: pipeline,
+						  sampler: sampler, uniforms: u, duration: duration)
+		guard r.drawFirst() else {
+			box.removeFromSuperview()
+			liquidLog("first frame FAILED")
+			return
+		}
+		run = r
 		container = box
-		phase = .armed
-		cached = nil
+		boxFrame = c.frame
 		token += 1
-		let mine = token
-		watchdog(after: 3)
-		begin(c, mine: mine, attempt: 0)
+		watchdog(after: 1.5)
+		liquidLog("arm[\(source)] \(c.index)->\(index) origin=\(u.originX),\(u.originY) size=\(Int(ml.drawableSize.width))x\(Int(ml.drawableSize.height))")
+		begin(mine: token, attempt: 0)
+	}
+
+	// ننتظر لين الصفحة الجديدة توصل للشاشة تحت الطبقة (في العادة أول دورة)، وبعدها تبدأ القطرة.
+	// نستعمل Timer موش GCD: الـTimer يتنادى بعد ما الواجهة تتحدث.
+	private func begin(mine: Int, attempt: Int) {
+		let timer = Timer(timeInterval: 0.006, repeats: false) { [weak self] _ in
+			guard let self = self, self.token == mine, let r = self.run else { return }
+			guard let vc = self.tabController?.selectedViewController else {
+				self.teardown()
+				return
+			}
+			if vc.isViewLoaded, vc.view.window != nil, vc.view.bounds.width > 0 {
+				self.start(r, page: vc)
+			} else if attempt < 40 {
+				self.begin(mine: mine, attempt: attempt + 1)
+			} else {
+				liquidLog("begin timeout")
+				self.teardown()
+			}
+		}
+		RunLoop.main.add(timer, forMode: .common)
+	}
+
+	private func start(_ r: LiquidRun, page vc: UIViewController) {
+		guard let tbc = tabController, let box = container else {
+			teardown()
+			return
+		}
+		// نتأكد أن الطبقة فوق الصفحة الجديدة وتحت الشريط
+		place(box, frameInHost: boxFrame, tbc: tbc, content: vc.view)
+
+		// الصفحة الجديدة تستقر من تكبير بسيط (يحركها النظام نفسو، موش الخيط الرئيسي)
+		let settle = CABasicAnimation(keyPath: "transform.scale")
+		settle.fromValue = 1.03
+		settle.toValue = 1.0
+		settle.duration = duration * 0.85
+		settle.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.7, 0.2, 1)
+		settle.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+		vc.view.layer.add(settle, forKey: "liquidSettle")
+		settled = vc.view
+
+		r.onDone = { [weak self, weak r] frames, time in
+			guard let self = self, let r = r, self.run === r else { return }
+			liquidLog("finish frames=\(frames) time=\(String(format: "%.3f", time)) fps=\(Int((Double(frames) / max(time, 0.001)).rounded()))")
+			self.teardown()
+		}
+		watchdog(after: duration + 1)
+		liquidLog("start wait=\(String(format: "%.3f", CACurrentMediaTime() - r.armedAt))")
+		r.start()
+	}
+
+	// يشيل الطبقة ويوقف الرسم. الصفحة الحقيقية تحتها جاهزة دايما
+	private func teardown() {
+		token += 1
+		dogToken += 1
+		run?.stop()
+		run = nil
+		container?.removeFromSuperview()
+		container = nil
+		settled?.layer.removeAnimation(forKey: "liquidSettle")
+		settled = nil
 	}
 
 	// صمام أمان: مهما صار، الطبقة تتشال بعد المدة هذي (كل نداء جديد يلغي اللي قبلو)
@@ -409,7 +597,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
 			guard let self = self, self.dogToken == mine, self.container != nil else { return }
 			liquidLog("watchdog")
-			self.cancel()
+			self.teardown()
 		}
 	}
 
@@ -438,180 +626,16 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		}
 	}
 
-	// ننتظر لين التبديل يوصل للشاشة فعلا (تحت الطبقة)، وبعدها نصور الصفحة الجديدة ونبدأ.
-	// نستعمل Timer موش GCD: الـTimer يتنادى بعد ما الواجهة تتحدث والطبقة فوق كل شي.
-	private func begin(_ c: Cached, mine: Int, attempt: Int) {
-		let timer = Timer(timeInterval: attempt == 0 ? 0.016 : 0.012, repeats: false) { [weak self] _ in
-			guard let self = self, self.phase == .armed, self.token == mine else { return }
-			guard let tbc = self.tabController, let vc = tbc.selectedViewController else {
-				self.cancel()
-				return
-			}
-			if vc !== c.vc, vc.isViewLoaded, vc.view.window != nil, vc.view.bounds.width > 0 {
-				self.start(from: c, to: vc)
-			} else if attempt < 18 {
-				self.begin(c, mine: mine, attempt: attempt + 1)
-			} else {
-				liquidLog("begin timeout")
-				self.cancel()
-			}
-		}
-		RunLoop.main.add(timer, forMode: .common)
-	}
+	// MARK: - الصور
 
-	private func start(from c: Cached, to vc: UIViewController) {
-		// الصفحة الجديدة مغطية بالطبقة، فلازم afterUpdates: true (بدونها الصورة تطلع كحلة)
-		guard let tbc = tabController, let device = device, let box = container,
-			  let imgB = snapshot(vc.view, afterUpdates: true),
-			  let a = texture(c.image), let b = texture(imgB) else {
-			liquidLog("start FAILED")
-			cancel()
-			return
-		}
-		texA = a
-		texB = b
-		imageB = imgB
-		// نتأكد أن الطبقة فوق الصفحة الجديدة وتحت الشريط
-		place(box, frameInHost: c.frame, tbc: tbc, content: vc.view)
-
-		// القطرة تبدأ من مكان الضغطة، ولو ما فماش ضغطة قريبة تبدأ من وسط الشريط
-		let newIdx = tbc.selectedIndex
-		uniforms = LiquidUniforms()
-		uniforms.aspect = Float(box.bounds.height / max(box.bounds.width, 1))
-		if let touch = lastTouch, CACurrentMediaTime() - touch.time < 1.5 {
-			let q = box.convert(touch.point, from: nil)
-			uniforms.originX = Float(min(max(q.x / max(box.bounds.width, 1), 0), 1))
-			uniforms.originY = Float(min(max(q.y / max(box.bounds.height, 1), 0), 1))
-		}
-
-		let scale = min(box.window?.screen.scale ?? UIScreen.main.scale, 2)
-		let mv = LiquidLayerView(frame: box.bounds)
-		mv.isUserInteractionEnabled = false
-		let ml = mv.metal
-		ml.device = device
-		ml.pixelFormat = .bgra8Unorm
-		ml.framebufferOnly = true
-		// شفافة لين يوصل أول إطار: صورة الصفحة القديمة تبقى باينة تحتها (بدون أي وميض)
-		ml.isOpaque = false
-		mv.isOpaque = false
-		mv.backgroundColor = .clear
-		ml.contentsScale = scale
-		ml.drawableSize = CGSize(width: (box.bounds.width * scale).rounded(),
-								 height: (box.bounds.height * scale).rounded())
-		box.addSubview(mv)
-		metalView = mv
-
-		phase = .running
-		watchdog(after: duration + 1.0)
-		startTime = 0
-		frames = 0
-		skipped = 0
-		noDrawable = 0
-		changes = 0
-		lastDrawable = nil
-		let parentName = box.superview.map { String(describing: type(of: $0)) } ?? "nil"
-		liquidLog("start \(c.index)->\(newIdx) origin=\(uniforms.originX),\(uniforms.originY) size=\(Int(ml.drawableSize.width))x\(Int(ml.drawableSize.height)) parent=\(parentName)")
-
-		draw()
-
-		let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
-		l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
-		l.add(to: .main, forMode: .common)
-		link = l
-	}
-
-	@objc private func tick(_ link: CADisplayLink) {
-		let now = CACurrentMediaTime()
-		if startTime == 0 { startTime = now }
-		if now - startTime > duration + 0.5 { finish(); return }
-		let t = Float(min(max((now - startTime) / duration, 0), 1))
-		uniforms.progress = 1 - powf(1 - t, 2.2)   // انطلاقة سريعة وتهدّي في الآخر
-		draw()
-		if t >= 1 { finish() }
-	}
-
-	private func finish() {
-		liquidLog("finish frames=\(frames) skipped=\(skipped) noDrawable=\(noDrawable) drawableChanges=\(changes) time=\(String(format: "%.2f", CACurrentMediaTime() - startTime))")
-		link?.invalidate()
-		link = nil
-		let mine = token
-		UIView.animate(withDuration: 0.05, delay: 0, options: [.curveEaseOut]) { [weak self] in
-			self?.container?.alpha = 0
-		} completion: { [weak self] _ in
-			guard let self = self, self.token == mine else { return }
-			self.cancel()
-		}
-	}
-
-	// يشيل الطبقة فقط (الصورة المحفوظة تبقى)
-	private func teardown() {
-		token += 1
-		dogToken += 1
-		link?.invalidate()
-		link = nil
-		container?.removeFromSuperview()
-		container = nil
-		metalView = nil
-		texA = nil
-		texB = nil
-		imageB = nil
-		phase = .idle
-	}
-
-	private func cancel() {
-		teardown()
-		cached = nil
-	}
-
-	// MARK: - الرسم
-
-	private func draw() {
-		guard let ml = metalView?.metal, let queue = queue, let pso = pipeline,
-			  let a = texA, let b = texB else { return }
-		// ما نرسم إلا لو الـGPU فاضي: ما نوقفوش الواجهة أبدا
-		guard inflight.wait(timeout: .now()) == .success else {
-			skipped += 1
-			return
-		}
-		guard let drawable = ml.nextDrawable(), let cb = queue.makeCommandBuffer() else {
-			noDrawable += 1
-			inflight.signal()
-			return
-		}
-		let rpd = MTLRenderPassDescriptor()
-		rpd.colorAttachments[0].texture = drawable.texture
-		rpd.colorAttachments[0].loadAction = .dontCare
-		rpd.colorAttachments[0].storeAction = .store
-		guard let enc = cb.makeRenderCommandEncoder(descriptor: rpd) else {
-			inflight.signal()
-			return
-		}
-		enc.setRenderPipelineState(pso)
-		enc.setFragmentTexture(a, index: 0)
-		enc.setFragmentTexture(b, index: 1)
-		enc.setFragmentSamplerState(sampler, index: 0)
-		var u = uniforms
-		enc.setFragmentBytes(&u, length: MemoryLayout<LiquidUniforms>.stride, index: 0)
-		enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-		enc.endEncoding()
-		cb.addCompletedHandler { [inflight] _ in inflight.signal() }
-		cb.present(drawable)
-		cb.commit()
-		frames += 1
-		// نعد كم مرة تبدل الـdrawable (لازم يتبدل كل إطار)
-		let oid = ObjectIdentifier(drawable)
-		if oid != lastDrawable { changes += 1 }
-		lastDrawable = oid
-	}
-
-	private func snapshot(_ v: UIView, afterUpdates: Bool) -> UIImage? {
+	private func snapshot(_ v: UIView) -> UIImage? {
 		guard v.bounds.width > 0, v.bounds.height > 0 else { return nil }
 		let f = UIGraphicsImageRendererFormat.default()
 		f.opaque = true
 		f.scale = min(UIScreen.main.scale, 2)
 		f.preferredRange = .standard
 		return UIGraphicsImageRenderer(size: v.bounds.size, format: f).image { _ in
-			v.drawHierarchy(in: v.bounds, afterScreenUpdates: afterUpdates)
+			v.drawHierarchy(in: v.bounds, afterScreenUpdates: false)
 		}
 	}
 
@@ -629,33 +653,26 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		}
 	}
 
-	// MARK: - فحص (نسخة التجربة فقط)
+	// MARK: - تجربة (المحاكي فقط)
 
 	#if DEBUG
-	// نتأكد من سبب المشكلة القديمة: هل MTKView يرجع نفس الـdrawable لو ما ناديناش draw()؟
-	private func probeMTKView(step: Int, view: MTKView?) {
-		guard let device = device, let win = tabController?.view.window else { return }
-		let v: MTKView
-		if let view = view {
-			v = view
-		} else {
-			v = MTKView(frame: CGRect(x: 0, y: 0, width: 16, height: 16), device: device)
-			v.isPaused = true
-			v.enableSetNeedsDisplay = false
-			v.alpha = 0.02
-			v.isUserInteractionEnabled = false
-			win.addSubview(v)
-		}
-		let d = v.currentDrawable
-		let ptr = d.map { String(describing: Unmanaged.passUnretained($0 as AnyObject).toOpaque()) } ?? "nil"
-		liquidLog("probe MTKView step=\(step) drawable=\(ptr)")
-		d?.present()
-		if step < 3 {
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-				self?.probeMTKView(step: step + 1, view: v)
+	private var rapidStarted = false
+
+	// تبديل سريع ورا بعضو: كل تبديل لازم ياخذ انتقالو، وما يبقى شي معلّق في الآخر
+	private func rapidDemo() {
+		guard !rapidStarted else { return }
+		rapidStarted = true
+		let steps: [(Double, Int)] = [(3.0, 1), (3.7, 2), (3.9, 0), (4.1, 1), (4.25, 2), (4.4, 0), (4.48, 1), (5.5, 2)]
+		for (at, index) in steps {
+			DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+				guard let tbc = self?.tabController else { return }
+				liquidLog("rapid select \(index)")
+				tbc.selectedIndex = index
 			}
-		} else {
-			v.removeFromSuperview()
+		}
+		DispatchQueue.main.asyncAfter(deadline: .now() + 7.5) { [weak self] in
+			guard let self = self else { return }
+			liquidLog("rapid end selected=\(self.tabController?.selectedIndex ?? -1) running=\(self.run != nil) box=\(self.container != nil)")
 		}
 	}
 	#endif
