@@ -39,6 +39,10 @@ struct MiqatApp: App {
             }
                 .environmentObject(store)
                 .environment(\.layoutDirection, .rightToLeft)
+                #if DEBUG
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-dark") ? .dark
+                                      : ProcessInfo.processInfo.arguments.contains("-light") ? .light : nil)
+                #endif
                 .task { await store.refresh() }
                 .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
                     Task { await store.heartbeat() }

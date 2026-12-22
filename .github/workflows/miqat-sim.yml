@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       pick:
-        description: "tabs أو island"
-        default: island
+        description: "design أو tabs أو island"
+        default: design
 
 permissions:
   contents: write
@@ -43,8 +43,11 @@ jobs:
       - name: Record and test
         run: |
           set +e
-          PICK="-skip-testing:MiqatUITests/TabsUITests/test3Island"
-          [ "${{ inputs.pick }}" = island ] && PICK="-only-testing:MiqatUITests/TabsUITests/test3Island"
+          case "${{ inputs.pick }}" in
+            island) PICK="-only-testing:MiqatUITests/TabsUITests/test3Island" ;;
+            tabs) PICK="-skip-testing:MiqatUITests/TabsUITests/test3Island -skip-testing:MiqatUITests/TabsUITests/test5Design" ;;
+            *) PICK="-only-testing:MiqatUITests/TabsUITests/test5Design" ;;
+          esac
           xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/miqat-sim.mp4 &
           REC=$!
           sleep 3

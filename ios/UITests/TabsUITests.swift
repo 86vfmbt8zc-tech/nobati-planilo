@@ -36,6 +36,46 @@ final class TabsUITests: XCTestCase {
 	func test1Legacy() throws { run(lab: false) }
 	func test2Lab() throws { run(lab: true) }
 
+	// صور التصميم: الصفحات الثلاث في الوضع الداكن، وصفحتان في الفاتح
+	func test5Design() throws {
+		for mode in ["dark", "light"] {
+			let app = XCUIApplication()
+			app.launchArguments = ["-shots", "-" + mode]
+			app.launch()
+			let bar = app.tabBars.firstMatch
+			XCTAssertTrue(bar.waitForExistence(timeout: 30))
+			sleep(7)
+			func shot(_ name: String) {
+				sleep(2)
+				try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-" + mode + "-" + name + ".png"))
+			}
+			func scroll(_ from: CGFloat, _ to: CGFloat) {
+				let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+				let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to))
+				a.press(forDuration: 0.05, thenDragTo: b)
+			}
+			shot("1-today")
+			scroll(0.75, 0.3)
+			shot("2-today-more")
+			scroll(0.3, 0.8)
+			scroll(0.3, 0.8)
+			let chip = app.buttons["day-2"]
+			if chip.waitForExistence(timeout: 3) { chip.tap() } else { print("MISSING day-2") }
+			shot("3-other-day")
+			bar.buttons["الفريق"].tap()
+			shot("4-team")
+			if mode == "dark" {
+				scroll(0.75, 0.3)
+				shot("5-team-more")
+				bar.buttons["الإعدادات"].tap()
+				shot("6-settings")
+				scroll(0.75, 0.25)
+				shot("7-settings-more")
+			}
+			app.terminate()
+		}
+	}
+
 	// تبديل سريع ورا بعضو (التطبيق يبدّل وحدو)، ونشوفو السجل
 	func test4Rapid() throws {
 		let app = XCUIApplication()

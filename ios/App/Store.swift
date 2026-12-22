@@ -134,6 +134,9 @@ final class Store: ObservableObject {
 
     // زملاء الشغل: ملف مشفّر ما يتفتح كان بالمفتاح اللي عندك
     func loadTeam() async {
+        #if DEBUG
+        if Store.shots { team = Store.sampleTeam(); teamState = ""; return }
+        #endif
         let key = teamKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if key.isEmpty { teamState = "nokey"; return }
         guard let url = URL(string: Store.teamURL + "?t=\(Int(Date().timeIntervalSince1970))") else { return }
@@ -255,6 +258,9 @@ final class Store: ObservableObject {
     }
 
     func schedule() async {
+        #if DEBUG
+        if Store.shots { return }      // صور المحاكي: بدون نوافذ أذونات
+        #endif
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
         await cancelAlarms()
@@ -497,6 +503,31 @@ final class Store: ObservableObject {
     }
 
     #if DEBUG
+    // صور التصميم في المحاكي: فريق تجريبي بأسماء وهمية
+    static let shots = ProcessInfo.processInfo.arguments.contains("-shots")
+    static func sampleTeam() -> [TeamDay] {
+        let f = DateFormatter()
+        f.calendar = rome
+        f.timeZone = rome.timeZone
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let people: [(String, [[String]])] = [
+            ("Anna", [["06:50", "12:10"], ["18:00", "23:15"]]),
+            ("Marco", [["07:40", "12:10"], ["18:15", "22:15"]]),
+            ("Paolo", [["07:40", "12:10"], ["18:15", "22:15"]]),
+            ("Laura", [["08:00", "16:30"]]),
+            ("Karim", [["14:30", "23:30"]]),
+            ("Elena", [["18:15", "22:15"]]),
+            ("Lisa", [["18:15", "22:15"]]),
+            ("Omar", [["18:15", "22:15"]])
+        ]
+        return (0..<5).map { i in
+            let d = rome.date(byAdding: .day, value: i, to: rome.startOfDay(for: Date()))!
+            let list = people.enumerated().filter { ($0.offset + i) % 4 != 3 }.map { TeamPerson(name: $0.element.0, times: $0.element.1, mine: false) }
+            return TeamDay(date: f.string(from: d), people: list)
+        }
+    }
+
     static let demo = ProcessInfo.processInfo.arguments.contains("-islandDemo")
     func startDemo() async {
         let s = Date().addingTimeInterval(420)     // المحاكي البارد يتأخر في أول رسم للجزيرة
