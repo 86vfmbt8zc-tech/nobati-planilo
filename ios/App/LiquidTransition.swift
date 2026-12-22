@@ -116,7 +116,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private var lastPos: Float = 0
 	private var token = 0
 	private var dogToken = 0
-	private let duration: Double = 1.05
+	private let duration: Double = 0.32
 
 	// إحصاء لكل انتقال (للسجل)
 	private var frames = 0
@@ -500,7 +500,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		metalView = mv
 
 		phase = .running
-		watchdog(after: duration + 1.2)
+		watchdog(after: duration + 1.0)
 		startTime = 0
 		lastTime = 0
 		lastPos = 0
@@ -527,7 +527,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		let dt = Float(min(max(now - lastTime, 0.001), 0.05))
 		lastTime = now
 		let t = Float(min(max((now - startTime) / duration, 0), 1))
-		let pos = t * t * (3 - 2 * t)
+		let pos = 1 - powf(1 - t, 3)   // انطلاقة سريعة وتهدّي في الآخر
 		let inst = (pos - lastPos) / dt
 		uniforms.velocity += (inst - uniforms.velocity) * (1 - expf(-dt / 0.035))
 		lastPos = pos

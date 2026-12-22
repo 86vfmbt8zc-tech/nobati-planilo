@@ -52,11 +52,23 @@ private struct Count: View {
     }
 }
 
-private func plus(_ s: MiqatAttributes.ContentState) -> String { "+" + digits("\(s.earn)", arab: s.arab) }
-private func head(_ s: MiqatAttributes.ContentState) -> String {
-    switch stage(s) { case "done": return "انتهت نوبتك"; case "working": return "ينتهي بعد"; default: return "نوبتك بعد" }
+// أثناء النوبة: المبلغ الذي ربحته لحد الآن (يتحسب من الوقت الحالي)، قبلها وبعدها المبلغ الكامل
+private func earnedNow(_ s: MiqatAttributes.ContentState) -> Int {
+    guard stage(s) == "working", s.end > s.start else { return s.earn }
+    let f = min(1, max(0, Date().timeIntervalSince(s.start) / s.end.timeIntervalSince(s.start)))
+    return Int((Double(s.earn) * f).rounded())
 }
-private func earnLine(_ s: MiqatAttributes.ContentState) -> String { isDone(s) ? "أنت في فترة راحة · ربحت" : "راح تربح بعد الضرائب" }
+private func plus(_ s: MiqatAttributes.ContentState) -> String { "+" + digits("\(earnedNow(s))", arab: s.arab) }
+private func head(_ s: MiqatAttributes.ContentState) -> String {
+    switch stage(s) { case "done": return "انتهت نوبتك"; case "working": return "باقي على نهاية النوبة"; default: return "نوبتك بعد" }
+}
+private func earnLine(_ s: MiqatAttributes.ContentState) -> String {
+    switch stage(s) {
+    case "done": return "أنت في فترة راحة · ربحت"
+    case "working": return "ربحت لحد الآن بعد الضرائب"
+    default: return "راح تربح بعد الضرائب"
+    }
+}
 
 // شريط يمتلئ لحاله كل ما قربت النوبة ويتغيّر لونه
 private struct Bar: View {

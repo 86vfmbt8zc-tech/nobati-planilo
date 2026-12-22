@@ -62,7 +62,7 @@ fragment float4 liquidFragment(LiquidVertexOut in [[stage_in]],
     }
 
     float progress = u.progress;
-    float amount = smoothstep(0.0f, 0.18f, min(progress, 1.0f - progress));
+    float amount = smoothstep(0.0f, 0.10f, min(progress, 1.0f - progress));
     float speed = clamp(u.velocity, -3.0f, 3.0f);
     float y = uv.y - u.pointerY;
     float bow = liquidBell(y * 3.45f);
@@ -76,12 +76,12 @@ fragment float4 liquidFragment(LiquidVertexOut in [[stage_in]],
     float band = liquidBell(x * 6.2f);
 
     float2 p = uv;
-    p.x += (x * 1.22f * lens - 0.004f * sin(x * 48.0f) * band + 0.012f * speed * band)
+    p.x += (x * 0.62f * lens - 0.004f * sin(x * 48.0f) * band + 0.012f * speed * band)
            * amount * u.distortion;
     p.y += (y * 0.023f * lens + 0.013f * sin(uv.y * 7.5f + x * 21.0f) * band)
            * amount * u.distortion;
 
-    float split = (0.006f * lens + 0.0018f * band) * u.dispersion * amount;
+    float split = (0.0028f * lens + 0.0008f * band) * u.dispersion * amount;
     float mixEdge = smoothstep(-0.014f, 0.014f, d);
 
     float3 colorA = liquidSlide(texA, smp, p, progress, split, u.flip);

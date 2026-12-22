@@ -150,6 +150,8 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             return
         }
         guard commuting, let w = work, let shift = Store.shared.nextShift else { return }
+        // النوبة بدأت: ما عاد في طريق، نرجع لحالة الشغل (المبلغ والوقت الباقي)
+        if shift.start <= Date() { finish(); return }
         if Date().timeIntervalSince(commuteStarted) > 90 * 60 { finish(); return }
         let dist = loc.distance(from: CLLocation(latitude: w.latitude, longitude: w.longitude))
         if dist < 90 {

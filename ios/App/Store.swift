@@ -398,8 +398,11 @@ final class Store: ObservableObject {
             earn: earn(target.hours), phase: phase, style: styleToday,
             tomorrow: tomorrow, nextDay: nextDay, next: nextText, week: weekSum)
         // الجزيرة تتجدّد وحدها عند أقرب عتبة: ٣ ساعات، ساعتين، البداية، النهاية
-        let marks = [target.start.addingTimeInterval(-3 * 3600), target.start.addingTimeInterval(-2 * 3600), target.start,
+        var marks = [target.start.addingTimeInterval(-3 * 3600), target.start.addingTimeInterval(-2 * 3600), target.start,
                      target.end.addingTimeInterval(-3 * 3600), target.end.addingTimeInterval(-2 * 3600), target.end]
+        // أثناء النوبة: تجديد كل ربع ساعة باش المبلغ يتحدّث
+        var q = target.start.addingTimeInterval(900)
+        while q < target.end { marks.append(q); q = q.addingTimeInterval(900) }
         let stale = marks.filter { $0 > Date().addingTimeInterval(5) }.min() ?? target.end
         let content = ActivityContent(state: state, staleDate: stale)
         Task {
@@ -473,6 +476,20 @@ final class Store: ObservableObject {
             }
         } else {
             _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
+        }
+    }
+
+    // نبضة كل دقيقة والتطبيق شغّال: تقفل حالة الطريق وقت تبدأ النوبة وتجدّد المبلغ
+    func heartbeat() {
+        if Commute.shared.commuting, let n = nextShift, n.start <= Date() {
+            Commute.shared.finish()
+            return
+        }
+        if let a = Activity<MiqatAttributes>.activities.first {
+            let c = a.content.state
+            if c.phase != "alert", Date() >= c.start, Date() < c.end {
+                startActivityIfNeeded(force: false, skipAlert: true)
+            }
         }
     }
 

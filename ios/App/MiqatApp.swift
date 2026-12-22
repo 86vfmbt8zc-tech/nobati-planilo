@@ -38,6 +38,9 @@ struct MiqatApp: App {
                 .environmentObject(store)
                 .environment(\.layoutDirection, .rightToLeft)
                 .task { await store.refresh() }
+                .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+                    store.heartbeat()
+                }
                 .onChange(of: phase) { p in
                     if p == .active { Task { await store.refresh() } }
                 }
