@@ -1,0 +1,111 @@
+import Foundation
+import SwiftUI
+
+enum DocShape { case booklet, card, sheet }
+
+enum DocKind: String, Codable, CaseIterable, Identifiable {
+    case passport, residence, identity, license, car, bank, insurance, certificate, contract, other
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .passport: return "جواز سفر"
+        case .residence: return "بطاقة إقامة"
+        case .identity: return "بطاقة هوية"
+        case .license: return "رخصة سياقة"
+        case .car: return "أوراق السيارة"
+        case .bank: return "بطاقة بنك"
+        case .insurance: return "تأمين"
+        case .certificate: return "شهادة"
+        case .contract: return "عقد"
+        case .other: return "وثيقة"
+        }
+    }
+    /// كما تُقال في جملة: «اسحب للأعلى لفتح الجواز»
+    var short: String {
+        switch self {
+        case .passport: return "الجواز"
+        case .license: return "الرخصة"
+        case .car: return "الأوراق"
+        case .residence, .identity, .bank: return "البطاقة"
+        case .insurance, .other: return "الوثيقة"
+        case .certificate: return "الشهادة"
+        case .contract: return "العقد"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .passport: return "globe"
+        case .residence: return "house.fill"
+        case .identity: return "person.text.rectangle.fill"
+        case .license: return "steeringwheel"
+        case .car: return "car.fill"
+        case .bank: return "creditcard.fill"
+        case .insurance: return "cross.case.fill"
+        case .certificate: return "graduationcap.fill"
+        case .contract: return "signature"
+        case .other: return "doc.fill"
+        }
+    }
+    var shape: DocShape {
+        switch self {
+        case .passport: return .booklet
+        case .residence, .identity, .license, .bank, .insurance: return .card
+        case .car, .certificate, .contract, .other: return .sheet
+        }
+    }
+    /// مقفلة ببصمة الوجه ما لم تغيّر ذلك بنفسك
+    var sensitive: Bool { [.passport, .residence, .identity, .license, .bank].contains(self) }
+    /// لون الغلاف قبل أن تختار أو تصوّر غلافك
+    var rgb: [Double] {
+        switch self {
+        case .passport: return [0.06, 0.29, 0.21]
+        case .residence: return [0.04, 0.33, 0.40]
+        case .identity: return [0.42, 0.10, 0.18]
+        case .license: return [0.45, 0.24, 0.07]
+        case .car: return [0.25, 0.28, 0.33]
+        case .bank: return [0.09, 0.10, 0.13]
+        case .insurance: return [0.13, 0.27, 0.52]
+        case .certificate: return [0.30, 0.17, 0.42]
+        case .contract: return [0.17, 0.22, 0.30]
+        case .other: return [0.23, 0.25, 0.28]
+        }
+    }
+}
+
+struct Doc: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var kind: DocKind = .other
+    var title = ""
+    var holder = ""
+    var number = ""
+    var country = ""
+    var expiry: Date?
+    var sensitive = true
+    var tint: [Double]?             // لون الغلاف إذا اخترته أو قرأناه من صورة الغلاف
+    var hasCover = false            // صورة الغلاف الحقيقي
+    var contactName: String?
+    var contactPhone: String?
+    var fileName: String?           // الاسم في تطبيق الملفات، للوثائق غير المقفلة
+    var pages = 1
+    var added = Date()
+
+    var name: String { title.isEmpty ? kind.name : title }
+    var rgb: [Double] { tint ?? kind.rgb }
+    var color: Color { Color(red: rgb[0], green: rgb[1], blue: rgb[2]) }
+
+    var daysLeft: Int? {
+        guard let e = expiry else { return nil }
+        let c = Calendar.current
+        return c.dateComponents([.day], from: c.startOfDay(for: Date()), to: c.startOfDay(for: e)).day
+    }
+    /// سطر الصلاحية، وهل يستحق الانتباه
+    var validity: (text: String, warn: Bool)? {
+        guard let n = daysLeft, let e = expiry else { return nil }
+        if n < 0 { return ("انتهت الصلاحية", true) }
+        if n == 0 { return ("تنتهي اليوم", true) }
+        // دول كثيرة تطلب جوازًا صالحًا ستة أشهر على الأقل
+        if n <= (kind == .passport ? 180 : 90) { return ("تنتهي بعد " + spanText(days: n), true) }
+        return ("صالحة حتى " + dateText(e), false)
+    }
+}

@@ -1,0 +1,308 @@
+import SwiftUI
+
+struct DocDetail: View {
+    @EnvironmentObject private var vault: Vault
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
+
+    let doc: Doc
+    let from: CGRect            // مكان البطاقة في القائمة، منه تطلع وإليه ترجع
+    let size: CGSize
+    let askNow: Bool            // فُتح من زر سريع: نطلب بصمة الوجه مباشرة
+    @Binding var opened: Bool
+    let close: (_ animated: Bool) -> Void
+    let edit: () -> Void
+
+    private enum Step { case shut, asking, done, open }
+    @State private var step = Step.shut
+    @State private var up = false
+    @State private var angle = 0.0
+    @State private var pull: CGFloat = 0
+    @State private var pages: [UIImage] = []
+    @State private var page = 0
+    @State private var cover: UIImage?
+    @State private var note: String?
+    @State private var copied = false
+    @State private var deleting = false
+
+    private let bar: CGFloat = 54
+    private var width: CGFloat { size.width - 32 }
+    private var cardHeight: CGFloat { width / CardFace.ratio }
+    private var aspect: CGFloat {
+        guard let p = pages.first, p.size.height > 0 else { return CardFace.ratio }
+        return p.size.width / p.size.height
+    }
+    private var isOpen: Bool { step == .open }
+    /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
+    private var leaf: Bool { doc.kind.shape == .booklet && aspect > 1.1 }
+    private var pageHeight: CGFloat { isOpen ? min(width / aspect, size.height * 0.62) : cardHeight }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: bar + (isOpen && leaf ? cardHeight : 0))
+                ZStack(alignment: .top) {
+                    if isOpen || angle > 0 { sheet }
+                    Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
+                        CardFace(doc: doc, cover: cover)
+                    } back: {
+                        insideCover
+                    }
+                    .frame(width: width, height: cardHeight)
+                    .shadow(color: .black.opacity(isOpen ? 0.10 : 0.24), radius: 14, y: 8)
+                    .allowsHitTesting(!isOpen)
+                    .onTapGesture { if step == .shut { leave() } }
+                }
+                .frame(width: width)
+                .offset(y: up ? 0 : from.minY - bar)
+                below
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 40)
+        }
+        .scrollDisabled(!isOpen)
+        .scrollIndicators(.hidden)
+        .overlay(alignment: .top) { topBar }
+        .contentShape(Rectangle())
+        .simultaneousGesture(swipe, including: isOpen ? .subviews : .all)
+        .defersSystemGestures(on: isOpen ? [] : .bottom)
+        .task { await start() }
+        .onChange(of: phase) { _, p in
+            // خرجت من التطبيق: الوثيقة تُغلق وتحتاج بصمة وجهك من جديد
+            if p == .background, doc.sensitive { close(false) }
+        }
+        .confirmationDialog("تُحذف «\(doc.name)» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", isPresented: $deleting, titleVisibility: .visible) {
+            Button("حذف الوثيقة", role: .destructive) { close(false); vault.remove(doc) }
+            Button("إلغاء", role: .cancel) {}
+        }
+    }
+
+    private func start() async {
+        cover = vault.cover(doc)
+        withAnimation(.spring(duration: 0.45, bounce: 0.12)) { up = true }
+        try? await Task.sleep(for: .seconds(0.45))
+        guard !Task.isCancelled else { return }
+        if !doc.sensitive { await reveal() } else if askNow { await ask() }
+    }
+
+    private func leave() {
+        withAnimation(.spring(duration: 0.42, bounce: 0.06)) {
+            up = false
+            angle = 0
+            pull = 0
+            step = .shut
+        }
+        close(true)
+    }
+
+    // MARK: الفتح
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { v in
+                guard step == .shut else { return }
+                pull = max(0, -v.translation.height)
+            }
+            .onEnded { v in
+                guard step == .shut else { return }
+                if v.translation.height > 110 { leave(); return }
+                let go = -v.translation.height > 70 || -v.predictedEndTranslation.height > 170
+                withAnimation(.spring(duration: 0.35)) { pull = 0 }
+                if go { Task { await ask() } }
+            }
+    }
+
+    private func ask() async {
+        guard step == .shut, up else { return }
+        tap()
+        withAnimation(.easeOut(duration: 0.2)) { step = .asking; note = nil }
+        switch await FaceGate.ask("لفتح «\(doc.name)»") {
+        case .ok:
+            haptic(.success)
+            await reveal()
+        case .cancelled:
+            withAnimation { step = .shut }
+        case .failed(let why):
+            haptic(.error)
+            withAnimation { step = .shut; note = why }
+        }
+    }
+
+    private func reveal() async {
+        withAnimation(.spring(duration: 0.3)) { step = .done }
+        let u = vault.url(doc)
+        async let read = Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
+        if doc.sensitive { try? await Task.sleep(for: .seconds(0.4)) }
+        pages = await read
+        guard !Task.isCancelled, up, step == .done else { return }
+        withAnimation(calm ? .easeOut(duration: 0.25) : .smooth(duration: 0.85)) {
+            angle = 180
+            step = .open
+            opened = true
+        }
+        tap(.soft)
+    }
+
+    // MARK: الأجزاء
+
+    private var topBar: some View {
+        HStack {
+            Button(action: leave) { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 20, height: 20) }
+                .buttonStyle(.bordered).buttonBorderShape(.circle).tint(.secondary)
+                .accessibilityLabel("إغلاق")
+            Spacer()
+            if isOpen {
+                Menu {
+                    Button("تعديل", systemImage: "pencil", action: edit)
+                    Button("حذف", systemImage: "trash", role: .destructive) { deleting = true }
+                } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).frame(width: 20, height: 20) }
+                    .buttonStyle(.bordered).buttonBorderShape(.circle).tint(.secondary)
+                    .accessibilityLabel("خيارات")
+                    .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .background { if isOpen { Color(.systemGroupedBackground).ignoresSafeArea(edges: .top) } }
+        .opacity(up ? 1 : 0)
+    }
+
+    private var insideCover: some View {
+        ZStack {
+            Ink.paper
+            doc.color.opacity(0.14)
+            Guilloche(color: doc.color.opacity(0.28), petals: 11)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
+    }
+
+    private var sheet: some View {
+        Group {
+            if pages.isEmpty {
+                ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
+            } else if pages.count == 1 {
+                Image(uiImage: pages[0]).resizable().scaledToFit()
+            } else {
+                TabView(selection: $page) {
+                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().tag(i) }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+            }
+        }
+        .frame(width: width, height: pageHeight)
+        .background(Ink.paper)
+        .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).strokeBorder(.black.opacity(0.10), lineWidth: 0.5) }
+        .contentShape(Rectangle())
+        .onTapGesture { if isOpen, !pages.isEmpty { Native.preview(vault.url(doc), title: doc.name) } }
+        .accessibilityElement()
+        .accessibilityLabel(pages.isEmpty ? "تعذّر فتح الملف" : "صورة الوثيقة. المس مرتين للتكبير")
+        .accessibilityIdentifier("page")
+    }
+
+    @ViewBuilder private var below: some View {
+        if isOpen {
+            VStack(spacing: 18) {
+                if pages.count > 1 {
+                    Text(digits(page + 1) + " من " + digits(pages.count)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                }
+                fields
+                actions
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 18)
+            .transition(.opacity)
+        } else if doc.sensitive {
+            VStack(spacing: 14) {
+                OpenMark(kind: doc.kind, done: step == .done, lift: min(1, pull / 70))
+                Text(step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : "اسحب للأعلى لفتح \(doc.kind.short)")
+                    .font(.body).foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
+                if let note {
+                    Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 40)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 44)
+            .offset(y: -min(pull, 120) * 0.35)
+            .opacity(up ? 1 : 0)
+            .contentShape(Rectangle())
+            .onTapGesture { Task { await ask() } }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("open-mark")
+        }
+    }
+
+    private var rows: [(String, String, Bool)] {
+        var l: [(String, String, Bool)] = []
+        if !doc.holder.isEmpty { l.append(("الاسم", doc.holder, false)) }
+        if !doc.number.isEmpty { l.append(("الرقم", ltr(digits(doc.number)), true)) }
+        if let v = doc.validity { l.append(("الصلاحية", v.text, false)) }
+        return l
+    }
+
+    @ViewBuilder private var fields: some View {
+        if !rows.isEmpty || doc.contactPhone != nil {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                    if i > 0 { Divider().padding(.leading, 16) }
+                    HStack {
+                        Text(r.0).foregroundStyle(.secondary)
+                        Spacer(minLength: 12)
+                        Text(r.1).fontWeight(.medium).multilineTextAlignment(.trailing)
+                            .foregroundStyle(r.0 == "الصلاحية" && doc.validity?.warn == true ? Color.orange : .primary)
+                        if r.2 {
+                            Button(action: copyNumber) { Image(systemName: copied ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)).frame(width: 30, height: 30) }
+                                .accessibilityLabel(copied ? "نُسخ الرقم" : "انسخ الرقم")
+                        }
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 50)
+                }
+                if let phone = doc.contactPhone {
+                    if !rows.isEmpty { Divider().padding(.leading, 16) }
+                    Button {
+                        let n = phone.filter { $0.isNumber || $0 == "+" }
+                        if let u = URL(string: "tel:" + n) { openURL(u) }
+                    } label: {
+                        HStack {
+                            Text(doc.contactName ?? "").foregroundStyle(.primary)
+                            Spacer(minLength: 12)
+                            Label("اتصال", systemImage: "phone.fill")
+                        }
+                        .padding(.horizontal, 16).frame(minHeight: 50).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                }
+            }
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
+            action("معاينة", "eye") { Native.preview(vault.url(doc), title: doc.name) }
+            action("مشاركة", "square.and.arrow.up") {
+                if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") }
+            }
+        }
+        .disabled(pages.isEmpty)
+    }
+
+    private func action(_ t: String, _ icon: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) { Label(t, systemImage: icon).font(.body.weight(.medium)).frame(maxWidth: .infinity, minHeight: 34) }
+            .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
+    }
+
+    /// الرقم المنسوخ يبقى في هذا الهاتف ويُمحى بعد دقيقتين
+    private func copyNumber() {
+        UIPasteboard.general.setItems([["public.utf8-plain-text": doc.number]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+        haptic(.success)
+        withAnimation { copied = true }
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            withAnimation { copied = false }
+        }
+    }
+}

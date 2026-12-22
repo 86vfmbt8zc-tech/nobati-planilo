@@ -1,0 +1,214 @@
+import CoreSpotlight
+import Foundation
+import PDFKit
+import UIKit
+import UniformTypeIdentifiers
+import UserNotifications
+
+/// مكان الوثائق. المقفلة تبقى داخل التطبيق ولا تظهر في أي مكان آخر،
+/// وغير المقفلة ملفات PDF عادية تراها في تطبيق «الملفات» داخل مجلد خزنة
+@MainActor
+final class Vault: ObservableObject {
+    static let shared = Vault()
+
+    @Published private(set) var docs: [Doc] = []
+    /// لا نكتب الفهرس أبدًا قبل أن نقرأه، فلا يضيع شيء إذا فُتح التطبيق والهاتف مقفل
+    @Published private(set) var loaded = false
+    @Published var problem: String?
+
+    let privateDir: URL
+    let filesDir: URL
+    private var index: URL { privateDir.appendingPathComponent("index.json") }
+    private let quiet: Bool        // للتجارب: بلا بحث النظام ولا تنبيهات
+
+    init(privateDir: URL? = nil, filesDir: URL? = nil, quiet: Bool = false) {
+        let fm = FileManager.default
+        self.privateDir = privateDir ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Vault", isDirectory: true)
+        self.filesDir = filesDir ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        self.quiet = quiet
+        try? fm.createDirectory(at: self.privateDir, withIntermediateDirectories: true,
+                                attributes: [.protectionKey: FileProtectionType.complete])
+        try? fm.createDirectory(at: self.filesDir, withIntermediateDirectories: true)
+    }
+
+    // MARK: القراءة والحفظ
+
+    func load() {
+        guard !loaded else { adoptDropped(); return }
+        if FileManager.default.fileExists(atPath: index.path) {
+            guard let d = try? Data(contentsOf: index), let list = try? JSONDecoder().decode([Doc].self, from: d) else { return }
+            docs = list
+        }
+        loaded = true
+        adoptDropped()
+    }
+
+    private func save() {
+        guard loaded else { return }
+        do {
+            let d = try JSONEncoder().encode(docs)
+            try d.write(to: index, options: [.atomic, .completeFileProtection])
+        } catch { problem = "تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف." }
+        guard !quiet else { return }
+        reindex()
+        Task { await Reminders.schedule(docs) }
+    }
+
+    func url(_ d: Doc) -> URL {
+        if !d.sensitive, let n = d.fileName { return filesDir.appendingPathComponent(n) }
+        return privateDir.appendingPathComponent(d.id.uuidString + ".pdf")
+    }
+    func coverURL(_ d: Doc) -> URL { privateDir.appendingPathComponent(d.id.uuidString + ".cover.jpg") }
+    func cover(_ d: Doc) -> UIImage? { d.hasCover ? UIImage(contentsOfFile: coverURL(d).path) : nil }
+    func fileExists(_ d: Doc) -> Bool { FileManager.default.fileExists(atPath: url(d).path) }
+
+    // MARK: التعديل
+
+    /// يضيف وثيقة أو يحدّثها. pdf فارغ: الملف لم يتغيّر
+    @discardableResult
+    func put(_ doc: Doc, pdf: Data?, cover: UIImage?) -> Bool {
+        guard loaded else { return false }
+        let fm = FileManager.default
+        var new = doc
+        let old = docs.first { $0.id == doc.id }
+        let oldURL = old.map { url($0) }
+        new.fileName = new.sensitive ? nil : freeName(for: new, keeping: old?.fileName)
+        let dest = url(new)
+        do {
+            if let pdf {
+                try pdf.write(to: dest, options: new.sensitive ? [.atomic, .completeFileProtection] : [.atomic])
+                if let o = oldURL, o != dest { try? fm.removeItem(at: o) }
+                new.pages = PDFDocument(data: pdf)?.pageCount ?? 1
+            } else if let o = oldURL, o != dest {
+                try fm.moveItem(at: o, to: dest)
+                try? fm.setAttributes([.protectionKey: new.sensitive ? FileProtectionType.complete : .completeUntilFirstUserAuthentication], ofItemAtPath: dest.path)
+            }
+            if let cover, let j = cover.jpegData(compressionQuality: 0.86) {
+                try j.write(to: coverURL(new), options: [.atomic, .completeFileProtection])
+                new.hasCover = true
+            } else if !new.hasCover {
+                try? fm.removeItem(at: coverURL(new))
+            }
+        } catch {
+            problem = "تعذّر حفظ الوثيقة. تأكد من وجود مساحة فارغة في الهاتف."
+            return false
+        }
+        if let i = docs.firstIndex(where: { $0.id == new.id }) { docs[i] = new } else { docs.append(new) }
+        docs = Vault.sorted(docs)
+        save()
+        return true
+    }
+
+    func remove(_ doc: Doc) {
+        try? FileManager.default.removeItem(at: url(doc))
+        try? FileManager.default.removeItem(at: coverURL(doc))
+        docs.removeAll { $0.id == doc.id }
+        save()
+    }
+
+    // الجواز أولًا ثم بقية الأنواع بترتيبها، والأقدم إضافة قبل الأحدث
+    static func sorted(_ l: [Doc]) -> [Doc] {
+        let order = Dictionary(uniqueKeysWithValues: DocKind.allCases.enumerated().map { ($1, $0) })
+        return l.sorted { (order[$0.kind]!, $0.added) < (order[$1.kind]!, $1.added) }
+    }
+
+    private func freeName(for d: Doc, keeping: String?) -> String {
+        let bad = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.newlines).union(.controlCharacters)
+        var base = d.name.components(separatedBy: bad).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        if base.isEmpty || base.hasPrefix(".") { base = d.kind.name }
+        base = String(base.prefix(80))
+        var n = base + ".pdf", i = 2
+        while n != keeping, FileManager.default.fileExists(atPath: filesDir.appendingPathComponent(n).path) {
+            n = "\(base) \(i).pdf"; i += 1
+        }
+        return n
+    }
+
+    /// ملف وضعته بنفسك في مجلد خزنة داخل «الملفات» يظهر هنا وحده
+    private func adoptDropped() {
+        let known = Set(docs.compactMap(\.fileName))
+        let found = (try? FileManager.default.contentsOfDirectory(at: filesDir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        var changed = false
+        for u in found where !known.contains(u.lastPathComponent) {
+            let ext = u.pathExtension.lowercased()
+            var d = Doc(kind: .other, title: u.deletingPathExtension().lastPathComponent, sensitive: false)
+            if ext == "pdf", let p = PDFDocument(url: u) {
+                d.fileName = u.lastPathComponent
+                d.pages = p.pageCount
+            } else if ["jpg", "jpeg", "png", "heic"].contains(ext), let im = UIImage(contentsOfFile: u.path) {
+                d.fileName = freeName(for: d, keeping: nil)
+                guard (try? Paper.pdf([im]).write(to: filesDir.appendingPathComponent(d.fileName!), options: .atomic)) != nil else { continue }
+                try? FileManager.default.removeItem(at: u)
+            } else { continue }
+            docs.append(d)
+            changed = true
+        }
+        if changed { docs = Vault.sorted(docs); save() }
+    }
+
+    // MARK: البحث في الهاتف (الاسم والنوع فقط، بلا أرقام ولا أسماء أشخاص)
+
+    private func reindex() {
+        let items = docs.map { d -> CSSearchableItem in
+            let a = CSSearchableItemAttributeSet(contentType: .pdf)
+            a.title = d.name
+            a.contentDescription = d.kind.name + " في خزنة"
+            a.keywords = [d.name, d.kind.name, "خزنة"]
+            return CSSearchableItem(uniqueIdentifier: d.id.uuidString, domainIdentifier: "docs", attributeSet: a)
+        }
+        let s = CSSearchableIndex.default()
+        s.deleteSearchableItems(withDomainIdentifiers: ["docs"]) { _ in s.indexSearchableItems(items) }
+    }
+
+    // MARK: النسخة الاحتياطية
+
+    func makeBackup(password: String) async throws -> Data {
+        var files: [String: Data] = [:]
+        for d in docs {
+            files[d.id.uuidString] = try Data(contentsOf: url(d))
+            if d.hasCover, let c = try? Data(contentsOf: coverURL(d)) { files[d.id.uuidString + ".cover"] = c }
+        }
+        let b = Backup(docs: docs, files: files)
+        return try await Task.detached(priority: .userInitiated) { try Backup.seal(b, password: password) }.value
+    }
+
+    /// يضيف ما في النسخة إلى الموجود. الوثيقة نفسها لا تتكرر
+    func restore(_ data: Data, password: String) async throws -> Int {
+        let b = try await Task.detached(priority: .userInitiated) { try Backup.open(data, password: password) }.value
+        var n = 0
+        for d in b.docs {
+            guard let f = b.files[d.id.uuidString] else { continue }
+            if put(d, pdf: f, cover: b.files[d.id.uuidString + ".cover"].flatMap(UIImage.init(data:))) { n += 1 }
+        }
+        return n
+    }
+}
+
+/// تنبيه قبل انتهاء الصلاحية
+enum Reminders {
+    static var on: Bool { UserDefaults.standard.object(forKey: "reminders") as? Bool ?? true }
+
+    static func schedule(_ docs: [Doc]) async {
+        let c = UNUserNotificationCenter.current()
+        c.removeAllPendingNotificationRequests()
+        guard on, docs.contains(where: { ($0.daysLeft ?? -1) > 0 }) else { return }
+        guard (try? await c.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return }
+        var list: [(Date, UNNotificationRequest)] = []
+        for d in docs {
+            guard let e = d.expiry else { continue }
+            for before in (d.kind == .passport ? [180, 90, 30, 7] : [90, 30, 7]) {
+                guard let day = Calendar.current.date(byAdding: .day, value: -before, to: e),
+                      let at = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: day), at > Date() else { continue }
+                let n = UNMutableNotificationContent()
+                n.title = d.name
+                n.body = "تنتهي الصلاحية بعد " + spanText(days: before) + (before == 180 ? "، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر." : ".")
+                n.sound = .default
+                n.userInfo = ["doc": d.id.uuidString]
+                let t = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)
+                list.append((at, UNNotificationRequest(identifier: "\(d.id)-\(before)", content: n, trigger: t)))
+            }
+        }
+        // النظام يقبل ٦٤ تنبيهًا على الأكثر
+        for (_, r) in list.sorted(by: { $0.0 < $1.0 }).prefix(60) { try? await c.add(r) }
+    }
+}

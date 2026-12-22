@@ -1,0 +1,116 @@
+import ContactsUI
+import QuickLook
+import UIKit
+import VisionKit
+
+/// شاشات النظام نفسها: ماسح الوثائق، جهات الاتصال، المعاينة، المشاركة
+@MainActor
+enum Native {
+    private static var keep: NSObject?
+
+    private static var top: UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState != .background }
+        var vc = scene?.windows.first { $0.isKeyWindow }?.rootViewController ?? scene?.windows.first?.rootViewController
+        while let next = vc?.presentedViewController, !next.isBeingDismissed { vc = next }
+        return vc
+    }
+
+    static var canScan: Bool { VNDocumentCameraViewController.isSupported }
+
+    /// صور الصفحات بعد القص، أو فارغة إذا أُلغي المسح
+    static func scan() async -> [UIImage] {
+        guard canScan, let top else { return [] }
+        return await withCheckedContinuation { c in
+            let d = ScanDelegate { c.resume(returning: $0) }
+            let vc = VNDocumentCameraViewController()
+            vc.delegate = d
+            vc.isModalInPresentation = true
+            keep = d
+            top.present(vc, animated: true)
+        }
+    }
+
+    static func contact() async -> (name: String, phone: String)? {
+        guard let top else { return nil }
+        return await withCheckedContinuation { c in
+            let d = ContactDelegate { c.resume(returning: $0) }
+            let vc = CNContactPickerViewController()
+            vc.delegate = d
+            vc.displayedPropertyKeys = [CNContactPhoneNumbersKey]
+            vc.predicateForEnablingContact = NSPredicate(format: "phoneNumbers.@count > 0")
+            vc.predicateForSelectionOfContact = NSPredicate(format: "phoneNumbers.@count == 1")
+            vc.isModalInPresentation = true
+            keep = d
+            top.present(vc, animated: true)
+        }
+    }
+
+    static func preview(_ url: URL, title: String) {
+        guard let top else { return }
+        let d = PreviewSource(url: url, title: title)
+        let vc = QLPreviewController()
+        vc.dataSource = d
+        vc.delegate = d
+        keep = d
+        top.present(vc, animated: true)
+    }
+
+    /// نسخة باسم مفهوم، تُحذف بعد المشاركة
+    static func share(_ data: Data, name: String) {
+        guard let top else { return }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let safe = name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: " ")
+        let f = dir.appendingPathComponent(safe)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try data.write(to: f, options: [.atomic, .completeFileProtection])
+        } catch { return }
+        let vc = UIActivityViewController(activityItems: [f], applicationActivities: nil)
+        vc.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: dir) }
+        vc.popoverPresentationController?.sourceView = top.view
+        top.present(vc, animated: true)
+    }
+
+    private final class ScanDelegate: NSObject, VNDocumentCameraViewControllerDelegate {
+        private var done: (([UIImage]) -> Void)?
+        init(_ done: @escaping ([UIImage]) -> Void) { self.done = done }
+        private func finish(_ vc: UIViewController, _ l: [UIImage]) {
+            let d = done
+            done = nil
+            vc.dismiss(animated: true) { d?(l) }
+        }
+        func documentCameraViewController(_ c: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+            finish(c, (0..<scan.pageCount).map { Paper.shrink(scan.imageOfPage(at: $0), to: 2600) })
+        }
+        func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { finish(c, []) }
+        func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { finish(c, []) }
+    }
+
+    private final class ContactDelegate: NSObject, CNContactPickerDelegate {
+        private var done: (((name: String, phone: String)?) -> Void)?
+        init(_ done: @escaping ((name: String, phone: String)?) -> Void) { self.done = done }
+        private func finish(_ c: CNContact?, _ phone: CNPhoneNumber?) {
+            let d = done
+            done = nil
+            guard let c, let phone else { d?(nil); return }
+            let n = CNContactFormatter.string(from: c, style: .fullName) ?? c.organizationName
+            d?((n.isEmpty ? phone.stringValue : n, phone.stringValue))
+        }
+        func contactPickerDidCancel(_ p: CNContactPickerViewController) { finish(nil, nil) }
+        func contactPicker(_ p: CNContactPickerViewController, didSelect c: CNContact) { finish(c, c.phoneNumbers.first?.value) }
+        func contactPicker(_ p: CNContactPickerViewController, didSelect prop: CNContactProperty) { finish(prop.contact, prop.value as? CNPhoneNumber) }
+    }
+
+    private final class PreviewSource: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+        final class Item: NSObject, QLPreviewItem {
+            let previewItemURL: URL?
+            let previewItemTitle: String?
+            init(_ u: URL, _ t: String) { previewItemURL = u; previewItemTitle = t }
+        }
+        let item: Item
+        init(url: URL, title: String) { item = Item(url, title) }
+        func numberOfPreviewItems(in c: QLPreviewController) -> Int { 1 }
+        func previewController(_ c: QLPreviewController, previewItemAt i: Int) -> QLPreviewItem { item }
+        func previewController(_ c: QLPreviewController, editingModeFor p: QLPreviewItem) -> QLPreviewItemEditingMode { .disabled }
+    }
+}

@@ -1,0 +1,109 @@
+name: Khazna
+options:
+  bundleIdPrefix: com.dh4hr1
+  developmentLanguage: ar
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  Khazna:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - path: Resources
+        excludes: ["Fonts/OFL.txt"]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: خزنة
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [KhaznaKufi.ttf]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CADisableMinimumFrameDurationOnPhone: true
+        ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: لفتح وثائقك المقفلة بوجهك.
+        NSCameraUsageDescription: لتصوير وثائقك.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dh4hr1.khazna
+            CFBundleURLSchemes: [khazna]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: وثيقة
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, public.image]
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: passport
+            UIApplicationShortcutItemTitle: افتح الجواز
+            UIApplicationShortcutItemIconSymbolName: globe
+          - UIApplicationShortcutItemType: add
+            UIApplicationShortcutItemTitle: أضف وثيقة
+            UIApplicationShortcutItemIconSymbolName: plus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khazna
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - target: KhaznaWidget
+  KhaznaWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: خزنة
+        CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khazna.widget
+    dependencies:
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+  KhaznaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Khazna
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khazna.tests
+        GENERATE_INFOPLIST_FILE: YES
+  KhaznaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Khazna
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khazna.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Khazna:
+    build:
+      targets:
+        Khazna: all
+        KhaznaTests: [test]
+        KhaznaUITests: [test]
+    test:
+      targets: [KhaznaTests, KhaznaUITests]

@@ -1,0 +1,46 @@
+import UIKit
+
+/// وثائق نموذجية للتصوير في المحاكي. لا أثر لها في التطبيق على الهاتف
+@MainActor
+enum Demo {
+    #if DEBUG && targetEnvironment(simulator)
+    static let on = ProcessInfo.processInfo.arguments.contains("-demo")
+    private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
+
+    static func fill(_ v: Vault) async {
+        for d in [v.privateDir, v.filesDir] {
+            for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+        }
+        v.load()
+        guard !empty else { return }
+        func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: Date())! }
+        let me = "أمين الظاهري"
+        v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(1500), contactName: "القنصلية التونسية", contactPhone: "+39000000000"), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
+        v.put(Doc(kind: .residence, holder: me, number: "I0000000", country: "إيطاليا", expiry: day(62)), pdf: Paper.pdf([page("بطاقة إقامة", CGSize(width: 1200, height: 757)), page("الظهر", CGSize(width: 1200, height: 757))]), cover: nil)
+        v.put(Doc(kind: .license, holder: me, number: "00/000000", expiry: day(2100)), pdf: Paper.pdf([page("رخصة سياقة", CGSize(width: 1200, height: 757))]), cover: nil)
+        v.put(Doc(kind: .car, expiry: day(210), sensitive: false), pdf: Paper.pdf([page("أوراق السيارة", CGSize(width: 1000, height: 1414))]), cover: nil)
+        v.put(Doc(kind: .insurance, holder: me, expiry: day(140), sensitive: false), pdf: Paper.pdf([page("تأمين", CGSize(width: 1000, height: 1414))]), cover: nil)
+    }
+
+    private static func page(_ t: String, _ s: CGSize) -> UIImage {
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: s, format: f).image { c in
+            UIColor(red: 0.95, green: 0.93, blue: 0.87, alpha: 1).setFill()
+            c.fill(CGRect(origin: .zero, size: s))
+            let ink = UIColor(red: 0.16, green: 0.24, blue: 0.22, alpha: 1)
+            ink.withAlphaComponent(0.16).setFill()
+            UIBezierPath(roundedRect: CGRect(x: s.width * 0.07, y: s.height * 0.2, width: s.width * 0.26, height: s.width * 0.33), cornerRadius: 14).fill()
+            for i in 0..<5 {
+                UIBezierPath(roundedRect: CGRect(x: s.width * 0.39, y: s.height * 0.2 + CGFloat(i) * s.width * 0.068, width: s.width * (i % 2 == 0 ? 0.52 : 0.36), height: 24), cornerRadius: 12).fill()
+            }
+            let p = NSMutableParagraphStyle()
+            p.alignment = .center
+            ("نموذج — " + t as NSString).draw(in: CGRect(x: 0, y: s.height * 0.06, width: s.width, height: 90), withAttributes: [.font: UIFont.systemFont(ofSize: 56, weight: .semibold), .foregroundColor: ink, .paragraphStyle: p])
+        }
+    }
+    #else
+    static let on = false
+    static func fill(_ v: Vault) async {}
+    #endif
+}

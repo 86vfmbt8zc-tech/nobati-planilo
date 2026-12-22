@@ -1,0 +1,93 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    @EnvironmentObject private var vault: Vault
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("reminders") private var reminders = true
+    @State private var exporting = false
+    @State private var picking = false
+    @State private var restoring: Data?
+    @State private var password = ""
+    @State private var busy = false
+    @State private var note: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    step(1, "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «اللمس».")
+                    step(2, "في آخر الصفحة اختر «النقر على الخلف»، ثم «نقر مزدوج».")
+                    step(3, "اختر اختصار «افتح الجواز». إن لم تجده، أضفه أولًا من تطبيق الاختصارات.")
+                } header: { Text("الجواز بنقرتين على ظهر الهاتف") } footer: {
+                    Text("«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة.")
+                }
+                Section {
+                    Toggle("نبّهني قبل انتهاء الصلاحية", isOn: $reminders)
+                        .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
+                }
+                Section {
+                    Button { password = ""; exporting = true } label: { Label("احفظ نسخة احتياطية", systemImage: "arrow.up.doc") }.disabled(vault.docs.isEmpty)
+                    Button { picking = true } label: { Label("استرجع من نسخة", systemImage: "arrow.down.doc") }
+                } header: { Text("النسخة الاحتياطية") } footer: {
+                    Text("ملف واحد مشفّر بكلمة سر تختارها. احفظه حيث تريد، ولا تنسَ كلمة السر: بدونها لا يفتحه أحد. حذف التطبيق يحذف الوثائق المقفلة معه.")
+                }
+                Section {
+                    Label("لا حساب، ولا إنترنت. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت.", systemImage: "lock.shield").foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("الإعدادات")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .overlay { if busy { ProgressView().controlSize(.large).padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
+            .alert("كلمة سر للنسخة", isPresented: $exporting) {
+                SecureField("ستة أحرف على الأقل", text: $password)
+                Button("حفظ") { Task { await export() } }
+                Button("إلغاء", role: .cancel) {}
+            }
+            .alert("كلمة سر النسخة", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
+                SecureField("كلمة السر", text: $password)
+                Button("استرجاع") { if let d = restoring { Task { await restore(d) } } }
+                Button("إلغاء", role: .cancel) {}
+            }
+            .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { r in
+                guard case .success(let u) = r else { return }
+                let open = u.startAccessingSecurityScopedResource()
+                defer { if open { u.stopAccessingSecurityScopedResource() } }
+                password = ""
+                if let d = try? Data(contentsOf: u) { restoring = d } else { note = "تعذّر فتح الملف." }
+            }
+        }
+    }
+
+    private func step(_ n: Int, _ t: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(digits(n)).font(.body.bold()).foregroundStyle(Color.accentColor).frame(width: 16)
+            Text(t)
+        }
+    }
+
+    private func export() async {
+        guard password.count >= 6 else { note = "كلمة السر قصيرة. اكتب ستة أحرف على الأقل."; return }
+        guard await FaceGate.ask("لحفظ نسخة من وثائقك") == .ok else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let d = try await vault.makeBackup(password: password)
+            Native.share(d, name: "نسخة خزنة.khazna")
+        } catch { note = "تعذّر حفظ النسخة: إحدى الوثائق لا تُقرأ." }
+        password = ""
+    }
+
+    private func restore(_ d: Data) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let n = try await vault.restore(d, password: password)
+            haptic(.success)
+            note = n == 0 ? "لا توجد وثائق في هذه النسخة." : "تم الاسترجاع. عدد الوثائق: " + digits(n)
+        } catch { note = error.localizedDescription }
+        password = ""
+    }
+}

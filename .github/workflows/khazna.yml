@@ -1,0 +1,82 @@
+name: Khazna
+
+on:
+  push:
+    branches: [khazna]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: khazna
+  cancel-in-progress: true
+
+jobs:
+  sim:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Boot simulator
+        run: |
+          xcodebuild -version
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          xcrun simctl list devices available | grep "$UDID"
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep -E "error:|warning: .*(App|Shared|Widget)/|BUILD" | tail -n 60
+      - name: Test and record
+        run: |
+          xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/kz.mp4 &
+          REC=$!
+          sleep 3
+          set +e
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test-without-building > /tmp/kz-test.log 2>&1
+          CODE=$?
+          sleep 2; kill -INT $REC; sleep 4
+          grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 60
+          exit $CODE
+      - name: Publish pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (grep -E "error:|warning: .*(App|Shared|Widget)/" /tmp/kz-build.log | sort -u | head -60; echo ----; tail -n 20 /tmp/kz-build.log; echo ----; grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 80) > /tmp/kz-log.txt || true
+          gh release create "khazna-sim-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz.mp4 2>/dev/null) /tmp/kz-log.txt --title "khazna-sim-${{ github.run_number }}" --notes "صور خزنة من المحاكي" --prerelease --target khazna
+
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build app (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build 2>&1 | tee /tmp/kz-ipa.log | grep -E "error:|BUILD" | tail -n 40
+      - name: Package IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Khazna.app
+          test -d "$APP/PlugIns/KhaznaWidget.appex"
+          test -d "$APP/Metadata.appintents"
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry Khazna.ipa Payload
+          ls -la Khazna.ipa
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "khazna-${{ github.run_number }}" Khazna.ipa --title "خزنة 1.${{ github.run_number }}" --notes "IPA غير موقّع" --prerelease --target khazna

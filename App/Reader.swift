@@ -1,0 +1,175 @@
+import CoreImage
+import PDFKit
+import UIKit
+import Vision
+
+/// تحويل الصور إلى وثيقة، وإلى صفحات تُعرض
+enum Paper {
+    static func pdf(_ images: [UIImage]) -> Data {
+        let r = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
+        return r.pdfData { ctx in
+            for im in images {
+                let im = shrink(im, to: 2600)
+                let j = im.jpegData(compressionQuality: 0.88).flatMap(UIImage.init(data:)) ?? im
+                let k = 842 / max(im.size.width, im.size.height)
+                let page = CGRect(x: 0, y: 0, width: im.size.width * k, height: im.size.height * k)
+                ctx.beginPage(withBounds: page, pageInfo: [:])
+                j.draw(in: page)
+            }
+        }
+    }
+
+    /// صورة مستقيمة بحجم معقول
+    static func shrink(_ im: UIImage, to side: CGFloat) -> UIImage {
+        let w = im.size.width * im.scale, h = im.size.height * im.scale
+        let k = min(1, side / max(w, h, 1))
+        let size = CGSize(width: max(1, (w * k).rounded()), height: max(1, (h * k).rounded()))
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        f.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: f).image { c in
+            UIColor.white.setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            im.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+
+    static func images(_ url: URL, limit: Int, side: CGFloat = 1600) -> [UIImage] {
+        guard let d = PDFDocument(url: url) else { return [] }
+        return pages(d, limit: limit, side: side)
+    }
+    static func images(_ data: Data, limit: Int, side: CGFloat = 1600) -> [UIImage] {
+        guard let d = PDFDocument(data: data) else { return [] }
+        return pages(d, limit: limit, side: side)
+    }
+    private static func pages(_ d: PDFDocument, limit: Int, side: CGFloat) -> [UIImage] {
+        (0..<min(limit, d.pageCount)).compactMap { i in
+            guard let p = d.page(at: i) else { return nil }
+            var b = p.bounds(for: .cropBox).size
+            if p.rotation % 180 != 0 { b = CGSize(width: b.height, height: b.width) }
+            let k = side / max(b.width, b.height, 1)
+            return p.thumbnail(of: CGSize(width: b.width * k, height: b.height * k), for: .cropBox)
+        }
+    }
+
+    /// يقص الصورة على حواف الوثيقة إذا كانت واضحة
+    static func cropped(_ image: UIImage) -> UIImage? {
+        guard let cg = shrink(image, to: 3200).cgImage else { return nil }
+        let q = VNDetectDocumentSegmentationRequest()
+        try? VNImageRequestHandler(cgImage: cg).perform([q])
+        guard let o = q.results?.first, o.confidence > 0.85 else { return nil }
+        let area = o.boundingBox.width * o.boundingBox.height
+        guard area > 0.12, area < 0.93 else { return nil }
+        let s = CGSize(width: cg.width, height: cg.height)
+        func v(_ p: CGPoint) -> CIVector { CIVector(x: p.x * s.width, y: p.y * s.height) }
+        let out = CIImage(cgImage: cg).applyingFilter("CIPerspectiveCorrection", parameters: [
+            "inputTopLeft": v(o.topLeft), "inputTopRight": v(o.topRight),
+            "inputBottomLeft": v(o.bottomLeft), "inputBottomRight": v(o.bottomRight)
+        ])
+        return CIContext().createCGImage(out, from: out.extent).map { UIImage(cgImage: $0) }
+    }
+
+    /// لون الغلاف الغالب، داكن بما يكفي ليُقرأ فوقه الذهبي
+    static func mainColor(_ im: UIImage) -> [Double]? {
+        guard let cg = shrink(im, to: 200).cgImage else { return nil }
+        let ci = CIImage(cgImage: cg)
+        let inner = ci.extent.insetBy(dx: ci.extent.width * 0.08, dy: ci.extent.height * 0.08)
+        let a = ci.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: inner)])
+        var px = [UInt8](repeating: 0, count: 4)
+        CIContext(options: [.workingColorSpace: NSNull()]).render(a, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+        let c = px.prefix(3).map { Double($0) / 255 }
+        let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        let k = l > 0.26 ? 0.26 / l : 1
+        return c.map { min(1, $0 * k) }
+    }
+}
+
+/// سطور الأرقام والأسهم أسفل الجواز والإقامة. تُقرأ داخل الهاتف ولا تُرسل إلى أي مكان
+struct MRZ: Equatable {
+    var number: String
+    var holder: String
+    var country: String      // رمز الدولة، مثل TUN
+    var expiry: Date?
+
+    static func read(_ image: UIImage) async -> MRZ? {
+        guard let cg = Paper.shrink(image, to: 2600).cgImage else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            let q = VNRecognizeTextRequest()
+            q.recognitionLevel = .accurate
+            q.usesLanguageCorrection = false
+            q.recognitionLanguages = ["en-US"]
+            try? VNImageRequestHandler(cgImage: cg).perform([q])
+            let lines = (q.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+                .compactMap { $0.topCandidates(1).first?.string }
+            return MRZ.parse(lines)
+        }.value
+    }
+
+    static func parse(_ raw: [String]) -> MRZ? {
+        let lines = raw.map { l in
+            String(l.uppercased().replacingOccurrences(of: "«", with: "<<").replacingOccurrences(of: "‹", with: "<")
+                .filter { $0 == "<" || ($0.isASCII && ($0.isLetter || $0.isNumber)) })
+        }.filter { $0.count >= 26 }
+
+        // جواز: سطران من ٤٤
+        for i in lines.indices.dropLast() where lines[i].hasPrefix("P") && lines[i].contains("<") && (38...46).contains(lines[i].count) {
+            let a = pad(lines[i], 44), b = pad(lines[i + 1], 44)
+            guard (38...46).contains(lines[i + 1].count), let exp = date(b, 21, 27) else { continue }
+            let num = part(b, 0, 9)
+            guard check(num) == digit(b, 9) || check(part(b, 21, 27)) == digit(b, 27) else { continue }
+            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(part(a, 5, 44)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp)
+        }
+        // بطاقة: ثلاثة أسطر من ٣٠
+        for i in lines.indices.dropLast(2) where "IAC".contains(lines[i].prefix(1)) && (28...32).contains(lines[i].count) {
+            let a = pad(lines[i], 30), b = pad(lines[i + 1], 30), c = pad(lines[i + 2], 30)
+            guard (28...32).contains(lines[i + 1].count), let exp = date(b, 8, 14) else { continue }
+            let num = part(a, 5, 14)
+            guard check(num) == digit(a, 14) || check(part(b, 8, 14)) == digit(b, 14) else { continue }
+            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(c), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp)
+        }
+        return nil
+    }
+
+    private static func pad(_ s: String, _ n: Int) -> [Character] { Array(s.padding(toLength: n, withPad: "<", startingAt: 0)) }
+    private static func part(_ s: [Character], _ a: Int, _ b: Int) -> String { String(s[a..<b]) }
+    private static func asDigits(_ s: String) -> String {
+        String(s.map { ["O": "0", "Q": "0", "D": "0", "I": "1", "L": "1", "Z": "2", "S": "5", "B": "8", "G": "6"][$0] ?? $0 })
+    }
+    private static func digit(_ s: [Character], _ i: Int) -> Int? { Int(asDigits(String(s[i]))) }
+
+    static func check(_ s: String) -> Int {
+        zip(s, 0...).reduce(0) { sum, p in
+            let v = p.0 == "<" ? 0 : p.0.wholeNumberValue ?? Int(p.0.asciiValue ?? 65) - 55
+            return sum + v * [7, 3, 1][p.1 % 3]
+        } % 10
+    }
+    private static func date(_ s: [Character], _ a: Int, _ b: Int) -> Date? {
+        let t = Array(asDigits(part(s, a, b)))
+        guard let y = Int(String(t[0..<2])), let m = Int(String(t[2..<4])), let d = Int(String(t[4..<6])), (1...12).contains(m), (1...31).contains(d) else { return nil }
+        return Calendar(identifier: .gregorian).date(from: DateComponents(year: 2000 + y, month: m, day: d, hour: 12))
+    }
+    private static func names(_ s: String) -> String {
+        let p = s.components(separatedBy: "<<").map { $0.split(separator: "<").joined(separator: " ").capitalized }.filter { !$0.isEmpty }
+        guard let family = p.first else { return "" }
+        return p.count > 1 ? p[1] + " " + family : family
+    }
+
+    var countryName: String {
+        ["TUN": "تونس", "DZA": "الجزائر", "MAR": "المغرب", "LBY": "ليبيا", "EGY": "مصر", "ITA": "إيطاليا", "FRA": "فرنسا", "D": "ألمانيا", "DEU": "ألمانيا", "AUT": "النمسا", "CHE": "سويسرا", "TUR": "تركيا"][country] ?? ""
+    }
+}
+
+extension Paper {
+    static func merge(_ a: Data?, _ b: Data) -> Data? {
+        guard let new = PDFDocument(data: b), !new.isLocked, new.pageCount > 0 else { return nil }
+        guard let a else { return b }
+        guard let base = PDFDocument(data: a) else { return nil }
+        for i in 0..<new.pageCount { if let p = new.page(at: i) { base.insert(p, at: base.pageCount) } }
+        return base.dataRepresentation()
+    }
+    static func removing(_ i: Int, from d: Data) -> Data? {
+        guard let p = PDFDocument(data: d), p.pageCount > 1, i < p.pageCount else { return nil }
+        p.removePage(at: i)
+        return p.dataRepresentation()
+    }
+}
