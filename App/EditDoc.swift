@@ -84,6 +84,10 @@ struct EditDoc: View {
         }
         .interactiveDismissDisabled(pdf != nil)
         .task { await begin() }
+        .onChange(of: thumbs.isEmpty || !doc.sensitive) { _, free in
+            if free { Curtain.guards.remove("edit") } else { Curtain.guards.insert("edit") }
+        }
+        .onDisappear { Curtain.guards.remove("edit") }
     }
 
     private func begin() async {
@@ -184,7 +188,7 @@ struct EditDoc: View {
             guard let m = await MRZ.read(im) else { continue }
             if doc.holder.isEmpty { doc.holder = m.holder }
             if doc.number.isEmpty { doc.number = m.number }
-            if doc.country.isEmpty { doc.country = m.countryName }
+            if doc.country.isEmpty { doc.country = m.countryName.isEmpty ? m.country : m.countryName }
             if !hasExpiry, let e = m.expiry { withAnimation { hasExpiry = true; expiry = e } }
             readNote = true
             return

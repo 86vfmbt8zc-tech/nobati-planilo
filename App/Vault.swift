@@ -49,7 +49,7 @@ final class Vault: ObservableObject {
             let d = try JSONEncoder().encode(docs)
             try d.write(to: index, options: [.atomic, .completeFileProtection])
         } catch { problem = "تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف." }
-        guard !quiet else { return }
+        guard !quiet, !Demo.on else { return }
         reindex()
         Task { await Reminders.schedule(docs) }
     }

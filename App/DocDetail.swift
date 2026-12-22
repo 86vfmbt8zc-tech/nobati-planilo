@@ -4,7 +4,6 @@ struct DocDetail: View {
     @EnvironmentObject private var vault: Vault
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var phase
 
     let doc: Doc
     let from: CGRect            // مكان البطاقة في القائمة، منه تطلع وإليه ترجع
@@ -25,6 +24,7 @@ struct DocDetail: View {
     @State private var note: String?
     @State private var copied = false
     @State private var deleting = false
+    @State private var settled = false      // انتهت حركة الغلاف
 
     private let bar: CGFloat = 54
     private var width: CGFloat { size.width - 32 }
@@ -43,7 +43,7 @@ struct DocDetail: View {
             VStack(spacing: 0) {
                 Color.clear.frame(height: bar + (isOpen && leaf ? cardHeight : 0))
                 ZStack(alignment: .top) {
-                    if isOpen || angle > 0 { sheet }
+                    if isOpen || angle > 0 || !pages.isEmpty { sheet }
                     Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
                         CardFace(doc: doc, cover: cover)
                     } back: {
@@ -68,10 +68,10 @@ struct DocDetail: View {
         .simultaneousGesture(swipe, including: isOpen ? .subviews : .all)
         .defersSystemGestures(on: isOpen ? [] : .bottom)
         .task { await start() }
-        .onChange(of: phase) { _, p in
-            // خرجت من التطبيق: الوثيقة تُغلق وتحتاج بصمة وجهك من جديد
-            if p == .background, doc.sensitive { close(false) }
+        .onChange(of: step) { _, s in
+            if s == .open, doc.sensitive { Curtain.guards.insert("doc") } else { Curtain.guards.remove("doc") }
         }
+        .onDisappear { Curtain.guards.remove("doc") }
         .confirmationDialog("تُحذف «\(doc.name)» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", isPresented: $deleting, titleVisibility: .visible) {
             Button("حذف الوثيقة", role: .destructive) { close(false); vault.remove(doc) }
             Button("إلغاء", role: .cancel) {}
@@ -80,14 +80,15 @@ struct DocDetail: View {
 
     private func start() async {
         cover = vault.cover(doc)
-        withAnimation(.spring(duration: 0.45, bounce: 0.12)) { up = true }
-        try? await Task.sleep(for: .seconds(0.45))
+        withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
+        try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         guard !Task.isCancelled else { return }
         if !doc.sensitive { await reveal() } else if askNow { await ask() }
     }
 
     private func leave() {
-        withAnimation(.spring(duration: 0.42, bounce: 0.06)) {
+        settled = false
+        withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) {
             up = false
             angle = 0
             pull = 0
@@ -135,13 +136,17 @@ struct DocDetail: View {
         async let read = Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
         if doc.sensitive { try? await Task.sleep(for: .seconds(0.4)) }
         pages = await read
+        // الصفحة تأخذ مكانها تحت الغلاف قبل أن ينقلب، فلا تتقطع الحركة
+        try? await Task.sleep(for: .milliseconds(60))
         guard !Task.isCancelled, up, step == .done else { return }
-        withAnimation(calm ? .easeOut(duration: 0.25) : .smooth(duration: 0.85)) {
+        withAnimation(calm ? .easeOut(duration: 0.25) : .smooth(duration: 0.85).speed(1 / Demo.pace)) {
             angle = 180
             step = .open
             opened = true
         }
         tap(.soft)
+        try? await Task.sleep(for: .seconds(0.9 * Demo.pace))
+        settled = isOpen
     }
 
     // MARK: الأجزاء
@@ -164,7 +169,7 @@ struct DocDetail: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 44)
-        .background { if isOpen { Color(.systemGroupedBackground).ignoresSafeArea(edges: .top) } }
+        .background { if settled { Color(.systemGroupedBackground).ignoresSafeArea(edges: .top) } }
         .opacity(up ? 1 : 0)
     }
 

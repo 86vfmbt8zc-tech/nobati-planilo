@@ -16,7 +16,6 @@ struct KhaznaApp: App {
                 .environmentObject(vault)
                 .environmentObject(router)
                 .environment(\.layoutDirection, .rightToLeft)
-                .overlay { if hidden { Shield() } }
                 .onOpenURL(perform: open)
                 .onContinueUserActivity(CSSearchableItemActionType) { a in
                     if let s = a.userInfo?[CSSearchableItemActivityIdentifier] as? String, let id = UUID(uuidString: s) { router.target = .doc(id) }
@@ -26,27 +25,17 @@ struct KhaznaApp: App {
         }
     }
 
-    /// في مبدّل التطبيقات يظهر الختم فقط، لا وثائقك
-    private var hidden: Bool { phase != .active && !FaceGate.busy }
-
     private func open(_ u: URL) {
         if u.isFileURL { router.target = .file(u) } else if u.scheme == "khazna" { router.target = u.host == "add" ? .add : .passport }
-    }
-}
-
-private struct Shield: View {
-    var body: some View {
-        ZStack {
-            Ink.royal.ignoresSafeArea()
-            Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(Ink.gilt)
-        }
-        .accessibilityHidden(true)
     }
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // بقايا مشاركة لم تكتمل
+        let tmp = FileManager.default.temporaryDirectory
+        for f in (try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
         return true
     }
     func application(_ app: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {

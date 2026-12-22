@@ -5,6 +5,8 @@ import UIKit
 enum Demo {
     #if DEBUG && targetEnvironment(simulator)
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
+    /// تبطيء الحركة عند التصوير، لأن المحاكي يفوّت لقطات
+    static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
     private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
 
     static func fill(_ v: Vault) async {
@@ -41,6 +43,7 @@ enum Demo {
     }
     #else
     static let on = false
+    static let pace = 1.0
     static func fill(_ v: Vault) async {}
     #endif
 }

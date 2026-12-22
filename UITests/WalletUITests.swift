@@ -34,6 +34,68 @@ final class WalletUITests: XCTestCase {
         shot("6-car")
     }
 
+    /// الفيلم: نفس الحركة أبطأ أربع مرات، ثم تُسرَّع بعد التصوير
+    func test0Film() {
+        open("-slow")
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(4)
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["open-mark"].waitForExistence(timeout: 8))
+        sleep(5)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 12))
+        sleep(9)
+        app.buttons["إغلاق"].tap()
+        sleep(4)
+    }
+
+    func test5Dark() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        open()
+        let c = app.buttons["card-residence"]
+        XCTAssertTrue(c.waitForExistence(timeout: 20))
+        sleep(1)
+        shot("12-dark")
+        c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let mark = app.descendants(matching: .any)["open-mark"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        sleep(1)
+        shot("13-dark-shut")
+        mark.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 8))
+        sleep(2)
+        shot("14-dark-open")
+        app.buttons["خيارات"].tap()
+        app.buttons["تعديل"].tap()
+        sleep(2)
+        shot("15-dark-edit")
+    }
+
+    /// الخروج من التطبيق يقفل الوثيقة المفتوحة
+    func test6LocksOnLeave() {
+        open()
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(1)
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let mark = app.descendants(matching: .any)["open-mark"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        sleep(1)
+        mark.tap()
+        let page = app.descendants(matching: .any)["page"]
+        XCTAssertTrue(page.waitForExistence(timeout: 8))
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        sleep(1)
+        XCTAssertFalse(page.exists)
+        XCTAssertTrue(pass.isHittable)
+        shot("16-relocked")
+    }
+
     func test2Empty() {
         open("-empty")
         XCTAssertTrue(app.buttons["أضف الجواز"].waitForExistence(timeout: 20))

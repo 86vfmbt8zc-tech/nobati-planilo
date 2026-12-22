@@ -2,7 +2,11 @@ import SwiftUI
 
 extension Doc {
     /// غلاف الجواز التونسي المرفق مع التطبيق، ما لم تضع صورة غلافك
-    var bundledCover: String? { kind == .passport && ["", "تونس"].contains(country) ? "TunisiaPassport" : nil }
+    var bundledCover: String? { kind == .passport && isTunisian ? "TunisiaPassport" : nil }
+    private var isTunisian: Bool {
+        let c = country.trimmingCharacters(in: .whitespaces).lowercased()
+        return c.isEmpty || c.contains("تونس") || c.hasPrefix("tun")
+    }
 }
 
 /// زخرفة الوثائق: خطوط متداخلة مثل التي تُطبع على أوراق الهوية
@@ -51,6 +55,7 @@ struct CardFace: View {
             .accessibilityLabel([doc.name, doc.validity?.text ?? "", doc.sensitive ? "مقفلة" : ""].filter { !$0.isEmpty }.joined(separator: "، "))
     }
 
+    private var amber: Color { Color(red: 1, green: 0.80, blue: 0.45) }
     private var isPicture: Bool { cover != nil || doc.bundledCover != nil }
 
     @ViewBuilder private var art: some View {
@@ -67,6 +72,7 @@ struct CardFace: View {
                     HStack(spacing: 10) {
                         Text(doc.name).font(.kufi(21)).lineLimit(1)
                         Spacer(minLength: 8)
+                        if doc.validity?.warn == true { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16)).foregroundStyle(amber) }
                         Image(systemName: doc.kind.icon).font(.system(size: 19, weight: .medium)).opacity(0.85)
                     }
                     .frame(height: 52)
@@ -76,7 +82,7 @@ struct CardFace: View {
                             if !doc.holder.isEmpty { Text(doc.holder).font(.subheadline.weight(.medium)).lineLimit(1) }
                             Text(doc.validity?.text ?? doc.kind.name)
                                 .font(.footnote)
-                                .foregroundStyle(doc.validity?.warn == true ? Color(red: 1, green: 0.80, blue: 0.45) : .white.opacity(0.78))
+                                .foregroundStyle(doc.validity?.warn == true ? amber : .white.opacity(0.78))
                         }
                         Spacer(minLength: 8)
                         if doc.sensitive { Image(systemName: "lock.fill").font(.footnote).opacity(0.7) }

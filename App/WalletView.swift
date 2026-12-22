@@ -8,6 +8,7 @@ private struct FrameKey: PreferenceKey {
 struct WalletView: View {
     @EnvironmentObject private var vault: Vault
     @EnvironmentObject private var router: Router
+    @Environment(\.scenePhase) private var phase
 
     private struct Shown: Equatable { var id: UUID; var from: CGRect; var askNow: Bool; var token = UUID() }
     private enum Sheet: Identifiable {
@@ -27,6 +28,8 @@ struct WalletView: View {
     @State private var piled = false        // بقية البطاقات متجمعة في الأسفل
     @State private var opened = false       // الوثيقة مفتوحة، فتختفي الكومة أيضًا
     @State private var sheet: Sheet?
+    @State private var hold = false         // رجعت وأنت تعدّل وثيقة مقفلة: نطلب بصمة الوجه
+    @State private var asking = false
 
     private let strip: CGFloat = 62         // ما يظهر من كل بطاقة تحت التي فوقها
 
@@ -59,9 +62,34 @@ struct WalletView: View {
         }
         .onChange(of: router.target, initial: true) { _, _ in follow() }
         .onChange(of: vault.loaded) { _, _ in follow() }
+        .onChange(of: phase) { _, p in guardScreen(p) }
         .alert("خزنة", isPresented: Binding(get: { vault.problem != nil }, set: { if !$0 { vault.problem = nil } })) {
             Button("حسنًا") {}
         } message: { Text(vault.problem ?? "") }
+    }
+
+    // MARK: القفل عند الخروج
+
+    private func guardScreen(_ p: ScenePhase) {
+        switch p {
+        case .inactive:
+            Curtain.drop()
+        case .background:
+            Curtain.drop()
+            guard let s = shown, vault.docs.first(where: { $0.id == s.id })?.sensitive == true else { return }
+            if case .edit = sheet { hold = true } else { Native.closePreview(); hide(false) }
+        case .active:
+            if hold {
+                hold = false
+                asking = true
+                Task {
+                    if await FaceGate.ask("للرجوع إلى تعديل الوثيقة") != .ok { sheet = nil; hide(false) }
+                    asking = false
+                    Curtain.lift()
+                }
+            } else if !asking { Curtain.lift() }
+        @unknown default: break
+        }
     }
 
     // MARK: القائمة
@@ -145,15 +173,15 @@ struct WalletView: View {
         tap(.light)
         shown = Shown(id: d.id, from: frames[d.id] ?? CGRect(x: 16, y: 300, width: 0, height: 0), askNow: askNow)
         opened = false
-        withAnimation(.spring(duration: 0.45, bounce: 0.10)) { piled = true }
+        withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }
 
     /// البطاقة ترجع إلى مكانها أولًا، ثم تُرفع النسخة التي كانت فوق القائمة
     private func hide(_ animated: Bool) {
         guard animated, let token = shown?.token else { shown = nil; piled = false; opened = false; return }
-        withAnimation(.spring(duration: 0.42, bounce: 0.06)) { piled = false; opened = false }
+        withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) { piled = false; opened = false }
         Task {
-            try? await Task.sleep(for: .seconds(0.45))
+            try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
             if shown?.token == token { shown = nil }
         }
     }

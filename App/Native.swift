@@ -7,6 +7,7 @@ import VisionKit
 @MainActor
 enum Native {
     private static var keep: NSObject?
+    private static weak var previewing: UIViewController?
 
     private static var top: UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState != .background }
@@ -52,8 +53,10 @@ enum Native {
         vc.dataSource = d
         vc.delegate = d
         keep = d
+        previewing = vc
         top.present(vc, animated: true)
     }
+    static func closePreview() { previewing?.dismiss(animated: false) }
 
     /// نسخة باسم مفهوم، تُحذف بعد المشاركة
     static func share(_ data: Data, name: String) {
