@@ -134,31 +134,3 @@ struct Flip<Front: View, Back: View>: View, Animatable {
         .opacity(staysOpen ? 1 : 1 - max(0, min(1, (angle - 100) / 70)))
     }
 }
-
-/// العلامة تحت البطاقة: جواز صغير داخل دائرة، ثم صح بعد بصمة الوجه
-struct OpenMark: View {
-    var kind: DocKind
-    var done: Bool
-    var lift: CGFloat           // من صفر إلى واحد مع سحب الإصبع
-    var body: some View {
-        ZStack {
-            Circle().fill(Color.accentColor.opacity(0.10))
-            if done {
-                Image(systemName: "checkmark").font(.system(size: 24, weight: .bold)).transition(.scale(scale: 0.4).combined(with: .opacity))
-            } else {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color(.systemBackground))
-                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(lineWidth: 2.4) }
-                    .overlay { Image(systemName: kind.icon).font(.system(size: 14, weight: .semibold)).offset(y: -4) }
-                    .frame(width: 30, height: 42)
-                    .offset(y: 11 - 9 * lift)
-                    .transition(.opacity)
-            }
-        }
-        .frame(width: 58, height: 58)
-        .clipShape(Circle())
-        .overlay { Circle().strokeBorder(lineWidth: 3.4) }
-        .foregroundStyle(done ? Color.green : Color.accentColor)
-        .accessibilityHidden(true)
-    }
-}

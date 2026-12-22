@@ -24,6 +24,16 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 8))
         sleep(2)
         shot("4-open")
+        app.swipeUp()
+        app.buttons["رمز"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["code"].waitForExistence(timeout: 6))
+        sleep(1)
+        shot("17-code")
+        app.buttons["الرقم"].firstMatch.tap()
+        sleep(1)
+        shot("18-bars")
+        app.buttons["تم"].tap()
+        sleep(1)
         app.buttons["إغلاق"].tap()
         sleep(1)
         XCTAssertTrue(pass.isHittable)
@@ -111,6 +121,9 @@ final class WalletUITests: XCTestCase {
         app.buttons["الإعدادات"].tap()
         sleep(2)
         shot("10-settings")
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shot("19-marks")
     }
 
     func test4Direct() {

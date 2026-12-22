@@ -22,6 +22,7 @@ struct SettingsView: View {
                 } header: { Text("الجواز بنقرتين على ظهر الهاتف") } footer: {
                     Text("«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة.")
                 }
+                Section { MarkPicker() } header: { Text("علامة الفتح") }
                 Section {
                     Toggle("نبّهني قبل انتهاء الصلاحية", isOn: $reminders)
                         .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }

@@ -14,7 +14,9 @@ struct DocDetail: View {
     let edit: () -> Void
 
     private enum Step { case shut, asking, done, open }
+    @AppStorage(MarkStyle.store) private var mark = MarkStyle.face
     @State private var step = Step.shut
+    @State private var showCode = false
     @State private var up = false
     @State private var angle = 0.0
     @State private var pull: CGFloat = 0
@@ -72,6 +74,7 @@ struct DocDetail: View {
             if s == .open, doc.sensitive { Curtain.guards.insert("doc") } else { Curtain.guards.remove("doc") }
         }
         .onDisappear { Curtain.guards.remove("doc") }
+        .sheet(isPresented: $showCode) { CodeSheet(doc: doc) }
         .confirmationDialog("تُحذف «\(doc.name)» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", isPresented: $deleting, titleVisibility: .visible) {
             Button("حذف الوثيقة", role: .destructive) { close(false); vault.remove(doc) }
             Button("إلغاء", role: .cancel) {}
@@ -221,7 +224,7 @@ struct DocDetail: View {
             .transition(.asymmetric(insertion: .opacity, removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 14) {
-                OpenMark(kind: doc.kind, done: step == .done, lift: min(1, pull / 70))
+                OpenMark(style: mark, done: step == .done, lift: min(1, pull / 70))
                 Text(step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : "اسحب للأعلى لفتح \(doc.kind.short)")
                     .font(.body).foregroundStyle(.secondary)
                     .contentTransition(.opacity)
@@ -288,6 +291,7 @@ struct DocDetail: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
+            if CodeSheet.has(doc) { action("رمز", "qrcode") { showCode = true } }
             action("معاينة", "eye") { Native.preview(vault.url(doc), title: doc.name) }
             action("مشاركة", "square.and.arrow.up") {
                 if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") }
@@ -297,7 +301,13 @@ struct DocDetail: View {
     }
 
     private func action(_ t: String, _ icon: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) { Label(t, systemImage: icon).font(.body.weight(.medium)).frame(maxWidth: .infinity, minHeight: 34) }
+        Button(action: run) {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
+                Text(t).font(.footnote.weight(.medium))
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+        }
             .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
     }
 

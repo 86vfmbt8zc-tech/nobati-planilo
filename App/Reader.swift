@@ -92,6 +92,7 @@ struct MRZ: Equatable {
     var holder: String
     var country: String      // رمز الدولة، مثل TUN
     var expiry: Date?
+    var kind: DocKind = .passport
 
     static func read(_ image: UIImage) async -> MRZ? {
         guard let cg = Paper.shrink(image, to: 2600).cgImage else { return nil }
@@ -127,7 +128,7 @@ struct MRZ: Equatable {
             guard (28...32).contains(lines[i + 1].count), let exp = date(b, 8, 14) else { continue }
             let num = part(a, 5, 14)
             guard check(num) == digit(a, 14) || check(part(b, 8, 14)) == digit(b, 14) else { continue }
-            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(String(c)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp)
+            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(String(c)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp, kind: a[0] == "A" || a[1] == "R" || a[1] == "T" ? .residence : .identity)
         }
         return nil
     }

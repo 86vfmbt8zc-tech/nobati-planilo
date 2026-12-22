@@ -23,6 +23,7 @@ struct EditDoc: View {
     @State private var expiry = Date()
     @State private var note: String?
     @State private var readNote = false
+    @State private var reading = false
     @State private var ready = false
 
     var body: some View {
@@ -66,7 +67,7 @@ struct EditDoc: View {
                     Button("حفظ", action: save).disabled(busy || (isNew && pdf == nil)).fontWeight(.semibold)
                 }
             }
-            .overlay { if busy { ProgressView().controlSize(.large).padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
+            .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text("نقرأ الوثيقة…").font(.footnote) } }.padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
             .fileImporter(isPresented: $fromFiles, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { r in
                 if case .success(let l) = r { Task { await add(files: l) } }
@@ -162,8 +163,8 @@ struct EditDoc: View {
             let d = await Task.detached { try? Data(contentsOf: u) }.value
             if open { u.stopAccessingSecurityScopedResource() }
             guard let d else { note = "تعذّر فتح الملف."; continue }
-            if doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
             if let im = UIImage(data: d) { await append(images: [im], crop: true) } else { await append(d) }
+            if pdf != nil, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
         }
     }
 
@@ -181,17 +182,20 @@ struct EditDoc: View {
         withAnimation { _ = thumbs.remove(at: i) }
     }
 
-    /// الاسم والرقم وتاريخ الانتهاء من السطرين أسفل الجواز. لا نغيّر ما كتبته أنت
+    /// يعبّي ما استطاع قراءته من الصورة. لا يغيّر ما كتبته أنت
     private func readData(_ d: Data) async {
-        guard [.passport, .residence, .identity, .other].contains(doc.kind) else { return }
-        for im in await Task.detached(operation: { Paper.images(d, limit: 3, side: 2400) }).value {
-            guard let m = await MRZ.read(im) else { continue }
-            if doc.holder.isEmpty { doc.holder = m.holder }
-            if doc.number.isEmpty { doc.number = m.number }
-            if doc.country.isEmpty { doc.country = m.countryName.isEmpty ? m.country : m.countryName }
-            if !hasExpiry, let e = m.expiry { withAnimation { hasExpiry = true; expiry = e } }
-            readNote = true
-            return
+        reading = true
+        defer { reading = false }
+        let ims = await Task.detached(operation: { Paper.images(d, limit: 3, side: 2400) }).value
+        let r = await DocReader.read(ims, hint: doc.kind == .other ? nil : doc.kind)
+        withAnimation {
+            if isNew, doc.kind == .other, let k = r.kind { doc.kind = k; doc.sensitive = k.sensitive }
+            if doc.holder.isEmpty { doc.holder = r.holder }
+            if doc.number.isEmpty { doc.number = r.number }
+            if doc.country.isEmpty { doc.country = r.country }
+            if !hasExpiry, let e = r.expiry { hasExpiry = true; expiry = e }
+            if !r.codes.isEmpty { doc.codes = r.codes }
+            readNote = !r.isEmpty
         }
     }
 

@@ -18,11 +18,11 @@ enum Demo {
         guard !empty else { return }
         func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: Date())! }
         let me = "أمين الظاهري"
-        v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(1500), contactName: "القنصلية التونسية", contactPhone: "+39000000000"), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
+        v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(1500), contactName: "القنصلية التونسية", contactPhone: "+39000000000", codes: nil), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
         v.put(Doc(kind: .residence, holder: me, number: "I0000000", country: "إيطاليا", expiry: day(62)), pdf: Paper.pdf([page("بطاقة إقامة", CGSize(width: 1200, height: 757)), page("الظهر", CGSize(width: 1200, height: 757))]), cover: nil)
         v.put(Doc(kind: .license, holder: me, number: "00/000000", expiry: day(2100)), pdf: Paper.pdf([page("رخصة سياقة", CGSize(width: 1200, height: 757))]), cover: nil)
         v.put(Doc(kind: .car, expiry: day(210), sensitive: false), pdf: Paper.pdf([page("أوراق السيارة", CGSize(width: 1000, height: 1414))]), cover: nil)
-        v.put(Doc(kind: .insurance, holder: me, expiry: day(140), sensitive: false), pdf: Paper.pdf([page("تأمين", CGSize(width: 1000, height: 1414))]), cover: nil)
+        v.put(Doc(kind: .insurance, holder: me, number: "POL-000000", expiry: day(140), sensitive: false, codes: [DocCode(shape: .qr, text: "SPECIMEN 000000")]), pdf: Paper.pdf([page("تأمين", CGSize(width: 1000, height: 1414))]), cover: nil)
     }
 
     private static func page(_ t: String, _ s: CGSize) -> UIImage {

@@ -89,6 +89,7 @@ struct Doc: Codable, Identifiable, Hashable {
     var fileName: String?           // الاسم في تطبيق الملفات، للوثائق غير المقفلة
     var pages = 1
     var added = Date()
+    var codes: [DocCode]?           // أي حقل جديد يكون اختياريًا، وإلا تعطّلت قراءة ما حُفظ قبله
 
     var name: String { title.isEmpty ? kind.name : title }
     var rgb: [Double] { tint ?? kind.rgb }

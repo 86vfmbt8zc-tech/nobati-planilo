@@ -35,6 +35,70 @@ final class KhaznaTests: XCTestCase {
         XCTAssertNil(MRZ.parse(["عقد كراء", "HELLO WORLD THIS IS A LONG LINE OF TEXT"]))
     }
 
+    private func day(_ d: Date?) -> [Int?] {
+        guard let d else { return [] }
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: d)
+        return [c.year, c.month, c.day]
+    }
+    func testReadsLicense() {
+        let r = DocReader.parse(["PATENTE DI GUIDA REPUBBLICA ITALIANA", "1. ROSSI", "2. MARIO", "3. 01/02/90 ROMA (RM)", "4a. 12/03/2025 4c. MIT-UCO", "4b. 01/02/2035", "5. U1A23456B"], hint: nil)
+        XCTAssertEqual(r.kind, .license)
+        XCTAssertEqual(DocReader.parse(["1. ROSSI", "2. MARIO", "4b. 01/02/2035", "5. U1A23456B"], hint: .license).holder, "Mario Rossi")
+        XCTAssertEqual(r.number, "U1A23456B")
+        XCTAssertEqual(day(r.expiry), [2035, 2, 1])
+    }
+    func testReadsInsurance() {
+        let r = DocReader.parse(["COMPAGNIA ASSICURAZIONI", "Nome: MARIO ROSSI", "Polizza n° 12/3456789", "Decorrenza 01/01/2031", "Scadenza 31.12.2031"], hint: nil)
+        XCTAssertEqual(r.kind, .insurance)
+        XCTAssertEqual(r.number, "12/3456789")
+        XCTAssertEqual(day(r.expiry), [2031, 12, 31])
+    }
+    func testReadsBankCardAndArabicDigits() {
+        let r = DocReader.parse(["BANCA", "4111 1111 1111 1111", "VALID THRU 09/31"], hint: nil)
+        XCTAssertEqual(r.kind, .bank)
+        XCTAssertEqual(r.number, "4111111111111111")
+        XCTAssertEqual(day(r.expiry), [2031, 9, 30])
+        XCTAssertEqual(DocReader.parse(["بطاقة التعريف الوطنية", "٠١٢٣٤٥٦٧"], hint: nil).number, "01234567")
+        XCTAssertTrue(DocReader.parse(["مرحبا", "نص بلا بيانات"], hint: nil).isEmpty)
+    }
+    /// من الصورة إلى الحقول: عيّنة الطيران المدني المنشورة مرسومة ثم مقروءة
+    func testReadsPassportPicture() async throws {
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        let s = CGSize(width: 1500, height: 1050)
+        let im = UIGraphicsImageRenderer(size: s, format: f).image { c in
+            UIColor.white.setFill(); c.fill(CGRect(origin: .zero, size: s))
+            let a: [NSAttributedString.Key: Any] = [.font: UIFont(name: "Menlo-Regular", size: 52)!, .foregroundColor: UIColor.black]
+            ("SPECIMEN" as NSString).draw(at: CGPoint(x: 60, y: 80), withAttributes: a)
+            ("P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<" as NSString).draw(at: CGPoint(x: 60, y: 860), withAttributes: a)
+            ("L898902C36UTO7408122F1204159ZE184226B<<<<<10" as NSString).draw(at: CGPoint(x: 60, y: 940), withAttributes: a)
+        }
+        let r = await DocReader.read([im], hint: nil)
+        XCTAssertEqual(r.kind, .passport)
+        XCTAssertEqual(r.number, "L898902C3")
+        XCTAssertEqual(r.holder, "Anna Maria Eriksson")
+        XCTAssertEqual(day(r.expiry), [2012, 4, 15])
+    }
+    /// الرمز الذي نرسمه يُقرأ من جديد بنفس محتواه
+    func testCodesReadBack() async throws {
+        var d = Doc(kind: .passport, holder: "Amine Test", number: "X000000", country: "تونس")
+        d.expiry = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2031, month: 1, day: 30, hour: 12))
+        let c = try XCTUnwrap(CodeArt.card(d))
+        XCTAssertTrue(c.text.contains("Expires: 2031-01-30"))
+        for code in [c, try XCTUnwrap(CodeArt.bars(d))] {
+            let art = try XCTUnwrap(CodeArt.image(code))
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1
+            let page = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 1600), format: f).image { x in
+                UIColor.white.setFill(); x.fill(CGRect(x: 0, y: 0, width: 1600, height: 1600))
+                x.cgContext.interpolationQuality = .none
+                let k = 1200 / art.size.width
+                art.draw(in: CGRect(x: 200, y: 200, width: 1200, height: art.size.height * k))
+            }
+            let r = await DocReader.read([page], hint: .passport)
+            XCTAssertEqual(r.codes, [code])
+        }
+        XCTAssertNil(CodeArt.card(Doc(kind: .bank, number: "4111111111111111")))
+    }
+
     func testLockedDocStaysOutOfFiles() throws {
         let v = vault()
         var d = Doc(kind: .passport)
