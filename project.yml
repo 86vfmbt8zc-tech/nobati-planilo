@@ -1,0 +1,75 @@
+name: KhatmLab
+options:
+  bundleIdPrefix: com.dh4hr1
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  KhatmLab:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Lab
+      - path: Shared
+      - path: Resources
+    info:
+      path: Lab/Info.plist
+      properties:
+        CFBundleDisplayName: ختم
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSupportsLiveActivities: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khatmlab
+    dependencies:
+      - target: KhatmIsland
+  KhatmIsland:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: Widget
+      - path: Shared/KhatmInstallAttributes.swift
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: ختم
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khatmlab.island
+    dependencies:
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+  KhatmLabUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [UITests]
+    dependencies:
+      - target: KhatmLab
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khatmlab.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  KhatmLab:
+    build:
+      targets:
+        KhatmLab: all
+        KhatmLabUITests: [test]
+    test:
+      targets: [KhatmLabUITests]
