@@ -35,25 +35,21 @@ final class WalletUITests: XCTestCase {
     }
 
     /// الفيلم: نفس الحركة أبطأ أربع مرات، ثم تُسرَّع بعد التصوير
-    func test0Film() {
+    func test9Film() {
         open("-slow")
         let pass = app.buttons["card-passport"]
         XCTAssertTrue(pass.waitForExistence(timeout: 20))
         sleep(4)
         pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["open-mark"].waitForExistence(timeout: 8))
         sleep(5)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
-        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 12))
-        sleep(9)
+        sleep(14)      // بلا أسئلة للتطبيق أثناء الحركة، فهي تقطّع التصوير
         app.buttons["إغلاق"].tap()
         sleep(4)
     }
 
     func test5Dark() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
-        open()
+        open("-dark")
         let c = app.buttons["card-residence"]
         XCTAssertTrue(c.waitForExistence(timeout: 20))
         sleep(1)

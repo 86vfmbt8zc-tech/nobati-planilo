@@ -43,7 +43,9 @@ enum Paper {
         return pages(d, limit: limit, side: side)
     }
     private static func pages(_ d: PDFDocument, limit: Int, side: CGFloat) -> [UIImage] {
-        (0..<min(limit, d.pageCount)).compactMap { i in
+        // ملف طويل: صفحات أخف حتى لا تمتلئ الذاكرة
+        let side = d.pageCount > 6 ? min(side, 1000) : side
+        return (0..<min(limit, d.pageCount)).compactMap { i in
             guard let p = d.page(at: i) else { return nil }
             var b = p.bounds(for: .cropBox).size
             if p.rotation % 180 != 0 { b = CGSize(width: b.height, height: b.width) }

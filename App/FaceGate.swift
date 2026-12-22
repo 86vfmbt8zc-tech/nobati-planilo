@@ -15,6 +15,8 @@ enum FaceGate {
             try? await Task.sleep(for: .seconds(1.2))
             return .ok
         }
+        // فُتح التطبيق للتو من زر: ننتظر حتى يصير أمامك، وإلا رفض النظام الطلب
+        for _ in 0..<30 where UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(100)) }
         let c = LAContext()
         c.localizedFallbackTitle = "رمز الهاتف"
         var e: NSError?

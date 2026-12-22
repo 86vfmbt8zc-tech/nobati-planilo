@@ -16,6 +16,7 @@ struct KhaznaApp: App {
                 .environmentObject(vault)
                 .environmentObject(router)
                 .environment(\.layoutDirection, .rightToLeft)
+                .preferredColorScheme(Demo.dark ? .dark : nil)
                 .onOpenURL(perform: open)
                 .onContinueUserActivity(CSSearchableItemActionType) { a in
                     if let s = a.userInfo?[CSSearchableItemActivityIdentifier] as? String, let id = UUID(uuidString: s) { router.target = .doc(id) }

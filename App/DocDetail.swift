@@ -210,14 +210,15 @@ struct DocDetail: View {
         if isOpen {
             VStack(spacing: 18) {
                 if pages.count > 1 {
-                    Text(digits(page + 1) + " من " + digits(pages.count)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text(digits(page + 1) + " من " + digits(max(doc.pages, pages.count))).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    if doc.pages > pages.count { Text("بقية الصفحات في المعاينة.").font(.footnote).foregroundStyle(.secondary) }
                 }
                 fields
                 actions
             }
             .padding(.horizontal, 16)
             .padding(.top, 18)
-            .transition(.opacity)
+            .transition(.asymmetric(insertion: .opacity, removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 14) {
                 OpenMark(kind: doc.kind, done: step == .done, lift: min(1, pull / 70))

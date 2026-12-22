@@ -70,6 +70,16 @@ final class KhaznaTests: XCTestCase {
         v.load()
         XCTAssertEqual(v.docs.count, 2)
     }
+    func testRenamedInFilesIsFollowed() throws {
+        let v = vault()
+        v.put(Doc(kind: .contract, title: "عقد", number: "7", sensitive: false), pdf: Paper.pdf([image()]), cover: nil)
+        try FileManager.default.moveItem(at: v.filesDir.appendingPathComponent("عقد.pdf"), to: v.filesDir.appendingPathComponent("عقد الدار.pdf"))
+        v.load()
+        XCTAssertEqual(v.docs.count, 1)
+        XCTAssertEqual(v.docs[0].title, "عقد الدار")
+        XCTAssertEqual(v.docs[0].number, "7")
+        XCTAssertTrue(v.fileExists(v.docs[0]))
+    }
     func testBrokenIndexIsNotOverwritten() throws {
         let v = vault()
         v.put(Doc(kind: .identity), pdf: Paper.pdf([image()]), cover: nil)

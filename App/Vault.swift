@@ -36,7 +36,11 @@ final class Vault: ObservableObject {
     func load() {
         guard !loaded else { adoptDropped(); return }
         if FileManager.default.fileExists(atPath: index.path) {
-            guard let d = try? Data(contentsOf: index), let list = try? JSONDecoder().decode([Doc].self, from: d) else { return }
+            guard let d = try? Data(contentsOf: index) else { return }     // الهاتف ما زال مقفلًا
+            guard let list = try? JSONDecoder().decode([Doc].self, from: d) else {
+                problem = "تعذّرت قراءة قائمة وثائقك. ملفاتها ما زالت محفوظة، فلا تحذف التطبيق."
+                return
+            }
             docs = list
         }
         loaded = true
@@ -133,6 +137,13 @@ final class Vault: ObservableObject {
             let ext = u.pathExtension.lowercased()
             var d = Doc(kind: .other, title: u.deletingPathExtension().lastPathComponent, sensitive: false)
             if ext == "pdf", let p = PDFDocument(url: u) {
+                // غيّرت اسم ملف نعرفه: نتبعه بدل أن نضيفه مرتين
+                if let i = docs.firstIndex(where: { !$0.sensitive && $0.fileName != nil && !fileExists($0) && $0.pages == p.pageCount }) {
+                    docs[i].fileName = u.lastPathComponent
+                    docs[i].title = d.title
+                    changed = true
+                    continue
+                }
                 d.fileName = u.lastPathComponent
                 d.pages = p.pageCount
             } else if ["jpg", "jpeg", "png", "heic"].contains(ext), let im = UIImage(contentsOfFile: u.path) {

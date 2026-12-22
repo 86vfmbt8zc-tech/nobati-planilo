@@ -7,6 +7,7 @@ enum Demo {
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
     /// تبطيء الحركة عند التصوير، لأن المحاكي يفوّت لقطات
     static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
+    static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
     private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
 
     static func fill(_ v: Vault) async {
@@ -44,6 +45,7 @@ enum Demo {
     #else
     static let on = false
     static let pace = 1.0
+    static let dark = false
     static func fill(_ v: Vault) async {}
     #endif
 }
