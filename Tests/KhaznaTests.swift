@@ -78,34 +78,51 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(r.holder, "Anna Maria Eriksson")
         XCTAssertEqual(day(r.expiry), [2012, 4, 15])
     }
-    /// صفحتان مفتوحتان معًا، والصورة مقلوبة: تخرج صفحة البيانات وحدها وبمقاسها
-    func testCutsDataPageToSize() async throws {
+    /// جواز مفتوح مرسوم بمقاسه: الصفحة العليا زرقاء وصفحة البيانات عاجية، ١٢ بكسلًا للمليمتر
+    private func spread(onlyData: Bool = false) -> UIImage {
         let k: CGFloat = 12, f = UIGraphicsImageRendererFormat(); f.scale = 1
-        let s = CGSize(width: 125 * k, height: 176 * k)
-        let spread = UIGraphicsImageRenderer(size: s, format: f).image { c in
+        let top: CGFloat = onlyData ? 0 : 88, s = CGSize(width: 125 * k, height: (top + 88) * k)
+        return UIGraphicsImageRenderer(size: s, format: f).image { c in
             UIColor(red: 0.2, green: 0.5, blue: 0.9, alpha: 1).setFill(); c.fill(CGRect(origin: .zero, size: s))
-            UIColor(red: 0.97, green: 0.97, blue: 0.90, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 88 * k, width: s.width, height: 88 * k))
+            UIColor(red: 0.97, green: 0.97, blue: 0.90, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: top * k, width: s.width, height: 88 * k))
             let font = UIFont(name: "Menlo-Regular", size: 2.54 * k / 0.602)!
             let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.black]
             for (i, l) in ["P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "L898902C36UTO7408122F1204159ZE184226B<<<<<10"].enumerated() {
-                let mid = (176 - 14.7 + CGFloat(i) * 6.35) * k
+                let mid = (top + 88 - 14.7 + CGFloat(i) * 6.35) * k
                 (l as NSString).draw(at: CGPoint(x: 6.5 * k, y: mid - font.lineHeight / 2), withAttributes: a)
             }
         }
+    }
+    private func expectDataPage(_ out: Sheet, _ what: String) throws {
+        XCTAssertEqual(out.mm, Straighten.passport, what)
+        XCTAssertEqual(out.image.size, CGSize(width: 2500, height: 1760), what)
+        XCTAssertEqual(MRZ.locate(try XCTUnwrap(out.image.cgImage))?.mrz.number, "L898902C3", what)
+        // ثلاثة مليمترات تحت الحافة العليا: من صفحة البيانات لا من التي فوقها
+        let cut = try XCTUnwrap(out.image.cgImage?.cropping(to: CGRect(x: 1200, y: 60, width: 4, height: 4)))
+        XCTAssertGreaterThan(try XCTUnwrap(UIImage(cgImage: cut).pixel())[0], 200, what)
+    }
+    func testCutsDataPageToSize() throws {
         for turn in [CGImagePropertyOrientation.up, .down, .right] {
-            let photo = UIImage(cgImage: try XCTUnwrap(Straighten.turned(try XCTUnwrap(spread.cgImage), turn)))
-            let out = Straighten.run(photo, kind: .passport)
-            XCTAssertEqual(out.mm, Straighten.passport)
-            XCTAssertEqual(out.image.size, CGSize(width: 2500, height: 1760), "\(turn.rawValue)")
-            XCTAssertEqual(MRZ.locate(try XCTUnwrap(out.image.cgImage))?.mrz.number, "L898902C3")
-            // ثلاثة مليمترات تحت الحافة العليا: من صفحة البيانات لا من التي فوقها
-            let cut = try XCTUnwrap(out.image.cgImage?.cropping(to: CGRect(x: 1200, y: 60, width: 4, height: 4)))
-            XCTAssertGreaterThan(try XCTUnwrap(UIImage(cgImage: cut).pixel())[0], 200)
-            // والملف بحجم الجواز الحقيقي
-            let b = try XCTUnwrap(PDFDocument(data: Paper.pdf([out]))?.page(at: 0)).bounds(for: .cropBox)
-            XCTAssertEqual(b.width / 72 * 25.4, 125, accuracy: 0.1)
-            XCTAssertEqual(b.height / 72 * 25.4, 88, accuracy: 0.1)
+            let photo = UIImage(cgImage: try XCTUnwrap(Straighten.turned(try XCTUnwrap(spread().cgImage), turn)))
+            try expectDataPage(Straighten.run(photo, kind: .passport, scanned: turn == .up), "دوران \(turn.rawValue)")
         }
+        // والملف بحجم الجواز الحقيقي
+        let b = try XCTUnwrap(PDFDocument(data: Paper.pdf([Straighten.run(spread(), kind: nil)]))?.page(at: 0)).bounds(for: .cropBox)
+        XCTAssertEqual(b.width / 72 * 25.4, 125, accuracy: 0.1)
+        XCTAssertEqual(b.height / 72 * 25.4, 88, accuracy: 0.1)
+    }
+    /// صورة عادية من الهاتف: الصفحة مائلة فوق طاولة داكنة
+    func testStraightensPhotoOnTable() throws {
+        let page = spread(onlyData: true), f = UIGraphicsImageRendererFormat(); f.scale = 1
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 2400, height: 1800), format: f).image { c in
+            UIColor(red: 0.20, green: 0.14, blue: 0.10, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 2400, height: 1800))
+            c.cgContext.translateBy(x: 1200, y: 900)
+            c.cgContext.rotate(by: 5 * .pi / 180)
+            page.draw(at: CGPoint(x: -page.size.width / 2, y: -page.size.height / 2))
+        }
+        try expectDataPage(Straighten.run(photo, kind: .passport), "على طاولة")
+    }
+    func testCardSizeWithoutLines() {
         XCTAssertNil(Straighten.run(image(.white, CGSize(width: 1000, height: 1414)), kind: .contract).mm)
         XCTAssertEqual(Straighten.run(image(.brown, CGSize(width: 1600, height: 1000)), kind: .bank).mm, Straighten.card)
     }

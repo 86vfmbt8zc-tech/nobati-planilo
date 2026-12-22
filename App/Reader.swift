@@ -124,17 +124,19 @@ struct MRZ: Equatable {
     }
 
     /// مكان السطور في الصورة، بالبكسل ومن أعلى اليسار
-    static func locate(_ cg: CGImage) -> (mrz: MRZ, box: CGRect)? {
+    static func locate(_ cg: CGImage) -> (mrz: MRZ, box: CGRect)? { look(cg).hit }
+
+    static func look(_ cg: CGImage) -> (hit: (mrz: MRZ, box: CGRect)?, lines: Int) {
         let q = VNRecognizeTextRequest()
         q.recognitionLevel = .accurate
         q.usesLanguageCorrection = false
         q.recognitionLanguages = ["en-US"]
         try? VNImageRequestHandler(cgImage: cg).perform([q])
         let seen = (q.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
-        guard let hit = find(seen.map { $0.topCandidates(1).first?.string ?? "" }) else { return nil }
+        guard let hit = find(seen.map { $0.topCandidates(1).first?.string ?? "" }) else { return (nil, seen.count) }
         let b = hit.rows.map { seen[$0].boundingBox }.reduce(CGRect.null) { $0.union($1) }
         let w = CGFloat(cg.width), h = CGFloat(cg.height)
-        return (hit.mrz, CGRect(x: b.minX * w, y: (1 - b.maxY) * h, width: b.width * w, height: b.height * h))
+        return ((hit.mrz, CGRect(x: b.minX * w, y: (1 - b.maxY) * h, width: b.width * w, height: b.height * h)), seen.count)
     }
 
     static func parse(_ raw: [String]) -> MRZ? { find(raw)?.mrz }

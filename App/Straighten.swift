@@ -24,47 +24,55 @@ enum Straighten {
     static let passport = CGSize(width: 125, height: 88)
     static let card = CGSize(width: 85.6, height: 53.98)
 
-    static func run(_ photo: UIImage, kind: DocKind?) -> Sheet {
-        let base = Paper.cropped(photo) ?? Paper.shrink(photo, to: 3200)
-        guard let cg = base.cgImage else { return Sheet(image: base) }
-        let reads = kind == nil || [.passport, .residence, .identity, .other].contains(kind!)
+    /// scanned: صورة من ماسح أبل، قصّها النظام ورأيت أنت حدودها، فلا نقصها مرة ثانية
+    static func run(_ photo: UIImage, kind: DocKind?, scanned: Bool = false) -> Sheet {
+        let full = Paper.shrink(photo, to: 3200)
+        // القص على حواف الوثيقة قد يخطئ، فنحتفظ دائمًا بالصورة الكاملة
+        let tries = ([scanned ? nil : Paper.cropped(photo), full] as [UIImage?]).compactMap { $0?.cgImage }
+        let known = kind != nil && kind != .other
+        let best = Sheet(image: tries.first.map { UIImage(cgImage: $0) } ?? full)
 
         // سطور الجواز تقول لنا أين الأسفل وأين الصفحة
-        if reads {
-            let turns: [CGImagePropertyOrientation] = kind == nil || kind == .other ? [.up, .right, .left, .down] : [.up, .down, .right, .left]
-            for t in turns {
-                guard let im = turned(cg, t), let hit = MRZ.locate(im), hit.box.width > hit.box.height * 3,
-                      hit.box.midY > CGFloat(im.height) / 2 else { continue }     // السطور دائمًا في أسفل الصفحة
-                let mm = hit.mrz.kind == .passport ? passport : card
-                return Sheet(image: polish(page(im, box: hit.box, mm: mm)), mm: mm)
+        if !known || [.passport, .residence, .identity].contains(kind!) {
+            look: for t in [CGImagePropertyOrientation.up, .down, .right, .left] {
+                for cg in tries {
+                    guard let im = turned(cg, t) else { continue }
+                    let seen = MRZ.look(im)
+                    if let hit = seen.hit, hit.box.width > hit.box.height * 3, hit.box.midY > CGFloat(im.height) / 2,   // السطور دائمًا في أسفل الصفحة
+                       let out = page(im, box: hit.box, mm: hit.mrz.kind == .passport ? passport : card) { return out }
+                    // نص كثير مقروء بلا سطور جواز: ورقة عادية في وضعها الصحيح
+                    if !known, t == .up, seen.lines > 12 { break look }
+                }
             }
         }
         // بطاقة بلا سطور: نقيسها على مقاس البطاقات إذا كانت قريبة منه
-        guard let mm = kind?.millimeters else { return Sheet(image: base) }
-        let a = CGFloat(cg.width) / CGFloat(cg.height), r = mm.width / mm.height
-        if near(a, r) { return Sheet(image: polish(resized(cg, mm)), mm: mm) }
-        if near(1 / a, r) {
-            let best = [CGImagePropertyOrientation.right, .left].compactMap { turned(cg, $0) }.max { textAmount($0) < textAmount($1) }
-            if let best { return Sheet(image: polish(resized(best, mm)), mm: mm) }
+        guard let mm = kind?.millimeters else { return best }
+        let r = mm.width / mm.height
+        for cg in tries {
+            let a = CGFloat(cg.width) / CGFloat(cg.height)
+            if near(a, r) { return Sheet(image: polish(resized(cg, mm)), mm: mm) }
+            if near(1 / a, r), let up = [CGImagePropertyOrientation.right, .left].compactMap({ turned(cg, $0) }).max(by: { textAmount($0) < textAmount($1) }) {
+                return Sheet(image: polish(resized(up, mm)), mm: mm)
+            }
         }
-        return Sheet(image: base)
+        return best
     }
 
     private static func near(_ a: CGFloat, _ r: CGFloat) -> Bool { abs(a / r - 1) < 0.10 }
 
     /// الصورة كلها هي الصفحة، أو جزء منها نحسب مكانه من السطور
-    private static func page(_ im: CGImage, box: CGRect, mm: CGSize) -> CGImage {
-        let w = CGFloat(im.width), h = CGFloat(im.height)
-        if near(w / h, mm.width / mm.height) { return resized(im, mm) }
+    private static func page(_ im: CGImage, box: CGRect, mm: CGSize) -> Sheet? {
+        let w = CGFloat(im.width), h = CGFloat(im.height), r = mm.width / mm.height
         // حروف السطور متباعدة ٢٫٥٤ مم، فعرض السطر يعطينا كم بكسلًا في المليمتر
-        let chars: CGFloat = mm == passport ? 44 : 30
-        let k = box.width / ((chars - 1) * 2.54 + 1.6)
+        let k = box.width / (((mm == passport ? 44 : 30) - 1) * 2.54 + 1.6)
+        if near(w / h, r), near(w / k, mm.width) { return Sheet(image: polish(resized(im, mm)), mm: mm) }
         let size = CGSize(width: mm.width * k, height: mm.height * k)
         // منتصف السطور على بُعد نحو ١١٫٥ مم من الحافة السفلى
-        let r = CGRect(x: box.midX - size.width / 2, y: box.midY + 11.5 * k - size.height, width: size.width, height: size.height)
-        let inside = r.intersection(CGRect(x: 0, y: 0, width: w, height: h))
-        guard inside.width * inside.height > 0.88 * r.width * r.height, let cut = im.cropping(to: inside.integral) else { return im }
-        return near(inside.width / inside.height, mm.width / mm.height) ? resized(cut, mm) : cut
+        let f = CGRect(x: box.midX - size.width / 2, y: box.midY + 11.5 * k - size.height, width: size.width, height: size.height)
+        let inside = f.intersection(CGRect(x: 0, y: 0, width: w, height: h))
+        guard inside.width * inside.height > 0.88 * f.width * f.height, near(inside.width / inside.height, r),
+              let cut = im.cropping(to: inside.integral) else { return nil }
+        return Sheet(image: polish(resized(cut, mm)), mm: mm)
     }
 
     /// عشرون بكسلًا لكل مليمتر للجواز، أي وضوح طباعة جيد

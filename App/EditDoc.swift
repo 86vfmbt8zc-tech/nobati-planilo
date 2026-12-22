@@ -128,7 +128,7 @@ struct EditDoc: View {
                 .scrollIndicators(.hidden)
             }
             if Native.canScan {
-                Button { Task { await append(images: Native.scan()) } } label: { Label(thumbs.isEmpty ? "امسح بالكاميرا" : "امسح صفحة أخرى", systemImage: "doc.viewfinder") }
+                Button { Task { await append(images: Native.scan(), scanned: true) } } label: { Label(thumbs.isEmpty ? "امسح بالكاميرا" : "امسح صفحة أخرى", systemImage: "doc.viewfinder") }
             }
             Button { fromFiles = true } label: { Label("من الملفات", systemImage: "folder") }
             PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label("من الصور", systemImage: "photo.on.rectangle") }
@@ -137,13 +137,13 @@ struct EditDoc: View {
         }
     }
 
-    private func append(images: [UIImage]) async {
+    private func append(images: [UIImage], scanned: Bool = false) async {
         guard !images.isEmpty else { return }
         busy = true
         reading = true
         defer { busy = false; reading = false }
         let kind = doc.kind == .other ? nil : doc.kind
-        let new = await Task.detached(priority: .userInitiated) { Paper.pdf(images.map { Straighten.run($0, kind: kind) }) }.value
+        let new = await Task.detached(priority: .userInitiated) { Paper.pdf(images.map { Straighten.run($0, kind: kind, scanned: scanned) }) }.value
         await append(new)
     }
 
