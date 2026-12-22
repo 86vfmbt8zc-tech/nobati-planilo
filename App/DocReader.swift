@@ -100,7 +100,7 @@ enum DocReader {
                 if let m = l.wholeMatch(of: #/1\s?[.,]\s*([^\d.,]{2,})/#) { family = String(m.1) }
                 if let m = l.wholeMatch(of: #/2\s?[.,]\s*([^\d.,]{2,})/#) { first = String(m.1) }
                 if let m = l.firstMatch(of: #/4\s?b\s?[.,]?\s*(.+)/#.ignoresCase()) { r.expiry = dates(String(m.1)).first }
-                if let m = l.firstMatch(of: #/^5\s?[.,]\s*([A-Z0-9\/ -]{5,})/#) { r.number = m.1.replacing(" ", with: "") }
+                if let m = l.firstMatch(of: #/^5\s?[.,]\s*([A-Z0-9\/ -]{5,})/#) { r.number = String(m.1).replacingOccurrences(of: " ", with: "") }
             }
             r.holder = [first, family].map { $0.trimmingCharacters(in: .whitespaces).capitalized }.filter { !$0.isEmpty }.joined(separator: " ")
         }
