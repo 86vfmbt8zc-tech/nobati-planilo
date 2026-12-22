@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths: ["ios/**", ".github/workflows/miqat-sim.yml"]
   workflow_dispatch:
+    inputs:
+      pick:
+        description: "tabs أو island"
+        default: island
 
 permissions:
   contents: write
@@ -39,11 +43,13 @@ jobs:
       - name: Record and test
         run: |
           set +e
+          PICK="-skip-testing:MiqatUITests/TabsUITests/test3Island"
+          [ "${{ inputs.pick }}" = island ] && PICK="-only-testing:MiqatUITests/TabsUITests/test3Island"
           xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/miqat-sim.mp4 &
           REC=$!
           sleep 3
           xcodebuild -project Miqat.xcodeproj -scheme MiqatUI -destination "id=$UDID" -derivedDataPath dd \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test-without-building 2>&1 | tee /tmp/sim-xcode.log | tail -n 60
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test-without-building $PICK 2>&1 | tee /tmp/sim-xcode.log | tail -n 60
           sleep 2
           kill -INT $REC
           sleep 4

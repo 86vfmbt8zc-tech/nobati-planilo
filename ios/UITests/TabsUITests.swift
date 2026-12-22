@@ -53,11 +53,10 @@ final class TabsUITests: XCTestCase {
 		}
 		shot("0-app", at: 6, expand: false)
 		XCUIDevice.shared.press(.home)
-		shot("1-walk", at: 25, expand: true)
-		shot("2-start", at: 100, expand: true)
-		shot("3-compact", at: 110, expand: false)
-		shot("4-five", at: 400, expand: true)
-		shot("5-ten", at: 700, expand: true)
-		shot("6-done", at: 830, expand: true)
+		shot("1-walk", at: 330, expand: true)
+		shot("2-walk-compact", at: 345, expand: false)
+		shot("3-start", at: 455, expand: true)
+		shot("4-start-compact", at: 470, expand: false)
+		shot("5-five", at: 770, expand: true)
 	}
 }

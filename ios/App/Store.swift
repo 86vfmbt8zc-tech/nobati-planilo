@@ -499,7 +499,7 @@ final class Store: ObservableObject {
     #if DEBUG
     static let demo = ProcessInfo.processInfo.arguments.contains("-islandDemo")
     func startDemo() async {
-        let s = Date().addingTimeInterval(60)
+        let s = Date().addingTimeInterval(420)     // المحاكي البارد يتأخر في أول رسم للجزيرة
         days = [DayPlan(raw: RemoteDay(date: "demo", off: false, times: nil), date: rome.startOfDay(for: Date()),
                         intervals: [Interval(start: s, end: s.addingTimeInterval(12 * 60), text: "6:00 - 12:30")])]
         startActivityIfNeeded(force: true)

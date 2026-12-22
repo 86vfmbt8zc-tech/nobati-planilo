@@ -72,7 +72,7 @@ fragment float4 liquidFragment(LiquidVertexOut in [[stage_in]],
     float3 b = liquidSample(texB, smp, pb, split);
 
     // عمق: القديمة تخفت، وظل ناعم تحت حافة القطرة
-    a *= 1.0f - 0.30f * p - 0.34f * exp(-max(d, 0.0f) / 0.055f) * live;
+    a *= 1.0f - 0.30f * p - 0.24f * exp(-max(d, 0.0f) / 0.055f) * live;
 
     // لمعة وحدة رفيعة، أقوى من جهة الضوء (فوق)
     float2 light = normalize(float2(-0.45f, -0.90f));

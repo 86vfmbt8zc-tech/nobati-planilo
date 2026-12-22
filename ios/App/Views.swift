@@ -572,11 +572,13 @@ struct CommuteSettings: View {
                 Text(loc("150") + " متر").tag(150.0)
             }
             Toggle(isOn: $c.liveEarnings) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("الأرباح مباشرة أثناء النوبة", systemImage: "eurosign.circle.fill")
-                    Text("يبقى الموقع شغّالا من بداية النوبة إلى نهايتها ليتجدّد المبلغ في الجزيرة. يستهلك القليل من البطارية.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("الأرباح مباشرة أثناء النوبة")
+                        Text("يبقى الموقع شغّالا من بداية النوبة إلى نهايتها ليتجدّد المبلغ في الجزيرة. يستهلك القليل من البطارية.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: { Image(systemName: "eurosign.circle.fill") }
             }
             if c.auth != .authorizedAlways {
                 Button { c.requestAlways() } label: {
