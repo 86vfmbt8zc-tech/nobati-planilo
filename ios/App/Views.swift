@@ -18,7 +18,12 @@ struct RootView: View {
             SettingsView().tabItem { Label("الإعدادات", systemImage: "gearshape.fill") }
         }
         .tint(.green)
-        .onAppear { LiquidTransition.shared.install() }
+        // التنقل بين التبويبات عادي بلا انتقال «القطرة» (بطلب أمين). الكود باقٍ في LiquidTransition.swift للتجربة فقط
+        #if DEBUG
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-liquid") { LiquidTransition.shared.install() }
+        }
+        #endif
     }
 }
 

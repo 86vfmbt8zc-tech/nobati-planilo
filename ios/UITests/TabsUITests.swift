@@ -3,7 +3,7 @@ import XCTest
 final class TabsUITests: XCTestCase {
 	private func run(lab: Bool) {
 		let app = XCUIApplication()
-		if lab { app.launchArguments += ["-liquidLab"] }
+		app.launchArguments += lab ? ["-liquidLab"] : ["-liquid"]
 		addUIInterruptionMonitor(withDescription: "perm") { alert in
 			for t in ["Allow", "Allow While Using App", "OK", "Don’t Allow", "Don't Allow"] {
 				let b = alert.buttons[t]
@@ -79,7 +79,7 @@ final class TabsUITests: XCTestCase {
 	// تبديل سريع ورا بعضو (التطبيق يبدّل وحدو)، ونشوفو السجل
 	func test4Rapid() throws {
 		let app = XCUIApplication()
-		app.launchArguments += ["-liquidRapid"]
+		app.launchArguments += ["-liquid", "-liquidRapid"]
 		app.launch()
 		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
 		sleep(14)
