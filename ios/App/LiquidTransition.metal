@@ -1,16 +1,15 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// انتقال سائل بين صورتين (الصفحة القديمة والجديدة)
-// منقول من شيدر LiquidDrag (React Bits): حافة منحنية، عدسة تكسر الصورة،
-// فصل ألوان RGB، ولمعة زجاجية. لا يستعمل أي صورة خارجية.
+// انتقال «القطرة»: الصفحة الجديدة تتفتح كقطرة زجاج من الزر اللي ضغطته.
+// حافة وحدة نظيفة تكسر الصورة شوية، ظل ناعم حولها، وبدون أشباح ولا تلطيخ للنص.
 
 struct LiquidUniforms {
     float progress;
-    float velocity;
-    float pointerY;
-    float flip;
-    float distortion;
+    float originX;     // مكان الضغطة داخل الصفحة (0...1)
+    float originY;
+    float aspect;      // الطول / العرض
+    float lens;
     float dispersion;
     float shine;
     float pad;
@@ -29,26 +28,10 @@ vertex LiquidVertexOut liquidVertex(uint vid [[vertex_id]]) {
     return o;
 }
 
-static float liquidBell(float x) {
-    return exp(-x * x);
-}
-
-// عيّنة من صفحة واحدة مع إزاحة المنظر (parallax) وفصل الألوان
-static float3 liquidSlide(texture2d<float> tex, sampler smp, float2 p,
-                          float offset, float split, float flip) {
-    float2 q = p;
-    q.x += offset * 0.26f;
-    float2 a = q - float2(split, 0.0f);
-    float2 b = q + float2(split, 0.0f);
-    if (flip > 0.5f) {
-        q.x = 1.0f - q.x;
-        a.x = 1.0f - a.x;
-        b.x = 1.0f - b.x;
-    }
-    float r = tex.sample(smp, a).r;
-    float g = tex.sample(smp, q).g;
-    float bl = tex.sample(smp, b).b;
-    return float3(r, g, bl);
+static float3 liquidSample(texture2d<float> tex, sampler smp, float2 p, float2 split) {
+    return float3(tex.sample(smp, p - split).r,
+                  tex.sample(smp, p).g,
+                  tex.sample(smp, p + split).b);
 }
 
 fragment float4 liquidFragment(LiquidVertexOut in [[stage_in]],
@@ -57,46 +40,48 @@ fragment float4 liquidFragment(LiquidVertexOut in [[stage_in]],
                                sampler smp [[sampler(0)]],
                                constant LiquidUniforms &u [[buffer(0)]]) {
     float2 uv = in.uv;
-    if (u.flip > 0.5f) {
-        uv.x = 1.0f - uv.x;
-    }
+    float2 o = float2(u.originX, u.originY);
+    float2 k = float2(1.0f, u.aspect);          // نخلي القطرة مدوّرة مش بيضاوية
+    float2 v = (uv - o) * k;
+    float dist = length(v);
+    float2 dir = v / max(dist, 0.0001f);
+    float ang = atan2(dir.y, dir.x);
 
-    float progress = u.progress;
-    float amount = smoothstep(0.0f, 0.10f, min(progress, 1.0f - progress));
-    float speed = clamp(u.velocity, -3.0f, 3.0f);
-    float y = uv.y - u.pointerY;
-    float bow = liquidBell(y * 3.45f);
-    float curl = cos(uv.y * 6.28f - 0.45f) * 0.017f;
-    float edge = 1.125f - 1.25f * progress
-               + amount * (curl + 0.035f * speed - 0.185f * tanh(speed * 0.62f) * bow);
-    float d = uv.x - edge;
-    float w = 1.0f + 0.08f * sin(uv.y * 5.4f - progress * 4.0f) - 0.16f * bow;
-    float x = d / w;
-    float lens = liquidBell(x * (14.0f + 2.0f * bow));
-    float band = liquidBell(x * 6.2f);
+    // أبعد ركن: القطرة لازم تغطيه في الآخر
+    float2 far = max(o, 1.0f - o) * k;
+    float reach = length(far) + 0.16f;
+    float p = u.progress;
+    float live = smoothstep(0.0f, 0.06f, p) * (1.0f - smoothstep(0.90f, 1.0f, p));
 
-    float2 p = uv;
-    p.x += (x * 0.62f * lens - 0.004f * sin(x * 48.0f) * band + 0.012f * speed * band)
-           * amount * u.distortion;
-    p.y += (y * 0.023f * lens + 0.013f * sin(uv.y * 7.5f + x * 21.0f) * band)
-           * amount * u.distortion;
+    float wave = (0.013f * sin(ang * 4.0f + p * 7.0f) + 0.007f * sin(ang * 7.0f - p * 10.0f))
+               * live * smoothstep(0.0f, 0.35f, p);
+    float d = dist - (p * reach + wave);        // سالب = داخل القطرة
 
-    float split = (0.0028f * lens + 0.0008f * band) * u.dispersion * amount;
-    float mixEdge = smoothstep(-0.014f, 0.014f, d);
+    // داخل الحافة: زجاج محدّب يكبّر الصفحة الجديدة. خارجها: دفعة خفيفة للقديمة
+    float rim = saturate(1.0f + d / 0.10f) * step(d, 0.0f);
+    rim = rim * rim;
+    float push = exp(-max(d, 0.0f) * max(d, 0.0f) / 0.0030f) * step(0.0f, d);
+    float2 n = dir / k;
 
-    float3 colorA = liquidSlide(texA, smp, p, progress, split, u.flip);
-    float3 colorB = liquidSlide(texB, smp, p, progress - 1.0f, split, u.flip);
-    float3 color = mix(colorA, colorB, float3(mixEdge));
+    float settle = 1.0f - 0.05f * (1.0f - p);   // الصفحة الجديدة تستقر من تكبير بسيط
+    float2 pb = o + (uv - o) * settle - n * rim * 0.055f * u.lens * live;
+    float2 pa = o + (uv - o) * (1.0f + 0.02f * p) + n * push * 0.012f * u.lens * live;
+    float2 split = n * rim * 0.0011f * u.dispersion * live;
 
-    float ridge = x + 0.023f * cos(uv.y * 6.28f) + 0.008f + 0.008f * sin(uv.y * 14.0f);
-    float glint = smoothstep(-1.25f, 1.25f, speed);
-    float gleam = 0.19f * liquidBell(ridge * 63.0f) + 0.095f * liquidBell(ridge * 34.0f);
-    gleam += mix(0.23f, 0.035f, glint) * liquidBell((ridge + 0.083f) * 90.0f);
-    gleam += mix(0.052f, 0.223f, glint) * liquidBell((ridge - 0.134f) * 92.0f);
-    gleam += 0.075f * liquidBell((ridge - 0.207f) * 52.0f)
-           + 0.061f * liquidBell((ridge + 0.174f) * 44.0f);
-    color += amount * u.shine * (gleam * (1.0f - color * 0.62f)
-                                 + 0.13f * band * (0.53f - color));
+    float3 a = liquidSample(texA, smp, pa, float2(0.0f));
+    float3 b = liquidSample(texB, smp, pb, split);
 
-    return float4(saturate(color), 1.0f);
+    // عمق: القديمة تخفت، وظل ناعم تحت حافة القطرة
+    a *= 1.0f - 0.30f * p - 0.34f * exp(-max(d, 0.0f) / 0.055f) * live;
+
+    // لمعة وحدة رفيعة، أقوى من جهة الضوء (فوق)
+    float2 light = normalize(float2(-0.45f, -0.90f));
+    float facing = dot(dir, light);
+    float lit = 0.30f + 0.70f * pow(max(facing, 0.0f), 2.0f) + 0.35f * pow(max(-facing, 0.0f), 3.0f);
+    float line = exp(-pow((d + 0.005f) / 0.0038f, 2.0f));
+    float glow = exp(-pow(min(d, 0.0f) / 0.040f, 2.0f)) * step(d, 0.0f);
+    b += (line * 0.62f + glow * 0.075f) * lit * u.shine * live;
+
+    float inside = 1.0f - smoothstep(-0.0022f, 0.0022f, d);
+    return float4(saturate(mix(a, b, inside)), 1.0f);
 }

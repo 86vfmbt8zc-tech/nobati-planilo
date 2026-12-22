@@ -28,16 +28,22 @@ jobs:
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl privacy "$UDID" grant location-always com.dh4hr1.miqat || true
-          xcrun simctl privacy "$UDID" grant location com.dh4hr1.miqat || true
+      - name: Build and install
+        run: |
+          set -o pipefail
+          xcodebuild -project Miqat.xcodeproj -scheme MiqatUI -destination "id=$UDID" -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/sim-build.log | grep -E "error:|warning: unre|BUILD|TEST BUILD" | tail -n 40
+          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/Miqat.app
+          xcrun simctl privacy "$UDID" grant location-always com.dh4hr1.miqat
+          xcrun simctl location "$UDID" set 46.6180,10.5900
       - name: Record and test
         run: |
           set +e
           xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/miqat-sim.mp4 &
           REC=$!
           sleep 3
-          xcodebuild -project Miqat.xcodeproj -scheme MiqatUI -destination "id=$UDID" \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test 2>&1 | tee /tmp/sim-xcode.log | tail -n 60
+          xcodebuild -project Miqat.xcodeproj -scheme MiqatUI -destination "id=$UDID" -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test-without-building 2>&1 | tee /tmp/sim-xcode.log | tail -n 60
           sleep 2
           kill -INT $REC
           sleep 4
@@ -51,5 +57,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="miqat-sim-${{ github.run_number }}"
-          cp /tmp/sim-xcode.log /tmp/sim-xcode.txt
-          gh release create "$TAG" /tmp/miqat-sim.mp4 /tmp/liquid.log /tmp/sim-xcode.txt --title "sim $TAG" --notes "فيديو المحاكي" --prerelease
+          cat /tmp/sim-build.log /tmp/sim-xcode.log > /tmp/sim-xcode.txt || true
+          gh release create "$TAG" $(ls /tmp/miqat-sim.mp4 /tmp/liquid.log /tmp/isl-*.png 2>/dev/null) /tmp/sim-xcode.txt --title "sim $TAG" --notes "فيديو المحاكي" --prerelease

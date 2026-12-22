@@ -30,10 +30,11 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
+        CADisableMinimumFrameDurationOnPhone: true
         NSSupportsLiveActivitiesFrequentUpdates: false
         NSAlarmKitUsageDescription: ينبّهك التطبيق بتنبيه قوي قبل نوبة العمل بنصف ساعة.
         NSLocationWhenInUseUsageDescription: يحتاج التطبيق موقعك ليحسب وقت خروجك للشغل.
-        NSLocationAlwaysAndWhenInUseUsageDescription: يتابعك التطبيق في الطريق للشغل، وينبّهك لو تأخرت.
+        NSLocationAlwaysAndWhenInUseUsageDescription: يتابعك التطبيق في الطريق للشغل، ويبقى شغّالا أثناء النوبة ليحدّث أرباحك في الجزيرة.
         UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.miqat.refresh]
         UILaunchScreen: {}

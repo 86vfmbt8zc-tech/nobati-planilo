@@ -198,10 +198,10 @@ struct TodayView: View {
                     }
                 }
                 Divider().overlay(.white.opacity(0.35))
-                HStack {
+                TimelineView(.periodic(from: .now, by: 30)) { _ in HStack {
                     Label {
-                        if p.intervals.contains(where: { $0.start <= Date() && $0.end > Date() }) {
-                            Text("أنت في النوبة")
+                        if let cur = p.intervals.first(where: { $0.start <= Date() && $0.end > Date() }) {
+                            Text("تنتهي بعد ") + Text(timerInterval: Date()...cur.end, countsDown: true, showsHours: true).monospacedDigit()
                         } else if let nxt = p.intervals.first(where: { $0.start > Date() }) {
                             Text(timerInterval: Date()...nxt.start, countsDown: true, showsHours: true)
                                 .monospacedDigit()
@@ -210,10 +210,15 @@ struct TodayView: View {
                         }
                     } icon: { Image(systemName: p.intervals.allSatisfy { $0.end <= Date() } ? "checkmark.circle.fill" : "timer") }
                         .font(.subheadline)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
-                    Label(loc("\(store.earn(p.intervals.reduce(0) { $0 + $1.hours }))") + " يورو", systemImage: "eurosign.circle.fill")
-                        .font(.headline)
-                }
+                    let total = loc("\(store.earn(p.intervals.reduce(0) { $0 + $1.hours }))")
+                    let started = p.intervals.contains { $0.start <= Date() }
+                    let soFar = p.intervals.reduce(0.0) { $0 + earnedSoFar(total: store.earn($1.hours), start: $1.start, end: $1.end) }
+                    Label((started ? "ربحت " + euros(soFar) + " من " : "") + total + " يورو", systemImage: "eurosign.circle.fill")
+                        .font(started ? .subheadline.weight(.bold) : .headline)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                } }
             } else {
                 Text("راحة").font(.system(size: 44, weight: .bold))
                 if let n = store.nextShift {
@@ -545,6 +550,12 @@ func arabicName(_ name: String) -> String {
 }
 
 
+// 8.2 أو ٨٫٢ حسب إعداد الهاتف
+func euros(_ v: Double) -> String {
+    let t = loc(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), v))
+    return phoneArabicDigits() ? t.replacingOccurrences(of: ".", with: "٫") : t
+}
+
 struct CommuteSettings: View {
     @ObservedObject var c = Commute.shared
     var body: some View {
@@ -559,6 +570,13 @@ struct CommuteSettings: View {
                 Text(loc("50") + " متر").tag(50.0)
                 Text(loc("100") + " متر").tag(100.0)
                 Text(loc("150") + " متر").tag(150.0)
+            }
+            Toggle(isOn: $c.liveEarnings) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("الأرباح مباشرة أثناء النوبة", systemImage: "eurosign.circle.fill")
+                    Text("يبقى الموقع شغّالا من بداية النوبة إلى نهايتها ليتجدّد المبلغ في الجزيرة. يستهلك القليل من البطارية.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             if c.auth != .authorizedAlways {
                 Button { c.requestAlways() } label: {

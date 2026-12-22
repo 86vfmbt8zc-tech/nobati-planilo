@@ -7,6 +7,8 @@ struct MiqatApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        // لازم يكون حاضر من أول لحظة: النظام يفتح التطبيق في الخلفية وقت تخرج من البيت أو تدخل للشغل
+        Task { @MainActor in _ = Commute.shared }
         // تحديث تلقائي يومي في الخلفية بعد ما يخلّص البوت
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Store.refreshID, using: nil) { task in
             guard let task = task as? BGAppRefreshTask else { return }
@@ -39,7 +41,7 @@ struct MiqatApp: App {
                 .environment(\.layoutDirection, .rightToLeft)
                 .task { await store.refresh() }
                 .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
-                    store.heartbeat()
+                    Task { await store.heartbeat() }
                 }
                 .onChange(of: phase) { p in
                     if p == .active { Task { await store.refresh() } }

@@ -81,10 +81,26 @@ final class Store: ObservableObject {
     @AppStorage("islandStyle") var islandStyle: Int = 3   // 0-3 شكل ثابت، 4 يتغيّر كل يوم
     var styleToday: Int { 3 }
 
-    func earn(_ hours: Double) -> Int { Int((hours * netPerHour).rounded()) }
+    func earn(_ hours: Double) -> Int {
+        #if DEBUG
+        if Store.demo { return hours > 0 ? 51 : 0 }
+        #endif
+        return Int((hours * netPerHour).rounded())
+    }
+
+    // النظام يقدر يشغّل التطبيق في الخلفية (خروج من البيت، دخول للشغل) قبل أي تحميل
+    func ensureDays() {
+        guard days.isEmpty, let d = UserDefaults.standard.data(forKey: "cachedShifts"),
+              let file = try? JSONDecoder().decode(RemoteFile.self, from: d) else { return }
+        updated = file.updated ?? ""
+        days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
+    }
 
     // MARK: التحميل
     func refresh() async {
+        #if DEBUG
+        if Store.demo { if days.isEmpty { await startDemo() }; return }
+        #endif
         loading = true
         defer { loading = false }
         var data: Data?
@@ -106,6 +122,9 @@ final class Store: ObservableObject {
             days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
             await announceChanges()
         }
+        // الجزيرة أولا: ما تستنّاش بقية التحميل
+        Commute.shared.followShift()
+        startActivityIfNeeded()
         await checkBot()
         await loadTeam()
         await schedule()
@@ -351,86 +370,164 @@ final class Store: ObservableObject {
         startActivityIfNeeded(force: true)
     }
 
-    // MARK: الجزيرة (تبدأ كي تفتح التطبيق)
+    // MARK: الجزيرة
+    private var liveActivity: Activity<MiqatAttributes>? {
+        Activity<MiqatAttributes>.activities.first { $0.activityState == .active || $0.activityState == .stale }
+    }
+
+    // النوبة اللي تظهر الآن: الشغّالة أو الجاية. وبعد نهاية نوبة نخلّيو «ربحت» ساعتين إذا الجاية بعيدة
+    private var islandShift: Interval? {
+        let now = Date()
+        let next = nextShift.flatMap { $0.start.timeIntervalSince(now) < 24 * 3600 ? $0 : nil }
+        if let n = next, n.start.timeIntervalSince(now) < 2 * 3600 { return n }
+        let last = days.flatMap { $0.intervals }.filter { $0.end <= now && now.timeIntervalSince($0.end) < 2 * 3600 }.max { $0.end < $1.end }
+        return last ?? next
+    }
+
+    private func shiftState(_ t: Interval) -> MiqatAttributes.ContentState {
+        // معلومات «بعد النوبة»: غدوة، النوبة الجاية، مجموع الأسبوع
+        let endDay = rome.startOfDay(for: t.end)
+        let tmr = rome.date(byAdding: .day, value: 1, to: endDay)!
+        let tomorrow = days.first(where: { rome.isDate($0.date, inSameDayAs: tmr) })?.intervals.map { $0.text }.joined(separator: " و ") ?? ""
+        var nextDay = "", nextText = ""
+        if let n = days.flatMap({ $0.intervals }).filter({ $0.start >= t.end }).min(by: { $0.start < $1.start }) {
+            nextText = n.text
+            nextDay = rome.isDate(n.start, inSameDayAs: endDay) ? "اليوم" : rome.isDate(n.start, inSameDayAs: tmr) ? "غدوة" : dayNames[rome.component(.weekday, from: n.start) - 1]
+        }
+        let weekSum = weekDays(0).reduce(0) { $0 + earn($1.intervals.reduce(0) { $0 + $1.hours }) }
+        return MiqatAttributes.ContentState(
+            start: t.start, end: t.end, timeText: t.text,
+            earn: earn(t.hours), phase: t.start <= Date() ? "working" : "before", style: styleToday,
+            tomorrow: tomorrow, nextDay: nextDay, next: nextText, week: weekSum, asOf: Date())
+    }
+
+    // الجزيرة تتجدّد وحدها مرة عند أقرب عتبة، حتى لو التطبيق نايم
+    private func nextMark(_ start: Date, _ end: Date) -> Date? {
+        let soon = Date().addingTimeInterval(5)
+        var marks = [start.addingTimeInterval(-3 * 3600), start.addingTimeInterval(-2 * 3600), start, end]
+        var q = start.addingTimeInterval(900)
+        while q < end { marks.append(q); q = q.addingTimeInterval(900) }
+        return marks.filter { $0 > soon }.min()
+    }
+
+    // نحدّث الجزيرة الموجودة. جزيرة جديدة ما تنفتح كان والتطبيق قدّامك (النظام يمنعها من الخلفية)،
+    // فما نقفلوش القديمة أبدا قبل ما الجديدة تنجح
+    @discardableResult
+    private func push(_ state: MiqatAttributes.ContentState, stale: Date?, sound cfg: AlertConfiguration? = nil) async -> Bool {
+        let content = ActivityContent(state: state, staleDate: stale)
+        let ud = UserDefaults.standard
+        let age = Date().timeIntervalSince1970 - ud.double(forKey: "islandBorn")
+        let front = UIApplication.shared.applicationState != .background
+        // النظام يقفل الجزيرة بعد ٨ ساعات: نجدّدوها كي تفتح التطبيق
+        if let a = liveActivity, !(front && age > 1800 && cfg == nil) {
+            await a.update(content, alertConfiguration: cfg)
+            return true
+        }
+        let old = Activity<MiqatAttributes>.activities
+        if front, (try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)) != nil {
+            ud.set(Date().timeIntervalSince1970, forKey: "islandBorn")
+            for x in old { await x.end(nil, dismissalPolicy: .immediate) }
+            return true
+        }
+        if let a = liveActivity {
+            await a.update(content, alertConfiguration: cfg)
+            return true
+        }
+        return false
+    }
+
     func startActivityIfNeeded(force: Bool = false, skipAlert: Bool = false) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        if !skipAlert, let a = alert {
+        if Commute.shared.commuting, !force { return }      // رسالة الطريق تتحدّث لحالها
+        let shift = islandShift
+        let near = shift.map { $0.start.timeIntervalSinceNow < 2 * 3600 } ?? false
+        if !skipAlert, !near, let a = alert {
             let now = Date()
             let st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: a, earn: 0, phase: "alert", style: 0)
-            Task {
-                for x in Activity<MiqatAttributes>.activities { await x.end(nil, dismissalPolicy: .immediate) }
-                _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"),
-                                          content: ActivityContent(state: st, staleDate: now.addingTimeInterval(6 * 3600)))
-            }
+            Task { await push(st, stale: now.addingTimeInterval(6 * 3600)) }
             return
         }
         let target: Interval
-        if let n = nextShift, n.start.timeIntervalSinceNow < 24 * 3600 {
+        if let n = shift {
             target = n
         } else if force {
             let s = Date().addingTimeInterval(90 * 60)
             target = Interval(start: s, end: s.addingTimeInterval(5 * 3600), text: "5:00 - 10:15")
         } else {
-            // ما فيش نوبة قريبة: نقفل الجزيرة القديمة (بعد ٣ ساعات من نهاية النوبة نخلّيها تظهر «ربحت»)
-            Task {
-                for a in Activity<MiqatAttributes>.activities {
-                    let c = a.content.state
-                    if c.phase == "alert" || Date().timeIntervalSince(c.end) > 3 * 3600 {
-                        await a.end(nil, dismissalPolicy: .immediate)
-                    }
-                }
-            }
+            // ما فيش نوبة قريبة: نقفل الجزيرة القديمة
+            Task { for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
             return
         }
-        let phase = target.start <= Date() ? "working" : "before"
-        // معلومات «بعد النوبة»: غدوة، النوبة الجاية، مجموع الأسبوع
-        let endDay = rome.startOfDay(for: target.end)
-        let tmr = rome.date(byAdding: .day, value: 1, to: endDay)!
-        let tomorrow = days.first(where: { rome.isDate($0.date, inSameDayAs: tmr) })?.intervals.map { $0.text }.joined(separator: " و ") ?? ""
-        var nextDay = "", nextText = ""
-        if let n = upcoming.first(where: { $0.start >= target.end }) {
-            nextText = n.text
-            nextDay = rome.isDate(n.start, inSameDayAs: tmr) ? "غدوة" : dayNames[rome.component(.weekday, from: n.start) - 1]
-        }
-        let weekSum = weekDays(0).reduce(0) { $0 + earn($1.intervals.reduce(0) { $0 + $1.hours }) }
-        let state = MiqatAttributes.ContentState(
-            start: target.start, end: target.end, timeText: target.text,
-            earn: earn(target.hours), phase: phase, style: styleToday,
-            tomorrow: tomorrow, nextDay: nextDay, next: nextText, week: weekSum)
-        // الجزيرة تتجدّد وحدها عند أقرب عتبة: ٣ ساعات، ساعتين، البداية، النهاية
-        var marks = [target.start.addingTimeInterval(-3 * 3600), target.start.addingTimeInterval(-2 * 3600), target.start,
-                     target.end.addingTimeInterval(-3 * 3600), target.end.addingTimeInterval(-2 * 3600), target.end]
-        // أثناء النوبة: تجديد كل ربع ساعة باش المبلغ يتحدّث
-        var q = target.start.addingTimeInterval(900)
-        while q < target.end { marks.append(q); q = q.addingTimeInterval(900) }
-        let stale = marks.filter { $0 > Date().addingTimeInterval(5) }.min() ?? target.end
-        let content = ActivityContent(state: state, staleDate: stale)
-        Task {
-            for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
-            _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
-        }
+        Task { await push(shiftState(target), stale: nextMark(target.start, target.end)) }
+    }
+
+    // نبضة: كي تبدأ النوبة تتحوّل الجزيرة لحالة الشغل، وكل ٥ دقايق يتجدّد المبلغ، وكي تكمل تظهر «ربحت»
+    func heartbeat() async {
+        guard let a = liveActivity else { return }
+        var s = a.content.state
+        let now = Date()
+        if s.phase == "alert", s.shiftText == nil || now < (s.noteUntil ?? .distantFuture) { return }
+        guard now >= s.start else { return }
+        let last = s.asOf ?? .distantPast
+        if last >= s.end { return }                                        // حالة النهاية انبعثت
+        let turned = s.phase != "working" || now >= s.end
+        guard turned || now.timeIntervalSince(last) >= 290 else { return }
+        if let t = s.shiftText { s.timeText = t }
+        s.shiftText = nil
+        s.noteUntil = nil
+        s.phase = "working"
+        s.asOf = now
+        await a.update(ActivityContent(state: s, staleDate: nextMark(s.start, s.end)))
+    }
+
+    private func notifyNow(_ text: String) async {
+        let c = UNMutableNotificationContent()
+        c.title = "ميقات"; c.body = text; c.sound = .default
+        c.interruptionLevel = .timeSensitive
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+            identifier: "ann" + UUID().uuidString, content: c,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
+    }
+
+    // النظام يقفل الجزيرة بعد ٨ ساعات وما يخلّيناش نفتحو وحدة جديدة من الخلفية: لمسة وحدة تكفي
+    func askToOpenIfNoIsland() async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, liveActivity == nil,
+              UIApplication.shared.applicationState == .background else { return }
+        await notifyNow("اضغط هنا لتظهر نوبتك في الجزيرة")
+    }
+
+    #if DEBUG
+    static let demo = ProcessInfo.processInfo.arguments.contains("-islandDemo")
+    func startDemo() async {
+        let s = Date().addingTimeInterval(60)
+        days = [DayPlan(raw: RemoteDay(date: "demo", off: false, times: nil), date: rome.startOfDay(for: Date()),
+                        intervals: [Interval(start: s, end: s.addingTimeInterval(12 * 60), text: "6:00 - 12:30")])]
+        startActivityIfNeeded(force: true)
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        Commute.shared.demoWalk()
+    }
+    #endif
+
+    private func sound(_ text: String) -> AlertConfiguration {
+        AlertConfiguration(title: "ميقات", body: LocalizedStringResource(stringLiteral: text), sound: .default)
     }
 
     // تنبيه يفتح الجزيرة كبيرة ثم تصغر لحالها. إشعار عادي فقط إذا الجزيرة غير متاحة
-    func announce(_ text: String, kind: Int = 0, until: Date? = nil) async {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            let c = UNMutableNotificationContent()
-            c.title = "ميقات"; c.body = text; c.sound = .default
-            c.interruptionLevel = .timeSensitive
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
-                identifier: "ann" + UUID().uuidString, content: c,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
-            return
-        }
+    func announce(_ text: String, kind: Int = 0) async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { await notifyNow(text); return }
         let now = Date()
-        let st = MiqatAttributes.ContentState(start: until ?? now, end: now.addingTimeInterval(3600), timeText: text, earn: 0, phase: "alert", style: kind)
-        let content = ActivityContent(state: st, staleDate: now.addingTimeInterval(3600))
-        let cfg = AlertConfiguration(title: "ميقات", body: LocalizedStringResource(stringLiteral: text), sound: .default)
-        if let a = Activity<MiqatAttributes>.activities.first {
-            await a.update(content, alertConfiguration: cfg)
-        } else {
-            _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
+        var st = MiqatAttributes.ContentState(start: now, end: now.addingTimeInterval(3600), timeText: text, earn: 0, phase: "alert", style: kind)
+        var stale = now.addingTimeInterval(3600)
+        if let t = islandShift {
+            st = shiftState(t)
+            st.shiftText = t.text
+            st.timeText = text
+            st.phase = "alert"
+            st.style = kind
+            stale = now.addingTimeInterval(60)
+            st.noteUntil = stale
         }
+        guard await push(st, stale: stale, sound: sound(text)) else { await notifyNow(text); return }
         // ترجع للشكل العادي بعد ثواني
         try? await Task.sleep(nanoseconds: 9_000_000_000)
         startActivityIfNeeded(force: false, skipAlert: true)
@@ -459,38 +556,20 @@ final class Store: ObservableObject {
         }
     }
 
-    // حالة الطريق: تبقى ظاهرة في الجزيرة طول المشي، وتنبّه بصوت فقط لما تتغيّر الحالة
-    func commuteStatus(_ text: String, kind: Int, until: Date, alert: Bool) async {
+    // حالة الطريق: تبقى ظاهرة طول المشي، تنبّه بصوت فقط لما تتغيّر، وتنتهي وحدها وقت تبدأ النوبة
+    func commuteStatus(_ text: String, kind: Int, shift: Interval, alert: Bool) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            if alert { await announce(text) }
+            if alert { await notifyNow(text) }
             return
         }
-        let now = Date()
-        let st = MiqatAttributes.ContentState(start: until, end: until, timeText: text, earn: 0, phase: "alert", style: kind)
-        let content = ActivityContent(state: st, staleDate: now.addingTimeInterval(600))
-        if let a = Activity<MiqatAttributes>.activities.first {
-            if alert {
-                await a.update(content, alertConfiguration: AlertConfiguration(title: "ميقات", body: LocalizedStringResource(stringLiteral: text), sound: .default))
-            } else {
-                await a.update(content)
-            }
-        } else {
-            _ = try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)
-        }
-    }
-
-    // نبضة كل دقيقة والتطبيق شغّال: تقفل حالة الطريق وقت تبدأ النوبة وتجدّد المبلغ
-    func heartbeat() {
-        if Commute.shared.commuting, let n = nextShift, n.start <= Date() {
-            Commute.shared.finish()
-            return
-        }
-        if let a = Activity<MiqatAttributes>.activities.first {
-            let c = a.content.state
-            if c.phase != "alert", Date() >= c.start, Date() < c.end {
-                startActivityIfNeeded(force: false, skipAlert: true)
-            }
-        }
+        var st = shiftState(shift)
+        st.shiftText = shift.text
+        st.timeText = text
+        st.phase = "alert"
+        st.style = kind
+        st.noteUntil = shift.start
+        let ok = await push(st, stale: shift.start, sound: alert ? sound(text) : nil)
+        if !ok, alert { await notifyNow(text) }
     }
 
     func stopActivity() {

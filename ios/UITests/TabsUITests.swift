@@ -35,4 +35,29 @@ final class TabsUITests: XCTestCase {
 
 	func test1Legacy() throws { run(lab: false) }
 	func test2Lab() throws { run(lab: true) }
+
+	// الجزيرة: طريق، ثم تبدأ النوبة والتطبيق في الخلفية، ثم يتجدّد المبلغ
+	func test3Island() throws {
+		let app = XCUIApplication()
+		app.launchArguments += ["-islandDemo"]
+		app.launch()
+		let t0 = Date()
+		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		func shot(_ name: String, at sec: TimeInterval, expand: Bool) {
+			let wait = sec - Date().timeIntervalSince(t0)
+			if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+			if expand { board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3) }
+			sleep(1)
+			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-\(name).png"))
+			if expand { board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap(); sleep(2) }
+		}
+		shot("0-app", at: 6, expand: false)
+		XCUIDevice.shared.press(.home)
+		shot("1-walk", at: 25, expand: true)
+		shot("2-start", at: 100, expand: true)
+		shot("3-compact", at: 110, expand: false)
+		shot("4-five", at: 400, expand: true)
+		shot("5-ten", at: 700, expand: true)
+		shot("6-done", at: 830, expand: true)
+	}
 }

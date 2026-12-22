@@ -10,14 +10,20 @@ struct MiqatWidgetBundle: WidgetBundle {
 private let accent = Color(red: 0.19, green: 0.82, blue: 0.40)
 private let warn = Color.orange
 private func alertColor(_ s: MiqatAttributes.ContentState) -> Color {
-    switch s.style { case 1: return Color(red: 1.0, green: 0.27, blue: 0.23); case 2: return Color(red: 0.19, green: 0.82, blue: 0.40); case 3: return Color(red: 1.0, green: 0.80, blue: 0.0); default: return .orange }
+    switch s.style { case 1: return Color(red: 1.0, green: 0.27, blue: 0.23); case 2: return Color(red: 0.19, green: 0.82, blue: 0.40); case 3: return Color(red: 1.0, green: 0.80, blue: 0.0); case 4: return accent; default: return .orange }
 }
-private func alertIcon(_ s: MiqatAttributes.ContentState) -> String { s.style == 0 ? "exclamationmark.triangle.fill" : "figure.walk" }
+private func alertIcon(_ s: MiqatAttributes.ContentState) -> String {
+    switch s.style { case 0: return "exclamationmark.triangle.fill"; case 4: return "checkmark.circle.fill"; default: return "figure.walk" }
+}
+// رسائل الطريق فقط (1-3) فيها عدّاد لبداية النوبة
+private func walking(_ s: MiqatAttributes.ContentState) -> Bool { (1...3).contains(s.style) }
+private func shiftTimes(_ s: MiqatAttributes.ContentState) -> String { ltrd(s.shiftText ?? s.timeText, arab: s.arab) }
 
 // المرحلة تُحسب من الوقت الحالي كل ما تُرسم الجزيرة، فما تبقى عالقة على نوبة انتهت
 private func stage(_ s: MiqatAttributes.ContentState) -> String {
-    if s.phase == "alert" { return "alert" }
     let n = Date()
+    // الرسالة تبقى لين وقتها يخلص، وبعدها الجزيرة ترجع للنوبة وحدها (ما تعلقش على «تصل قبل النوبة»)
+    if s.phase == "alert", s.shiftText == nil || n < (s.noteUntil ?? .distantFuture) { return "alert" }
     if n >= s.end { return "done" }
     if n >= s.start { return "working" }
     return "before"
@@ -25,11 +31,12 @@ private func stage(_ s: MiqatAttributes.ContentState) -> String {
 private func isDone(_ s: MiqatAttributes.ContentState) -> Bool { stage(s) == "done" }
 
 // الهدف: بداية النوبة قبلها، ونهايتها وقت الشغل
-private func target(_ s: MiqatAttributes.ContentState) -> Date { stage(s) == "before" ? s.start : s.end }
+private func target(_ s: MiqatAttributes.ContentState) -> Date { ["before", "alert"].contains(stage(s)) ? s.start : s.end }
 
 // أصفر لما يبقى ٣ ساعات أو أقل، أحمر لما يبقى ساعتين أو أقل
 private func urgency(_ s: MiqatAttributes.ContentState) -> Color {
     if isDone(s) { return accent }
+    if stage(s) == "alert" { return alertColor(s) }
     let left = target(s).timeIntervalSinceNow
     if left <= 2 * 3600 { return Color(red: 1.0, green: 0.27, blue: 0.23) }
     if left <= 3 * 3600 { return Color(red: 1.0, green: 0.80, blue: 0.0) }
@@ -53,19 +60,24 @@ private struct Count: View {
 }
 
 // أثناء النوبة: المبلغ الذي ربحته لحد الآن (يتحسب من الوقت الحالي)، قبلها وبعدها المبلغ الكامل
-private func earnedNow(_ s: MiqatAttributes.ContentState) -> Int {
-    guard stage(s) == "working", s.end > s.start else { return s.earn }
-    let f = min(1, max(0, Date().timeIntervalSince(s.start) / s.end.timeIntervalSince(s.start)))
-    return Int((Double(s.earn) * f).rounded())
+private func plus(_ s: MiqatAttributes.ContentState) -> String {
+    guard stage(s) == "working" else { return "+" + digits("\(s.earn)", arab: s.arab) }
+    let t = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), earnedSoFar(total: s.earn, start: s.start, end: s.end))
+    return "+" + digits(s.arab ? t.replacingOccurrences(of: ".", with: "٫") : t, arab: s.arab)
 }
-private func plus(_ s: MiqatAttributes.ContentState) -> String { "+" + digits("\(earnedNow(s))", arab: s.arab) }
+private func clock(_ s: MiqatAttributes.ContentState) -> String {
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Rome")!
+    let p = c.dateComponents([.hour, .minute], from: Date())
+    return ltrd(twelveHour("\(p.hour ?? 0):\(p.minute ?? 0)"), arab: s.arab)
+}
 private func head(_ s: MiqatAttributes.ContentState) -> String {
-    switch stage(s) { case "done": return "انتهت نوبتك"; case "working": return "باقي على نهاية النوبة"; default: return "نوبتك بعد" }
+    switch stage(s) { case "done": return "انتهت نوبتك"; case "working": return "ينتهي بعد"; default: return "نوبتك بعد" }
 }
 private func earnLine(_ s: MiqatAttributes.ContentState) -> String {
     switch stage(s) {
     case "done": return "أنت في فترة راحة · ربحت"
-    case "working": return "ربحت لحد الآن بعد الضرائب"
+    // نكتبو وقت الحساب: المبلغ يبقى صحيح حتى لو تأخر التجديد
+    case "working": return "ربحت حتى \(clock(s)) من " + digits("\(s.earn)", arab: s.arab) + " €"
     default: return "راح تربح بعد الضرائب"
     }
 }
@@ -140,7 +152,7 @@ private struct LockCard: View {
     let state: MiqatAttributes.ContentState
     var body: some View {
         Group {
-            if state.phase == "alert" {
+            if stage(state) == "alert" {
                 HStack(spacing: 14) {
                     Image(systemName: alertIcon(state)).font(.system(size: 30, weight: .bold)).foregroundStyle(alertColor(state))
                     VStack(alignment: .leading, spacing: 4) {
@@ -161,7 +173,7 @@ private struct LockCard: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(head(state)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                             Count(state: state).font(.system(size: 22, weight: .bold, design: .rounded))
-                            Text(ltrd(state.timeText, arab: state.arab)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                            Text(shiftTimes(state)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
                         }
                     }
                     if isDone(state) { DoneInfo(state: state) } else { Bar(state: state) }
@@ -181,7 +193,7 @@ struct MiqatLiveActivity: Widget {
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let st = context.state
-            let alert = st.phase == "alert"
+            let alert = stage(st) == "alert"
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     if alert {
@@ -202,7 +214,7 @@ struct MiqatLiveActivity: Widget {
                     if alert {
                         VStack(spacing: 2) {
                             Text(st.timeText).font(.system(size: 16, weight: .heavy)).multilineTextAlignment(.center).foregroundStyle(alertColor(st))
-                            if st.style > 0 { Count(state: st).font(.system(size: 22, weight: .bold, design: .rounded)) }
+                            if walking(st) { Count(state: st).font(.system(size: 22, weight: .bold, design: .rounded)) }
                         }
                     } else {
                         VStack(spacing: 0) {
@@ -219,7 +231,7 @@ struct MiqatLiveActivity: Widget {
                             if isDone(st) { DoneInfo(state: st) } else { Bar(state: st) }
                             HStack {
                                 Image(systemName: "clock.fill").foregroundStyle(accent)
-                                Text(ltrd(st.timeText, arab: st.arab)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                Text(shiftTimes(st)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 Spacer()
                                 Text("ميقات").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
                             }
@@ -231,7 +243,7 @@ struct MiqatLiveActivity: Widget {
                 else { EuroBadge(size: 22) }
             } compactTrailing: {
                 if alert {
-                    if st.style > 0 { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(warn) }
+                    if walking(st) { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else if st.style == 4 { Text("وصلت").font(.system(size: 13, weight: .heavy)).foregroundStyle(accent) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(warn) }
                 } else {
                     Text(plus(st) + "€").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(accent)
                         .minimumScaleFactor(0.6).lineLimit(1)

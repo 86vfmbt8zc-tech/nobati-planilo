@@ -15,6 +15,9 @@ struct MiqatAttributes: ActivityAttributes {
         var next: String = ""       // أوقات النوبة الجاية
         var week: Int = 0           // مجموع الأسبوع بعد الضرائب
         var arab: Bool = phoneArabicDigits()   // الهاتف على الأرقام العربية الشرقية؟
+        var shiftText: String? = nil   // وقت الرسائل (الطريق، تنبيه): أوقات النوبة الحقيقية باش الجزيرة ترجع ليها
+        var noteUntil: Date? = nil     // بعد هذا الوقت الرسالة تنتهي وتظهر النوبة
+        var asOf: Date? = nil          // آخر تجديد (يخلي كل تجديد مختلف)
     }
     var name: String
 }
@@ -64,3 +67,9 @@ func digits(_ s: String, arab: Bool) -> String {
     return String(s.map { m[$0] ?? $0 })
 }
 func ltrd(_ s: String, arab: Bool) -> String { "\u{2066}" + digits(s, arab: arab) + "\u{2069}" }
+
+// المبلغ المكسوب لحد الآن، بالتناسب مع الوقت اللي تعدّى من النوبة
+func earnedSoFar(total: Int, start: Date, end: Date, now: Date = Date()) -> Double {
+    guard end > start else { return 0 }
+    return Double(total) * min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start)))
+}

@@ -4,7 +4,7 @@ import MetalKit
 import QuartzCore
 import UIKit.UIGestureRecognizerSubclass
 
-// انتقال سائل بين التبويبات (منقول من LiquidDrag).
+// انتقال «القطرة» بين التبويبات: الصفحة الجديدة تتفتح من الزر اللي ضغطته.
 // نصور الصفحة القديمة والجديدة، ونرسم بينهم الشيدر (LiquidTransition.metal)
 // فوق المحتوى وتحت شريط التبويبات. يشتغل من مستوى UITabBarController،
 // وما يحتاج أي تغيير في صفحات SwiftUI.
@@ -15,12 +15,12 @@ import UIKit.UIGestureRecognizerSubclass
 
 private struct LiquidUniforms {
 	var progress: Float = 0
-	var velocity: Float = 0
-	var pointerY: Float = 0.5
-	var flip: Float = 0
-	var distortion: Float = 2
-	var dispersion: Float = 1.95
-	var shine: Float = 2
+	var originX: Float = 0.5
+	var originY: Float = 0.94
+	var aspect: Float = 2
+	var lens: Float = 1
+	var dispersion: Float = 1
+	var shine: Float = 1
 	var pad: Float = 0
 }
 
@@ -112,11 +112,10 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	private var link: CADisplayLink?
 	private var uniforms = LiquidUniforms()
 	private var startTime: CFTimeInterval = 0
-	private var lastTime: CFTimeInterval = 0
-	private var lastPos: Float = 0
+	private var lastTouch: (point: CGPoint, time: CFTimeInterval)?   // آخر ضغطة على الشريط (بإحداثيات النافذة)
 	private var token = 0
 	private var dogToken = 0
-	private let duration: Double = 0.32
+	private let duration: Double = 0.24
 
 	// إحصاء لكل انتقال (للسجل)
 	private var frames = 0
@@ -290,7 +289,10 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		if let win = t.window, t.location(in: win).y > win.bounds.height - 170 {
 			liquidLog("touchBegan inBar=\(inBar) hit=\(Self.chain(t.view))")
 		}
-		if inBar { willSwitch("touch") }
+		if inBar {
+			lastTouch = (t.location(in: nil), CACurrentMediaTime())
+			willSwitch("touch")
+		}
 	}
 
 	private func touchEnded(_ t: UITouch) {
@@ -439,7 +441,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	// ننتظر لين التبديل يوصل للشاشة فعلا (تحت الطبقة)، وبعدها نصور الصفحة الجديدة ونبدأ.
 	// نستعمل Timer موش GCD: الـTimer يتنادى بعد ما الواجهة تتحدث والطبقة فوق كل شي.
 	private func begin(_ c: Cached, mine: Int, attempt: Int) {
-		let timer = Timer(timeInterval: attempt == 0 ? 0.03 : 0.016, repeats: false) { [weak self] _ in
+		let timer = Timer(timeInterval: attempt == 0 ? 0.016 : 0.012, repeats: false) { [weak self] _ in
 			guard let self = self, self.phase == .armed, self.token == mine else { return }
 			guard let tbc = self.tabController, let vc = tbc.selectedViewController else {
 				self.cancel()
@@ -447,7 +449,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 			}
 			if vc !== c.vc, vc.isViewLoaded, vc.view.window != nil, vc.view.bounds.width > 0 {
 				self.start(from: c, to: vc)
-			} else if attempt < 12 {
+			} else if attempt < 18 {
 				self.begin(c, mine: mine, attempt: attempt + 1)
 			} else {
 				liquidLog("begin timeout")
@@ -472,15 +474,15 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		// نتأكد أن الطبقة فوق الصفحة الجديدة وتحت الشريط
 		place(box, frameInHost: c.frame, tbc: tbc, content: vc.view)
 
-		// الاتجاه: الصفحة تجي من نفس جهة التبويب الجديد
-		let rtl = UIView.userInterfaceLayoutDirection(for: tbc.view.semanticContentAttribute) == .rightToLeft
+		// القطرة تبدأ من مكان الضغطة، ولو ما فماش ضغطة قريبة تبدأ من وسط الشريط
 		let newIdx = tbc.selectedIndex
-		var fromLeft = false
-		if newIdx != NSNotFound, c.index != NSNotFound, newIdx != c.index {
-			fromLeft = rtl ? (newIdx > c.index) : (newIdx < c.index)
-		}
 		uniforms = LiquidUniforms()
-		uniforms.flip = fromLeft ? 1 : 0
+		uniforms.aspect = Float(box.bounds.height / max(box.bounds.width, 1))
+		if let touch = lastTouch, CACurrentMediaTime() - touch.time < 1.5 {
+			let q = box.convert(touch.point, from: nil)
+			uniforms.originX = Float(min(max(q.x / max(box.bounds.width, 1), 0), 1))
+			uniforms.originY = Float(min(max(q.y / max(box.bounds.height, 1), 0), 1))
+		}
 
 		let scale = min(box.window?.screen.scale ?? UIScreen.main.scale, 2)
 		let mv = LiquidLayerView(frame: box.bounds)
@@ -502,36 +504,28 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		phase = .running
 		watchdog(after: duration + 1.0)
 		startTime = 0
-		lastTime = 0
-		lastPos = 0
 		frames = 0
 		skipped = 0
 		noDrawable = 0
 		changes = 0
 		lastDrawable = nil
 		let parentName = box.superview.map { String(describing: type(of: $0)) } ?? "nil"
-		liquidLog("start \(c.index)->\(newIdx) flip=\(fromLeft) size=\(Int(ml.drawableSize.width))x\(Int(ml.drawableSize.height)) parent=\(parentName)")
+		liquidLog("start \(c.index)->\(newIdx) origin=\(uniforms.originX),\(uniforms.originY) size=\(Int(ml.drawableSize.width))x\(Int(ml.drawableSize.height)) parent=\(parentName)")
 
 		draw()
 
 		let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
-		l.preferredFramesPerSecond = 60
+		l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
 		l.add(to: .main, forMode: .common)
 		link = l
 	}
 
 	@objc private func tick(_ link: CADisplayLink) {
 		let now = CACurrentMediaTime()
-		if startTime == 0 { startTime = now; lastTime = now }
+		if startTime == 0 { startTime = now }
 		if now - startTime > duration + 0.5 { finish(); return }
-		let dt = Float(min(max(now - lastTime, 0.001), 0.05))
-		lastTime = now
 		let t = Float(min(max((now - startTime) / duration, 0), 1))
-		let pos = 1 - powf(1 - t, 3)   // انطلاقة سريعة وتهدّي في الآخر
-		let inst = (pos - lastPos) / dt
-		uniforms.velocity += (inst - uniforms.velocity) * (1 - expf(-dt / 0.035))
-		lastPos = pos
-		uniforms.progress = pos
+		uniforms.progress = 1 - powf(1 - t, 2.2)   // انطلاقة سريعة وتهدّي في الآخر
 		draw()
 		if t >= 1 { finish() }
 	}
@@ -541,7 +535,7 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 		link?.invalidate()
 		link = nil
 		let mine = token
-		UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut]) { [weak self] in
+		UIView.animate(withDuration: 0.05, delay: 0, options: [.curveEaseOut]) { [weak self] in
 			self?.container?.alpha = 0
 		} completion: { [weak self] _ in
 			guard let self = self, self.token == mine else { return }
