@@ -30,6 +30,11 @@ struct TodayView: View {
                                   trip: commute.onTheWay || commute.arrivedFor == commute.next?.start ? nil : commute.next)
                     }
                     .padding(.horizontal, 16)
+                    if isToday, let r = commute.routes {
+                        RouteCard(routes: r)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 6)
+                    }
                     WeekSummary()
                         .padding(.horizontal, 16)
                         .padding(.top, 6)
@@ -45,6 +50,13 @@ struct TodayView: View {
                     } else if !isToday {
                         Button("اليوم") { picked = nil }
                     }
+                }
+            }
+            // المكان يتجدّد كل دقيقة ما دامت الصفحة أمامك
+            .task {
+                while !Task.isCancelled {
+                    if UIApplication.shared.applicationState == .active { commute.locateNow() }
+                    try? await Task.sleep(nanoseconds: 60_000_000_000)
                 }
             }
         }
@@ -380,6 +392,79 @@ struct DayArc: View {
 }
 
 // MARK: الحصيلة
+
+/// كم يبعد العمل عن مكانك الآن، وكم تستغرق كل وسيلة
+private struct RouteCard: View {
+    @ObservedObject private var commute = Commute.shared
+    let routes: Commute.Routes
+
+    var body: some View {
+        let chosen = commute.chosen
+        let far = chosen != .walk
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("الطريق إلى العمل")
+                    .font(.title3.weight(.bold))
+                Spacer()
+                Text("تبعد " + distanceText(routes.meters))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 4)
+            Panel {
+                HStack(spacing: 0) {
+                    ForEach(routes.list) { r in
+                        // المشي لا يُختار من بعيد، والقريب لا يحتاج اختيارًا
+                        if far, r.by != .walk, r.seconds != nil {
+                            Button { commute.farTravel = r.by } label: { tile(r, on: r.by == chosen) }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("تحسب التنبيهات بهذه الوسيلة")
+                        } else {
+                            tile(r, on: r.by == chosen)
+                        }
+                    }
+                }
+                .padding(6)
+            }
+            Text(far ? "من موقعك الحالي إذا انطلقت الآن. المظلّلة هي التي يُحسب بها التنبيه، اضغط على الأخرى لتغييرها."
+                     : "من موقعك الحالي إذا انطلقت الآن.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+        }
+    }
+
+    private func tile(_ r: Commute.Route, on: Bool) -> some View {
+        let color: Color = r.seconds == nil ? .secondary : on ? .green : .primary
+        return VStack(spacing: 5) {
+            Image(systemName: r.by.icon)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(height: 26)
+            Text(r.seconds.map { duration($0) } ?? "لا يوجد")
+                .font(.system(.headline, design: .rounded).weight(.bold))
+                .foregroundStyle(r.seconds == nil ? Color.secondary : Color.primary)
+            Text(r.by.how)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text(r.arrival.map { "تصل " + ltr(clockText($0)) } ?? " ")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(on ? Color.green.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func duration(_ s: TimeInterval) -> String {
+        s > 24 * 3600 ? "أكثر من يوم" : minutesText(max(1, Int((s / 60).rounded(.up))))
+    }
+}
 
 private struct WeekSummary: View {
     @EnvironmentObject var store: Store

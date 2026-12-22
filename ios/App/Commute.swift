@@ -5,7 +5,7 @@ import MapKit
 import SwiftUI
 
 /// كيف تصل إلى العمل
-enum Travel: String {
+enum Travel: String, CaseIterable {
     case walk, car, transit
 
     var icon: String {
@@ -124,7 +124,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // عند فتح التطبيق: أين أنت الآن؟
     func locateNow() {
-        guard configured, mode == .idle, pendingSet == nil,
+        guard workSet, mode == .idle, pendingSet == nil,
               auth == .authorizedAlways || auth == .authorizedWhenInUse else { return }
         mgr.desiredAccuracy = kCLLocationAccuracyHundredMeters
         mgr.requestLocation()
@@ -193,6 +193,62 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             let secs = await ask(.automobile)?.expectedTravelTime ?? d * 1.35 / 16
             return Trip(seconds: secs, by: .car)
         }
+    }
+
+    // MARK: كم يبعد العمل الآن؟ الوسائل الثلاث جنبًا إلى جنب
+
+    struct Route: Identifiable {
+        var by: Travel
+        var seconds: TimeInterval?      // nil: لا طريق بهذه الوسيلة
+        var arrival: Date?              // إذا انطلقت الآن
+        var id: String { by.rawValue }
+    }
+    struct Routes {
+        var from: CLLocation
+        var at: Date
+        var meters: CLLocationDistance
+        var list: [Route]
+    }
+    @Published private(set) var routes: Routes?
+    private var askingRoutes = false
+
+    /// الوسيلة التي يُحسب بها تنبيه الانطلاق من هنا
+    var chosen: Travel {
+        guard let r = routes, let w = work, Commute.meters(r.from.coordinate, w) > Commute.walkLimit else { return .walk }
+        return farTravel
+    }
+
+    func refreshRoutes(from loc: CLLocation) async {
+        guard let w = work, loc.horizontalAccuracy <= 3000 else { return }
+        let straight = Commute.meters(loc.coordinate, w)
+        // أنت في العمل: لا طريق نعرضه
+        if straight < max(150, min(loc.horizontalAccuracy, 250)) { routes = nil; return }
+        if let r = routes, loc.distance(from: r.from) < 150, Date().timeIntervalSince(r.at) < 110 { return }
+        guard !askingRoutes else { return }
+        askingRoutes = true
+        defer { askingRoutes = false }
+
+        func ask(_ type: MKDirectionsTransportType) async -> (seconds: TimeInterval, meters: CLLocationDistance, arrival: Date)? {
+            let req = MKDirections.Request()
+            req.source = MKMapItem(placemark: MKPlacemark(coordinate: loc.coordinate))
+            req.destination = MKMapItem(placemark: MKPlacemark(coordinate: w))
+            req.transportType = type
+            req.departureDate = Date()
+            guard let r = try? await MKDirections(request: req).calculateETA(), r.expectedTravelTime > 0 else { return nil }
+            return (r.expectedTravelTime, r.distance, r.expectedArrivalDate)
+        }
+        async let a = ask(.walking)
+        async let b = ask(.automobile)
+        async let c = ask(.transit)
+        let (walk, car, transit) = await (a, b, c)
+        // بلا إنترنت: نترك آخر حساب إن وُجد
+        guard walk != nil || car != nil || transit != nil else { return }
+        let road = straight > Commute.walkLimit ? car?.meters ?? walk?.meters : walk?.meters ?? car?.meters
+        routes = Routes(from: loc, at: Date(), meters: max(road ?? 0, straight), list: [
+            Route(by: .walk, seconds: walk?.seconds, arrival: walk?.arrival),
+            Route(by: .car, seconds: car?.seconds, arrival: car?.arrival),
+            Route(by: .transit, seconds: transit?.seconds, arrival: transit?.arrival)
+        ])
     }
 
     // متوسط تأخرك الفعلي عن وقت الخروج (يتعلّم من عاداتك)
@@ -453,6 +509,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             return
         }
         lastLoc = loc
+        if UIApplication.shared.applicationState == .active { Task { await refreshRoutes(from: loc) } }
         if mode == .walking {
             remember(loc)
         } else if abs(loc.timestamp.timeIntervalSinceNow) < 300 {
@@ -518,6 +575,10 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             let p = next
             out += "\(name) | now \(f.string(from: Date())) start \(p.map { f.string(from: $0.start) } ?? "-") arrive \(p.map { f.string(from: $0.arrive) } ?? "-") leave \(p.map { f.string(from: $0.leave) } ?? "-") min \(p?.minutes ?? -1) by \(p?.by.rawValue ?? "-") home \(p?.fromHome ?? true) onTheWay \(onTheWay) commuting \(commuting) arrived \(arrivedFor != nil)\n"
             for r in alerts { out += "    \(f.string(from: r.date)) \(r.title)\n" }
+            if let l = lastLoc { routes = nil; await refreshRoutes(from: l) }
+            if let r = routes {
+                out += "    routes \(Int(r.meters)) m, chosen \(chosen.rawValue): " + r.list.map { "\($0.by.rawValue) \($0.seconds.map { String(Int($0 / 60)) } ?? "-") min arr \($0.arrival.map { f.string(from: $0) } ?? "-")" }.joined(separator: " | ") + "\n"
+            } else { out += "    routes none\n" }
             if let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                 try? out.write(to: d.appendingPathComponent("away.log"), atomically: true, encoding: .utf8)
             }
@@ -548,7 +609,9 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         shift(in: 20)
         await cameHome(); await log("home, 20m before")
         userLeftHome(); _ = progress(260); await log("left home on foot, 140 m closer")
-        await arrived(); await log("arrived at work")
+        await arrived()
+        lastLoc = CLLocation(latitude: 46.6216, longitude: 10.5900)
+        await log("arrived at work")
         run(.idle)
         // الحالة التي تُصوَّر
         shift(in: 150)

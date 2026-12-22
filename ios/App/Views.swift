@@ -118,6 +118,15 @@ func spanText(_ seconds: TimeInterval) -> String {
     return loc("\(h)") + " س " + loc("\(r)") + " د"
 }
 
+/// 650 مترًا، 3.4 كم، 52 كم
+func distanceText(_ meters: Double) -> String {
+    if meters < 950 {
+        let m = max(50, Int((meters / 50).rounded()) * 50)
+        return loc("\(m)") + (m % 100 == 0 ? " متر" : " مترًا")
+    }
+    return meters < 9950 ? hoursText(meters / 1000) + " كم" : loc("\(Int((meters / 1000).rounded()))") + " كم"
+}
+
 /// 8 دقائق، 55 دقيقة، 1 س 10 د
 func minutesText(_ m: Int) -> String {
     switch m {

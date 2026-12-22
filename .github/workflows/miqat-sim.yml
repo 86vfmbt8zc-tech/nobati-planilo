@@ -49,7 +49,7 @@ jobs:
             done) PICK="-only-testing:MiqatUITests/TabsUITests/test7Done" ;;
             island) PICK="-only-testing:MiqatUITests/TabsUITests/test3Island" ;;
             tabs) PICK="-skip-testing:MiqatUITests/TabsUITests/test3Island -skip-testing:MiqatUITests/TabsUITests/test5Design" ;;
-            *) PICK="-only-testing:MiqatUITests/TabsUITests/test5Design -only-testing:MiqatUITests/TabsUITests/test7Done" ;;
+            *) PICK="-only-testing:MiqatUITests/TabsUITests/test6Away -only-testing:MiqatUITests/TabsUITests/test7Done" ;;
           esac
           xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/miqat-sim.mp4 &
           REC=$!
