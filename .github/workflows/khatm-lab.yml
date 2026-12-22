@@ -52,3 +52,49 @@ jobs:
           TAG="khatm-lab-${{ github.run_number }}"
           (grep -E "error:" /tmp/lab-build.log | sort -u | head -60; echo ----; tail -n 40 /tmp/lab-build.log; echo ----; ls dd/Build/Products/Debug-iphonesimulator/KhatmLab.app 2>/dev/null; echo ----; cat /tmp/lab-test.log 2>/dev/null | tail -n 30; echo ---- island; cat /tmp/lab-island.log 2>/dev/null) > /tmp/lab-log.txt || true
           gh release create "$TAG" $(ls /tmp/kh-*.png /tmp/kh-lab.mp4 2>/dev/null) /tmp/lab-log.txt --title "$TAG" --notes "صور مختبر ختم من المحاكي" --prerelease --target khatm-lab
+
+  rehearsal:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the same layout as the real project
+        run: |
+          cd Rehearsal
+          mkdir -p Feather/Views KhatmIsland
+          cp ../Lab/*.swift ../Shared/*.swift Feather/Views/
+          cp ../Resources/Localizable.xcstrings Feather/Resources/
+          cp ../Widget/KhatmIslandWidget.swift ../Shared/KhatmInstallAttributes.swift KhatmIsland/
+          find . -type f | grep -v xcodeproj | sort
+      - name: Build and package like the real Makefile
+        run: |
+          cd Rehearsal
+          set +e
+          xcodebuild -version
+          xcodebuild -project Feather.xcodeproj -list > /tmp/reh-report.txt 2>&1
+          xcodebuild -project Feather.xcodeproj -scheme Feather -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath /tmp/reh -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO > /tmp/reh-build.log 2>&1
+          echo "xcodebuild exit $?" >> /tmp/reh-report.txt
+          grep -E "error:|warning: .*(Khatm|Island|Embedded|embedded)|\*\* BUILD" /tmp/reh-build.log | sort -u | head -40 >> /tmp/reh-report.txt
+          mkdir -p _build/Payload
+          cp -R _build/Applications/*.app _build/Payload/Feather.app
+          chmod -R 0755 _build/Payload/Feather.app
+          for ext in _build/Payload/Feather.app/PlugIns/*.appex; do if [ -d "$ext" ]; then codesign --force --sign - --timestamp=none "$ext"; fi; done
+          codesign --force --sign - --timestamp=none _build/Payload/Feather.app
+          {
+            echo "---- app"; ls _build/Payload/Feather.app
+            echo "---- plugins"; ls -R _build/Payload/Feather.app/PlugIns
+            echo "---- app plist"; plutil -p _build/Payload/Feather.app/Info.plist | grep -E "CFBundleIdentifier|CFBundleVersion|CFBundleShortVersionString|NSSupportsLiveActivities|MinimumOSVersion|CFBundleDisplayName"
+            echo "---- appex plist"; plutil -p _build/Payload/Feather.app/PlugIns/KhatmIsland.appex/Info.plist | grep -E "CFBundleIdentifier|CFBundleVersion|CFBundleShortVersionString|NSExtension|MinimumOSVersion|CFBundleDisplayName|CFBundleExecutable|CFBundlePackageType"
+            echo "---- signatures"; codesign -dv _build/Payload/Feather.app/PlugIns/KhatmIsland.appex 2>&1 | head -6; codesign -dv _build/Payload/Feather.app 2>&1 | head -6
+            echo "---- tail"; tail -n 25 /tmp/reh-build.log
+          } >> /tmp/reh-report.txt 2>&1
+          cat /tmp/reh-report.txt | head -80
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "khatm-reh-${{ github.run_number }}" /tmp/reh-report.txt --title "khatm-reh-${{ github.run_number }}" --notes "تجربة بناء هدف الجزيرة" --prerelease --target khatm-lab
+

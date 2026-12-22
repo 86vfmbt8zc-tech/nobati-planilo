@@ -266,7 +266,7 @@ private struct LabIsland: View {
 			_started = Date()
 			_flow.onChange = { flow in KhatmInstallIsland.shared.update(flow) }
 			_flow.onDone = {
-				KhatmInstallIsland.shared.finish(_flow, hold: 20) { _note = "island ended" }
+				KhatmInstallIsland.shared.finish(_flow, hold: 40) { _note = "island ended" }
 			}
 			let started = _started
 			_flow.start {
