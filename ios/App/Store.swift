@@ -100,6 +100,7 @@ final class Store: ObservableObject {
     func refresh() async {
         #if DEBUG
         if Store.demo { if days.isEmpty { await startDemo() }; return }
+        if let c = Store.doneDemo { startDoneDemo(c); return }
         if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
         loading = true
@@ -444,14 +445,14 @@ final class Store: ObservableObject {
     }
 
     private func shiftState(_ t: Interval) -> MiqatAttributes.ContentState {
-        // معلومات «بعد النوبة»: غدوة، النوبة الجاية، مجموع الأسبوع
+        // معلومات «بعد النوبة»: غدًا، النوبة القادمة، مجموع الأسبوع
         let endDay = rome.startOfDay(for: t.end)
         let tmr = rome.date(byAdding: .day, value: 1, to: endDay)!
         let tomorrow = days.first(where: { rome.isDate($0.date, inSameDayAs: tmr) })?.intervals.map { $0.text }.joined(separator: " و ") ?? ""
         var nextDay = "", nextText = ""
         if let n = days.flatMap({ $0.intervals }).filter({ $0.start >= t.end }).min(by: { $0.start < $1.start }) {
             nextText = n.text
-            nextDay = rome.isDate(n.start, inSameDayAs: endDay) ? "اليوم" : rome.isDate(n.start, inSameDayAs: tmr) ? "غدوة" : dayNames[rome.component(.weekday, from: n.start) - 1]
+            nextDay = rome.isDate(n.start, inSameDayAs: endDay) ? "اليوم" : rome.isDate(n.start, inSameDayAs: tmr) ? "غدًا" : dayNames[rome.component(.weekday, from: n.start) - 1]
         }
         let weekSum = weekDays(0).reduce(0) { $0 + earn($1.intervals.reduce(0) { $0 + $1.hours }) }
         return MiqatAttributes.ContentState(
@@ -588,6 +589,27 @@ final class Store: ObservableObject {
                         intervals: [Interval(start: start, end: start.addingTimeInterval(hours * 3600), text: text)])]
     }
 
+    // الجزيرة بعد نهاية النوبة: two = غدًا نوبتان، rest = غدًا راحة، today = نوبة أخرى مساء اليوم
+    static let doneDemo = UserDefaults.standard.string(forKey: "islandDone")
+    func startDoneDemo(_ kind: String) {
+        let now = Date(), today = rome.startOfDay(for: now)
+        func plan(_ offset: Int, _ list: [(Date, Date, String)]) -> DayPlan {
+            DayPlan(raw: RemoteDay(date: "demo\(offset)", off: false, times: nil), date: rome.date(byAdding: .day, value: offset, to: today)!,
+                    intervals: list.map { Interval(start: $0.0, end: $0.1, text: $0.2) })
+        }
+        func at(_ day: Int, _ h: Int, _ m: Int) -> Date {
+            rome.date(bySettingHour: h, minute: m, second: 0, of: rome.date(byAdding: .day, value: day, to: today)!)!
+        }
+        let ended = (now.addingTimeInterval(-7260), now.addingTimeInterval(-60), "6:45 - 8:45")
+        let two = [(at(1, 6, 0), at(1, 12, 30), "6:00 - 12:30"), (at(1, 18, 45), at(1, 20, 45), "6:45 - 8:45")]
+        switch kind {
+        case "rest": days = [plan(0, [ended]), plan(1, []), plan(2, [(at(2, 7, 40), at(2, 12, 10), "7:40 - 12:10")])]
+        case "today": days = [plan(0, [ended, (now.addingTimeInterval(3 * 3600), now.addingTimeInterval(5 * 3600), "6:45 - 8:45")]), plan(1, two)]
+        default: days = [plan(0, [ended]), plan(1, two)]
+        }
+        startActivityIfNeeded(skipAlert: true)
+    }
+
     static let demo = ProcessInfo.processInfo.arguments.contains("-islandDemo")
     func startDemo() async {
         let s = Date().addingTimeInterval(420)     // المحاكي البارد يتأخر في أول رسم للجزيرة
@@ -640,7 +662,7 @@ final class Store: ObservableObject {
             let d = rome.date(byAdding: .day, value: i, to: start)!
             let k = String(Int(d.timeIntervalSince1970))
             guard let o = old[k], let n = byDate[k], o != n else { continue }
-            let when = i == 0 ? "اليوم" : i == 1 ? "غدوة" : dayNames[rome.component(.weekday, from: d) - 1]
+            let when = i == 0 ? "اليوم" : i == 1 ? "غدًا" : dayNames[rome.component(.weekday, from: d) - 1]
             let what = n.isEmpty ? "راحة" : ltr(n.replacingOccurrences(of: ",", with: "  "))
             await announce("تغيّرت نوبتك \(when): \(what)")
             return

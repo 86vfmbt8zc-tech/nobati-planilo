@@ -78,7 +78,7 @@ private func earnLine(_ s: MiqatAttributes.ContentState) -> String {
     case "done": return "أنت في فترة راحة · ربحت"
     // نكتبو وقت الحساب: المبلغ يبقى صحيح حتى لو تأخر التجديد
     case "working": return "ربحت حتى \(clock(s)) من " + digits("\(s.earn)", arab: s.arab) + " €"
-    default: return "راح تربح بعد الضرائب"
+    default: return "ستربح بعد الضرائب"
     }
 }
 
@@ -98,27 +98,67 @@ private struct Bar: View {
     }
 }
 
-// بعد انتهاء النوبة: غدوة والنوبة الجاية ومجموع الأسبوع
-private struct DoneInfo: View {
-    let state: MiqatAttributes.ContentState
+// أوقات يوم كامل: كل نوبة قطعة مستقلة، فلا ينقلب ترتيب الساعات عندما تجتمع نوبتان
+private struct Times: View {
+    let text: String
+    let arab: Bool
     var body: some View {
-        VStack(spacing: 3) {
-            HStack {
-                Text("غدوة").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
-                Text(state.tomorrow.isEmpty ? "راحة" : ltrd(state.tomorrow, arab: state.arab)).font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-                Spacer()
-                Text("الأسبوع").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
-                Text(digits("\(state.week)", arab: state.arab) + " €").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(accent)
-            }
-            if !state.next.isEmpty {
-                HStack {
-                    Text("الجاية").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
-                    Text(state.nextDay).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                    Text(ltrd(state.next, arab: state.arab)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-                    Spacer()
-                }
+        let parts = text.components(separatedBy: " و ")
+        HStack(spacing: 5) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { i, t in
+                if i > 0 { Text("و").fontWeight(.regular).foregroundStyle(.white.opacity(0.6)) }
+                Text(ltrd(t, arab: arab)).monospacedDigit()
             }
         }
+    }
+}
+
+// بعد انتهاء النوبة: ما ينتظرك ومجموع الأسبوع. سطران على الأكثر، فارتفاع الجزيرة محدود
+private struct DoneInfo: View {
+    let state: MiqatAttributes.ContentState
+    private var laterToday: Bool { state.nextDay == "اليوم" && !state.next.isEmpty }
+    private var rest: Bool { state.tomorrow.isEmpty }
+
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 8) {
+                if laterToday { row("اليوم", state.next) } else { tomorrow }
+                Spacer(minLength: 6)
+                label("الأسبوع")
+                Text(digits("\(state.week)", arab: state.arab) + " €")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(accent)
+            }
+            // السطر الثاني فقط إذا أضاف جديدًا: غدًا بعد نوبة المساء، أو أول نوبة بعد يوم الراحة
+            if laterToday {
+                HStack(spacing: 8) { tomorrow; Spacer(minLength: 0) }
+            } else if rest, !state.next.isEmpty {
+                HStack(spacing: 8) { row(state.nextDay, state.next); Spacer(minLength: 0) }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    @ViewBuilder private var tomorrow: some View {
+        if rest {
+            label("غدًا")
+            Text("راحة").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+        } else {
+            row("غدًا", state.tomorrow)
+        }
+    }
+
+    @ViewBuilder private func row(_ day: String, _ times: String) -> some View {
+        label(day)
+        Times(text: times, arab: state.arab)
+            .font(.system(size: 14, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+    }
+
+    private func label(_ t: String) -> some View {
+        Text(t).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
     }
 }
 
@@ -205,9 +245,9 @@ struct MiqatLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     if !alert {
                         VStack(alignment: .trailing, spacing: 1) {
-                            Text(head(st)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
+                            Text(head(st)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).fixedSize()
                             Count(state: st).font(.system(size: 17, weight: .bold, design: .rounded))
-                        }.padding(.trailing, 4)
+                        }.padding(.trailing, 8).padding(.top, 3)
                     }
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -226,9 +266,11 @@ struct MiqatLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     if alert {
                         Text("ميقات").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                    } else if isDone(st) {
+                        DoneInfo(state: st).padding(.horizontal, 8)
                     } else {
                         VStack(spacing: 6) {
-                            if isDone(st) { DoneInfo(state: st) } else { Bar(state: st) }
+                            Bar(state: st)
                             HStack {
                                 Image(systemName: "clock.fill").foregroundStyle(accent)
                                 Text(shiftTimes(st)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -252,7 +294,7 @@ struct MiqatLiveActivity: Widget {
                 if alert { Image(systemName: alertIcon(st)).foregroundStyle(alertColor(st)) }
                 else { EuroBadge(size: 20) }
             }
-            .keylineTint(alert ? alertColor(st) : accent)
+            .keylineTint(.clear)      // بلا خط ملوّن حول الجزيرة
         }
     }
 }

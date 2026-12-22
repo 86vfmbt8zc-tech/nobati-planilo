@@ -76,6 +76,25 @@ final class TabsUITests: XCTestCase {
 		}
 	}
 
+	// الجزيرة بعد نهاية النوبة، فوق تطبيق داكن: لا شيء مقصوص ولا خط حولها
+	func test7Done() throws {
+		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+		for (i, c) in [("two", "ar_TN"), ("rest", "ar_TN"), ("today", "ar_TN"), ("two", "ar_SA")].enumerated() {
+			let app = XCUIApplication()
+			app.launchArguments = ["-islandDone", c.0, "-AppleLocale", c.1]
+			app.launch()
+			sleep(6)
+			settings.launch()
+			sleep(i == 0 ? 60 : 12)
+			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
+			sleep(1)
+			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-done-\(i + 1)-\(c.0).png"))
+			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+			sleep(2)
+		}
+	}
+
 	// بعيد عن البيت: وقت الانطلاق من المكان الحالي (سجل away.log وصورتان)
 	func test6Away() throws {
 		let app = XCUIApplication()
