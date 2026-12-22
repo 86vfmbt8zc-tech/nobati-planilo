@@ -75,7 +75,7 @@ struct TeamBoard: View {
         let bars: [TeamBar]
     }
 
-    private static let nameWidth: CGFloat = 96
+    private static let nameWidth: CGFloat = 82
 
     private static func hour(_ s: String) -> Double? {
         let p = s.split(separator: ":")
@@ -238,7 +238,7 @@ private struct TeamTrack: View {
             }
             if let nowHour, nowHour >= lo, nowHour <= hi {
                 let x = trackX(nowHour, lo, hi, size.width)
-                ctx.fill(Path(CGRect(x: x - 0.75, y: 0, width: 1.5, height: size.height)), with: .color(Color(.label)))
+                ctx.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(Color(.label).opacity(0.55)))
             }
 
             let top: CGFloat = 8, height: CGFloat = 12

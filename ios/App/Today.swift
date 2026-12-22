@@ -334,7 +334,7 @@ struct DayArc: View {
                     ctx.stroke(arc(a, b), with: .color(color), style: round)
                     continue
                 }
-                ctx.stroke(arc(a, b), with: .color(color.opacity(0.3)), style: round)
+                ctx.stroke(arc(a, b), with: .color(color.opacity(0.38)), style: round)
                 if now >= iv.end {
                     ctx.stroke(arc(a, b), with: .color(color), style: round)
                 } else if now > iv.start {

@@ -184,10 +184,12 @@ struct DayStrip: View {
                 Text(loc("\(rome.component(.day, from: d.date))"))
                     .font(.system(.title3, design: .rounded).weight(.bold))
                     .foregroundStyle(on ? Color.white : (today ? Color.green : Color.primary))
+                // الصباح يسارًا والمساء يمينًا، مثل محور الوقت في بقية التطبيق
                 HStack(spacing: 4) {
                     dot(d.has(.morning), Period.morning.color, on)
                     dot(d.has(.evening), Period.evening.color, on)
                 }
+                .environment(\.layoutDirection, .leftToRight)
             }
             .frame(width: 50, height: 78)
             .background(on ? Color.green : Color(.secondarySystemGroupedBackground),
