@@ -118,6 +118,17 @@ func spanText(_ seconds: TimeInterval) -> String {
     return loc("\(h)") + " س " + loc("\(r)") + " د"
 }
 
+/// 8 دقائق، 55 دقيقة، 1 س 10 د
+func minutesText(_ m: Int) -> String {
+    switch m {
+    case ..<1: return "أقل من دقيقة"
+    case 1: return "دقيقة"
+    case 2: return "دقيقتين"
+    case 3...10: return loc("\(m)") + " دقائق"
+    default: return spanText(Double(m) * 60)
+    }
+}
+
 func parseDay(_ s: String) -> Date? {
     let f = DateFormatter()
     f.dateFormat = "yyyy-MM-dd"

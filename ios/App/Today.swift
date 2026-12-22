@@ -27,7 +27,7 @@ struct TodayView: View {
                     DayStrip(days: days, selected: plan.date) { picked = $0 }
                     TimelineView(.periodic(from: .now, by: 20)) { ctx in
                         DayDetail(plan: plan, now: ctx.date, isToday: isToday,
-                                  leaveAt: commute.leaveAt, walkMinutes: commute.walkMinutes)
+                                  trip: commute.onTheWay || commute.arrivedFor == commute.next?.start ? nil : commute.next)
                     }
                     .padding(.horizontal, 16)
                     WeekSummary()
@@ -67,8 +67,7 @@ private struct DayDetail: View {
     let plan: DayPlan
     let now: Date
     let isToday: Bool
-    let leaveAt: Date?
-    let walkMinutes: Int
+    let trip: Commute.Plan?
 
     private enum Moment {
         case working(Interval)
@@ -97,8 +96,8 @@ private struct DayDetail: View {
                     .overlay(alignment: .bottom) { center }
                     .frame(maxWidth: .infinity)
                 Panel {
-                    if let l = leaveAt, l > now, rome.isDate(l, inSameDayAs: plan.date) {
-                        leaveRow(l)
+                    if let t = trip, t.start > now, rome.isDate(t.start, inSameDayAs: plan.date) {
+                        leaveRow(t)
                         Divider().padding(.leading, 66)
                     }
                     ForEach(Array(shifts.enumerated()), id: \.offset) { _, iv in
@@ -202,17 +201,35 @@ private struct DayDetail: View {
         }
     }
 
-    private func leaveRow(_ l: Date) -> some View {
-        HStack(spacing: 12) {
-            badge("figure.walk", .green)
+    private func leaveRow(_ t: Commute.Plan) -> some View {
+        let late = t.leave <= now
+        let margin = Int((t.start.timeIntervalSince(now) - t.seconds) / 60)
+        let road = minutesText(t.minutes) + " " + t.by.how
+        let result: String
+        if !late {
+            result = "تصل " + ltr(clockText(t.arrive))
+        } else if margin > 0 {
+            result = "تصل قبل النوبة بـ " + minutesText(margin)
+        } else {
+            result = "ستتأخر " + minutesText(max(1, -margin))
+        }
+        return HStack(spacing: 12) {
+            badge(t.by.icon, late ? .orange : .green)
             VStack(alignment: .leading, spacing: 2) {
-                Text("اخرج من البيت").font(.headline)
-                Text("المشي " + loc("\(walkMinutes)") + " دقيقة")
+                Text(t.fromHome ? "اخرج من البيت" : "انطلق من موقعك الحالي").font(.headline)
+                Text(road + "، " + result)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            bigTime(clockText(l))
+            if late {
+                Text("الآن")
+                    .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.orange)
+            } else {
+                bigTime(clockText(t.leave))
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

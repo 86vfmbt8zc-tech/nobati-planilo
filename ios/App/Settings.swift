@@ -102,6 +102,12 @@ struct SettingsView: View {
             } label: {
                 SettingLabel("دائرة البيت", "circle.dashed", .teal)
             }
+            Picker(selection: $commute.farTravel) {
+                Text("بالسيارة").tag(Travel.car)
+                Text("بالنقل العام").tag(Travel.transit)
+            } label: {
+                SettingLabel("إذا كنت بعيدًا", "car.fill", .indigo)
+            }
             if commute.auth != .authorizedAlways {
                 Button {
                     commute.requestAlways()
@@ -113,7 +119,7 @@ struct SettingsView: View {
         } header: {
             Text("الطريق إلى العمل")
         } footer: {
-            Text("يحسب التطبيق وقت المشي، وينبّهك متى تخرج من البيت وهل ستصل في الوقت.")
+            Text("ينبّهك التطبيق متى تنطلق لتصل قبل النوبة بـ " + minutesText(Commute.earlyMinutes) + ". يحسب الطريق من البيت، وإذا كنت في مدينة أخرى يحسبه من موقعك الحالي ويعيد الحساب كلما تنقّلت.")
         }
     }
 

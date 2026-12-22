@@ -100,6 +100,7 @@ final class Store: ObservableObject {
     func refresh() async {
         #if DEBUG
         if Store.demo { if days.isEmpty { await startDemo() }; return }
+        if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
         loading = true
         defer { loading = false }
@@ -124,6 +125,7 @@ final class Store: ObservableObject {
         }
         // الجزيرة أولا: ما تستنّاش بقية التحميل
         Commute.shared.followShift()
+        Commute.shared.locateNow()
         startActivityIfNeeded()
         await checkBot()
         await loadTeam()
@@ -231,6 +233,8 @@ final class Store: ObservableObject {
         days.flatMap { $0.intervals }.filter { $0.end > Date() }.sorted { $0.start < $1.start }
     }
     var nextShift: Interval? { upcoming.first }
+    /// أول نوبة لم تبدأ بعد (أثناء نوبة الصباح هي نوبة المساء)
+    var nextStart: Interval? { upcoming.first { $0.start > Date() } }
 
     // اليوم فقط مساء -> «المساء» ، صباح ومساء -> بدون وسم ، صباح فقط -> «الصباح»
     func label(_ d: DayPlan) -> String? {
@@ -257,57 +261,102 @@ final class Store: ObservableObject {
             .requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
     }
 
-    func schedule() async {
-        #if DEBUG
-        if Store.shots { return }      // صور المحاكي: بدون نوافذ أذونات
-        #endif
-        let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
-        await cancelAlarms()
-        guard remindersOn else { return }
-        await requestPermissions()
-        var count = 0
+    struct Reminder {
+        var id: String
+        var date: Date
+        var title: String
+        var body: String
+        var start: Date
+        var strong = true
+    }
+
+    // تنبيهات النوبات القادمة. تُحسب كلها قبل أن نلمس التنبيهات المجدولة
+    func reminders(fresh: Bool = false) async -> [Reminder] {
+        var list: [Reminder] = []
         let cm = Commute.shared
-        if cm.configured {
-            // وضع الطريق: تنبيه التحضير ثم «اخرج الآن» محسوبين من مدة المشي الحقيقية
-            var seen = Set<Int>()
-            for iv in upcoming.prefix(8) {
-                let day = rome.ordinality(of: .day, in: .era, for: iv.start) ?? 0
-                if seen.contains(day) { continue }
-                seen.insert(day)
-                guard let p = await cm.plan(for: iv.start) else { continue }
-                if p.prep > Date() {
-                    let t = "حضّر ملابسك، تخرج بعد " + loc("\(p.prepMinutes)") + " دقايق"
-                    if await scheduleAlarm(at: p.prep, text: iv.text, title: t) == false {
-                        await add(center, id: "p\(count)", at: p.prep, title: t, body: ltr(iv.text), strong: true)
-                    }
+        let now = Date()
+        guard cm.configured else {
+            for (i, iv) in upcoming.prefix(12).enumerated() {
+                let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
+                if simple > now, !ActivityAuthorizationInfo().areActivitiesEnabled {
+                    list.append(Reminder(id: "s\(i)", date: simple, title: "نوبتك بعد " + loc(duration(simpleMinutes)), body: iv.text, start: iv.start, strong: false))
                 }
-                if p.leave > Date() {
-                    let t = "اخرج الآن، المشي " + loc("\(p.walk)") + " دقيقة"
-                    if await scheduleAlarm(at: p.leave, text: iv.text, title: t) == false {
-                        await add(center, id: "l\(count)", at: p.leave, title: t, body: ltr(iv.text), strong: true)
-                    }
+                let strong = iv.start.addingTimeInterval(-Double(strongMinutes) * 60)
+                if strong > now {
+                    list.append(Reminder(id: "x\(i)", date: strong, title: "نوبتك بعد " + loc(duration(strongMinutes)), body: iv.text, start: iv.start))
                 }
-                count += 1
             }
-            await cm.refreshNextLeave()
+            return list
+        }
+        // وضع الطريق: تنبيه التحضير ثم الانطلاق، محسوبين لتصل قبل النوبة بخمس دقائق
+        if !fresh { await cm.refreshNextLeave() }
+        let first = nextStart?.start
+        var lastEnd = Date.distantPast
+        for (i, iv) in upcoming.prefix(10).enumerated() {
+            let gap = iv.start.timeIntervalSince(lastEnd)
+            lastEnd = max(lastEnd, iv.end)
+            guard iv.start > now, gap > 40 * 60 else { continue }            // استراحة قصيرة: تبقى في العمل
+            if iv.start == first, cm.onTheWay || cm.arrivedFor == iv.start { continue }
+            let known = iv.start == first && cm.next?.start == iv.start ? cm.next : nil
+            var plan = known
+            if plan == nil { plan = await cm.plan(for: iv.start) }
+            guard let p = plan else { continue }
+            if p.prep > now {
+                let t = p.fromHome ? "حضّر ملابسك، تخرج بعد " + minutesText(p.prepMinutes)
+                                   : "استعد، تنطلق إلى العمل بعد " + minutesText(p.prepMinutes)
+                list.append(Reminder(id: "p\(i)", date: p.prep, title: t, body: iv.text, start: iv.start))
+            }
+            if p.leave > now {
+                let t = (p.fromHome ? "اخرج الآن، الطريق " : "انطلق الآن، الطريق ") + minutesText(p.minutes) + " " + p.by.how
+                list.append(Reminder(id: "l\(i)", date: p.leave, title: t, body: iv.text, start: iv.start))
+            } else if !p.fromHome, UserDefaults.standard.double(forKey: "lateFor") != iv.start.timeIntervalSince1970 {
+                // أنت بعيد ووقت الانطلاق فات: تنبيه واحد فورًا
+                let margin = Int((iv.start.timeIntervalSince(now) - p.seconds) / 60)
+                let t = "انطلق الآن، " + (margin > 0 ? "تصل قبل النوبة بـ " + minutesText(margin) : "ستتأخر " + minutesText(max(1, -margin)))
+                list.append(Reminder(id: "now", date: now.addingTimeInterval(4), title: t, body: iv.text, start: iv.start))
+            }
+        }
+        return list
+    }
+
+    // طلبان في وقت واحد لا يتداخلان: الثاني ينتظر دوره، فلا يتكرر أي تنبيه
+    private var scheduling = false
+    private var scheduleAgain = false
+    func schedule(fresh: Bool = false) async {
+        #if DEBUG
+        if Store.shots || Store.awayDemo { return }      // صور المحاكي: بدون نوافذ أذونات
+        #endif
+        if scheduling { scheduleAgain = true; return }
+        scheduling = true
+        defer { scheduling = false }
+        var fresh = fresh
+        repeat {
+            scheduleAgain = false
+            await scheduleOnce(fresh: fresh)
+            fresh = false
+        } while scheduleAgain
+    }
+
+    private func scheduleOnce(fresh: Bool) async {
+        ensureDays()
+        guard !days.isEmpty else { return }              // لم تُحمّل النوبات بعد: لا نمسح ما هو مجدول
+        let center = UNUserNotificationCenter.current()
+        guard remindersOn else {
+            center.removeAllPendingNotificationRequests()
+            await cancelAlarms()
+            await Commute.shared.refreshNextLeave()
             return
         }
-        for iv in upcoming.prefix(12) {
-            let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
-            if simple > Date(), !ActivityAuthorizationInfo().areActivitiesEnabled {
-                await add(center, id: "s\(count)", at: simple,
-                          title: "نوبتك بعد " + loc(duration(simpleMinutes)), body: ltr(iv.text), strong: false)
-            }
-            let strong = iv.start.addingTimeInterval(-Double(strongMinutes) * 60)
-            if strong > Date() {
-                let ok = await scheduleAlarm(at: strong, text: iv.text)
-                if !ok {
-                    await add(center, id: "x\(count)", at: strong,
-                              title: "انتبه: نوبتك بعد " + loc(duration(strongMinutes)), body: ltr(iv.text), strong: true)
-                }
-            }
-            count += 1
+        await requestPermissions()
+        let list = await reminders(fresh: fresh)
+        center.removeAllPendingNotificationRequests()
+        await cancelAlarms()
+        for r in list {
+            if r.id == "now" { UserDefaults.standard.set(r.start.timeIntervalSince1970, forKey: "lateFor") }
+            // بدون عنوانَي البيت والعمل يذكر التنبيه وقت النوبة نفسه
+            let title = r.id.hasPrefix("x") ? r.title + " • " + ltr(r.body) : r.title
+            let alarm = r.strong ? await scheduleAlarm(at: r.date, text: r.body, title: title) : false
+            if !alarm { await add(center, id: r.id, at: r.date, title: r.title, body: ltr(r.body), strong: r.strong) }
         }
     }
 
@@ -325,8 +374,11 @@ final class Store: ObservableObject {
         content.body = body
         content.sound = strong ? .default : .default
         content.interruptionLevel = strong ? .timeSensitive : .active
+        let soon = date.timeIntervalSinceNow
         let comps = rome.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        let trigger: UNNotificationTrigger = soon < 90
+            ? UNTimeIntervalNotificationTrigger(timeInterval: max(1, soon), repeats: false)
+            : UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
         try? await c.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 
@@ -352,7 +404,8 @@ final class Store: ObservableObject {
     private func cancelAlarms() async {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
-            for a in (try? AlarmManager.shared.alarms) ?? [] { try? AlarmManager.shared.cancel(id: a.id) }
+            // التنبيه الذي يرنّ الآن نتركه يكمل
+            for a in (try? AlarmManager.shared.alarms) ?? [] where a.state != .alerting { try? AlarmManager.shared.cancel(id: a.id) }
         }
         #endif
     }
@@ -526,6 +579,13 @@ final class Store: ObservableObject {
             let list = people.enumerated().filter { ($0.offset + i) % 4 != 3 }.map { TeamPerson(name: $0.element.0, times: $0.element.1, mine: false) }
             return TeamDay(date: f.string(from: d), people: list)
         }
+    }
+
+    static let awayDemo = ProcessInfo.processInfo.arguments.contains("-awayDemo")
+    func setDemo(start: Date, hours: Double) {
+        let text = clockText(start) + " - " + clockText(start.addingTimeInterval(hours * 3600))
+        days = [DayPlan(raw: RemoteDay(date: "demo", off: false, times: nil), date: rome.startOfDay(for: start),
+                        intervals: [Interval(start: start, end: start.addingTimeInterval(hours * 3600), text: text)])]
     }
 
     static let demo = ProcessInfo.processInfo.arguments.contains("-islandDemo")

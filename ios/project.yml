@@ -33,8 +33,8 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSSupportsLiveActivitiesFrequentUpdates: false
         NSAlarmKitUsageDescription: ينبّهك التطبيق بتنبيه قوي قبل نوبة العمل بنصف ساعة.
-        NSLocationWhenInUseUsageDescription: يحتاج التطبيق موقعك ليحسب وقت خروجك للشغل.
-        NSLocationAlwaysAndWhenInUseUsageDescription: يتابعك التطبيق في الطريق للشغل، ويبقى شغّالا أثناء النوبة ليحدّث أرباحك في الجزيرة.
+        NSLocationWhenInUseUsageDescription: يحتاج التطبيق موقعك ليحسب متى تنطلق إلى العمل.
+        NSLocationAlwaysAndWhenInUseUsageDescription: يحسب التطبيق وقت انطلاقك من مكانك الحالي حتى وهو مغلق، ويتابعك في الطريق إلى العمل، ويحدّث أرباحك في الجزيرة أثناء النوبة.
         UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.miqat.refresh]
         UILaunchScreen: {}

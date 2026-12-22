@@ -4,7 +4,28 @@ import Foundation
 import MapKit
 import SwiftUI
 
-// الطريق من البيت للشغل: يحسب وقت الخروج، ينبّهك للتحضير، ويتابعك في الطريق
+/// كيف تصل إلى العمل
+enum Travel: String {
+    case walk, car, transit
+
+    var icon: String {
+        switch self {
+        case .walk: return "figure.walk"
+        case .car: return "car.fill"
+        case .transit: return "tram.fill"
+        }
+    }
+    var how: String {
+        switch self {
+        case .walk: return "مشيًا"
+        case .car: return "بالسيارة"
+        case .transit: return "بالنقل العام"
+        }
+    }
+}
+
+// الطريق إلى العمل: يحسب متى تنطلق لتصل قبل النوبة بخمس دقائق، من البيت أو من مكانك الحالي
+// إذا كنت أبعد منه، ينبّهك للتحضير، ويتابعك في الطريق
 @MainActor
 final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = Commute()
@@ -14,15 +35,29 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var auth: CLAuthorizationStatus = .notDetermined
     @Published var homeSet = false
     @Published var workSet = false
-    @Published var leaveAt: Date? = nil      // وقت الخروج المحسوب
-    @Published var walkMinutes: Int = 0
+    @Published var next: Plan? = nil         // خطة الوصول إلى النوبة القادمة
     @Published var commuting = false
+    @Published var onTheWay = false          // تتحرك فعلًا نحو العمل، لا مجرد خروج من البيت
+    @Published var arrivedFor: Date? = nil   // بداية النوبة التي وصلت لها
+    /// وسيلتك إذا كان الطريق أطول من المشي
+    @Published var farTravel: Travel = .car { didSet { ud.set(farTravel.rawValue, forKey: "farTravel"); replan() } }
+
+    /// تصل قبل بداية النوبة بهذا القدر
+    static let earlyMinutes = 5
+    /// حتى هذه المسافة نحسب المشي
+    static let walkLimit: CLLocationDistance = 2500
     @Published var zoneRadius: Double = 100 { didSet { ud.set(zoneRadius, forKey: "zoneRadius"); monitorHome() } }
 
     private var pendingSet: String? = nil
     private var lastCheck = Date.distantPast
     private var lastKind = -1
     private var commuteStarted = Date.distantPast
+    private var commuteLimit: TimeInterval = 90 * 60
+    private var farthest: CLLocationDistance = 0     // أبعد وأقرب مسافة عن العمل منذ الانطلاق
+    private var closest: CLLocationDistance = 0
+    private var planned: CLLocation?                 // المكان الذي حُسبت منه آخر خطة
+    private var setTries = 0
+    private var walkCache: [String: TimeInterval] = [:]
 
     // walking: يتابع الطريق. working: يبقى صاحي أثناء النوبة باش المبلغ يتجدّد في الجزيرة
     private enum Mode { case idle, walking, working }
@@ -45,6 +80,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         homeSet = ud.object(forKey: "homeLat") != nil
         workSet = ud.object(forKey: "workLat") != nil
         if ud.object(forKey: "liveEarnings") != nil { liveEarnings = ud.bool(forKey: "liveEarnings") }
+        if let t = Travel(rawValue: ud.string(forKey: "farTravel") ?? "") { farTravel = t }
         monitorHome()
     }
 
@@ -63,12 +99,42 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     // نحفظ مكانك الحالي كبيت أو شغل
     func setHere(home isHome: Bool) {
         pendingSet = isHome ? "home" : "work"
+        setTries = 0
         if auth == .notDetermined { mgr.requestWhenInUseAuthorization() }
         mgr.desiredAccuracy = kCLLocationAccuracyBest
         if mode == .idle { mgr.requestLocation() }     // وإلا التحديثات شغّالة أصلا
     }
 
+    // آخر مكان معروف لك. يتجدّد كلما انتقلت مئات الأمتار، حتى والتطبيق مغلق
+    private(set) var place: CLLocation? {
+        get {
+            guard ud.object(forKey: "placeLat") != nil else { return nil }
+            return CLLocation(coordinate: CLLocationCoordinate2D(latitude: ud.double(forKey: "placeLat"), longitude: ud.double(forKey: "placeLon")),
+                              altitude: 0, horizontalAccuracy: ud.double(forKey: "placeAcc"), verticalAccuracy: -1,
+                              timestamp: Date(timeIntervalSince1970: ud.double(forKey: "placeAt")))
+        }
+        set {
+            guard let l = newValue else { ud.removeObject(forKey: "placeLat"); return }
+            ud.set(l.coordinate.latitude, forKey: "placeLat")
+            ud.set(l.coordinate.longitude, forKey: "placeLon")
+            ud.set(l.horizontalAccuracy, forKey: "placeAcc")
+            ud.set(l.timestamp.timeIntervalSince1970, forKey: "placeAt")
+        }
+    }
+
+    // عند فتح التطبيق: أين أنت الآن؟
+    func locateNow() {
+        guard configured, mode == .idle, pendingSet == nil,
+              auth == .authorizedAlways || auth == .authorizedWhenInUse else { return }
+        mgr.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        mgr.requestLocation()
+    }
+
     func monitorHome() {
+        // يوقظ النظام التطبيق عند كل انتقال كبير، فيُعاد حساب وقت الانطلاق. استهلاكه للبطارية قليل
+        if configured, auth == .authorizedAlways, CLLocationManager.significantLocationChangeMonitoringAvailable() {
+            mgr.startMonitoringSignificantLocationChanges()
+        }
         for r in mgr.monitoredRegions { mgr.stopMonitoring(for: r) }
         if let w = work {
             let r = CLCircularRegion(center: w, radius: 120, identifier: "work")
@@ -79,19 +145,54 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let h = home else { return }
         let r = CLCircularRegion(center: h, radius: max(50, zoneRadius), identifier: "home")
         r.notifyOnExit = true
-        r.notifyOnEntry = false
+        r.notifyOnEntry = true
         mgr.startMonitoring(for: r)
     }
 
-    // مدة المشي الحقيقية من نقطة لنقطة (خرائط Apple)
-    func walkSeconds(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) async -> TimeInterval {
-        let req = MKDirections.Request()
-        req.source = MKMapItem(placemark: MKPlacemark(coordinate: a))
-        req.destination = MKMapItem(placemark: MKPlacemark(coordinate: b))
-        req.transportType = .walking
-        if let resp = try? await MKDirections(request: req).calculateETA() { return resp.expectedTravelTime }
-        let d = CLLocation(latitude: a.latitude, longitude: a.longitude).distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
-        return d / 1.15
+    // MARK: مدة الطريق
+
+    struct Trip { var seconds: TimeInterval; var by: Travel }
+
+    private static func meters(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> CLLocationDistance {
+        CLLocation(latitude: a.latitude, longitude: a.longitude).distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+    }
+
+    // مدة الطريق من خرائط Apple. arrive: متى يجب أن تصل (للزحمة ومواعيد القطار)، وبدونه: تنطلق الآن
+    func trip(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D, arrive: Date?, moving: Bool = false) async -> Trip {
+        let d = Commute.meters(a, b)
+        let by: Travel = d > Commute.walkLimit ? farTravel : (moving ? .car : .walk)
+        let key = String(format: "%.4f,%.4f,%.4f,%.4f", a.latitude, a.longitude, b.latitude, b.longitude)
+        if by == .walk, let t = walkCache[key] { return Trip(seconds: t, by: .walk) }
+
+        func ask(_ type: MKDirectionsTransportType) async -> MKDirections.ETAResponse? {
+            let req = MKDirections.Request()
+            req.source = MKMapItem(placemark: MKPlacemark(coordinate: a))
+            req.destination = MKMapItem(placemark: MKPlacemark(coordinate: b))
+            req.transportType = type
+            if let t = arrive, t > Date() { req.arrivalDate = t } else { req.departureDate = Date() }
+            return try? await MKDirections(request: req).calculateETA()
+        }
+
+        switch by {
+        case .walk:
+            if let r = await ask(.walking) {
+                if arrive != nil { walkCache[key] = r.expectedTravelTime }
+                return Trip(seconds: r.expectedTravelTime, by: .walk)
+            }
+            return Trip(seconds: d * 1.25 / 1.15, by: .walk)
+        case .transit:
+            if let t = arrive, t > Date(), let r = await ask(.transit) {
+                // القطار له مواعيد: قد يلزمك الانطلاق أبكر من مدة الطريق نفسها
+                let wait = t.timeIntervalSince(r.expectedDepartureDate)
+                return Trip(seconds: wait > r.expectedTravelTime && wait < r.expectedTravelTime + 3 * 3600 ? wait : r.expectedTravelTime, by: .transit)
+            }
+            // لا مواعيد في هذه المنطقة: مدة السيارة أقرب تقدير
+            let secs = await ask(.automobile)?.expectedTravelTime ?? d * 1.35 / 16
+            return Trip(seconds: secs, by: arrive == nil ? .transit : .car)
+        case .car:
+            let secs = await ask(.automobile)?.expectedTravelTime ?? d * 1.35 / 16
+            return Trip(seconds: secs, by: .car)
+        }
     }
 
     // متوسط تأخرك الفعلي عن وقت الخروج (يتعلّم من عاداتك)
@@ -101,21 +202,123 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         return max(0, min(10, l.reduce(0, +) / Double(l.count)))
     }
 
-    struct Plan { var prep: Date; var leave: Date; var walk: Int; var prepMinutes: Int }
+    struct Plan {
+        var start: Date          // بداية النوبة
+        var arrive: Date         // قبلها بخمس دقائق
+        var leave: Date
+        var prep: Date
+        var prepMinutes: Int
+        var seconds: TimeInterval
+        var by: Travel
+        var fromHome: Bool
+        var minutes: Int { max(1, Int((seconds / 60).rounded(.up))) }
+    }
 
-    // خطة نوبة: متى أنبّهك للتحضير ومتى تخرج
-    func plan(for shiftStart: Date) async -> Plan? {
+    // مكانك الحالي إذا كنت خارج منطقة البيت، وللنوبة القادمة فقط
+    private func away(for start: Date) -> CLLocationCoordinate2D? {
+        guard let h = home, let w = work, let l = place, start == Store.shared.nextStart?.start,
+              start.timeIntervalSinceNow < 24 * 3600,
+              auth == .authorizedAlways || Date().timeIntervalSince(l.timestamp) < 2 * 3600 else { return nil }
+        let out = Commute.meters(l.coordinate, h) > max(300, zoneRadius) + min(max(0, l.horizontalAccuracy), 1000)
+        return out && Commute.meters(l.coordinate, w) < 800_000 ? l.coordinate : nil
+    }
+
+    // خطة نوبة: متى أنبّهك للتحضير ومتى تنطلق
+    func plan(for start: Date) async -> Plan? {
         guard let h = home, let w = work else { return nil }
-        let secs = await walkSeconds(from: h, to: w)
-        let walk = Int((secs / 60).rounded(.up))
-        let leave = shiftStart.addingTimeInterval(-secs - 120)       // دقيقتين احتياط
-        let prepMin = 5 + Int(avgLagMinutes.rounded())
-        return Plan(prep: leave.addingTimeInterval(-Double(prepMin) * 60), leave: leave, walk: walk, prepMinutes: prepMin)
+        let arrive = start.addingTimeInterval(-Double(Commute.earlyMinutes) * 60)
+        var t = await trip(from: h, to: w, arrive: arrive)
+        var fromHome = true
+        // المكان الحالي يقدّم وقت الانطلاق ولا يؤخّره أبدًا: موقع قديم أو ضعيف لا يجعلك تتأخر
+        if let here = away(for: start) {
+            let far = await trip(from: here, to: w, arrive: arrive)
+            if far.seconds > t.seconds + 60 { t = far; fromHome = false }
+        }
+        let leave = arrive.addingTimeInterval(-t.seconds)
+        let prepMin = fromHome ? 5 + Int(avgLagMinutes.rounded()) : 15
+        return Plan(start: start, arrive: arrive, leave: leave, prep: leave.addingTimeInterval(-Double(prepMin) * 60),
+                    prepMinutes: prepMin, seconds: t.seconds, by: t.by, fromHome: fromHome)
     }
 
     func refreshNextLeave() async {
-        guard configured, let n = Store.shared.nextShift, n.start > Date() else { leaveAt = nil; return }
-        if let p = await plan(for: n.start) { leaveAt = p.leave; walkMinutes = p.walk }
+        guard configured, let n = Store.shared.nextStart else { next = nil; return }
+        next = await plan(for: n.start)
+    }
+
+    private func replan() {
+        guard configured else { return }
+        Task { await Store.shared.schedule() }
+    }
+
+    // MARK: التنقّل
+
+    // انتقلت إلى مكان آخر: نعيد حساب وقت الانطلاق، ونتابعك إذا حان وقته
+    func moved(_ loc: CLLocation) async {
+        let before = place
+        remember(loc)
+        Store.shared.ensureDays()
+        guard configured, let w = work, loc.horizontalAccuracy <= 3000, let n = Store.shared.nextStart,
+              n.start.timeIntervalSinceNow < 24 * 3600 else { return }
+        if let p = planned, loc.distance(from: p) < max(400, min(loc.horizontalAccuracy, 1500)) { return }
+        planned = loc
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "miqat.plan")
+        defer { UIApplication.shared.endBackgroundTask(bg) }
+        await refreshNextLeave()
+        if mode != .walking, let p = next, !p.fromHome, Date() >= p.leave.addingTimeInterval(-20 * 60) {
+            let d = Commute.meters(loc.coordinate, w)
+            begin(from: max(d, before.map { Commute.meters($0.coordinate, w) } ?? d), limit: min(4 * 3600, p.seconds * 2 + 1800))
+            progress(d)
+        }
+        await Store.shared.schedule(fresh: true)
+    }
+
+    private func remember(_ loc: CLLocation) {
+        if let p = place, loc.distance(from: p) < 100, loc.timestamp.timeIntervalSince(p.timestamp) < 60 { return }
+        place = loc
+    }
+
+    private func begin(from distance: CLLocationDistance, limit: TimeInterval) {
+        commuteStarted = Date()
+        commuteLimit = limit
+        farthest = distance
+        closest = distance
+        onTheWay = false
+        arrivedFor = nil
+        lastKind = -1
+        lastCheck = .distantPast
+        lastLoc = nil
+        run(.walking)
+        Task { await Store.shared.askToOpenIfNoIsland() }
+    }
+
+    // هل تقترب من العمل فعلًا؟ يرجع true إذا تغيّر الجواب
+    @discardableResult
+    private func progress(_ d: CLLocationDistance) -> Bool {
+        farthest = max(farthest, d)
+        closest = min(closest, d)
+        if onTheWay, d > closest + max(300, farthest * 0.1) {      // رجعت في الاتجاه الآخر
+            farthest = d
+            closest = d
+            onTheWay = false
+            return true
+        }
+        if !onTheWay, farthest - d > min(max(80, farthest * 0.1), 1500) {
+            onTheWay = true
+            return true
+        }
+        return false
+    }
+
+    private func cameHome() async {
+        guard let h = home else { return }
+        place = CLLocation(coordinate: h, altitude: 0, horizontalAccuracy: 30, verticalAccuracy: -1, timestamp: Date())
+        planned = nil
+        arrivedFor = nil
+        if mode == .walking { onTheWay = false; run(.idle); followShift() }
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "miqat.home")
+        defer { UIApplication.shared.endBackgroundTask(bg) }
+        Store.shared.ensureDays()
+        await Store.shared.schedule()
     }
 
     // MARK: الدوائر: خروج من البيت، دخول للشغل
@@ -124,8 +327,8 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task { @MainActor in self.userLeftHome() }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
-        guard region.identifier == "work" else { return }
-        Task { @MainActor in await self.arrived() }
+        let isWork = region.identifier == "work"
+        Task { @MainActor in if isWork { await self.arrived() } else { await self.cameHome() } }
     }
 
     func userLeftHome() {
@@ -133,17 +336,13 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard configured, mode != .walking, let n = Store.shared.nextShift,
               n.start.timeIntervalSinceNow < 2 * 3600 else { return }
         if n.start <= Date() { followShift(); return }
-        if let l = leaveAt {
+        if let p = next, p.fromHome, p.start == n.start {
+            let l = p.leave
             var arr = ud.array(forKey: "lagList") as? [Double] ?? []
             arr.append(max(-10, min(20, Date().timeIntervalSince(l) / 60)))
             ud.set(Array(arr.suffix(20)), forKey: "lagList")
         }
-        commuteStarted = Date()
-        lastKind = -1
-        lastCheck = .distantPast
-        lastLoc = nil
-        run(.walking)
-        Task { await Store.shared.askToOpenIfNoIsland() }
+        begin(from: home.flatMap { h in work.map { Commute.meters(h, $0) } } ?? 0, limit: 90 * 60)
     }
 
     private func run(_ m: Mode) {
@@ -177,12 +376,22 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     private func endWalk() {
         run(.idle)
+        if onTheWay { onTheWay = false; replan() }
         followShift()
         Store.shared.startActivityIfNeeded(force: false, skipAlert: true)
     }
 
     func arrived() async {
         let walked = mode == .walking
+        onTheWay = false
+        // وصلت: لا داعي لتنبيه الانطلاق لهذه النوبة
+        Store.shared.ensureDays()
+        // إذا كان البيت بجانب العمل فدخول الدائرة وحده لا يكفي: ربما رجعت إلى البيت
+        let apart = home.flatMap { h in work.map { Commute.meters(h, $0) } } ?? 0
+        if walked || apart > 400, let n = Store.shared.nextStart, n.start.timeIntervalSinceNow < 45 * 60, arrivedFor != n.start {
+            arrivedFor = n.start
+            replan()
+        }
         if walked { run(.idle) }
         followShift(within: 120)
         guard walked else { return }
@@ -197,7 +406,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         case .walking:
             // النوبة بدأت أو الطريق طال: نرجع للنوبة حتى لو الموقع ما تحرّكش
             guard let n = Store.shared.nextShift, n.start > Date(),
-                  Date().timeIntervalSince(commuteStarted) < 90 * 60 else { endWalk(); return }
+                  Date().timeIntervalSince(commuteStarted) < commuteLimit else { endWalk(); return }
             if let l = lastLoc { await follow(l, shift: n) }
         case .working:
             await Store.shared.heartbeat()
@@ -220,8 +429,17 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func handle(_ loc: CLLocation) async {
+        // موقع ضعيف لا يصلح عنوانًا للبيت أو العمل: نطلبه مرة أخرى
+        if pendingSet != nil, mode == .idle, loc.horizontalAccuracy > 150, setTries < 4 {
+            setTries += 1
+            mgr.requestLocation()
+            return
+        }
         if let p = pendingSet, mode == .idle || loc.horizontalAccuracy <= 65 {
             pendingSet = nil
+            walkCache = [:]
+            planned = nil
+            place = loc
             if p == "home" {
                 ud.set(loc.coordinate.latitude, forKey: "homeLat"); ud.set(loc.coordinate.longitude, forKey: "homeLon")
                 homeSet = true
@@ -232,10 +450,14 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             monitorHome()
             if mode == .working { mgr.desiredAccuracy = kCLLocationAccuracyHundredMeters }
             await Store.shared.schedule()
-            await refreshNextLeave()
             return
         }
         lastLoc = loc
+        if mode == .walking {
+            remember(loc)
+        } else if abs(loc.timestamp.timeIntervalSinceNow) < 300 {
+            await moved(loc)
+        }
         await tick()
     }
 
@@ -244,24 +466,95 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         let dist = loc.distance(from: CLLocation(latitude: w.latitude, longitude: w.longitude))
         // داخل البناء الموقع يضعف، فنوسّع الدائرة حسب دقّته
         if dist < max(90, min(loc.horizontalAccuracy, 140)) { await arrived(); return }
-        guard Date().timeIntervalSince(lastCheck) > 45 else { return }
+        let turned = progress(dist)
+        if turned { lastCheck = .distantPast; lastKind = -1; planned = nil }
+        let far = dist > Commute.walkLimit
+        mgr.desiredAccuracy = dist > 5000 ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyNearestTenMeters
+        guard Date().timeIntervalSince(lastCheck) > (far ? 90 : 45) else { return }
         lastCheck = Date()
-        let eta = await walkSeconds(from: loc.coordinate, to: w)
+        let t = await trip(from: loc.coordinate, to: w, arrive: nil, moving: loc.speed > 4)
         guard mode == .walking else { return }                             // وصل وإحنا نحسبو
-        let margin = shift.start.timeIntervalSince(Date()) - eta          // موجب = تصل بدري
-        let mins = Int((abs(margin) / 60).rounded())
-        let kind = margin < 0 ? 1 : (margin < 180 ? 3 : 2)
+        let margin = shift.start.timeIntervalSince(Date()) - t.seconds     // موجب = تصل قبل البداية
+        let mins = Int(abs(margin) / 60)
+        var kind = margin < 0 ? 1 : (margin < 180 ? 3 : 2)
         let text: String
-        switch kind {
-        case 1: text = "أسرع! بتتأخر " + loc2(mins) + " دقيقة"
-        case 3: text = "كمّل بسرعة، الوقت ضيّق"
-        default: text = "تمام، تصل قبل النوبة بـ " + loc2(mins) + " دقيقة"
+        if t.by == .transit, onTheWay {
+            // من داخل القطار لا نعرف موعد الوصول بدقة، فلا نخيفك بتأخير غير مؤكد
+            kind = 2
+            text = "في الطريق إلى العمل، بقي " + loc2(max(1, Int((dist / 1000).rounded()))) + " كم"
+        } else if kind == 1 {
+            text = "أسرع، ستتأخر " + minutesText(max(1, mins))
+        } else if kind == 3 {
+            text = "أسرع، الوقت ضيّق"
+        } else if !onTheWay {
+            let leave = shift.start.addingTimeInterval(-Double(Commute.earlyMinutes) * 60 - t.seconds)
+            text = leave > Date() ? "انطلق إلى العمل في " + ltr(clockText(leave)) : "انطلق إلى العمل الآن"
+        } else {
+            text = "تمام، تصل قبل النوبة بـ " + minutesText(mins)
         }
-        await Store.shared.commuteStatus(text, kind: kind, shift: shift, alert: kind != lastKind && kind != 2)
+        // «انطلق الآن» له تنبيهه الخاص، فلا نكرّره هنا قبل أن تتحرك نحو العمل
+        await Store.shared.commuteStatus(text, kind: kind, shift: shift, alert: kind != lastKind && (kind == 1 || (kind == 3 && onTheWay)))
         lastKind = kind
+        // تبدّل الاتجاه أو المكان: التنبيهات تتبع مكانك الجديد
+        if planned == nil || (!onTheWay && loc.distance(from: planned!) > 400) {
+            planned = loc
+            place = loc
+            await Store.shared.schedule()
+        }
     }
 
     #if DEBUG
+    // تجربة «بعيد عن البيت»: نحاكي التنقل بين أماكن حقيقية ونكتب الخطة كل مرة في سجل
+    func demoAway() async {
+        ud.set(46.6180, forKey: "homeLat"); ud.set(10.5900, forKey: "homeLon"); homeSet = true
+        ud.set(46.6216, forKey: "workLat"); ud.set(10.5900, forKey: "workLon"); workSet = true
+        mgr.delegate = nil                       // موقع المحاكي لا يتدخل: الأماكن نرسلها بأيدينا
+        place = nil; planned = nil; arrivedFor = nil; onTheWay = false
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = rome.timeZone; f.dateFormat = "HH:mm:ss"
+        var out = ""
+        let store = Store.shared
+        func log(_ name: String) async {
+            let alerts = await store.reminders().filter { $0.start == store.nextStart?.start }
+            let p = next
+            out += "\(name) | now \(f.string(from: Date())) start \(p.map { f.string(from: $0.start) } ?? "-") arrive \(p.map { f.string(from: $0.arrive) } ?? "-") leave \(p.map { f.string(from: $0.leave) } ?? "-") min \(p?.minutes ?? -1) by \(p?.by.rawValue ?? "-") home \(p?.fromHome ?? true) onTheWay \(onTheWay) commuting \(commuting) arrived \(arrivedFor != nil)\n"
+            for r in alerts { out += "    \(f.string(from: r.date)) \(r.title)\n" }
+            if let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                try? out.write(to: d.appendingPathComponent("away.log"), atomically: true, encoding: .utf8)
+            }
+        }
+        func go(_ lat: Double, _ lon: Double) async {
+            lastTick = .distantPast
+            await handle(CLLocation(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon), altitude: 0,
+                                    horizontalAccuracy: 60, verticalAccuracy: -1, timestamp: Date()))
+        }
+        func shift(in minutes: Double) {
+            let s = Date(timeIntervalSince1970: (Date().addingTimeInterval(minutes * 60).timeIntervalSince1970 / 300).rounded() * 300)
+            store.setDemo(start: s, hours: 4)
+            planned = nil
+        }
+        shift(in: 180)
+        await go(46.6181, 10.5901); await log("home, 3h before")
+        await go(46.4983, 11.3548); await log("Bolzano, 3h before")
+        farTravel = .transit; planned = nil
+        await go(46.4984, 11.3549); await log("Bolzano by transit, 3h before")
+        farTravel = .car; planned = nil
+        await go(46.6713, 11.1594); await log("Merano, 3h before")
+        await cameHome(); await log("back home, 3h before")
+        shift(in: 60)
+        await go(46.4983, 11.3548); await log("Bolzano, 1h before (too late)")
+        await go(46.6713, 11.1594); await log("Merano, 1h before (driving to work)")
+        await go(46.6200, 10.7000); await log("near Laces, 1h before (driving to work)")
+        run(.idle); onTheWay = false
+        shift(in: 20)
+        await cameHome(); await log("home, 20m before")
+        userLeftHome(); _ = progress(260); await log("left home on foot, 140 m closer")
+        await arrived(); await log("arrived at work")
+        run(.idle)
+        // الحالة التي تُصوَّر
+        shift(in: 150)
+        await go(46.4983, 11.3548); await log("Bolzano, 2h30 before (screenshot)")
+    }
+
     // تجربة المحاكي: شغل على بعد ٤٠٠ متر من البيت، ونوبة تبدأ بعد دقيقة
     func demoWalk() {
         ud.set(46.6180, forKey: "homeLat"); ud.set(10.5900, forKey: "homeLon"); homeSet = true

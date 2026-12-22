@@ -76,6 +76,25 @@ final class TabsUITests: XCTestCase {
 		}
 	}
 
+	// بعيد عن البيت: وقت الانطلاق من المكان الحالي (سجل away.log وصورتان)
+	func test6Away() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["-awayDemo", "-dark"]
+		app.launch()
+		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
+		let row = app.staticTexts["انطلق من موقعك الحالي"]
+		let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "انطلق من موقعك الحالي")).firstMatch.waitForExistence(timeout: 20)
+		print("AWAYROW \(found) \(row.exists)")
+		sleep(75)
+		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-away-1-today.png"))
+		app.tabBars.firstMatch.buttons["الإعدادات"].tap()
+		sleep(2)
+		let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+		a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+		sleep(2)
+		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-away-2-settings.png"))
+	}
+
 	// تبديل سريع ورا بعضو (التطبيق يبدّل وحدو)، ونشوفو السجل
 	func test4Rapid() throws {
 		let app = XCUIApplication()
