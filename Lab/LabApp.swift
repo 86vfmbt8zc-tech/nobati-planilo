@@ -113,8 +113,8 @@ private struct LabLibrary: View {
 						Section {
 							KhatmAppRow(
 								name: labApps[0].name,
-								detail: labApps[0].version + " · " + KhatmText.get("Certificate: %@", _days(212)),
-								update: NSLocalizedString("Update Available", comment: ""),
+								detail: labApps[0].version,
+								update: NSLocalizedString("Update Available", comment: "") + " · 1.1",
 								dot: .green,
 								action: .update,
 								icon: { LabIcon(app: labApps[0]) },
@@ -187,7 +187,7 @@ private struct LabLibrary: View {
 		formatter.allowedUnits = [.day]
 		formatter.unitsStyle = .full
 		var calendar = Calendar.current
-		calendar.locale = KhatmText.locale
+		calendar.locale = KhatmText.formatLocale
 		formatter.calendar = calendar
 		return formatter.string(from: TimeInterval(count) * 86400) ?? ""
 	}
@@ -266,16 +266,17 @@ private struct LabIsland: View {
 			_started = Date()
 			_flow.onChange = { flow in KhatmInstallIsland.shared.update(flow) }
 			_flow.onDone = {
-				KhatmInstallIsland.shared.finish(_flow, hold: 12) { _note = "island ended" }
+				KhatmInstallIsland.shared.finish(_flow, hold: 20) { _note = "island ended" }
 			}
 			let started = _started
 			_flow.start {
 				let t = Date().timeIntervalSince(started)
 				switch t {
+				// الانتظار طويل هنا عمدًا: أول رسم للجزيرة في محاكي الخادم بطيء
 				case ..<2: return InstallReading(progress: 0.30 * t / 2)
-				case ..<6: return InstallReading(progress: 0.30, waitingForApproval: true)
-				case ..<9: return InstallReading(progress: 0.54)
-				case ..<16: return InstallReading(progress: 0.55 + 0.45 * (t - 9) / 7)
+				case ..<45: return InstallReading(progress: 0.30, waitingForApproval: true)
+				case ..<48: return InstallReading(progress: 0.54)
+				case ..<56: return InstallReading(progress: 0.55 + 0.45 * (t - 48) / 8)
 				default: return InstallReading(progress: 1)
 				}
 			}

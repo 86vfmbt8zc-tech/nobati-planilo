@@ -8,19 +8,20 @@
 
 import SwiftUI
 
-struct KhatmAppRow<Icon: View>: View {
-	enum Action {
-		case install, update, sign
+/// الفعل الوحيد الظاهر في سطر التطبيق.
+enum KhatmAppAction {
+	case install, update, sign
 
-		var title: String {
-			switch self {
-			case .install: return KhatmText.get("Install")
-			case .update: return KhatmText.get("Update")
-			case .sign: return KhatmText.get("Sign")
-			}
+	var title: String {
+		switch self {
+		case .install: return KhatmText.get("Install")
+		case .update: return KhatmText.get("Update")
+		case .sign: return KhatmText.get("Sign")
 		}
 	}
+}
 
+struct KhatmAppRow<Icon: View>: View {
 	let name: String
 	/// السطر الصغير: الإصدار وحالة الشهادة مثلًا
 	let detail: String
@@ -28,7 +29,9 @@ struct KhatmAppRow<Icon: View>: View {
 	var update: String? = nil
 	/// نقطة ملوّنة قبل السطر الصغير (حالة الشهادة)
 	var dot: Color? = nil
-	let action: Action
+	let action: KhatmAppAction
+	/// يُخفى الزر أثناء تحديد عدة تطبيقات
+	var showsAction = true
 	@ViewBuilder var icon: Icon
 	var perform: () -> Void
 
@@ -47,7 +50,8 @@ struct KhatmAppRow<Icon: View>: View {
 						Image(systemName: "arrow.down.circle.fill")
 							.foregroundStyle(KhatmInk.good)
 						Text(verbatim: update)
-							.lineLimit(1)
+							.lineLimit(2)
+							.fixedSize(horizontal: false, vertical: true)
 					}
 					.font(.footnote.weight(.semibold))
 				}
@@ -60,15 +64,18 @@ struct KhatmAppRow<Icon: View>: View {
 						.font(.footnote)
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
+						.minimumScaleFactor(0.85)
 				}
 			}
 
 			Spacer(minLength: 8)
 
-			Button(action: perform) {
-				KhatmPill(title: action.title, prominent: action == .update)
+			if showsAction {
+				Button(action: perform) {
+					KhatmPill(title: action.title, prominent: action == .update)
+				}
+				.buttonStyle(.borderless)
 			}
-			.buttonStyle(.borderless)
 		}
 		.padding(.vertical, 4)
 	}

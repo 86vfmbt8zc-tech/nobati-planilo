@@ -33,7 +33,7 @@ jobs:
       - name: Test and record
         run: |
           set +e
-          xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/kh-lab.mp4 &
+          xcrun simctl io "$UDID" recordVideo --codec=hevc /tmp/kh-lab.mp4 &
           REC=$!
           sleep 3
           xcodebuild -project KhatmLab.xcodeproj -scheme KhatmLab -destination "id=$UDID" -derivedDataPath dd \
@@ -41,6 +41,8 @@ jobs:
           sleep 2
           kill -INT $REC
           sleep 4
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact 2>/dev/null | grep -iE "khatm" | grep -viE "xctest|UITests" | tail -n 120 > /tmp/lab-island.log || true
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i khatm | head -5 >> /tmp/lab-island.log || true
           ls -la /tmp/kh-* | head -60
       - name: Publish
         if: always()
@@ -48,5 +50,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="khatm-lab-${{ github.run_number }}"
-          (grep -E "error:" /tmp/lab-build.log | sort -u | head -60; echo ----; tail -n 40 /tmp/lab-build.log; echo ----; ls dd/Build/Products/Debug-iphonesimulator/KhatmLab.app 2>/dev/null; echo ----; cat /tmp/lab-test.log 2>/dev/null | tail -n 80) > /tmp/lab-log.txt || true
+          (grep -E "error:" /tmp/lab-build.log | sort -u | head -60; echo ----; tail -n 40 /tmp/lab-build.log; echo ----; ls dd/Build/Products/Debug-iphonesimulator/KhatmLab.app 2>/dev/null; echo ----; cat /tmp/lab-test.log 2>/dev/null | tail -n 30; echo ---- island; cat /tmp/lab-island.log 2>/dev/null) > /tmp/lab-log.txt || true
           gh release create "$TAG" $(ls /tmp/kh-*.png /tmp/kh-lab.mp4 2>/dev/null) /tmp/lab-log.txt --title "$TAG" --notes "صور مختبر ختم من المحاكي" --prerelease --target khatm-lab

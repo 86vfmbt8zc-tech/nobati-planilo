@@ -69,11 +69,32 @@ enum KhatmText {
 	static var layoutDirection: LayoutDirection { isRTL ? .rightToLeft : .leftToRight }
 
 	/// لغة الواجهة مع منطقة الهاتف وإعداد أرقامه.
-	static var locale: Locale {
-		guard isHooked else { return .autoupdatingCurrent }
-		var parts = Locale.Components(locale: .autoupdatingCurrent)
-		parts.languageComponents = Locale.Language.Components(identifier: code)
+	static var locale: Locale { _locale(language: code) }
+
+	/// لغة كتابة الأرقام والمدد. التونسية تكتبها على الطريقة الفرنسية.
+	static var formatLocale: Locale { _locale(language: code == "aeb-Latn" ? "fr" : code) }
+
+	private static func _locale(language: String) -> Locale {
+		let phone = Locale.autoupdatingCurrent
+		guard isHooked else { return phone }
+		var parts = Locale.Components(locale: phone)
+		parts.languageComponents = Locale.Language.Components(identifier: language)
+		// شكل الأرقام يبقى كما في الهاتف مهما كانت لغة التطبيق
+		parts.numberingSystem = phone.numberingSystem
 		return Locale(components: parts)
+	}
+
+	/// الأوراق المنبثقة تأخذ اتجاهها من النافذة لا من شجرة SwiftUI:
+	/// نفرض اتجاه اللغة المختارة على النوافذ المفتوحة.
+	static func syncWindows() {
+		guard isHooked, #available(iOS 17.0, *) else { return }
+		let direction: UITraitEnvironmentLayoutDirection = isRTL ? .rightToLeft : .leftToRight
+		for scene in UIApplication.shared.connectedScenes {
+			guard let scene = scene as? UIWindowScene else { continue }
+			for window in scene.windows {
+				window.traitOverrides.layoutDirection = direction
+			}
+		}
 	}
 
 	/// يُستدعى مرة عند الإقلاع، ومرة عند كل تغيير من الإعدادات.
@@ -110,7 +131,7 @@ enum KhatmText {
 	}
 
 	static func get(_ key: String, _ arguments: CVarArg...) -> String {
-		String(format: get(key), locale: locale, arguments: arguments)
+		String(format: get(key), locale: formatLocale, arguments: arguments)
 	}
 
 	/// أول لغة من لغات الهاتف نملك لها ترجمة.
@@ -133,6 +154,7 @@ struct KhatmLanguageRoot: ViewModifier {
 				.environment(\.layoutDirection, KhatmText.layoutDirection)
 				.environment(\.locale, KhatmText.locale)
 				.id(_raw)
+				.onAppear { KhatmText.syncWindows() }
 		} else {
 			content
 		}
@@ -146,7 +168,10 @@ struct KhatmLanguagePicker: View {
 	var body: some View {
 		Picker(selection: Binding(
 			get: { _raw },
-			set: { KhatmText.apply(KhatmLanguage(rawValue: $0) ?? .system) }
+			set: {
+				KhatmText.apply(KhatmLanguage(rawValue: $0) ?? .system)
+				KhatmText.syncWindows()
+			}
 		)) {
 			ForEach(KhatmLanguage.allCases) { language in
 				Text(verbatim: language.nativeName).tag(language.rawValue)
@@ -166,19 +191,19 @@ struct KhatmLanguagePicker: View {
 /// كل رقم على الشاشة يمر من هنا: شكل الأرقام يتبع إعداد الهاتف (١٢٣ أو 123).
 enum KhatmDigits {
 	static func int(_ value: Int) -> String {
-		value.formatted(.number.grouping(.never).locale(KhatmText.locale))
+		value.formatted(.number.grouping(.never).locale(KhatmText.formatLocale))
 	}
 
 	static func percent(_ fraction: Double) -> String {
 		min(1, max(0, fraction)).formatted(
-			.percent.precision(.fractionLength(0)).rounded(rule: .down).locale(KhatmText.locale)
+			.percent.precision(.fractionLength(0)).rounded(rule: .down).locale(KhatmText.formatLocale)
 		)
 	}
 
 	/// 00:07
 	static func clock(_ seconds: Int) -> String {
 		Duration.seconds(max(0, seconds)).formatted(
-			.time(pattern: .minuteSecond(padMinuteToLength: 2)).locale(KhatmText.locale)
+			.time(pattern: .minuteSecond(padMinuteToLength: 2)).locale(KhatmText.formatLocale)
 		)
 	}
 
@@ -190,7 +215,7 @@ enum KhatmDigits {
 				usage: .asProvided,
 				numberFormatStyle: .number.precision(.fractionLength(1))
 			)
-			.locale(KhatmText.locale)
+			.locale(KhatmText.formatLocale)
 		)
 	}
 }
@@ -239,6 +264,7 @@ struct KhatmPill: View {
 			.font(.subheadline.weight(.bold))
 			.lineLimit(1)
 			.foregroundStyle(prominent ? KhatmInk.onTint : Color.primary)
+			.fixedSize()
 			.padding(.horizontal, 16)
 			.padding(.vertical, 8)
 			.frame(minWidth: 72)

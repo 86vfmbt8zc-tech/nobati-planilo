@@ -295,6 +295,7 @@ struct HackerSigningView: View {
 				.font(.system(size: 15, weight: isDone ? .regular : .semibold))
 				.foregroundStyle(isDone ? Color.white.opacity(0.6) : Color.white)
 				.lineLimit(1)
+				.minimumScaleFactor(0.75)
 
 			Spacer(minLength: 6)
 
