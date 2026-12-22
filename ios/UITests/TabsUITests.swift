@@ -42,7 +42,7 @@ final class TabsUITests: XCTestCase {
 		app.launchArguments += ["-liquidRapid"]
 		app.launch()
 		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
-		sleep(11)
+		sleep(14)
 		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-rapid.png"))
 		app.terminate()
 	}

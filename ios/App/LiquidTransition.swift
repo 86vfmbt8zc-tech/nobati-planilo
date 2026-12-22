@@ -658,19 +658,24 @@ final class LiquidTransition: NSObject, UIGestureRecognizerDelegate {
 	#if DEBUG
 	private var rapidStarted = false
 
-	// تبديل سريع ورا بعضو: كل تبديل لازم ياخذ انتقالو، وما يبقى شي معلّق في الآخر
+	// ضغطات متقاربة بحال صبع سريع، من نفس مسار اللمس: كل وحدة لازم تاخذ انتقالها، وما يبقى شي معلّق
 	private func rapidDemo() {
 		guard !rapidStarted else { return }
 		rapidStarted = true
-		let steps: [(Double, Int)] = [(3.0, 1), (3.7, 2), (3.9, 0), (4.1, 1), (4.25, 2), (4.4, 0), (4.48, 1), (5.5, 2)]
+		let steps: [(Double, Int)] = [(3.0, 1), (4.4, 2), (4.65, 0), (4.8, 1), (4.95, 2), (5.1, 0), (5.2, 1), (6.8, 2)]
 		for (at, index) in steps {
 			DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
-				guard let tbc = self?.tabController else { return }
-				liquidLog("rapid select \(index)")
+				guard let self = self, let tbc = self.tabController else { return }
+				liquidLog("rapid tap \(index) running=\(self.run != nil)")
+				let bar = tbc.tabBar
+				let x = bar.bounds.width * (CGFloat(2 - index) + 0.5) / 3
+				self.lastTouch = (bar.convert(CGPoint(x: x, y: bar.bounds.midY), to: nil), CACurrentMediaTime())
+				self.prepare("touch", fromTouch: true)
 				tbc.selectedIndex = index
+				self.didSwitch("rapid")
 			}
 		}
-		DispatchQueue.main.asyncAfter(deadline: .now() + 7.5) { [weak self] in
+		DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
 			guard let self = self else { return }
 			liquidLog("rapid end selected=\(self.tabController?.selectedIndex ?? -1) running=\(self.run != nil) box=\(self.container != nil)")
 		}
