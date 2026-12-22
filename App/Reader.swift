@@ -5,14 +5,18 @@ import Vision
 
 /// تحويل الصور إلى وثيقة، وإلى صفحات تُعرض
 enum Paper {
-    static func pdf(_ images: [UIImage]) -> Data {
+    static func pdf(_ images: [UIImage]) -> Data { pdf(images.map { Sheet(image: $0) }) }
+
+    /// الصفحة التي نعرف مقاسها تُحفظ بحجمها الحقيقي، فتخرج من الطابعة بحجم الوثيقة نفسها
+    static func pdf(_ sheets: [Sheet]) -> Data {
         let r = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
         return r.pdfData { ctx in
-            for im in images {
-                let im = shrink(im, to: 2600)
+            for s in sheets {
+                let im = shrink(s.image, to: 2600)
                 let j = im.jpegData(compressionQuality: 0.88).flatMap(UIImage.init(data:)) ?? im
                 let k = 842 / max(im.size.width, im.size.height)
-                let page = CGRect(x: 0, y: 0, width: im.size.width * k, height: im.size.height * k)
+                let page = s.mm.map { CGRect(x: 0, y: 0, width: $0.width * 72 / 25.4, height: $0.height * 72 / 25.4) }
+                    ?? CGRect(x: 0, y: 0, width: im.size.width * k, height: im.size.height * k)
                 ctx.beginPage(withBounds: page, pageInfo: [:])
                 j.draw(in: page)
             }
@@ -50,7 +54,18 @@ enum Paper {
             var b = p.bounds(for: .cropBox).size
             if p.rotation % 180 != 0 { b = CGSize(width: b.height, height: b.width) }
             let k = side / max(b.width, b.height, 1)
-            return p.thumbnail(of: CGSize(width: b.width * k, height: b.height * k), for: .cropBox)
+            let s = CGSize(width: max(1, (b.width * k).rounded()), height: max(1, (b.height * k).rounded()))
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            f.opaque = true
+            return UIGraphicsImageRenderer(size: s, format: f).image { c in
+                UIColor.white.setFill()
+                c.fill(CGRect(origin: .zero, size: s))
+                c.cgContext.interpolationQuality = .high
+                c.cgContext.translateBy(x: 0, y: s.height)
+                c.cgContext.scaleBy(x: s.width / b.width, y: -s.height / b.height)
+                p.draw(with: .cropBox, to: c.cgContext)
+            }
         }
     }
 
@@ -108,11 +123,28 @@ struct MRZ: Equatable {
         }.value
     }
 
-    static func parse(_ raw: [String]) -> MRZ? {
-        let lines = raw.map { l in
-            String(l.uppercased().replacingOccurrences(of: "«", with: "<<").replacingOccurrences(of: "‹", with: "<")
-                .filter { $0 == "<" || ($0.isASCII && ($0.isLetter || $0.isNumber)) })
-        }.filter { $0.count >= 26 }
+    /// مكان السطور في الصورة، بالبكسل ومن أعلى اليسار
+    static func locate(_ cg: CGImage) -> (mrz: MRZ, box: CGRect)? {
+        let q = VNRecognizeTextRequest()
+        q.recognitionLevel = .accurate
+        q.usesLanguageCorrection = false
+        q.recognitionLanguages = ["en-US"]
+        try? VNImageRequestHandler(cgImage: cg).perform([q])
+        let seen = (q.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+        guard let hit = find(seen.map { $0.topCandidates(1).first?.string ?? "" }) else { return nil }
+        let b = hit.rows.map { seen[$0].boundingBox }.reduce(CGRect.null) { $0.union($1) }
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        return (hit.mrz, CGRect(x: b.minX * w, y: (1 - b.maxY) * h, width: b.width * w, height: b.height * h))
+    }
+
+    static func parse(_ raw: [String]) -> MRZ? { find(raw)?.mrz }
+
+    static func find(_ raw: [String]) -> (mrz: MRZ, rows: [Int])? {
+        let kept = raw.enumerated().map { i, l in
+            (row: i, text: String(l.uppercased().replacingOccurrences(of: "«", with: "<<").replacingOccurrences(of: "‹", with: "<")
+                .filter { $0 == "<" || ($0.isASCII && ($0.isLetter || $0.isNumber)) }))
+        }.filter { $0.text.count >= 26 }
+        let lines = kept.map(\.text)
 
         // جواز: سطران من ٤٤
         for i in lines.indices.dropLast() where lines[i].hasPrefix("P") && lines[i].contains("<") && (38...46).contains(lines[i].count) {
@@ -120,7 +152,7 @@ struct MRZ: Equatable {
             guard (38...46).contains(lines[i + 1].count), let exp = date(b, 21, 27) else { continue }
             let num = part(b, 0, 9)
             guard check(num) == digit(b, 9) || check(part(b, 21, 27)) == digit(b, 27) else { continue }
-            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(part(a, 5, 44)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp)
+            return (MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(part(a, 5, 44)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp), kept[i...(i + 1)].map(\.row))
         }
         // بطاقة: ثلاثة أسطر من ٣٠
         for i in lines.indices.dropLast(2) where "IAC".contains(lines[i].prefix(1)) && (28...32).contains(lines[i].count) {
@@ -128,7 +160,7 @@ struct MRZ: Equatable {
             guard (28...32).contains(lines[i + 1].count), let exp = date(b, 8, 14) else { continue }
             let num = part(a, 5, 14)
             guard check(num) == digit(a, 14) || check(part(b, 8, 14)) == digit(b, 14) else { continue }
-            return MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(String(c)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp, kind: a[0] == "A" || a[1] == "R" || a[1] == "T" ? .residence : .identity)
+            return (MRZ(number: num.replacingOccurrences(of: "<", with: ""), holder: names(String(c)), country: part(a, 2, 5).replacingOccurrences(of: "<", with: ""), expiry: exp, kind: a[0] == "A" || a[1] == "R" || a[1] == "T" ? .residence : .identity), kept[i...(i + 2)].map(\.row))
         }
         return nil
     }

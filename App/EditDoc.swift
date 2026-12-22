@@ -128,20 +128,22 @@ struct EditDoc: View {
                 .scrollIndicators(.hidden)
             }
             if Native.canScan {
-                Button { Task { await append(images: Native.scan(), crop: false) } } label: { Label(thumbs.isEmpty ? "امسح بالكاميرا" : "امسح صفحة أخرى", systemImage: "doc.viewfinder") }
+                Button { Task { await append(images: Native.scan()) } } label: { Label(thumbs.isEmpty ? "امسح بالكاميرا" : "امسح صفحة أخرى", systemImage: "doc.viewfinder") }
             }
             Button { fromFiles = true } label: { Label("من الملفات", systemImage: "folder") }
             PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label("من الصور", systemImage: "photo.on.rectangle") }
         } header: { Text(thumbs.isEmpty ? "الوثيقة" : pagesText(thumbs.count)) } footer: {
-            if thumbs.isEmpty, doc.kind == .passport { Text("صوّر صفحة البيانات، وهي التي فيها صورتك.") }
+            if thumbs.isEmpty, doc.kind == .passport { Text("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.".westernIfNeeded) }
         }
     }
 
-    private func append(images: [UIImage], crop: Bool) async {
+    private func append(images: [UIImage]) async {
         guard !images.isEmpty else { return }
         busy = true
-        defer { busy = false }
-        let new = await Task.detached(priority: .userInitiated) { Paper.pdf(crop ? images.map { Paper.cropped($0) ?? $0 } : images) }.value
+        reading = true
+        defer { busy = false; reading = false }
+        let kind = doc.kind == .other ? nil : doc.kind
+        let new = await Task.detached(priority: .userInitiated) { Paper.pdf(images.map { Straighten.run($0, kind: kind) }) }.value
         await append(new)
     }
 
@@ -163,7 +165,7 @@ struct EditDoc: View {
             let d = await Task.detached { try? Data(contentsOf: u) }.value
             if open { u.stopAccessingSecurityScopedResource() }
             guard let d else { note = "تعذّر فتح الملف."; continue }
-            if let im = UIImage(data: d) { await append(images: [im], crop: true) } else { await append(d) }
+            if let im = UIImage(data: d) { await append(images: [im]) } else { await append(d) }
             if pdf != nil, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
         }
     }
@@ -173,7 +175,7 @@ struct EditDoc: View {
         defer { busy = false }
         var ims: [UIImage] = []
         for p in l { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im) } }
-        if ims.isEmpty { note = "تعذّرت قراءة الصور المختارة." } else { await append(images: ims, crop: true) }
+        if ims.isEmpty { note = "تعذّرت قراءة الصور المختارة." } else { await append(images: ims) }
     }
 
     private func remove(_ i: Int) {

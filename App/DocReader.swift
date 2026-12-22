@@ -37,7 +37,7 @@ enum DocReader {
                 out.country = m.countryName.isEmpty ? m.country : m.countryName
                 out.expiry = m.expiry
             }
-            let page = await scan(im)
+            let page = await scan(im, text: out.number.isEmpty || out.kind != .passport)
             all += page.lines
             for c in page.codes where !out.codes.contains(c) { out.codes.append(c) }
         }
@@ -51,7 +51,7 @@ enum DocReader {
         return out
     }
 
-    private static func scan(_ image: UIImage) async -> (lines: [String], codes: [DocCode]) {
+    private static func scan(_ image: UIImage, text: Bool) async -> (lines: [String], codes: [DocCode]) {
         guard let cg = Paper.shrink(image, to: 2600).cgImage else { return ([], []) }
         return await Task.detached(priority: .userInitiated) {
             let t = VNRecognizeTextRequest()
@@ -62,7 +62,10 @@ enum DocReader {
             if !want.isEmpty { t.recognitionLanguages = want }
             let b = VNDetectBarcodesRequest()
             let h = VNImageRequestHandler(cgImage: cg)
-            try? h.perform([t])
+            #if targetEnvironment(simulator)
+            b.revision = VNDetectBarcodesRequestRevision1     // المحاكي لا يشغّل النسخة الأحدث
+            #endif
+            if text { try? h.perform([t]) }
             try? h.perform([b])
             let lines = (t.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }.compactMap { $0.topCandidates(1).first?.string }
             let codes = (b.results ?? []).compactMap { o -> DocCode? in

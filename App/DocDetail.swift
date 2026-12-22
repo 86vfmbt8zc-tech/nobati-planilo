@@ -24,6 +24,7 @@ struct DocDetail: View {
     @State private var page = 0
     @State private var cover: UIImage?
     @State private var note: String?
+    @State private var portrait: UIImage?
     @State private var copied = false
     @State private var deleting = false
     @State private var settled = false      // انتهت حركة الغلاف
@@ -43,7 +44,7 @@ struct DocDetail: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Color.clear.frame(height: bar + (isOpen && leaf ? cardHeight : 0))
+                Color.clear.frame(height: bar + (isOpen && leaf ? pageHeight : 0))
                 ZStack(alignment: .top) {
                     if isOpen || angle > 0 || !pages.isEmpty { sheet }
                     Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
@@ -51,7 +52,7 @@ struct DocDetail: View {
                     } back: {
                         insideCover
                     }
-                    .frame(width: width, height: cardHeight)
+                    .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
                     .shadow(color: .black.opacity(isOpen ? 0.10 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
                     .onTapGesture { if step == .shut { leave() } }
@@ -139,6 +140,9 @@ struct DocDetail: View {
         async let read = Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
         if doc.sensitive { try? await Task.sleep(for: .seconds(0.4)) }
         pages = await read
+        if let first = pages.first, [DocShape.booklet, .card].contains(doc.kind.shape), doc.kind != .bank {
+            portrait = Demo.on ? Demo.portrait : await Task.detached { Straighten.portrait(first) }.value
+        }
         // الصفحة تأخذ مكانها تحت الغلاف قبل أن ينقلب، فلا تتقطع الحركة
         try? await Task.sleep(for: .milliseconds(60))
         guard !Task.isCancelled, up, step == .done else { return }
@@ -246,15 +250,31 @@ struct DocDetail: View {
 
     private var rows: [(String, String, Bool)] {
         var l: [(String, String, Bool)] = []
-        if !doc.holder.isEmpty { l.append(("الاسم", doc.holder, false)) }
+        if !doc.holder.isEmpty, portrait == nil { l.append(("الاسم", doc.holder, false)) }
         if !doc.number.isEmpty { l.append(("الرقم", ltr(digits(doc.number)), true)) }
         if let v = doc.validity { l.append(("الصلاحية", v.text, false)) }
         return l
     }
 
+    /// البطاقة الرقمية: صورتك من الوثيقة نفسها، واسمك
+    private func person(_ im: UIImage) -> some View {
+        HStack(spacing: 14) {
+            Image(uiImage: im).resizable().scaledToFill().frame(width: 58, height: 74)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityLabel("الصورة الشخصية")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(doc.holder.isEmpty ? doc.name : doc.holder).font(.title3.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                Text(doc.country.isEmpty ? doc.kind.name : doc.kind.name + "، " + doc.country).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13)
+    }
+
     @ViewBuilder private var fields: some View {
-        if !rows.isEmpty || doc.contactPhone != nil {
+        if portrait != nil || !rows.isEmpty || doc.contactPhone != nil {
             VStack(spacing: 0) {
+                if let portrait { person(portrait); if !rows.isEmpty { Divider().padding(.leading, 16) } }
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     if i > 0 { Divider().padding(.leading, 16) }
                     HStack {

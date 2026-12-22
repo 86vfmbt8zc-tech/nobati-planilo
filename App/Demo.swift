@@ -25,6 +25,14 @@ enum Demo {
         v.put(Doc(kind: .insurance, holder: me, number: "POL-000000", expiry: day(140), sensitive: false, codes: [DocCode(shape: .qr, text: "SPECIMEN 000000")]), pdf: Paper.pdf([page("تأمين", CGSize(width: 1000, height: 1414))]), cover: nil)
     }
 
+    static let portrait: UIImage? = UIGraphicsImageRenderer(size: CGSize(width: 175, height: 225)).image { c in
+        UIColor(red: 0.82, green: 0.84, blue: 0.80, alpha: 1).setFill()
+        c.fill(CGRect(x: 0, y: 0, width: 175, height: 225))
+        UIColor(red: 0.50, green: 0.55, blue: 0.51, alpha: 1).setFill()
+        UIBezierPath(ovalIn: CGRect(x: 50, y: 45, width: 75, height: 92)).fill()
+        UIBezierPath(ovalIn: CGRect(x: 14, y: 155, width: 147, height: 150)).fill()
+    }
+
     private static func page(_ t: String, _ s: CGSize) -> UIImage {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
@@ -46,6 +54,7 @@ enum Demo {
     static let on = false
     static let pace = 1.0
     static let dark = false
+    static let portrait: UIImage? = nil
     static func fill(_ v: Vault) async {}
     #endif
 }

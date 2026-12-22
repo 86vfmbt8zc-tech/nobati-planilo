@@ -31,6 +31,12 @@ func digits(_ s: String) -> String {
         return Character(UnicodeScalar(0x0660 + UInt32(v))!)
     })
 }
+extension String {
+    /// نص كُتبت أرقامه عربية، يتبع إعداد الهاتف
+    var westernIfNeeded: String {
+        phoneUsesArabicDigits ? self : String(map { c in c == "٫" ? "." : c.isASCII ? c : c.wholeNumberValue.map { Character(String($0)) } ?? c })
+    }
+}
 func digits(_ n: Int) -> String { digits(String(n)) }
 
 /// رقم وثيقة أو هاتف: يبقى من اليسار إلى اليمين داخل النص العربي
