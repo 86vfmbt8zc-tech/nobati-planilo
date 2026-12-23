@@ -55,7 +55,7 @@ struct MailView: View {
     }
 
     private func booking(_ f: Inbox.Found) -> some View {
-        let have = vault.docs.contains { $0.same(as: f.doc) }, d = f.doc
+        let have = vault.docs.first { $0.same(as: f.doc) }.map { !f.doc.adds(to: $0) } ?? false, d = f.doc
         return HStack(spacing: 13) {
             Image(systemName: d.kind.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.gilt)
                 .frame(width: 42, height: 42).background(d.color, in: Circle())
@@ -215,6 +215,7 @@ private struct MailLink: View {
 /// فوق البطاقات: حجز في بريدك لم تضفه بعد
 struct MailBar: View {
     let found: Inbox.Found
+    let pass: Bool              // التذكرة عندك، ووصلت بطاقة صعودها
     let more: Int
     let open: () -> Void
     let hide: () -> Void
@@ -222,8 +223,8 @@ struct MailBar: View {
         HStack(spacing: 12) {
             Image(systemName: "envelope.badge").font(.system(size: 18, weight: .medium)).foregroundStyle(Color.accentColor).frame(width: 30)
             VStack(alignment: .leading, spacing: 1) {
-                Text("في بريدك: " + found.doc.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(more > 0 ? "ومعه " + digits(more) + " لم تضفها" : MailView.line(found.doc)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                Text(pass ? "وصلت بطاقة الصعود في بريدك" : "في بريدك: " + found.doc.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(more > 0 ? "ومعه " + digits(more) + " لم تضفها" : [MailView.line(found.doc), found.doc.holder].filter { !$0.isEmpty }.joined(separator: "، ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
             Button("أضف", action: open).buttonStyle(.bordered).buttonBorderShape(.capsule)

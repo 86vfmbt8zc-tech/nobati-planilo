@@ -208,6 +208,12 @@ extension Doc {
         return kind == .hotel && start != nil && start == o.start
     }
 
+    /// بطاقة صعود وصلت بعد التذكرة: فيها رمز أو مقعد أو بوابة ليست في هذه
+    func adds(to d: Doc) -> Bool {
+        if (codes ?? []).contains(where: { !(d.codes ?? []).contains($0) }) { return true }
+        return (flights ?? []).contains { f in d.flights?.contains { $0.sameTrip(as: f) && ((!f.seat.isEmpty && $0.seat.isEmpty) || (!f.gate.isEmpty && $0.gate.isEmpty)) } ?? false }
+    }
+
     /// يأخذ من النسخة الثانية ما ينقص هذه فقط، وما هو أحدث: المقعد والبوابة والرمز
     mutating func absorb(_ o: Doc) {
         if holder.split(separator: " ").count < o.holder.split(separator: " ").count { holder = o.holder }

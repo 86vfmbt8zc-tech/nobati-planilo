@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let job = Task { @MainActor in
                 FlightDay.shared.schedule()
                 await FlightDay.shared.refresh()
+                await Inbox.shared.background()
                 t.setTaskCompleted(success: true)
             }
             t.expirationHandler = { job.cancel() }

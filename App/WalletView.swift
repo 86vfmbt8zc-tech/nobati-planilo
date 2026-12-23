@@ -132,7 +132,7 @@ struct WalletView: View {
                     TravelBar(doc: t) { sheet = .trip(t.id) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
                 if let f = inbox.fresh(vault.docs).first {
-                    MailBar(found: f, more: inbox.fresh(vault.docs).count - 1, open: { sheet = .mail }, hide: { withAnimation { inbox.hide(f) } })
+                    MailBar(found: f, pass: vault.docs.contains { $0.same(as: f.doc) }, more: inbox.fresh(vault.docs).count - 1, open: { sheet = .mail }, hide: { withAnimation { inbox.hide(f) } })
                         .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
                 ZStack(alignment: .top) {

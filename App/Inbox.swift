@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import UserNotifications
 
 /// بريدك في جيميل، للقراءة فقط. الاتصال من هاتفك إلى قوقل مباشرة، بلا وسيط،
 /// وكلمة السر الخاصة بالتطبيق تبقى في سلسلة مفاتيح هذا الهاتف وحده
@@ -133,7 +134,23 @@ final class Inbox: ObservableObject {
     static func when(_ d: Doc) -> Date? { d.upcoming ?? (d.flights == nil ? d.start ?? d.expiry : nil) }
 
     /// ما ليس عندك بعد، ولم تقل عنه لا
-    func fresh(_ docs: [Doc]) -> [Found] { found.filter { f in !saved.hidden.contains(Inbox.name(f.doc)) && !docs.contains { $0.same(as: f.doc) } } }
+    func fresh(_ docs: [Doc]) -> [Found] {
+        found.filter { f in !saved.hidden.contains(Inbox.name(f.doc)) && (docs.first { $0.same(as: f.doc) }.map(f.doc.adds) ?? true) }
+    }
+
+    /// في الخلفية: حجز وصل للتو يستحق تنبيهًا
+    func background() async {
+        guard user != nil else { return }
+        let old = Set(saved.found.map { Inbox.name($0.doc) })
+        await scan(force: false)
+        for f in found where !old.contains(Inbox.name(f.doc)) {
+            let n = UNMutableNotificationContent()
+            n.title = "وصل حجز جديد: " + f.doc.name
+            n.body = [MailView.line(f.doc), "افتح خزنة لتضيفه."].filter { !$0.isEmpty }.joined(separator: "\n")
+            n.sound = .default
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "mail-" + Inbox.name(f.doc), content: n, trigger: nil))
+        }
+    }
     func hide(_ f: Found) { saved.hidden.insert(Inbox.name(f.doc)); save(); objectWillChange.send() }
     private static func name(_ d: Doc) -> String { [d.kind.rawValue, d.number, Find.fold(d.holder), d.flights?.first.map { $0.from + $0.to } ?? d.title].joined(separator: "|") }
 

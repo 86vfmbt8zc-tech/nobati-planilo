@@ -61,13 +61,13 @@ final class DayTests: XCTestCase {
                 (t as NSString).draw(at: CGPoint(x: cols[j], y: 80 + CGFloat(i) * 140), withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 54, weight: .bold), .foregroundColor: i == 0 ? UIColor.white : .yellow])
             } }
         }
-        let r = Board.photo(await DocReader.boxes(im), flight)
+        let words = await DocReader.boxes(im), r = Board.photo(words, flight)
         XCTAssertEqual(r?.gate, "B10")
         XCTAssertEqual(r?.said, .last)
         XCTAssertEqual(r?.time, flight.depart)
         var other = flight
         other.number = "BJ 999"
-        XCTAssertNil(Board.photo(await DocReader.boxes(im), other))
+        XCTAssertNil(Board.photo(words, other))
     }
 
     /// ماذا نقول لك في كل ساعة
