@@ -124,6 +124,8 @@ private struct MailLink: View {
                 card(1, "افتح صفحة كلمات السر في قوقل", drawing: page) {
                     Button { openURL(URL(string: "https://myaccount.google.com/apppasswords")!) } label: { Text("افتح الصفحة").font(.headline).frame(maxWidth: .infinity, minHeight: 32) }
                         .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 13))
+                    Text("إذا قالت لك «الإعداد غير متاح»، فعّل التحقق بخطوتين أولًا ثم ارجع إليها.").font(.footnote).foregroundStyle(.secondary)
+                    Button { openURL(URL(string: "https://myaccount.google.com/signinoptions/twosv")!) } label: { Text("فعّل التحقق بخطوتين").font(.subheadline.weight(.medium)).frame(minHeight: 36) }
                 }
                 card(2, "اكتب خزنة، اضغط إنشاء، ثم انسخ الحروف التي تظهر", drawing: create) { EmptyView() }
                 card(3, "ارجع إلى هنا وألصقها", drawing: EmptyView()) {
@@ -146,7 +148,6 @@ private struct MailLink: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("قراءة فقط. خزنة لا ترسل رسالة ولا تحذفها ولا تعلّمها مقروءة.", systemImage: "eye")
                     Label("كلمة السر تبقى في هذا الهاتف، وتلغيها من الصفحة نفسها متى شئت.", systemImage: "lock")
-                    Button { openURL(URL(string: "https://myaccount.google.com/signinoptions/twosv")!) } label: { Label("الصفحة تقول إن الخيار غير متاح؟ فعّل التحقق بخطوتين أولًا.", systemImage: "questionmark.circle").multilineTextAlignment(.leading) }
                 }
                 .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
             }

@@ -55,8 +55,8 @@ struct FlightCard: View {
                     }
                 }
             }
-            road
-            if a.live, now.showsGate, let t = s.at { source(t).padding(.horizontal, island ? 14 : 0) }
+            road.padding(.horizontal, island ? 10 : 0)
+            if !island, a.live, now.showsGate, let t = s.at { source(t) }
         }
         .foregroundStyle(gilt)
         .environment(\.layoutDirection, .rightToLeft)
@@ -87,8 +87,15 @@ struct FlightCard: View {
         HStack(spacing: 6) {
             Text("من لوحة المطار " + hourText(t, nil)).font(.caption2).opacity(0.75)
             Spacer(minLength: 4)
-            Button(intent: RefreshFlight()) { Label("حدّث", systemImage: "arrow.clockwise").font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 4).background(gilt.opacity(0.16), in: Capsule()) }
-                .buttonStyle(.plain)
+            RefreshButton()
         }
+    }
+}
+
+/// يسأل المطار الآن
+struct RefreshButton: View {
+    var body: some View {
+        Button(intent: RefreshFlight()) { Label("حدّث", systemImage: "arrow.clockwise").font(.caption.weight(.semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4).background(gilt.opacity(0.16), in: Capsule()) }
+            .buttonStyle(.plain)
     }
 }
