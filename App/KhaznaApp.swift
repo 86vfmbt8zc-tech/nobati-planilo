@@ -9,24 +9,14 @@ struct KhaznaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var vault = Vault.shared
     @StateObject private var router = Router.shared
-    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
-            WalletView()
+            Root(open: open)
                 .environmentObject(vault)
                 .environmentObject(router)
                 .environment(\.layoutDirection, .rightToLeft)
                 .preferredColorScheme(Demo.dark ? .dark : nil)
-                .onOpenURL(perform: open)
-                .onContinueUserActivity(CSSearchableItemActionType) { a in
-                    if let s = a.userInfo?[CSSearchableItemActivityIdentifier] as? String, let id = UUID(uuidString: s) { router.target = .doc(id) }
-                }
-                .task { if Demo.on { await Demo.fill(vault) } else { vault.load() } }
-                .onChange(of: phase) { _, p in
-                    if p == .active, !Demo.on { vault.load() }
-                    if p == .active { FlightDay.shared.appear() } else if p == .background { FlightDay.shared.vanish(); FlightDay.shared.schedule() }
-                }
         }
     }
 
@@ -37,6 +27,37 @@ struct KhaznaApp: App {
         if u.host == "link", let l = u.query(percentEncoded: false).flatMap(Links.first) { router.target = .link(l); return }
         let id = UUID(uuidString: u.lastPathComponent)
         if u.host == "trip", let id { router.target = .trip(id) } else if u.host == "doc", let id { router.target = .doc(id) } else if u.host != "home" { router.target = u.host == "add" ? .add : .passport }
+    }
+}
+
+/// جذر التطبيق: إذا وُجد تعديل أو حقن، يتوقّف كل شيء عند شاشة التحذير، فلا تُحمَّل الوثائق ولا تُفتح.
+/// يُعاد الفحص كلّما عاد التطبيق إلى الواجهة، فيكفي أن يُزال التعديل ليعود كالمعتاد
+private struct Root: View {
+    @EnvironmentObject private var vault: Vault
+    @EnvironmentObject private var router: Router
+    @Environment(\.scenePhase) private var phase
+    let open: (URL) -> Void
+    @State private var tamper = Integrity.check()
+
+    var body: some View {
+        Group {
+            if tamper != nil {
+                TamperBlock()
+            } else {
+                WalletView()
+                    .onOpenURL(perform: open)
+                    .onContinueUserActivity(CSSearchableItemActionType) { a in
+                        if let s = a.userInfo?[CSSearchableItemActivityIdentifier] as? String, let id = UUID(uuidString: s) { router.target = .doc(id) }
+                    }
+                    .task { if Demo.on { await Demo.fill(vault) } else { vault.load() } }
+            }
+        }
+        .onChange(of: phase) { _, p in
+            if p == .active { tamper = Integrity.check() }
+            guard tamper == nil else { return }
+            if p == .active, !Demo.on { vault.load() }
+            if p == .active { FlightDay.shared.appear() } else if p == .background { FlightDay.shared.vanish(); FlightDay.shared.schedule() }
+        }
     }
 }
 

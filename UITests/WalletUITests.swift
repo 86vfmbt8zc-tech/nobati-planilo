@@ -591,6 +591,15 @@ final class WalletUITests: XCTestCase {
         shot("96-widget-lock")
     }
 
+    /// نسخة معدّلة: شاشة التحذير وحدها، بلا وثائق
+    func test3Tamper() {
+        open("-tamper")
+        XCTAssertTrue(app.descendants(matching: .any)["tamper"].waitForExistence(timeout: 20))
+        sleep(1)
+        shot("97-tamper")
+        XCTAssertFalse(app.buttons["card-passport"].exists)
+    }
+
     func test8Tools() {
         open("-find")
         XCTAssertTrue(app.buttons["card-residence"].waitForExistence(timeout: 20))

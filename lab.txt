@@ -1,2 +1,2 @@
-KhaznaTests/KhaznaTests/testTilt
-KhaznaUITests/WalletUITests/test2FindAndWidgets
+KhaznaTests/KhaznaTests/testIntegritySpotsHooksNotSystem
+KhaznaUITests/WalletUITests/test3Tamper
