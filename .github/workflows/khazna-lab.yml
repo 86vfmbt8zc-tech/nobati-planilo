@@ -27,17 +27,17 @@ jobs:
           grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=NO ARCHS=arm64 -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep --line-buffered -E "error:|BUILD"
       - name: Boot simulator
         run: |
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep --line-buffered -E "error:|BUILD"
       - name: Icon pictures
         continue-on-error: true
         run: |
