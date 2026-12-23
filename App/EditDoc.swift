@@ -10,6 +10,7 @@ struct EditDoc: View {
     let isNew: Bool
     var chooseKind = false
     var incoming: URL?
+    var saved: ((Doc) -> Void)?
 
     @State private var pdf: Data?               // ملف جديد أو معدّل. فارغ: لم يتغيّر
     @State private var thumbs: [UIImage] = []
@@ -25,6 +26,7 @@ struct EditDoc: View {
     @State private var readNote = false
     @State private var reading = false
     @State private var ready = false
+    @State private var flights: [Flight] = []
 
     var body: some View {
         NavigationStack {
@@ -34,17 +36,21 @@ struct EditDoc: View {
                         Picker("النوع", selection: $doc.kind) {
                             ForEach(DocKind.allCases) { k in Label(k.name, systemImage: k.icon).tag(k) }
                         }
-                        .onChange(of: doc.kind) { _, k in if isNew { doc.sensitive = k.sensitive } }
+                        .onChange(of: doc.kind) { _, k in
+                            if isNew { doc.sensitive = k.sensitive }
+                            if k == .ticket, flights.isEmpty { flights = [Flight()] }
+                        }
                     }
                 }
                 pagesSection
+                if doc.kind == .ticket { FlightsEditor(flights: $flights) }
                 Section {
                     TextField(doc.kind.name, text: $doc.title)
                     TextField("الاسم الكامل", text: $doc.holder).textContentType(.name)
-                    TextField("الرقم", text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
+                    TextField(doc.kind == .ticket || doc.kind == .hotel ? "رقم الحجز" : "الرقم", text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
                     if [.passport, .residence, .identity, .license].contains(doc.kind) { TextField("الدولة", text: $doc.country) }
-                    Toggle("لها تاريخ انتهاء", isOn: $hasExpiry.animation())
-                    if hasExpiry {
+                    if doc.kind != .ticket { Toggle(doc.kind == .hotel ? "له تاريخ مغادرة" : "لها تاريخ انتهاء", isOn: $hasExpiry.animation()) }
+                    if hasExpiry, doc.kind != .ticket {
                         DatePicker("تنتهي في", selection: $expiry, displayedComponents: .date)
                             .environment(\.calendar, Calendar(identifier: .gregorian))
                     }
@@ -64,7 +70,7 @@ struct EditDoc: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("حفظ", action: save).disabled(busy || (isNew && pdf == nil)).fontWeight(.semibold)
+                    Button("حفظ", action: save).disabled(busy || (isNew && pdf == nil && !typed)).fontWeight(.semibold)
                 }
             }
             .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text("نقرأ الوثيقة…").font(.footnote) } }.padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
@@ -91,11 +97,15 @@ struct EditDoc: View {
         .onDisappear { Curtain.guards.remove("edit") }
     }
 
+    /// تذكرة كتبتها بيدك: يكفي المطاران والتاريخ
+    private var typed: Bool { doc.kind == .ticket && flights.first.map { !$0.from.isEmpty && !$0.to.isEmpty && $0.depart != nil } == true }
+
     private func begin() async {
         guard !ready else { return }
         ready = true
         if isNew { doc.sensitive = doc.kind.sensitive }
         if let e = doc.expiry { hasExpiry = true; expiry = e }
+        flights = doc.flights ?? (doc.kind == .ticket ? [Flight()] : [])
         if !isNew {
             cover = vault.cover(doc)
             let u = vault.url(doc)
@@ -165,7 +175,7 @@ struct EditDoc: View {
             let d = await Task.detached { try? Data(contentsOf: u) }.value
             if open { u.stopAccessingSecurityScopedResource() }
             guard let d else { note = "تعذّر فتح الملف."; continue }
-            if let im = UIImage(data: d) { await append(images: [im]) } else { await append(d) }
+            if let im = UIImage(data: d) { await append(images: [im], scanned: EditDoc.isScreenshot(d, im)) } else { await append(d) }
             if pdf != nil, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
         }
     }
@@ -173,10 +183,12 @@ struct EditDoc: View {
     private func add(photos l: [PhotosPickerItem]) async {
         busy = true
         defer { busy = false }
-        var ims: [UIImage] = []
-        for p in l { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im) } }
-        if ims.isEmpty { note = "تعذّرت قراءة الصور المختارة." } else { await append(images: ims) }
+        var ims: [UIImage] = [], flat = true
+        for p in l { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im); flat = flat && EditDoc.isScreenshot(d, im) } }
+        if ims.isEmpty { note = "تعذّرت قراءة الصور المختارة." } else { await append(images: ims, scanned: flat) }
     }
+    /// لقطة شاشة: مستقيمة أصلًا، والقص يضيع نصفها
+    static func isScreenshot(_ d: Data, _ im: UIImage) -> Bool { d.starts(with: [0x89, 0x50, 0x4E, 0x47]) || im.size.height / max(im.size.width, 1) > 1.95 }
 
     private func remove(_ i: Int) {
         guard let base = pdf ?? (try? Data(contentsOf: vault.url(doc))), let out = Paper.removing(i, from: base) else { return }
@@ -189,7 +201,7 @@ struct EditDoc: View {
         reading = true
         defer { reading = false }
         let ims = await Task.detached(operation: { Paper.images(d, limit: 3, side: 2400) }).value
-        let r = await DocReader.read(ims, hint: doc.kind == .other ? nil : doc.kind)
+        let r = await DocReader.read(ims, hint: doc.kind == .other ? nil : doc.kind, text: Paper.text(d))
         withAnimation {
             if isNew, doc.kind == .other, let k = r.kind { doc.kind = k; doc.sensitive = k.sensitive }
             if doc.holder.isEmpty { doc.holder = r.holder }
@@ -197,6 +209,7 @@ struct EditDoc: View {
             if doc.country.isEmpty { doc.country = r.country }
             if !hasExpiry, let e = r.expiry { hasExpiry = true; expiry = e }
             if !r.codes.isEmpty { doc.codes = r.codes }
+            if !r.flights.isEmpty, flights.allSatisfy(\.isEmpty) { flights = r.flights }
             readNote = !r.isEmpty
         }
     }
@@ -246,8 +259,70 @@ struct EditDoc: View {
     }
 
     private func save() {
-        doc.expiry = hasExpiry ? expiry : nil
+        doc.expiry = hasExpiry && doc.kind != .ticket ? expiry : nil
+        doc.flights = doc.kind == .ticket ? flights.filter { !$0.isEmpty } : nil
+        if pdf == nil, isNew, let f = flights.first {
+            pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { dayText($0, f.start?.tz) + "، " + clock($0, f.start?.tz).time } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
+        }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if vault.put(doc, pdf: pdf, cover: newCover) { haptic(.success); dismiss() }
+        if vault.put(doc, pdf: pdf, cover: newCover) { haptic(.success); saved?(doc); dismiss() }
+    }
+}
+
+/// رحلة أو أكثر، بتوقيت كل مطار
+struct FlightsEditor: View {
+    @Binding var flights: [Flight]
+    var body: some View {
+        ForEach(flights.indices, id: \.self) { i in
+            if flights.indices.contains(i) { one($flights[i], i) }
+        }
+        Section { Button { withAnimation { flights.append(back) } } label: { Label(flights.count == 1 ? "أضف رحلة العودة" : "أضف رحلة", systemImage: "plus") } }
+    }
+    private var back: Flight { flights.last.map { Flight(from: $0.to, to: $0.from) } ?? Flight() }
+
+    private func one(_ f: Binding<Flight>, _ i: Int) -> some View {
+        Section {
+            pick("من", f.from)
+            pick("إلى", f.to)
+            TextField("رقم الرحلة", text: f.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
+            time("الإقلاع", f.depart, f.wrappedValue.start, Date())
+            time("الوصول", f.arrive, f.wrappedValue.end, f.wrappedValue.depart?.addingTimeInterval(7200) ?? Date())
+            time("الصعود إلى الطائرة", f.boarding, f.wrappedValue.start, f.wrappedValue.depart?.addingTimeInterval(-2400) ?? Date())
+            HStack { TextField("المقعد", text: f.seat).textInputAutocapitalization(.characters); Divider(); TextField("البوابة", text: f.gate).textInputAutocapitalization(.characters) }
+            if flights.count > 1 { Button("احذف هذه الرحلة", role: .destructive) { withAnimation { _ = flights.remove(at: i) } } }
+        } header: { Text(flights.count == 1 ? "الرحلة" : "رحلة " + digits(i + 1)) } footer: { if i == 0 { Text("كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة.") } }
+    }
+    private func pick(_ t: String, _ code: Binding<String>) -> some View {
+        NavigationLink { AirportPicker(code: code) } label: {
+            HStack {
+                Text(t)
+                Spacer()
+                if let a = Airports.get(code.wrappedValue) { Text(a.city + " " + ltr(a.code)).foregroundStyle(.secondary) } else { Text("اختر").foregroundStyle(.tertiary) }
+            }
+        }
+    }
+    @ViewBuilder private func time(_ t: String, _ d: Binding<Date?>, _ a: Airport?, _ start: Date) -> some View {
+        if d.wrappedValue != nil {
+            HStack {
+                DatePicker(t, selection: Binding(get: { d.wrappedValue ?? start }, set: { d.wrappedValue = $0 }))
+                    .environment(\.timeZone, a?.tz ?? .current).environment(\.calendar, Calendar(identifier: .gregorian))
+                Button { d.wrappedValue = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.buttonStyle(.borderless).accessibilityLabel("امسح " + t)
+            }
+        } else { Button { d.wrappedValue = start } label: { HStack { Text(t).foregroundStyle(.primary); Spacer(); Text("أضف") } } }
+    }
+}
+
+struct AirportPicker: View {
+    @Binding var code: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var q = ""
+    var body: some View {
+        List(Airports.search(q), id: \.code) { a in
+            Button { code = a.code; dismiss() } label: {
+                HStack { Text(a.city).foregroundStyle(.primary); Spacer(); Text(a.code).foregroundStyle(.secondary).monospaced(); if a.code == code { Image(systemName: "checkmark") } }
+            }
+        }
+        .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "المدينة أو رمز المطار")
+        .navigationTitle("المطار").navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -25,6 +25,7 @@ final class WalletUITests: XCTestCase {
         sleep(2)
         shot("4-open")
         app.swipeUp()
+        sleep(1)
         app.buttons["رمز"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["code"].waitForExistence(timeout: 6))
         sleep(1)
@@ -117,13 +118,94 @@ final class WalletUITests: XCTestCase {
 
     func test3Settings() {
         open()
-        XCTAssertTrue(app.buttons["الإعدادات"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["المزيد"].waitForExistence(timeout: 20))
+        app.buttons["المزيد"].tap()
         app.buttons["الإعدادات"].tap()
         sleep(2)
-        shot("10-settings")
-        app.swipeUp(velocity: .slow)
+        app.swipeUp()
         sleep(1)
-        shot("19-marks")
+        shot("10-settings")
+    }
+
+    /// التذكرة: الخريطة، ثم العودة برمزها، ثم الرمز كبيرًا
+    func test7Ticket() {
+        open()
+        let c = app.buttons["card-ticket"]
+        XCTAssertTrue(c.waitForExistence(timeout: 20))
+        sleep(3)
+        shot("20-wallet")
+        c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.buttons["add-boarding"].waitForExistence(timeout: 10))
+        sleep(4)
+        shot("21-ticket")
+        app.buttons["العودة"].tap()
+        sleep(4)
+        shot("22-return")
+        app.buttons["ticket-code"].firstMatch.tap()
+        sleep(1)
+        shot("23-big")
+        app.buttons["ticket-code-big"].firstMatch.tap()
+        sleep(1)
+        for i in 1...3 {
+            app.buttons["ink-\(i)"].tap()
+            sleep(2)
+            shot("24-ink\(i)")
+        }
+        app.buttons["ink-0"].tap()
+    }
+
+    func test8Trip() {
+        open()
+        let bar = app.buttons["travel-bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 20))
+        sleep(2)
+        bar.tap()
+        sleep(4)
+        shot("25-trip")
+        app.swipeUp()
+        sleep(1)
+        shot("26-trip-docs")
+        app.buttons["trip-passport"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 12))
+        sleep(1)
+        shot("27-trip-passport")
+    }
+
+    func test8Tools() {
+        open("-find")
+        XCTAssertTrue(app.buttons["card-residence"].waitForExistence(timeout: 20))
+        sleep(6)
+        app.buttons["بحث"].tap()
+        sleep(3)
+        shot("28-search")
+        app.buttons["إغلاق"].firstMatch.tap()
+        sleep(1)
+        app.buttons["المزيد"].tap()
+        app.buttons["ملف واحد من عدة وثائق"].tap()
+        sleep(1)
+        app.buttons["pick-passport"].tap()
+        app.buttons["pick-residence"].tap()
+        sleep(1)
+        shot("29-onefile")
+        app.buttons["إغلاق"].firstMatch.tap()
+        sleep(1)
+        app.buttons["card-residence"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let mark = app.descendants(matching: .any)["open-mark"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        sleep(1)
+        mark.tap()
+        XCTAssertTrue(app.buttons["door-renewal"].waitForExistence(timeout: 8))
+        sleep(2)
+        app.buttons["door-renewal"].tap()
+        sleep(2)
+        shot("30-renewal")
+        app.buttons["تم"].firstMatch.tap()
+        sleep(1)
+        app.buttons["مشاركة"].tap()
+        app.buttons["نسخة محمية"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["copy-preview"].waitForExistence(timeout: 12))
+        sleep(4)
+        shot("31-copy")
     }
 
     func test4Direct() {

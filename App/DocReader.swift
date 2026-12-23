@@ -13,7 +13,8 @@ struct Reading: Equatable {
     var country = ""
     var expiry: Date?
     var codes: [DocCode] = []
-    var isEmpty: Bool { holder.isEmpty && number.isEmpty && expiry == nil }
+    var flights: [Flight] = []
+    var isEmpty: Bool { holder.isEmpty && number.isEmpty && expiry == nil && flights.isEmpty }
 }
 
 /// رمز مطبوع على الوثيقة نفسها
@@ -26,7 +27,8 @@ struct DocCode: Codable, Hashable {
 /// القراءة كلها داخل الهاتف: نص الصورة، ثم سطور الجواز، ثم قواعد معروفة،
 /// ثم ذكاء أبل المحلي لما بقي ناقصًا إذا كان متاحًا في الهاتف
 enum DocReader {
-    static func read(_ images: [UIImage], hint: DocKind?) async -> Reading {
+    /// text: نص الملف نفسه إذا كان فيه نص، فهو أدق من قراءة الصورة
+    static func read(_ images: [UIImage], hint: DocKind?, text: [String] = []) async -> Reading {
         var out = Reading()
         var all: [String] = []
         for im in images.prefix(3) {
@@ -45,21 +47,35 @@ enum DocReader {
             if out.kind != .passport, kind(all.joined(separator: "\n")) == .residence { out.kind = .residence }
             return out
         }
+        if hint == nil || hint == .ticket, ticket(text, &out) || ticket(all, &out) { return out }
+        if !text.isEmpty { all = text }
         let r = parse(all, hint: hint)
         out.kind = r.kind; out.holder = r.holder; out.number = r.number; out.expiry = r.expiry
         if out.holder.isEmpty || out.number.isEmpty || out.expiry == nil { await smart(all, &out) }
         return out
     }
 
+    /// نص صورة واحدة بكل اللغات المتاحة
+    static func words(_ im: UIImage) -> [String] {
+        guard let cg = im.cgImage else { return [] }
+        let t = textRequest()
+        try? VNImageRequestHandler(cgImage: cg).perform([t])
+        return rows((t.results ?? []).compactMap { o in o.topCandidates(1).first.map { ($0.string, o.boundingBox) } })
+    }
+    private static func textRequest() -> VNRecognizeTextRequest {
+        let t = VNRecognizeTextRequest()
+        t.recognitionLevel = .accurate
+        t.usesLanguageCorrection = false
+        let have = Set((try? t.supportedRecognitionLanguages()) ?? [])
+        let want = ["it-IT", "fr-FR", "en-US", "de-DE", "ar-SA"].filter(have.contains)
+        if !want.isEmpty { t.recognitionLanguages = want }
+        return t
+    }
+
     private static func scan(_ image: UIImage, text: Bool) async -> (lines: [String], codes: [DocCode]) {
         guard let cg = Paper.shrink(image, to: 2600).cgImage else { return ([], []) }
         return await Task.detached(priority: .userInitiated) {
-            let t = VNRecognizeTextRequest()
-            t.recognitionLevel = .accurate
-            t.usesLanguageCorrection = false
-            let have = Set((try? t.supportedRecognitionLanguages()) ?? [])
-            let want = ["it-IT", "fr-FR", "en-US", "de-DE", "ar-SA"].filter(have.contains)
-            if !want.isEmpty { t.recognitionLanguages = want }
+            let t = textRequest()
             let b = VNDetectBarcodesRequest()
             let h = VNImageRequestHandler(cgImage: cg)
             #if targetEnvironment(simulator)
@@ -67,7 +83,7 @@ enum DocReader {
             #endif
             if text { try? h.perform([t]) }
             try? h.perform([b])
-            let lines = (t.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }.compactMap { $0.topCandidates(1).first?.string }
+            let lines = rows((t.results ?? []).compactMap { o in o.topCandidates(1).first.map { ($0.string, o.boundingBox) } })
             let codes = (b.results ?? []).compactMap { o -> DocCode? in
                 guard let s = o.payloadStringValue, !s.isEmpty else { return nil }
                 switch o.symbology {
@@ -80,6 +96,39 @@ enum DocReader {
             }
             return (lines, codes)
         }.value
+    }
+
+    /// كلمات الصورة سطرًا سطرًا: ما كان على ارتفاع واحد يُجمع في سطر، من اليسار إلى اليمين
+    static func rows(_ l: [(String, CGRect)]) -> [String] {
+        var out: [[(String, CGRect)]] = []
+        for w in l.sorted(by: { $0.1.midY > $1.1.midY }) {
+            if let last = out.last?.first, abs(last.1.midY - w.1.midY) < min(last.1.height, w.1.height) * 0.5 { out[out.count - 1].append(w) } else { out.append([w]) }
+        }
+        return out.map { $0.sorted { $0.1.minX < $1.1.minX }.map(\.0).joined(separator: "   ") }
+    }
+
+    /// تذكرة سفر: من رمز بطاقة الصعود ومن النص معًا. الرمز فيه المقعد، والنص فيه الساعة
+    private static func ticket(_ lines: [String], _ out: inout Reading) -> Bool {
+        let t = TicketText.parse(lines)
+        guard let c = out.codes.lazy.compactMap({ BoardingCode.parse($0.text) }).first else {
+            guard !t.flights.isEmpty else { return false }
+            out.kind = .ticket; out.flights = t.flights; out.holder = t.holder; out.number = t.booking
+            return true
+        }
+        out.kind = .ticket
+        out.holder = c.holder
+        out.number = c.booking
+        out.flights = c.flights.map { f in
+            var f = f
+            if let s = t.flights.first(where: { $0.from == f.from && $0.to == f.to }) {
+                f.depart = s.depart ?? f.depart
+                f.arrive = s.arrive
+                f.boarding = s.boarding
+                f.gate = s.gate
+            }
+            return f
+        }
+        return true
     }
 
     // MARK: قواعد
@@ -123,6 +172,7 @@ enum DocReader {
 
     private static func kind(_ t: String) -> DocKind? {
         let s = t.lowercased()
+        if s.contains("check-in") || s.contains("check in") || s.contains("arrivo"), s.contains("check-out") || s.contains("check out") || s.contains("partenza"), ["booking", "hotel", "nott", "night", "nuit", "airbnb"].contains(where: s.contains) { return .hotel }
         let words: [(DocKind, [String])] = [
             (.passport, ["passaporto", "passeport", "passport", "جواز"]),
             (.residence, ["permesso di soggiorno", "titre de séjour", "carte de séjour", "residence permit", "بطاقة إقامة"]),
@@ -249,7 +299,7 @@ enum CodeArt {
 
     /// بياناتك في رمز واحد. الكلمات بالإنجليزية لأن من يقرأه غالبًا موظف استقبال أو نظام أجنبي
     static func card(_ d: Doc) -> DocCode? {
-        guard d.kind != .bank, !d.number.isEmpty || !d.holder.isEmpty else { return nil }
+        guard ![.bank, .ticket, .hotel].contains(d.kind), !d.number.isEmpty || !d.holder.isEmpty else { return nil }
         var l = [String]()
         if !d.holder.isEmpty { l.append("Name: " + d.holder) }
         if !d.number.isEmpty { l.append((d.kind == .passport ? "Passport No: " : "Document No: ") + d.number) }
@@ -261,6 +311,6 @@ enum CodeArt {
         return DocCode(shape: .qr, text: l.joined(separator: "\n"))
     }
     static func bars(_ d: Doc) -> DocCode? {
-        d.kind != .bank && !d.number.isEmpty && d.number.allSatisfy(\.isASCII) ? DocCode(shape: .bars, text: d.number) : nil
+        ![.bank, .ticket].contains(d.kind) && !d.number.isEmpty && d.number.allSatisfy(\.isASCII) ? DocCode(shape: .bars, text: d.number) : nil
     }
 }

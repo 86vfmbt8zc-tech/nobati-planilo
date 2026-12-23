@@ -36,6 +36,7 @@ targets:
         NSFaceIDUsageDescription: لفتح وثائقك المقفلة بوجهك.
         NSCameraUsageDescription: لتصوير وثائقك.
         UIFileSharingEnabled: true
+        NSSupportsLiveActivities: true
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleURLTypes:
           - CFBundleURLName: com.dh4hr1.khazna

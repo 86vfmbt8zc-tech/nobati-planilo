@@ -14,9 +14,16 @@ struct DocDetail: View {
     let edit: () -> Void
 
     private enum Step { case shut, asking, done, open }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal; var id: String { rawValue } }
+    /// التذكرة تُفتح على تصميمها، لا على صورة الملف
+    private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
     @AppStorage(MarkStyle.store) private var mark = MarkStyle.face
     @State private var step = Step.shut
-    @State private var showCode = false
+    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
+    @State private var extra: Extra?
+    @State private var leg = 0
+    @State private var zoomed = false
+    @State private var boarding = false
     @State private var up = false
     @State private var angle = 0.0
     @State private var pull: CGFloat = 0
@@ -39,7 +46,7 @@ struct DocDetail: View {
     private var isOpen: Bool { step == .open }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
     private var leaf: Bool { doc.kind.shape == .booklet && aspect > 1.1 }
-    private var pageHeight: CGFloat { isOpen ? min(width / aspect, size.height * 0.62) : cardHeight }
+    private var pageHeight: CGFloat { isOpen && isTicket ? width * TicketView.ratio + ((doc.flights?.count ?? 1) > 1 ? 44 : 0) : isOpen ? min(width / aspect, size.height * 0.62) : cardHeight }
 
     var body: some View {
         ScrollView {
@@ -75,7 +82,16 @@ struct DocDetail: View {
             if s == .open, doc.sensitive { Curtain.guards.insert("doc") } else { Curtain.guards.remove("doc") }
         }
         .onDisappear { Curtain.guards.remove("doc") }
-        .sheet(isPresented: $showCode) { CodeSheet(doc: doc) }
+        .sheet(item: $extra) { e in
+            switch e {
+            case .code: CodeSheet(doc: doc)
+            case .copy: ProtectedCopy(doc: doc)
+            case .trip: TripView(id: doc.id)
+            case .renewal: Renewal(id: doc.id)
+            }
+        }
+        .modifier(FullBright(on: zoomed))
+        .modifier(BoardingAdder(shown: $boarding, id: doc.id))
         .confirmationDialog("تُحذف «\(doc.name)» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", isPresented: $deleting, titleVisibility: .visible) {
             Button("حذف الوثيقة", role: .destructive) { close(false); vault.remove(doc) }
             Button("إلغاء", role: .cancel) {}
@@ -84,6 +100,7 @@ struct DocDetail: View {
 
     private func start() async {
         cover = vault.cover(doc)
+        leg = doc.flights?.firstIndex { !$0.over } ?? 0
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
         try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         guard !Task.isCancelled else { return }
@@ -92,6 +109,7 @@ struct DocDetail: View {
 
     private func leave() {
         settled = false
+        zoomed = false
         withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) {
             up = false
             angle = 0
@@ -189,7 +207,15 @@ struct DocDetail: View {
         .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
     }
 
-    private var sheet: some View {
+    @ViewBuilder private var sheet: some View {
+        if isTicket {
+            TicketPager(doc: doc, width: width, leg: $leg, zoomed: $zoomed) { boarding = true }
+                .frame(width: width, height: pageHeight, alignment: .top).clipped()
+                .accessibilityIdentifier("ticket")
+        } else { scan }
+    }
+
+    private var scan: some View {
         Group {
             if pages.isEmpty {
                 ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
@@ -216,10 +242,12 @@ struct DocDetail: View {
     @ViewBuilder private var below: some View {
         if isOpen {
             VStack(spacing: 18) {
-                if pages.count > 1 {
+                if isTicket { InkPicker(ink: $ink).padding(.top, -6) }
+                if pages.count > 1, !isTicket {
                     Text(digits(page + 1) + " من " + digits(max(doc.pages, pages.count))).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                     if doc.pages > pages.count { Text("بقية الصفحات في المعاينة.").font(.footnote).foregroundStyle(.secondary) }
                 }
+                more
                 fields
                 actions
             }
@@ -248,10 +276,32 @@ struct DocDetail: View {
         }
     }
 
+    /// باب إلى وضع السفر أو ملف التجديد
+    @ViewBuilder private var more: some View {
+        if isTicket { door("وثائق الرحلة", "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), .trip) }
+        if doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door("ملف التجديد", "checklist", digits(n.0) + " من " + digits(n.1), .renewal) }
+    }
+    private func door(_ t: String, _ icon: String, _ note: String, _ e: Extra) -> some View {
+        Button { extra = e } label: {
+            HStack(spacing: 13) {
+                Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 26)
+                Text(t).fontWeight(.medium)
+                Spacer()
+                Text(note).foregroundStyle(.secondary)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 52)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("door-" + e.rawValue)
+    }
+
     private var rows: [(String, String, Bool)] {
         var l: [(String, String, Bool)] = []
         if !doc.holder.isEmpty, portrait == nil { l.append(("الاسم", doc.holder, false)) }
-        if !doc.number.isEmpty { l.append(("الرقم", ltr(digits(doc.number)), true)) }
+        if !doc.number.isEmpty { l.append((doc.kind == .ticket || doc.kind == .hotel ? "رقم الحجز" : "الرقم", ltr(digits(doc.number)), true)) }
         if let v = doc.validity { l.append(("الصلاحية", v.text, false)) }
         return l
     }
@@ -311,24 +361,27 @@ struct DocDetail: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            if CodeSheet.has(doc) { action("رمز", "qrcode") { showCode = true } }
+            if CodeSheet.has(doc), !isTicket { action("رمز", "qrcode") { extra = .code } }
             action("معاينة", "eye") { Native.preview(vault.url(doc), title: doc.name) }
-            action("مشاركة", "square.and.arrow.up") {
-                if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") }
-            }
+            Menu {
+                Button("نسخة محمية", systemImage: "checkmark.shield") { extra = .copy }
+                Button("الملف كما هو", systemImage: "doc") { if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") } }
+            } label: { face("مشاركة", "square.and.arrow.up") }
+                .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
         }
         .disabled(pages.isEmpty)
     }
 
     private func action(_ t: String, _ icon: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
-                Text(t).font(.footnote.weight(.medium))
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-        }
+        Button(action: run) { face(t, icon) }
             .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
+    }
+    private func face(_ t: String, _ icon: String) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
+            Text(t).font(.footnote.weight(.medium))
+        }
+        .frame(maxWidth: .infinity, minHeight: 48)
     }
 
     /// الرقم المنسوخ يبقى في هذا الهاتف ويُمحى بعد دقيقتين

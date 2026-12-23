@@ -15,10 +15,14 @@ final class Vault: ObservableObject {
     /// لا نكتب الفهرس أبدًا قبل أن نقرأه، فلا يضيع شيء إذا فُتح التطبيق والهاتف مقفل
     @Published private(set) var loaded = false
     @Published var problem: String?
+    /// نص كل صفحة، للبحث داخل الوثائق. يُحسب في الهاتف ويُحفظ مقفلًا
+    @Published private(set) var text: [UUID: [String]] = [:]
+    @Published private(set) var reading = false
 
     let privateDir: URL
     let filesDir: URL
     private var index: URL { privateDir.appendingPathComponent("index.json") }
+    private var textFile: URL { privateDir.appendingPathComponent("text.json") }
     private let quiet: Bool        // للتجارب: بلا بحث النظام ولا تنبيهات
 
     init(privateDir: URL? = nil, filesDir: URL? = nil, quiet: Bool = false) {
@@ -44,7 +48,31 @@ final class Vault: ObservableObject {
             docs = list
         }
         loaded = true
+        if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }
         adoptDropped()
+        publish()
+        if !quiet { Task { await readTexts() } }
+    }
+
+    /// يقرأ نص ما لم يُقرأ بعد، وثيقة بعد وثيقة
+    func readTexts() async {
+        guard loaded, !reading else { return }
+        reading = true
+        defer { reading = false }
+        while let d = docs.first(where: { text[$0.id] == nil }) {
+            let u = url(d)
+            let t = await Task.detached(priority: .utility) { (try? Data(contentsOf: u)).map(Paper.searchable) }.value
+            guard docs.contains(where: { $0.id == d.id }) else { continue }
+            text[d.id] = t ?? []
+            if let j = try? JSONEncoder().encode(text) { try? j.write(to: textFile, options: [.atomic, .completeFileProtection]) }
+        }
+    }
+
+    /// ما تعرضه أداة الشاشة الرئيسية: أسماء وتواريخ فقط
+    private func publish() {
+        guard !quiet else { return }
+        Summary.make(docs).save()
+        Task { await Island.sync(docs) }
     }
 
     private func save() {
@@ -53,6 +81,8 @@ final class Vault: ObservableObject {
             let d = try JSONEncoder().encode(docs)
             try d.write(to: index, options: [.atomic, .completeFileProtection])
         } catch { problem = "تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف." }
+        publish()
+        if !quiet { Task { await readTexts() } }
         guard !quiet, !Demo.on else { return }
         reindex()
         Task { await Reminders.schedule(docs) }
@@ -83,6 +113,7 @@ final class Vault: ObservableObject {
                 try pdf.write(to: dest, options: new.sensitive ? [.atomic, .completeFileProtection] : [.atomic])
                 if let o = oldURL, o != dest { try? fm.removeItem(at: o) }
                 new.pages = PDFDocument(data: pdf)?.pageCount ?? 1
+                text[new.id] = nil
             } else if let o = oldURL, o != dest {
                 try fm.moveItem(at: o, to: dest)
                 try? fm.setAttributes([.protectionKey: new.sensitive ? FileProtectionType.complete : .completeUntilFirstUserAuthentication], ofItemAtPath: dest.path)
@@ -107,6 +138,7 @@ final class Vault: ObservableObject {
         try? FileManager.default.removeItem(at: url(doc))
         try? FileManager.default.removeItem(at: coverURL(doc))
         docs.removeAll { $0.id == doc.id }
+        text[doc.id] = nil
         save()
     }
 
@@ -202,17 +234,33 @@ enum Reminders {
     static func schedule(_ docs: [Doc]) async {
         let c = UNUserNotificationCenter.current()
         c.removeAllPendingNotificationRequests()
-        guard on, docs.contains(where: { ($0.daysLeft ?? -1) > 0 }) else { return }
+        guard on, docs.contains(where: { ($0.daysLeft ?? -1) > 0 || $0.upcoming != nil }) else { return }
         guard (try? await c.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return }
         var list: [(Date, UNNotificationRequest)] = []
         for d in docs {
+            for f in d.flights ?? [] {
+                guard let go = f.depart else { continue }
+                let c = clock(go, f.start?.tz), time = c.time + (c.mark.isEmpty ? "" : " " + c.mark)
+                for (h, title, body) in [(24.0, "غدًا رحلتك إلى " + f.toCity, "الإقلاع " + time + ". سجّل للرحلة إن لم تفعل، وأضف بطاقة الصعود إلى التذكرة."),
+                                         (3.0, "رحلتك إلى " + f.toCity + " بعد 3 ساعات".westernIfNeeded, "الإقلاع " + time + ". التذكرة والجواز جاهزان في خزنة.")] {
+                    let at = go.addingTimeInterval(-h * 3600)
+                    guard at > Date() else { continue }
+                    let n = UNMutableNotificationContent()
+                    n.title = title
+                    n.body = body
+                    n.sound = .default
+                    n.userInfo = ["trip": d.id.uuidString]
+                    let t = UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false)
+                    list.append((at, UNNotificationRequest(identifier: "\(d.id)-\(f.number)-\(Int(h))", content: n, trigger: t)))
+                }
+            }
             guard let e = d.expiry else { continue }
-            for before in (d.kind == .passport ? [180, 90, 30, 7] : [90, 30, 7]) {
+            for before in (d.kind == .passport ? [180, 90, 30, 7] : d.kind == .residence ? [90, 60, 30, 7] : [90, 30, 7]) {
                 guard let day = Calendar.current.date(byAdding: .day, value: -before, to: e),
                       let at = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: day), at > Date() else { continue }
                 let n = UNMutableNotificationContent()
                 n.title = d.name
-                n.body = "تنتهي الصلاحية بعد " + spanText(days: before) + (before == 180 ? "، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر." : ".")
+                n.body = "تنتهي الصلاحية بعد " + spanText(days: before) + (before == 180 ? "، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر." : d.kind == .residence && before >= 60 ? ". هذا وقت طلب التجديد، وملفه جاهز في خزنة." : ".")
                 n.sound = .default
                 n.userInfo = ["doc": d.id.uuidString]
                 let t = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)

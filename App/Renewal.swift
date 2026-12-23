@@ -1,0 +1,101 @@
+import SwiftUI
+
+/// ملف تجديد الإقامة: ما هو جاهز وما ينقص، ومتى آخر أجل
+struct Renewal: View {
+    @EnvironmentObject private var vault: Vault
+    @Environment(\.dismiss) private var dismiss
+    let id: UUID
+    @State private var new = ""
+    @State private var bundle = false
+
+    private var doc: Doc? { vault.docs.first { $0.id == id } }
+
+    static let start: [Need] = [
+        Need(title: "جواز سفر صالح", kind: .passport), Need(title: "بطاقة الإقامة الحالية", kind: .residence), Need(title: "عقد العمل", kind: .contract),
+        Need(title: "الرقم الجبائي"), Need(title: "شهادة السكن"), Need(title: "كشوف الراتب أو تصريح الدخل"), Need(title: "وصولات الدفع والطابع")
+    ]
+    static func needs(_ d: Doc) -> [Need] { d.needs ?? start }
+    static func match(_ n: Need, _ docs: [Doc]) -> Doc? { docs.first { $0.id == n.doc } ?? n.kind.flatMap { k in docs.first { $0.kind == k && ($0.daysLeft ?? 0) >= (k == .residence ? -400 : 0) } } }
+    static func ready(_ d: Doc, _ docs: [Doc]) -> (Int, Int) { let l = needs(d); return (l.filter { $0.done || match($0, docs) != nil }.count, l.count) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let doc {
+                    if let e = doc.expiry { deadline(e) }
+                    let n = Renewal.ready(doc, vault.docs)
+                    Section {
+                        ForEach(Renewal.needs(doc)) { need in row(need, doc) }
+                            .onDelete { i in change { $0.remove(atOffsets: i) } }
+                        HStack {
+                            TextField("أضف ورقة أخرى", text: $new).onSubmit(add)
+                            if !new.isEmpty { Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.borderless).accessibilityLabel("أضف") }
+                        }
+                    } header: { Text("جاهز " + digits(n.0) + " من " + digits(n.1)) } footer: {
+                        Text("قائمة للبداية، عدّلها كما تحب. الأوراق المطلوبة تختلف حسب نوع الإقامة، فتأكد منها من مكتب البريد أو مكتب الهجرة.")
+                    }
+                    Section {
+                        Button { bundle = true } label: { Label("اجمع الجاهز في ملف واحد", systemImage: "doc.on.doc") }
+                            .disabled(Renewal.needs(doc).allSatisfy { Renewal.match($0, vault.docs) == nil })
+                    }
+                }
+            }
+            .navigationTitle("ملف التجديد").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+        }
+        .sheet(isPresented: $bundle) {
+            if let doc {
+                let l = Renewal.needs(doc).compactMap { Renewal.match($0, vault.docs)?.id }
+                OneFile(chosen: l.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }, title: "ملف تجديد الإقامة")
+            }
+        }
+    }
+
+    private func deadline(_ e: Date) -> some View {
+        let last = Calendar.current.date(byAdding: .day, value: -60, to: e) ?? e
+        let left = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: last)).day ?? 0
+        return Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(left < 0 ? "قدّم الطلب الآن" : "قدّم الطلب قبل " + dateText(last)).font(.title3.weight(.semibold)).foregroundStyle(left < 30 ? Color.orange : .primary)
+                Text(left > 0 ? "باقي " + spanText(days: left) + "، والإقامة تنتهي " + dateText(e) : "الإقامة تنتهي " + dateText(e)).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+        } footer: { Text("في إيطاليا يُطلب التجديد قبل ستين يومًا على الأقل من انتهاء الإقامة.") }
+    }
+
+    private func row(_ n: Need, _ d: Doc) -> some View {
+        let m = Renewal.match(n, vault.docs), ok = n.done || m != nil
+        return HStack(spacing: 13) {
+            Button { change { l in if let i = l.firstIndex(where: { $0.id == n.id || $0.title == n.title }) { l[i].done.toggle() } } } label: {
+                Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(ok ? Color.green : Color(.tertiaryLabel)).contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.borderless).disabled(m != nil).accessibilityLabel(ok ? "جاهزة" : "ناقصة")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(n.title)
+                if let m, m.name != n.title { Text(m.name).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            if m == nil {
+                Menu {
+                    ForEach(vault.docs.filter { $0.kind != .ticket }) { x in
+                        Button(x.name, systemImage: x.kind.icon) { change { l in if let i = l.firstIndex(where: { $0.id == n.id || $0.title == n.title }) { l[i].doc = x.id } } }
+                    }
+                } label: { Image(systemName: "link").frame(width: 34, height: 34) }.accessibilityLabel("اربطها بوثيقة")
+            }
+        }
+    }
+
+    private func add() {
+        let t = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        change { $0.append(Need(title: t)) }
+        new = ""
+    }
+    private func change(_ f: (inout [Need]) -> Void) {
+        guard var d = doc else { return }
+        var l = Renewal.needs(d)
+        f(&l)
+        d.needs = l
+        withAnimation { _ = vault.put(d, pdf: nil, cover: nil) }
+    }
+}

@@ -7,6 +7,7 @@ enum Demo {
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
     /// تبطيء الحركة عند التصوير، لأن المحاكي يفوّت لقطات
     static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
+    static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
     private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
 
@@ -21,10 +22,24 @@ enum Demo {
         v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(1500), contactName: "القنصلية التونسية", contactPhone: "+39000000000", codes: nil), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
         v.put(Doc(kind: .residence, holder: me, number: "I0000000", country: "إيطاليا", expiry: day(62)), pdf: Paper.pdf([page("بطاقة إقامة", CGSize(width: 1200, height: 757)), page("الظهر", CGSize(width: 1200, height: 757))]), cover: nil)
         v.put(Doc(kind: .license, holder: me, number: "00/000000", expiry: day(2100)), pdf: Paper.pdf([page("رخصة سياقة", CGSize(width: 1200, height: 757))]), cover: nil)
+        // تذكرة نموذجية: الأسماء والأرقام مخترعة
+        func fly(_ days: Int, _ h: Int, _ m: Int, _ z: String) -> Date {
+            var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: z)!
+            return c.date(bySettingHour: h, minute: m, second: 0, of: day(days))!
+        }
+        let out = Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
+        let home = Flight(from: "DJE", to: "FCO", number: "BJ 001", depart: fly(38, 18, 40, "Africa/Tunis"), arrive: fly(38, 20, 25, "Europe/Rome"), boarding: fly(38, 18, 0, "Africa/Tunis"), gate: "7", seat: "14A")
+        v.put(Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, codes: [DocCode(shape: .aztec, text: bcbp)], flights: [out, home]), pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
+        v.put(Doc(kind: .contract, title: "عقد العمل", sensitive: false), pdf: UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+            c.beginPage()
+            ("CONTRATTO DI LAVORO (ESEMPIO)\n\nIl lavoratore ha diritto a un preavviso di 30 giorni.\nLa sede di lavoro e indicata nel presente contratto." as NSString).draw(in: CGRect(x: 60, y: 80, width: 475, height: 600), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
+        }, cover: nil)
         v.put(Doc(kind: .car, expiry: day(210), sensitive: false), pdf: Paper.pdf([page("أوراق السيارة", CGSize(width: 1000, height: 1414))]), cover: nil)
         v.put(Doc(kind: .insurance, holder: me, number: "POL-000000", expiry: day(140), sensitive: false, codes: [DocCode(shape: .qr, text: "SPECIMEN 000000")]), pdf: Paper.pdf([page("تأمين", CGSize(width: 1000, height: 1414))]), cover: nil)
     }
 
+    /// رمز نموذجي بالصيغة الموحّدة، لرحلة العودة
+    static let bcbp = "M1SPECIMEN/TEST       EXX0000 DJEFCOBJ 0001 033Y014A0001 100"
     static let portrait: UIImage? = UIGraphicsImageRenderer(size: CGSize(width: 175, height: 225)).image { c in
         UIColor(red: 0.82, green: 0.84, blue: 0.80, alpha: 1).setFill()
         c.fill(CGRect(x: 0, y: 0, width: 175, height: 225))
@@ -54,6 +69,7 @@ enum Demo {
     static let on = false
     static let pace = 1.0
     static let dark = false
+    static let query = ""
     static let portrait: UIImage? = nil
     static func fill(_ v: Vault) async {}
     #endif

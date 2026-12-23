@@ -149,6 +149,171 @@ final class KhaznaTests: XCTestCase {
         XCTAssertNil(CodeArt.card(Doc(kind: .bank, number: "4111111111111111")))
     }
 
+    // MARK: التذاكر. كل الأسماء والأرقام مخترعة
+
+    private func at(_ d: Date?, _ zone: String) -> String {
+        guard let d else { return "" }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: zone); f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.string(from: d)
+    }
+    private let day = ISO8601DateFormatter().date(from: "2026-12-23T08:00:00Z")!
+
+    func testAirports() {
+        XCTAssertEqual(Airports.get("BLQ")?.city, "بولونيا")
+        XCTAssertEqual(Airports.get("tun")?.tz.identifier, "Africa/Tunis")
+        XCTAssertNil(Airports.get("ZZZ"))
+        XCTAssertEqual(Airports.search("تونس").first?.code, "TUN")
+        XCTAssertTrue(Airports.search("mxp").contains { $0.code == "MXP" })
+        XCTAssertGreaterThan(Coast.rings.count, 1000)
+    }
+    /// رسالة حجز بأعمدة، وفوقها ساعة الهاتف من لقطة الشاشة
+    func testReadsReservationMail() {
+        let r = TicketText.parse(["100   5:37", "RESERVATION NUMBER (PNR): 21XXXX", "DEAR MARIO ROSSI,", "FLIGHT", "14 FEBRUARY 2027", "Sunday", "FROM   TO", "VRN   TUN", "10:20   12:05",
+                                  "Verona-Valerio   Tunis", "Catullo(VRN)", "FLIGHT NUMBER   CLASS", "BJ 123   X", "PASSENGERS", "Mr. MARIO ROSSI"], now: day)
+        XCTAssertEqual(r.flights.count, 1)
+        let f = r.flights[0]
+        XCTAssertEqual([f.from, f.to, f.number], ["VRN", "TUN", "BJ 123"])
+        XCTAssertEqual(at(f.depart, "Europe/Rome"), "2027-02-14 10:20")
+        XCTAssertEqual(at(f.arrive, "Africa/Tunis"), "2027-02-14 12:05")
+        XCTAssertEqual(r.booking, "21XXXX")
+        XCTAssertEqual(r.holder, "Mario Rossi")
+    }
+    /// بطاقة البريد بالعربية: مدينة الإقلاع على اليمين، والتاريخ بلا سنة
+    func testReadsArabicCardFromTheRight() {
+        let r = TicketText.parse(["Your reservation info", "اثنين، 15 فبراير", "TUN   VRN", "12:05 م   10:20 ص", "Nouvelair Tunisie   تأكيد", "BJ123   21XXXX", "confirmation 13 نوفمبر"], now: day)
+        let f = r.flights.first
+        XCTAssertEqual([f?.from, f?.to, f?.number], ["VRN", "TUN", "BJ 123"])
+        XCTAssertEqual(at(f?.depart, "Europe/Rome"), "2027-02-15 10:20")
+        XCTAssertEqual(at(f?.arrive, "Africa/Tunis"), "2027-02-15 12:05")
+        XCTAssertEqual(r.booking, "21XXXX")
+    }
+    func testReadsReturnTicket() {
+        let r = TicketText.parse(["Codice prenotazione: AB12CD", "Volo FR 1234", "Milano (BGY) - Tunisi (TUN)", "sab 6 mar 2027", "22:10  00:05", "Volo FR 1235", "Tunisi (TUN) - Milano (BGY)", "13/03/2027", "07:00  09:00"], now: day)
+        XCTAssertEqual(r.flights.map(\.from), ["BGY", "TUN"])
+        XCTAssertEqual(r.flights.map(\.number), ["FR 1234", "FR 1235"])
+        XCTAssertEqual(at(r.flights[0].arrive, "Africa/Tunis"), "2027-03-07 00:05")
+        XCTAssertEqual(at(r.flights[1].depart, "Africa/Tunis"), "2027-03-13 07:00")
+        XCTAssertEqual(r.booking, "AB12CD")
+    }
+    func testOrdinaryPapersAreNotTickets() {
+        XCTAssertTrue(TicketText.parse(["CONTRATTO DI LAVORO", "Art. 12 orario 08:00 - 16:00", "MAR 10:00", "Il lavoratore", "12/01/2027"], now: day).flights.isEmpty)
+        XCTAssertTrue(TicketText.parse(["Polizza n° 12/3456789", "Scadenza 31.12.2031"], now: day).flights.isEmpty)
+    }
+    func testBoardingCode() throws {
+        let one = try XCTUnwrap(BoardingCode.parse("M1ROSSI/MARIO MR      EAB12CD TUNVRNBJ 0123 033Y014A0025 100", now: day))
+        XCTAssertEqual(one.holder, "Mario Rossi")
+        XCTAssertEqual(one.booking, "AB12CD")
+        XCTAssertEqual(one.flights[0].seat, "14A")
+        XCTAssertEqual(one.flights[0].number, "BJ 123")
+        XCTAssertEqual(at(one.flights[0].depart, "Africa/Tunis"), "2027-02-02 00:00")
+        let two = try XCTUnwrap(BoardingCode.parse("M2ROSSI/MARIO         EAB12CD VRNFCOAZ 1322 045Y004C0025 10AEXTRA12345AB12CD FCOTUNTU 0753 045Y022F0031 100", now: day))
+        XCTAssertEqual(two.flights.map(\.to), ["FCO", "TUN"])
+        XCTAssertEqual(two.flights[1].seat, "22F")
+        XCTAssertNil(BoardingCode.parse("https://example.com/this-is-a-long-enough-text-that-is-not-a-pass-at-all"))
+    }
+    func testBoardingPassJoinsItsTicketOnly() throws {
+        let f = TicketText.parse(["VRN   TUN", "14 FEBRUARY 2027", "10:20   12:05", "BJ 123"], now: day).flights
+        var d = Doc(kind: .ticket, sensitive: false, flights: f)
+        func pass(_ route: String, _ n: String) -> Reading {
+            let c = "M1ROSSI/MARIO         EAB12CD \(route)BJ 0123 \(n)Y014A0025 100"
+            return Reading(kind: .ticket, codes: [DocCode(shape: .aztec, text: c)], flights: BoardingCode.parse(c, now: day)!.flights)
+        }
+        XCTAssertNil(Boarding.merge(Reading(), into: &d))
+        XCTAssertEqual(Boarding.merge(pass("VRNTUN", "046"), into: &d), false)
+        XCTAssertEqual(Boarding.merge(pass("VRNTUN", "045"), into: &d), true)
+        XCTAssertEqual(d.flights?[0].seat, "14A")
+        XCTAssertEqual(at(d.flights?[0].depart, "Europe/Rome"), "2027-02-14 10:20")
+        XCTAssertNotNil(TicketPager.code(d, 0))
+    }
+    func testFlightStatus() {
+        var f = Flight(from: "BLQ", to: "TUN")
+        let go = Date(timeIntervalSince1970: 1_800_000_000)
+        f.depart = go; f.arrive = go.addingTimeInterval(6000)
+        XCTAssertNil(f.progress(go.addingTimeInterval(-60)))
+        XCTAssertEqual(f.progress(go.addingTimeInterval(3000)) ?? 0, 0.5, accuracy: 0.001)
+        XCTAssertEqual(f.status(go.addingTimeInterval(3000)), "في الجو")
+        XCTAssertTrue(f.status(go.addingTimeInterval(-19 * 86400))?.hasPrefix("باقي") == true)
+        XCTAssertTrue(f.status(go.addingTimeInterval(-1200))?.hasPrefix("تقلع بعد") == true)
+    }
+    /// اسما المدينتين داخل التذكرة، ولا يغطي أحدهما الآخر ولا الطريق
+    func testMapKeepsNamesReadable() throws {
+        let size = CGSize(width: 361, height: 396), all = CGRect(origin: .zero, size: size)
+        for (a, b) in [("BLQ", "TUN"), ("TUN", "MXP"), ("ALG", "CDG"), ("TUN", "DJE"), ("FCO", "JFK"), ("IST", "JED")] {
+            let m = try XCTUnwrap(RouteMap.make(Flight(from: a, to: b), ink: .royal, size: size, k: 1, compact: false, scale: 1))
+            XCTAssertTrue(all.contains(m.a) && all.contains(m.b), a + b)
+            XCTAssertTrue(all.contains(m.labelA.rect) && all.contains(m.labelB.rect), a + b)
+            XCTAssertFalse(m.labelA.rect.intersects(m.labelB.rect), a + b)
+        }
+        XCTAssertNil(RouteMap.make(Flight(from: "BLQ", to: "???"), ink: .royal, size: size, k: 1, compact: false, scale: 1))
+    }
+
+    // MARK: النسخ والبحث والتجديد
+
+    func testCoveredPartsAreGone() throws {
+        let im = image(.white, CGSize(width: 1000, height: 600))
+        let out = Redact.flatten(im, boxes: [CGRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)], stamp: nil)
+        let c = try XCTUnwrap(out.cgImage?.cropping(to: CGRect(x: 498, y: 298, width: 4, height: 4)))
+        XCTAssertLessThan(try XCTUnwrap(UIImage(cgImage: c).pixel())[0], 5)
+        let stamped = Redact.flatten(im, boxes: [], stamp: Stamp(to: "Hotel", tongue: .it))
+        XCTAssertNotEqual(stamped.pngData(), im.pngData())
+        XCTAssertTrue(Stamp(to: "Hotel", tongue: .de, day: day).line.hasPrefix("Kopie nur für Hotel · 23/12/2026"))
+    }
+    func testFindsNumberToCover() throws {
+        let out = Straighten.run(spread(onlyData: true), kind: .passport, scanned: true)
+        let b = Redact.find("L898902C3", in: out.image)
+        XCTAssertFalse(b.isEmpty)
+        XCTAssertTrue(b.allSatisfy { $0.minY > 0.7 && $0.maxY < 1.02 })
+    }
+    func testOneFileKeepsRealSizes() throws {
+        let card = Sheet(image: image(.brown, CGSize(width: 856, height: 540)), mm: Straighten.card), paper = Sheet(image: image(.white, CGSize(width: 1000, height: 1414)), mm: CGSize(width: 210, height: 297))
+        let d = try XCTUnwrap(PDFDocument(data: Paper.a4([[card, card], [paper, paper], [card]])))
+        XCTAssertEqual(d.pageCount, 4)       // الوجه والظهر معًا، ثم ورقتان، ثم بطاقة
+        XCTAssertEqual(d.page(at: 0)!.bounds(for: .cropBox).width, 595.3, accuracy: 0.5)
+    }
+    func testSearchFoldsArabicAndAccents() {
+        XCTAssertEqual(Find.fold("الإقامةُ"), Find.fold("الاقامه"))
+        XCTAssertEqual(Find.fold("Città É ٣"), "citta e 3")
+        let open = Doc(kind: .contract, title: "عقد", sensitive: false), shut = Doc(kind: .residence)
+        let h = Find.run("preavviso", docs: [open, shut], text: [open.id: ["una riga", "ha diritto a un preavviso di 30 giorni"], shut.id: ["PREAVVISO segreto"]])
+        XCTAssertEqual(h.map(\.page), [2, 1])
+        XCTAssertTrue(h[0].text.contains("preavviso"))
+        XCTAssertEqual(h[1].text, "")
+        XCTAssertTrue(Find.run("ا", docs: [open], text: [:]).isEmpty)
+    }
+    func testVaultReadsTexts() async throws {
+        let v = vault()
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+            c.beginPage(); ("Il lavoratore ha diritto a un preavviso" as NSString).draw(at: CGPoint(x: 50, y: 50), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
+        }
+        v.put(Doc(kind: .contract, sensitive: false), pdf: pdf, cover: nil)
+        await v.readTexts()
+        XCTAssertEqual(Find.run("preavviso", docs: v.docs, text: v.text).count, 1)
+        let again = vault()
+        XCTAssertEqual(again.text[v.docs[0].id]?.count, 1)
+        v.remove(v.docs[0])
+        XCTAssertTrue(v.text.isEmpty)
+    }
+    func testTripAndRenewal() {
+        let go = Date().addingTimeInterval(20 * 86400)
+        var pass = Doc(kind: .passport); pass.expiry = Date().addingTimeInterval(100 * 86400)
+        var res = Doc(kind: .residence); res.expiry = Date().addingTimeInterval(400 * 86400)
+        let hotel = Doc(kind: .hotel), other = Doc(kind: .certificate)
+        let t = Doc(kind: .ticket, flights: [Flight(from: "BLQ", to: "TUN", depart: go)], with: [hotel.id])
+        XCTAssertEqual(Trips.pack(t, [pass, res, hotel, other, t]).map(\.kind), [.passport, .residence, .hotel])
+        XCTAssertTrue(Trips.state(pass, on: go).bad)
+        XCTAssertFalse(Trips.state(res, on: go).bad)
+        XCTAssertEqual(Renewal.ready(res, [pass, res]).0, 2)
+        let s = Summary.make([pass, res, t])
+        XCTAssertEqual(s.items.first?.icon, DocKind.passport.icon)
+        XCTAssertEqual(s.trip?.to, "تونس")
+        XCTAssertEqual(t.name, "من بولونيا إلى تونس")
+    }
+    /// فهرس حُفظ بالنسخة السابقة يُقرأ كما هو
+    func testReadsOldIndex() throws {
+        let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","kind":"passport","title":"","holder":"أ","number":"1","country":"","sensitive":true,"hasCover":false,"pages":1,"added":0}]"#
+        XCTAssertEqual(try JSONDecoder().decode([Doc].self, from: Data(old.utf8)).first?.holder, "أ")
+    }
+
     func testLockedDocStaysOutOfFiles() throws {
         let v = vault()
         var d = Doc(kind: .passport)

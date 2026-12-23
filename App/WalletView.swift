@@ -12,13 +12,16 @@ struct WalletView: View {
 
     private struct Shown: Equatable { var id: UUID; var from: CGRect; var askNow: Bool; var token = UUID() }
     private enum Sheet: Identifiable {
-        case add(DocKind?), edit(Doc), file(URL), settings
+        case add(DocKind?), edit(Doc), file(URL), settings, search, bundle, trip(UUID)
         var id: String {
             switch self {
             case .add: return "add"
             case .edit(let d): return d.id.uuidString
             case .file(let u): return u.path
             case .settings: return "settings"
+            case .search: return "search"
+            case .bundle: return "bundle"
+            case .trip(let i): return "trip" + i.uuidString
             }
         }
     }
@@ -58,6 +61,9 @@ struct WalletView: View {
             case .edit(let d): EditDoc(doc: d, isNew: false)
             case .file(let u): EditDoc(doc: Doc(kind: .other), isNew: true, chooseKind: true, incoming: u)
             case .settings: SettingsView()
+            case .search: SearchView { d in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d) } }
+            case .bundle: OneFile()
+            case .trip(let i): TripView(id: i)
             }
         }
         .onChange(of: router.target, initial: true) { _, _ in follow() }
@@ -94,12 +100,22 @@ struct WalletView: View {
 
     // MARK: القائمة
 
+    /// يوم السفر تصعد التذكرة إلى الأعلى، وبعد الرحلة تنزل إلى الآخر
+    private var ordered: [Doc] {
+        let past = vault.docs.filter { $0.kind == .ticket && $0.upcoming == nil && $0.flights?.isEmpty == false }
+        let now = vault.docs.filter { TravelBar.today($0) }
+        return now + vault.docs.filter { d in !past.contains { $0.id == d.id } && !now.contains { $0.id == d.id } } + past
+    }
+
     private func list(_ size: CGSize, bottom: CGFloat) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header.opacity(piled ? 0 : 1)
+                if let t = TravelBar.next(vault.docs) {
+                    TravelBar(doc: t) { sheet = .trip(t.id) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
+                }
                 VStack(spacing: strip - (size.width - 32) / CardFace.ratio) {
-                    ForEach(Array(vault.docs.enumerated()), id: \.element.id) { i, d in
+                    ForEach(Array(ordered.enumerated()), id: \.element.id) { i, d in
                         cell(d, i, size, bottom)
                     }
                 }
@@ -115,7 +131,7 @@ struct WalletView: View {
 
     private func cell(_ d: Doc, _ i: Int, _ size: CGSize, _ bottom: CGFloat) -> some View {
         // ترتيب البطاقة في الكومة بعد إخراج المفتوحة منها، والأمامية رقمها صفر
-        let rest = vault.docs.filter { $0.id != shown?.id }
+        let rest = ordered.filter { $0.id != shown?.id }
         let depth = rest.firstIndex { $0.id == d.id }.map { rest.count - 1 - $0 } ?? 0
         let level = CGFloat(min(depth, 2))
         let y = size.height + bottom - 72 - level * 11 + (opened ? 160 : 0)
@@ -136,8 +152,15 @@ struct WalletView: View {
         HStack(spacing: 10) {
             Text("خزنة").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             Spacer()
-            Button { sheet = .settings } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).frame(width: 24, height: 24) }
-                .accessibilityLabel("الإعدادات")
+            if !vault.docs.isEmpty {
+                Button { sheet = .search } label: { Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).frame(width: 24, height: 24) }
+                    .accessibilityLabel("بحث")
+            }
+            Menu {
+                Button("ملف واحد من عدة وثائق", systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
+                Button("الإعدادات", systemImage: "gearshape") { sheet = .settings }
+            } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
+                .accessibilityLabel("المزيد")
             Button { sheet = .add(nil) } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
                 .accessibilityLabel("أضف وثيقة").accessibilityIdentifier("add")
         }
@@ -194,6 +217,8 @@ struct WalletView: View {
             if let d = vault.docs.first(where: { $0.kind == .passport }) { jump(d) } else { sheet = .add(.passport) }
         case .doc(let id):
             if let d = vault.docs.first(where: { $0.id == id }) { jump(d) }
+        case .trip(let id):
+            if vault.docs.contains(where: { $0.id == id }) { hide(false); sheet = .trip(id) }
         case .add: sheet = .add(nil)
         case .file(let u): sheet = .file(u)
         }

@@ -4,12 +4,14 @@ import SwiftUI
 enum DocShape { case booklet, card, sheet }
 
 enum DocKind: String, Codable, CaseIterable, Identifiable {
-    case passport, residence, identity, license, car, bank, insurance, certificate, contract, other
+    case passport, ticket, hotel, residence, identity, license, car, bank, insurance, certificate, contract, other
     var id: String { rawValue }
 
     var name: String {
         switch self {
         case .passport: return "جواز سفر"
+        case .ticket: return "تذكرة سفر"
+        case .hotel: return "حجز إقامة"
         case .residence: return "بطاقة إقامة"
         case .identity: return "بطاقة هوية"
         case .license: return "رخصة سياقة"
@@ -25,6 +27,8 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
     var short: String {
         switch self {
         case .passport: return "الجواز"
+        case .ticket: return "التذكرة"
+        case .hotel: return "الحجز"
         case .license: return "الرخصة"
         case .car: return "الأوراق"
         case .residence, .identity, .bank: return "البطاقة"
@@ -36,6 +40,8 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .passport: return "globe"
+        case .ticket: return "airplane"
+        case .hotel: return "bed.double.fill"
         case .residence: return "house.fill"
         case .identity: return "person.text.rectangle.fill"
         case .license: return "steeringwheel"
@@ -51,7 +57,7 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .passport: return .booklet
         case .residence, .identity, .license, .bank, .insurance: return .card
-        case .car, .certificate, .contract, .other: return .sheet
+        case .ticket, .hotel, .car, .certificate, .contract, .other: return .sheet
         }
     }
     /// مقفلة ببصمة الوجه ما لم تغيّر ذلك بنفسك
@@ -60,6 +66,8 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
     var rgb: [Double] {
         switch self {
         case .passport: return [0.06, 0.29, 0.21]
+        case .ticket: return [0.06, 0.10, 0.38]
+        case .hotel: return [0.36, 0.16, 0.30]
         case .residence: return [0.04, 0.33, 0.40]
         case .identity: return [0.42, 0.10, 0.18]
         case .license: return [0.45, 0.24, 0.07]
@@ -90,8 +98,20 @@ struct Doc: Codable, Identifiable, Hashable {
     var pages = 1
     var added = Date()
     var codes: [DocCode]?           // أي حقل جديد يكون اختياريًا، وإلا تعطّلت قراءة ما حُفظ قبله
+    var flights: [Flight]?          // للتذكرة: رحلة أو أكثر
+    var with: [UUID]?               // للتذكرة: وثائق أضفتها إلى هذه الرحلة
+    var needs: [Need]?              // للإقامة: ملف التجديد
 
-    var name: String { title.isEmpty ? kind.name : title }
+    /// أقرب رحلة لم تنته في هذه التذكرة، أو آخرها
+    var nextFlight: Flight? { flights?.first { !$0.over } ?? flights?.last }
+    /// تذكرة رحلتها قادمة
+    var upcoming: Date? { flights?.first { !$0.over }?.depart }
+
+    var name: String {
+        if !title.isEmpty { return title }
+        if kind == .ticket, let f = flights?.first, !f.from.isEmpty, !f.to.isEmpty { return "من " + f.fromCity + " إلى " + f.toCity }
+        return kind.name
+    }
     var rgb: [Double] { tint ?? kind.rgb }
     var color: Color { Color(red: rgb[0], green: rgb[1], blue: rgb[2]) }
 
@@ -109,4 +129,13 @@ struct Doc: Codable, Identifiable, Hashable {
         if n <= (kind == .passport ? 180 : 90) { return ("تنتهي بعد " + spanText(days: n), true) }
         return ("صالحة حتى " + dateText(e), false)
     }
+}
+
+/// ورقة يحتاجها ملف التجديد
+struct Need: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var title: String
+    var kind: DocKind?      // تُربط وحدها بوثيقة من هذا النوع إذا كانت عندك
+    var doc: UUID?
+    var done = false
 }

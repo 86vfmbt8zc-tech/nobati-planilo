@@ -24,6 +24,12 @@ struct SettingsView: View {
                 }
                 Section { MarkPicker() } header: { Text("علامة الفتح") }
                 Section {
+                    SummaryView(data: Summary.make(vault.docs), now: Date(), wide: true)
+                        .padding(18).frame(height: 158).background { SummaryView.ground }
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).accessibilityIdentifier("widget-preview")
+                } header: { Text("أداة الشاشة الرئيسية") } footer: { Text("اضغط مطوّلًا على الشاشة الرئيسية، ثم «تعديل»، ثم «إضافة أداة»، واختر خزنة. تعرض الأسماء والتواريخ فقط.") }
+                Section {
                     Toggle("نبّهني قبل انتهاء الصلاحية", isOn: $reminders)
                         .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
                 }

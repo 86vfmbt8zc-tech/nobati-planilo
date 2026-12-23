@@ -197,6 +197,36 @@ struct MRZ: Equatable {
 }
 
 extension Paper {
+    /// نص الملف سطرًا سطرًا، إذا كان نصًا حقيقيًا لا صورة
+    static func text(_ d: Data) -> [String] {
+        guard let p = PDFDocument(data: d) else { return [] }
+        let s = (0..<min(6, p.pageCount)).compactMap { p.page(at: $0)?.string }.joined(separator: "\n")
+        return s.count > 60 ? s.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } : []
+    }
+    /// نص كل صفحة للبحث: من الملف نفسه، أو من صورته
+    static func searchable(_ d: Data) -> [String] {
+        guard let p = PDFDocument(data: d) else { return [] }
+        return (0..<min(40, p.pageCount)).map { i in
+            autoreleasepool {
+                if let s = p.page(at: i)?.string, s.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 { return s }
+                guard let one = p.page(at: i).flatMap({ g -> Data? in let q = PDFDocument(); q.insert(g.copy() as! PDFPage, at: 0); return q.dataRepresentation() }),
+                      let im = images(one, limit: 1, side: 2000).first else { return "" }
+                return DocReader.words(im).joined(separator: "\n")
+            }
+        }
+    }
+    /// صفحة مكتوبة، لتذكرة أدخلتها بيدك بلا ملف
+    static func note(_ lines: [String]) -> Data {
+        UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+            c.beginPage()
+            let s = NSMutableParagraphStyle()
+            s.alignment = .right
+            s.baseWritingDirection = .rightToLeft
+            s.lineSpacing = 12
+            (lines.joined(separator: "\n") as NSString).draw(in: CGRect(x: 60, y: 70, width: 475, height: 700), withAttributes: [.font: UIFont.systemFont(ofSize: 20), .paragraphStyle: s])
+        }
+    }
+
     static func merge(_ a: Data?, _ b: Data) -> Data? {
         guard let new = PDFDocument(data: b), !new.isLocked, new.pageCount > 0 else { return nil }
         guard let a else { return b }

@@ -27,7 +27,9 @@ struct KhaznaApp: App {
     }
 
     private func open(_ u: URL) {
-        if u.isFileURL { router.target = .file(u) } else if u.scheme == "khazna" { router.target = u.host == "add" ? .add : .passport }
+        if u.isFileURL { router.target = .file(u); return }
+        guard u.scheme == "khazna" else { return }
+        if u.host == "trip", let id = UUID(uuidString: u.lastPathComponent) { router.target = .trip(id) } else { router.target = u.host == "add" ? .add : .passport }
     }
 }
 
@@ -46,8 +48,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return c
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
-        let s = r.notification.request.content.userInfo["doc"] as? String
-        await MainActor.run { if let id = s.flatMap(UUID.init(uuidString:)) { Router.shared.target = .doc(id) } }
+        let i = r.notification.request.content.userInfo, d = i["doc"] as? String, t = i["trip"] as? String
+        await MainActor.run {
+            if let id = t.flatMap(UUID.init(uuidString:)) { Router.shared.target = .trip(id) } else if let id = d.flatMap(UUID.init(uuidString:)) { Router.shared.target = .doc(id) }
+        }
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 }

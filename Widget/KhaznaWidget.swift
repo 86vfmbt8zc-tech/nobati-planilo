@@ -5,7 +5,9 @@ import WidgetKit
 @main
 struct KhaznaWidgets: WidgetBundle {
     var body: some Widget {
+        SummaryWidget()
         PassportWidget()
+        FlightIsland()
         if #available(iOS 18.0, *) { PassportControl() }
     }
 }
@@ -44,5 +46,34 @@ struct PassportControl: ControlWidget {
         }
         .displayName("افتح الجواز")
         .description("يفتح خزنة على جوازك مباشرة.")
+    }
+}
+
+private struct SummaryEntry: TimelineEntry { let date: Date; let data: Summary? }
+private struct SummaryProvider: TimelineProvider {
+    func placeholder(in c: Context) -> SummaryEntry { SummaryEntry(date: Date(), data: Summary(items: [.init(name: "جواز سفر", icon: "globe", ends: Date().addingTimeInterval(86400 * 210))])) }
+    func getSnapshot(in c: Context, completion: @escaping (SummaryEntry) -> Void) { completion(SummaryEntry(date: Date(), data: Summary.read())) }
+    /// عدد الأيام يتغيّر عند منتصف الليل
+    func getTimeline(in c: Context, completion: @escaping (Timeline<SummaryEntry>) -> Void) {
+        let d = Summary.read(), day = Calendar.current.startOfDay(for: Date())
+        let l = [SummaryEntry(date: Date(), data: d)] + (1...7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: day) }.map { SummaryEntry(date: $0, data: d) }
+        completion(Timeline(entries: l, policy: .atEnd))
+    }
+}
+
+struct SummaryWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: Summary.kind, provider: SummaryProvider()) { SummaryBody(entry: $0) }
+            .configurationDisplayName("خزنة")
+            .description("أقرب وثيقة تنتهي صلاحيتها، ورحلتك القادمة.")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+private struct SummaryBody: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: SummaryEntry
+    var body: some View {
+        SummaryView(data: entry.data, now: entry.date, wide: family == .systemMedium)
+            .containerBackground(for: .widget) { SummaryView.ground }
     }
 }

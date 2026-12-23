@@ -61,6 +61,8 @@ struct CardFace: View {
     @ViewBuilder private var art: some View {
         if let cover {
             Image(uiImage: cover).resizable().scaledToFill()
+        } else if doc.kind == .ticket, let f = doc.nextFlight, !f.from.isEmpty, !f.to.isEmpty {
+            TicketFace(doc: doc)
         } else if let n = doc.bundledCover {
             Image(n).resizable().scaledToFill()
         } else {
