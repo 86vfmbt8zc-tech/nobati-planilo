@@ -1,2 +1,2 @@
-KhaznaUITests/WalletUITests/test9Map
-KhaznaUITests/WalletUITests/test9Day
+KhaznaTests/KhaznaTests/testTilt
+KhaznaUITests/WalletUITests/test1Shine

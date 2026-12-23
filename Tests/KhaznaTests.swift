@@ -459,4 +459,23 @@ private extension UIImage {
         c?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return p
     }
+
+    /// اللمعة تتبع يدك، وترجع إلى وضع الراحة إذا ثبتّ
+    @MainActor func testTilt() {
+        let t = Tilt()
+        func hold(_ roll: Double, _ pitch: Double, _ seconds: Double) { for _ in 0..<Int(seconds * 60) { t.take(x: sin(roll), y: -sin(pitch) * cos(roll), z: -cos(pitch) * cos(roll), dt: 1.0 / 60) } }
+        hold(0, 0.8, 1)
+        XCTAssertEqual(t.now.dx, Tilt.rest.dx, accuracy: 0.02)
+        hold(0.35, 0.8, 0.5)
+        XCTAssertGreaterThan(t.now.dx, Tilt.rest.dx + 0.25)
+        hold(-0.35, 0.8, 0.5)
+        XCTAssertLessThan(t.now.dx, Tilt.rest.dx - 0.25)
+        hold(-0.35, 0.8, 40)
+        XCTAssertEqual(t.now.dx, Tilt.rest.dx, accuracy: 0.05)
+        hold(-0.35, 1.2, 0.5)
+        XCTAssertGreaterThan(t.now.dy, Tilt.rest.dy + 0.25)
+        // الهاتف مقلوب تمامًا: لا قفزات ولا أرقام فاسدة
+        hold(1.5, 3.1, 1); hold(1.5, -3.1, 1)
+        XCTAssertTrue(t.now.dx.isFinite && t.now.dy.isFinite && abs(t.now.dx) < 1 && abs(t.now.dy) < 1)
+    }
 }

@@ -1,0 +1,78 @@
+import CoreMotion
+import SwiftUI
+
+/// ميل الهاتف كما يحسه جهاز الاتزان فيه. يعمل ما دامت وثيقة تلمع أمامك، ولا يُحفظ منه شيء
+@MainActor @Observable
+final class Tilt {
+    static let shared = Tilt()
+    /// صفر حين تمسك الهاتف مرتاحًا، ونصف تقريبًا عند ميل خمس وعشرين درجة
+    private(set) var now = Tilt.rest
+    static let rest = CGVector(dx: 0.10, dy: -0.04)
+
+    @ObservationIgnored private let motion = CMMotionManager()
+    @ObservationIgnored private var users = 0
+    @ObservationIgnored private var home: (x: Double, y: Double)?
+    @ObservationIgnored private var soft = (x: 0.0, y: 0.0)
+
+    func join() { users += 1; if users == 1 { start() } }
+    func leave() { users = max(0, users - 1); if users == 0 { stop() } }
+
+    private func start() {
+        if let t = Demo.tilt { now = t; return }
+        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
+        home = nil
+        let rate = ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 30 : 1.0 / 60
+        motion.deviceMotionUpdateInterval = rate
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
+            guard let g = m?.gravity else { return }
+            MainActor.assumeIsolated { self?.take(x: g.x, y: g.y, z: g.z, dt: rate) }
+        }
+    }
+    private func stop() { motion.stopDeviceMotionUpdates(); home = nil }
+
+    /// الاتجاه من الجاذبية. وضع الراحة يتبع يدك ببطء، فتلمع الوثيقة جالسًا كنت أو مستلقيًا
+    func take(x: Double, y: Double, z: Double, dt: Double) {
+        let roll = asin(max(-1, min(1, x))), pitch = atan2(-y, -z)
+        guard var h = home else { home = (roll, pitch); soft = (0, 0); return }
+        let dx = roll - h.x, dy = atan2(sin(pitch - h.y), cos(pitch - h.y)), slow = dt / 7
+        h.x += dx * slow
+        h.y += dy * slow
+        home = h
+        let k = 1 - exp(-dt * 11)
+        soft.x += (max(-0.8, min(0.8, dx * 1.15)) - soft.x) * k
+        soft.y += (max(-0.8, min(0.8, dy * 1.15)) - soft.y) * k
+        let next = CGVector(dx: Tilt.rest.dx + soft.x, dy: Tilt.rest.dy + soft.y)
+        if abs(next.dx - now.dx) + abs(next.dy - now.dy) > 0.0012 { now = next }
+    }
+}
+
+/// اللمعة نفسها: على الغلاف ذهب يعكس الضوء، وعلى صفحة البيانات ألوان تتبدّل مع الميل
+struct Shine: ViewModifier {
+    enum Kind { case cover, page }
+    let kind: Kind
+    var on = true
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.scenePhase) private var phase
+    @State private var joined = false
+
+    func body(content: Content) -> some View {
+        if on {
+            content.colorEffect(shader)
+                .onAppear { join(phase != .background) }
+                .onDisappear { join(false) }
+                .onChange(of: phase) { _, p in join(p != .background) }
+        } else { content }
+    }
+    private var shader: Shader {
+        let t = calm ? Tilt.rest : Tilt.shared.now
+        switch kind {
+        case .cover: return ShaderLibrary.foilCover(.boundingRect, .float2(t))
+        case .page: return ShaderLibrary.foilPage(.boundingRect, .float2(t), .image(Image("Foil")))
+        }
+    }
+    private func join(_ yes: Bool) {
+        guard yes != joined, !calm || !yes else { return }
+        joined = yes
+        if yes { Tilt.shared.join() } else { Tilt.shared.leave() }
+    }
+}

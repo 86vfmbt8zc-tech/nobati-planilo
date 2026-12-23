@@ -1,0 +1,36 @@
+<!DOCTYPE html><meta charset="utf-8"><style>@font-face{font-family:K;src:url(KhaznaKufi.ttf)}body{margin:0;background:#f2f1f7}canvas{display:block}</style><canvas id="c"></canvas><script>
+const W=1250,H=880
+async function foil(){ await document.fonts.load('80px K'); const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.globalCompositeOperation='lighter'
+  // الوردة، وحولها دوائر رفيعة تعبر الصفحة
+  g.strokeStyle='#f00'; const cx=W*.70,cy=H*.45,A=2*Math.PI
+  const rose=(R,n,p,a,w)=>{ g.lineWidth=w; for(let i=0;i<n;i++){ const ph=i/n*A; g.beginPath(); for(let k=0;k<=420;k++){ const t=k/420*A,q=R*(1-a+a*Math.cos(p*t+ph)); g.lineTo(cx+q*Math.cos(t),cy+q*Math.sin(t)) } g.closePath(); g.stroke() } }
+  rose(212,14,12,.24,2); rose(118,10,8,.42,2)
+  g.lineWidth=2.2; for(let i=0;i<9;i++){ const R=236+i*4.6; g.globalAlpha=.75; g.beginPath(); g.arc(cx,cy,R,0,A); g.stroke() }
+  for(let i=0;i<44;i++){ const R=430+i*15; g.globalAlpha=.62*(1-i/50); g.beginPath(); for(let k=0;k<=360;k++){ const t=k/360*A,q=R+Math.sin(t*24+i*.5)*7; g.lineTo(cx+q*Math.cos(t),cy+q*Math.sin(t)) } g.closePath(); g.stroke() } g.globalAlpha=1
+  // نجوم مثمنة في دائرة: مربعان متقاطعان
+  const star=(x,y,r,o)=>{ g.save(); g.translate(x,y); g.rotate(o); g.fillStyle='#0f0'; g.beginPath(); for(let i=0;i<16;i++){ const a=i*Math.PI/8,q=i%2?r*.765:r; g.lineTo(q*Math.cos(a),q*Math.sin(a)) } g.closePath(); g.fill(); g.globalCompositeOperation='destination-out'; g.lineWidth=Math.max(1.6,r*.085); for(const o2 of [0,Math.PI/4]){ g.beginPath(); for(let i=0;i<4;i++) g.lineTo(r*.80*Math.cos(o2+i*Math.PI/2),r*.80*Math.sin(o2+i*Math.PI/2)); g.closePath(); g.stroke() } g.globalCompositeOperation='destination-over'; g.fillStyle='#000'; g.fillRect(-r-2,-r-2,2*r+4,2*r+4); g.globalCompositeOperation='lighter'; g.restore() }
+  for(let i=0;i<16;i++){ const t=i/16*A+.1; star(cx+352*Math.cos(t),cy+352*Math.sin(t),i%2?13:24,t) }
+  for(let i=0;i<5;i++) star(150+i*62,H*.115,i==2?24:13,0)
+  // الاسم حول الدائرة
+  g.fillStyle='#00f'; g.font='40px K'; g.textAlign='center'; g.textBaseline='middle'
+  for(let i=0;i<18;i++){ const t=i/18*A; g.save(); g.translate(cx+305*Math.cos(t),cy+305*Math.sin(t)); g.rotate(t+Math.PI/2); g.fillText('خزنة',0,0); g.restore() }
+  return c }
+function paper(){ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'); g.fillStyle='#e4e7e4';g.fillRect(0,0,W,H)
+  g.strokeStyle='rgba(120,150,140,.16)';g.lineWidth=1.4; for(let i=0;i<60;i++){ g.beginPath(); for(let x=0;x<=W;x+=8) g.lineTo(x,i*15+Math.sin(x/90+i*.5)*9); g.stroke() }
+  g.fillStyle='#c9d0cd';g.fillRect(48,150,270,350);g.fillStyle='#7c8a86';g.beginPath();g.ellipse(183,285,62,80,0,0,7);g.fill();g.beginPath();g.ellipse(183,505,125,120,0,Math.PI,0);g.fill()
+  g.fillStyle='#26302d'; g.font='600 34px K'; g.direction='rtl';g.textAlign='right'; g.fillText('نموذج، ليس جواز سفر',W-48,80); g.direction='ltr';g.textAlign='left'; g.font='26px monospace'
+  ;['SAMPLE','NAME SURNAME','XX 000000','01-01-2000','01-01-2030'].forEach((t,i)=>g.fillText(t,370,190+i*66)); g.fillStyle='#fafafa';g.fillRect(0,H*.80,W,H*.2);g.fillStyle='#26302d';g.font='32px monospace';g.fillText('P<XXXSURNAME<<NAME<<<<<<<<<<<<<<<<<<<<<<<<<<<',48,H*.88);g.fillText('XX000000<0XXX0001010X3001010<<<<<<<<<<<<<<00',48,H*.95); return c }
+let gl,prog=[],tex={}
+const load=u=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=u})
+async function init(){ const G=await (await fetch('foil.glsl')).text(); const c=document.getElementById('c'); gl=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:true})
+  const vs='#version 300 es\nin vec2 p;out vec2 uv;uniform vec4 box;void main(){uv=p;vec2 q=box.xy+p*box.zw;gl_Position=vec4(q.x*2.-1.,1.-q.y*2.,0,1);}'
+  const fs=k=>'#version 300 es\nprecision highp float;in vec2 uv;out vec4 o;uniform sampler2D t,f;uniform vec2 tilt,px;uniform float asp;\n'+G+`\nvoid main(){vec3 c=texture(t,uv).rgb;o=vec4(clamp(${k?'page(c,uv,asp,tilt,texture(f,uv).rgb)':'cover(c,uv,asp,tilt,px)'},0.,1.),1.);}`
+  for(const k of [0,1]){ const p=gl.createProgram(); for(const [ty,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs(k)]]){ const s=gl.createShader(ty);gl.shaderSource(s,src);gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) console.log(gl.getShaderInfoLog(s)); gl.attachShader(p,s) } gl.bindAttribLocation(p,0,'p'); gl.linkProgram(p); prog.push(p) }
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
+  const mk=(n,i,u)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const w of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);tex[n]=u}
+  mk('cover',await load('cover.jpg'),0); const F=await foil(); window.FOIL=F; mk('foil',F,1); mk('paper',window.PAGE?await load(window.PAGE):paper(),2); window.ready=1 }
+// kind 0 الغلاف، 1 الصفحة. cells: قائمة ميلات تُرسم شبكة
+window.sheet=(kind,tilts,cols,cw)=>{ const asp=kind?W/H:1500/946, ch=Math.round(cw/asp), rows=Math.ceil(tilts.length/cols), g=12, c=gl.canvas; c.width=cols*(cw+g)-g; c.height=rows*(ch+g)-g; gl.viewport(0,0,c.width,c.height); gl.clearColor(.95,.945,.97,1);gl.clear(gl.COLOR_BUFFER_BIT); const p=prog[kind]; gl.useProgram(p); const U=n=>gl.getUniformLocation(p,n); gl.uniform1i(U('t'),kind?tex.paper:tex.cover);gl.uniform1i(U('f'),tex.foil);gl.uniform1f(U('asp'),asp);gl.uniform2f(U('px'),1/cw,1/ch)
+  tilts.forEach((t,i)=>{ gl.uniform2f(U('tilt'),...t); gl.uniform4f(U('box'),(i%cols)*(cw+g)/c.width,Math.floor(i/cols)*(ch+g)/c.height,cw/c.width,ch/c.height); gl.drawArrays(gl.TRIANGLE_STRIP,0,4) }); return [c.width,c.height] }
+init()
+</script>

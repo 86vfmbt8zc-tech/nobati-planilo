@@ -401,6 +401,23 @@ final class WalletUITests: XCTestCase {
         app.activate()
     }
 
+    /// لمعة الجواز في ثلاث زوايا: الغلاف في القائمة، ثم صفحة البيانات
+    func test1Shine() {
+        for (i, a) in ["-0.4,0", "0.02,0", "0.4,0.1"].enumerated() {
+            open("-few", "-tilt=" + a)
+            let pass = app.buttons["card-passport"]
+            XCTAssertTrue(pass.waitForExistence(timeout: 20))
+            sleep(1)
+            pass.tap()
+            sleep(2)
+            shot("7\(1 + i)-shine-cover")
+            app.descendants(matching: .any)["open-mark"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
+            sleep(3)
+            shot("7\(4 + i)-shine-page")
+        }
+    }
+
     /// المطار من فوق: من بطاقة يوم السفر، خطوة خطوة إلى البوابة
     func test9Map() {
         open("-day-gate")

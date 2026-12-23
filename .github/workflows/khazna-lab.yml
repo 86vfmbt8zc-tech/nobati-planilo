@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
+      - name: Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Boot simulator
         run: |
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')

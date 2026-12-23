@@ -45,6 +45,8 @@ struct DocDetail: View {
         return p.size.width / p.size.height
     }
     private var isOpen: Bool { step == .open }
+    /// صفحة البيانات وحدها تلمع، حين تكون مقصوصة على مقاس الجواز
+    private var shines: Bool { doc.kind == .passport && (1.25...1.65).contains(aspect) }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
     private var leaf: Bool { doc.kind.shape == .booklet && aspect > 1.1 }
     private var pageHeight: CGFloat { isOpen && isTicket ? width * TicketView.ratio + ((doc.flights?.count ?? 1) > 1 ? 44 : 0) : isOpen ? min(width / aspect, size.height * 0.62) : cardHeight }
@@ -235,10 +237,10 @@ struct DocDetail: View {
             if pages.isEmpty {
                 ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
             } else if pages.count == 1 {
-                Image(uiImage: pages[0]).resizable().scaledToFit()
+                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(kind: .page, on: shines))
             } else {
                 TabView(selection: $page) {
-                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().tag(i) }
+                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(kind: .page, on: shines && i == 0)).tag(i) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }

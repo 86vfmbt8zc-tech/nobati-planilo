@@ -65,7 +65,7 @@ struct CardFace: View {
         } else if doc.kind == .ticket, let f = doc.nextFlight, !f.from.isEmpty, !f.to.isEmpty {
             TicketFace(doc: doc)
         } else if let n = doc.bundledCover {
-            Image(n).resizable().scaledToFill()
+            Image(n).resizable().scaledToFill().modifier(Shine(kind: .cover))
         } else {
             ZStack {
                 doc.color

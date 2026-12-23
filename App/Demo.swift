@@ -10,6 +10,11 @@ enum Demo {
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
     static let wire: (() async throws -> Wire)? = on ? { DemoMail() } : nil
+    /// ميل ثابت للتصوير، لأن المحاكي لا يميل: ‎-tilt=0.3,-0.1
+    static let tilt: CGVector? = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-tilt=") }.map { a in
+        let v = a.dropFirst(6).split(separator: ",").compactMap { Double($0) }
+        return CGVector(dx: v.first ?? 0, dy: v.last ?? 0)
+    }
     /// يوم السفر: gate رحلة تقترب، soon تبدأ بطاقتها بعد لحظات، air في الجو
     static let day = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-day-") }.map { String($0.dropFirst(5)) }
     static var live: Live? { day.map { $0 == "gate" ? Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date()) : Live() } }
@@ -97,6 +102,7 @@ enum Demo {
     static let wire: (() async throws -> Wire)? = nil
     static let portrait: UIImage? = nil
     static let live: Live? = nil
+    static let tilt: CGVector? = nil
     static func fill(_ v: Vault) async {}
     #endif
 }
