@@ -1,4 +1,4 @@
-import { Scene, PerspectiveCamera, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight, Shape, ExtrudeGeometry, ShapeGeometry, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, Line, LineBasicMaterial, EdgesGeometry, BufferGeometry, Float32BufferAttribute, Vector3, Vector2, Group, TubeGeometry, CurvePath, LineCurve3, QuadraticBezierCurve3, SphereGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, PlaneGeometry, CapsuleGeometry, RingGeometry, PCFShadowMap, ShadowMaterial, GreaterDepth, DoubleSide, SRGBColorSpace, MathUtils } from 'three'
+import { Scene, PerspectiveCamera, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight, Shape, ExtrudeGeometry, ShapeGeometry, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, Line, LineBasicMaterial, EdgesGeometry, BufferGeometry, Float32BufferAttribute, Vector3, Vector2, Group, TubeGeometry, CurvePath, LineCurve3, QuadraticBezierCurve3, SphereGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, PlaneGeometry, CapsuleGeometry, RingGeometry, PCFShadowMap, BasicShadowMap, ShadowMaterial, GreaterDepth, OrthographicCamera, WebGLRenderTarget, DoubleSide, SRGBColorSpace, MathUtils } from 'three'
 import * as P from './place.js'
 
 const INK = 0xf5e3ad, NIGHT = 0x0b1146, APRON = 0x101a63, DIM = 0x18236f, WALL = 0x222f8d, OURS = 0x3447bb, SHOP = 0x2a39a4
@@ -6,10 +6,23 @@ const v = ([x, y, z = 0]) => new Vector3(x, z, -y)
 const flat = pts => { const s = new Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return s }
 const matte = (color, o = {}) => new MeshStandardMaterial({ color, roughness: .92, metalness: 0, ...o })
 
+// بعض الأجهزة تحسب الظل خطأً فتُظلم الأرض كلها. نجرّب على لوح صغير، ونأخذ الطريقة التي تصدق أو نستغني عن الظل
+function shade(r) {
+  const s = new Scene(), c = new OrthographicCamera(-4, 4, 4, -4, 1, 40), l = new DirectionalLight(0xffffff, 1), t = new WebGLRenderTarget(16, 16), px = new Uint8Array(4)
+  const p = new Mesh(new BoxGeometry(12, 1, 12), new MeshStandardMaterial({ color: 0xffffff })), b = new Mesh(new BoxGeometry(1.5, 1.5, 1.5), p.material)
+  c.position.set(0, 20, 0); c.lookAt(0, 0, 0); l.position.set(-6, 12, 4); Object.assign(l.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); l.shadow.mapSize.set(256, 256); l.shadow.bias = -.002; l.shadow.normalBias = .05
+  p.castShadow = p.receiveShadow = b.castShadow = true; b.position.set(2.6, 1.3, -2.6); s.add(p, b, l)
+  const look = on => { l.castShadow = on; r.shadowMap.needsUpdate = true; r.setRenderTarget(t); r.clear(); r.render(s, c); r.readRenderTargetPixels(t, 3, 4, 1, 1, px); r.setRenderTarget(null); return px[0] }
+  let good = null
+  try { for (const type of [PCFShadowMap, BasicShadowMap]) { r.shadowMap.type = type; if (look(true) > look(false) * .85 && px[0] > 8) { good = type; break } } } catch { }
+  t.dispose(); r.shadowMap.enabled = good !== null; if (good !== null) r.shadowMap.type = good
+  return good
+}
+
 export function build(canvas, small) {
   const r = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   r.outputColorSpace = SRGBColorSpace
-  r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.shadowMap.autoUpdate = false
+  r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; const kind = window.KHAZNA?.noShadow ? (r.shadowMap.enabled = false, null) : shade(r)
   const s = new Scene(); s.background = new Color(NIGHT); s.fog = new Fog(NIGHT, 500, 900)
   const cam = new PerspectiveCamera(26, 1, 5, 2500)
   s.add(new HemisphereLight(0xcfd8ff, 0x18206a, 1.5))
@@ -86,7 +99,7 @@ export function build(canvas, small) {
   const doors = {}
   for (const [g, [x, y]] of Object.entries(P.GATES)) { const m = new Mesh(new CylinderGeometry(.9, .9, 3, 12), matte(WALL)); m.position.copy(v([x, y, P.UP + 1.5])); s.add(m); doors[g] = m }
 
-  return { r, s, cam, sun, zone, veil, isles, booths, doors, stamp, planes, v, INK, OURS, DIM, SHOP, WALL, matte }
+  return { kind, r, s, cam, sun, zone, veil, isles, booths, doors, stamp, planes, v, INK, OURS, DIM, SHOP, WALL, matte }
 }
 
 // خط الطريق بزوايا مدوّرة

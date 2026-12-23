@@ -48,7 +48,7 @@ function lay() {
     const tip = new T.Mesh(new T.ConeGeometry(2.1, 4.2, 28), m.material), dir = s.curve.getPoint(1).sub(s.curve.getPoint(.985)).normalize(); tip.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir); tip.position.copy(s.end).addScaledVector(dir, .6); m.add(tip); m.userData.tip = tip
     S.s.add(m); segs.push(m)
   }
-  runner = new T.Mesh(new T.SphereGeometry(1.9, 20, 14), new T.MeshBasicMaterial({ color: 0xffffff, fog: false })); runner.visible = !calm; S.s.add(runner)
+  runner = new T.Mesh(new T.SphereGeometry(1.55, 24, 16), new T.MeshBasicMaterial({ color: 0xffffff, fog: false })); runner.visible = !calm; S.s.add(runner)
   const e = stops.at(-1)
   if (e.kind === 'gate') { const [x, y] = GATES[e.gate]; beam = new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 26, 20, 1, true), new T.MeshBasicMaterial({ color: S.INK, transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false, fog: false })); beam.position.copy(S.v([x, y, UP + 13])); S.s.add(beam) } else beam = null
   paint(); tags(); S.r.shadowMap.needsUpdate = true; dirty = true
@@ -62,7 +62,7 @@ function tags() {
   const no = (t, sub, x, y, z, rank, when) => add('no', `<b>${t}</b>${sub ? `<i>${sub}</i>` : ''}`, S.v([x, y, z]), rank, when)
   if (K.schengen) no('ليس طريقك', `البوابات ${num(17)} إلى ${num(24)}`, 90, 2, UP + 5, 60)
   else no('ليس طريقك', `البوابات ${num(1)} إلى ${num(13)}`, -30, 6, UP + 5, 60)
-  if (!K.schengen) no('ليس طريقك', 'رحلات أوروبا', 7, 21, UP + 4, 65, () => step >= 0 && stops[step].kind === 'stamp')
+  if (!K.schengen) no('ليس طريقك', 'رحلات أوروبا', 14, 23, UP + 4, 65, () => step >= 0 && stops[step].kind === 'stamp')
   add('spot', 'المدخل', S.v([-92, -112, 4]), 70)
   for (const [k, q] of Object.entries(ISLES)) if (k !== K.desk) add('dim', `الصف ${k}`, S.v([(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2, 5]), 20, () => step >= 0 && step < 2)
   const last = stops.at(-1)
@@ -118,7 +118,7 @@ function go(i, ms) {
   $('#t').textContent = t; $('#d').textContent = d
   $('#next').textContent = all ? 'ابدأ' : step === stops.length - 1 ? 'المطار كله' : 'التالي'
   document.querySelectorAll('#rail button').forEach((b, k) => { b.classList.toggle('on', k === step); b.classList.toggle('past', k < step); b.setAttribute('aria-current', k === step ? 'step' : 'false') })
-  segs.forEach((g, k) => { const on = all || k === step, near = Math.abs(k - step) === 1; g.material.opacity = on ? 1 : near ? .3 : .12; g.children[0].material.opacity = on ? .3 : near ? .07 : 0; g.userData.tip.visible = all ? k === stops.length - 1 : on })
+  segs.forEach((g, k) => { const on = all || k === step, near = Math.abs(k - step) === 1; g.material.opacity = on ? 1 : near ? .3 : .12; g.children[0].material.opacity = on ? .3 : near ? .07 : 0; g.userData.tip.visible = all ? k === stops.length - 1 : on && stops[k].kind !== 'stairs' })
   const low = !all && (stops[step].kind === 'bag' || stops[step].kind === 'stairs')
   S.veil.glass.want = low ? 0 : all || !K.schengen ? .2 : 1; S.veil.strip.want = !all && stops[step].kind === 'bag' ? 0 : 1
   const p = $('#panel').getBoundingClientRect(); pad.bottom = innerHeight - p.top + 22; inset()
@@ -165,8 +165,10 @@ export function start() {
   $('#panel').addEventListener('pointerdown', e => { const x = e.clientX, y = e.clientY; const up = u => { const dx = u.clientX - x; if (Math.abs(dx) > 50 && Math.abs(u.clientY - y) < 60) go(step + (dx > 0 ? 1 : -1)); removeEventListener('pointerup', up) }; addEventListener('pointerup', up) })
   $('#c').addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload() })
   addEventListener('resize', () => { size(); labels.forEach(l => { l.w = l.n.offsetWidth; l.h = l.n.offsetHeight }); go(step, 0) })
+  // حافة الشاشة العليا تُعرف بعد الفتح بلحظة
+  new ResizeObserver(() => { const o = K.top; inset(); if (o !== K.top && !touched) go(step, 0) }).observe(notch, { box: 'border-box' })
   go(K.step, 0); requestAnimationFrame(loop); document.body.classList.add('ready')
   window.webkit?.messageHandlers?.khazna?.postMessage('ready')
 }
-window.Khazna = { update, go, state: () => ({ step, stops: stops.map(s => s.kind), view, touched }), draw }
+window.Khazna = { update, go, state: () => ({ shade: S.kind, step, stops: stops.map(s => s.kind), view, touched }), draw }
 start()
