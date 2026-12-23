@@ -1,1 +1,1 @@
-KhaznaUITests/WalletUITests/test9Film
+KhaznaUITests/WalletUITests/test9Map
