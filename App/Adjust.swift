@@ -78,7 +78,7 @@ struct Adjust: View {
         NavigationStack {
             GeometryReader { geo in
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 15) {
                         stage(geo.size)
                         presets
                         sliders
@@ -195,7 +195,7 @@ struct Adjust: View {
                         .accessibilityLabel(k.name).accessibilityIdentifier("knob-\(i)")
                     Text(ltr((look[keyPath: k.key] < -0.001 ? "−" : "") + digits(Int(abs(look[keyPath: k.key]) * 100 + 0.5)))).font(.footnote).foregroundStyle(.secondary).monospacedDigit().frame(width: 34, alignment: .trailing)
                 }
-                .padding(.horizontal, 16).frame(minHeight: 48)
+                .padding(.horizontal, 16).frame(minHeight: 45)
             }
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))

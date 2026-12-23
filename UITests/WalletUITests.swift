@@ -440,7 +440,9 @@ final class WalletUITests: XCTestCase {
         app.buttons["look-1"].tap()
         sleep(2)
         shot("79-adjust-strong")
-        app.sliders["knob-4"].adjust(toNormalizedSliderPosition: 0.9)
+        let knob = app.sliders["knob-2"], was = knob.value as? String
+        knob.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.5)).press(forDuration: 0.2, thenDragTo: knob.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        XCTAssertNotEqual(knob.value as? String, was)       // المؤشر يتحرك تحت الإصبع
         sleep(2)
         shot("80-adjust-knob")
         app.buttons["look-0"].tap()

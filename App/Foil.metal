@@ -57,5 +57,9 @@ static float3 metalHue(float t) { return mix(spectrum(t), float3(1.0, 0.90, 0.55
     c = mix(c, mix(metalHue(a * 2.0 + way + bit * 0.30 + 0.12), float3(1.0), 0.06), foil.g * w2 * 0.86);
     c = mix(c, mix(metalHue(a * 1.6 - way * 2.0 + 0.45), float3(1.0), 0.14), foil.b * w3 * 0.70);
     c -= foil.r * 0.014 + (foil.g + foil.b) * 0.018;
+    // الحبر يبقى حبرًا: اللمعة تمر فوق الورق، والحروف والأرقام تُقرأ من كل زاوية
+    float3 page = float3(color.rgb);
+    float ink = 1.0 - smoothstep(0.28, 0.66, dot(page, float3(0.299, 0.587, 0.114)));
+    c = mix(c, page, ink * 0.68);
     return half4(half3(clamp(c, 0.0, 1.0)), color.a);
 }

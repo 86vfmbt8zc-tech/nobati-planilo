@@ -113,7 +113,7 @@ enum Demo {
             // الصورة الباهتة: السواد رماديّ
             c.cgContext.setBlendMode(.normal)
             UIColor(red: 0.78, green: 0.72, blue: 0.62, alpha: 0.30).setFill()
-            c.fill(CGRect(origin: .zero, size: s))
+            c.fill(CGRect(origin: .zero, size: s), blendMode: .normal)
         }
     }
 
