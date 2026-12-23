@@ -124,10 +124,10 @@ struct SummaryLarge: View {
                             Text("حتى " + dateText(d.ends)).font(.system(size: 11.5)).opacity(0.75)
                         }
                         Spacer(minLength: 6)
-                        Text(Summary.span(n)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(n <= 60 ? Color(red: 1, green: 0.72, blue: 0.40) : gilt)
+                        Text(n > 60 ? spanText(days: n) : Summary.span(n)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(n <= 60 ? Color(red: 1, green: 0.72, blue: 0.40) : gilt)
                     }
                     .frame(maxHeight: 44)
-                    if i < list.count - 1 { Spacer(minLength: 4) }
+                    .padding(.top, i == 0 ? 0 : 11)
                 }
             }
             Spacer(minLength: 0)

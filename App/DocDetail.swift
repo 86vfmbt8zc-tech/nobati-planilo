@@ -276,7 +276,8 @@ struct DocDetail: View {
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
         }
-        .frame(width: width, height: pageHeight)
+        // ورقة واحدة طويلة: إطارها على مقاسها، بلا شريطين حولها
+        .frame(width: isOpen && pages.count == 1 && doc.kind.shape == .sheet ? min(width, pageHeight * aspect) : width, height: pageHeight)
         .background(Ink.paper)
         .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).strokeBorder(.black.opacity(0.10), lineWidth: 0.5) }

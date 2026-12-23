@@ -369,6 +369,7 @@ final class KhaznaTests: XCTestCase {
             ("Contratto di lavoro a tempo indeterminato" as NSString).draw(at: CGPoint(x: 60, y: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
             ("preavviso" as NSString).draw(at: CGPoint(x: 300, y: 600), withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
         }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let a = dir.appendingPathComponent("a.pdf"), b = dir.appendingPathComponent("b.pdf")
         try text.write(to: a)
         try Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]).write(to: b)

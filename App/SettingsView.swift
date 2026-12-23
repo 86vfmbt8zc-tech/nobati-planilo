@@ -127,13 +127,13 @@ private struct WidgetShelf: View {
                         SummaryLockRound(data: data, now: Date()).frame(width: 62, height: 62)
                         SummaryLockWide(data: data, now: Date()).frame(width: 150)
                     }
-                    .padding(14).foregroundStyle(.white).tint(.white)
+                    .padding(14).foregroundStyle(.white).tint(.white).environment(\.colorScheme, .dark)
                     .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
             }
             .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden)
+        .scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden).scrollClipDisabled()
         .accessibilityElement(children: .contain).accessibilityIdentifier("widget-preview")
     }
     private func tile(_ v: some View, _ w: CGFloat, _ h: CGFloat) -> some View {
