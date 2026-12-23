@@ -394,11 +394,65 @@ final class KhaznaTests: XCTestCase {
         XCTAssertGreaterThan(was.map(luma).max()! - was.map(luma).min()!, 0.15)       // الظل واضح في الصورة
         XCTAssertLessThan(now.map(luma).max()! - now.map(luma).min()!, 0.06)         // ولا يبقى منه شيء
         for c in now { XCTAssertGreaterThan(luma(c), 0.88); XCTAssertLessThan(c.max()! - c.min()!, 0.05) }
-        func darkest(_ p: Pixels) -> Double { var m = 1.0; for y in Int(Double(p.h) * 0.82)..<Int(Double(p.h) * 0.86) { for x in 0..<p.w { m = min(m, Double(p.rgba[(y * p.w + x) * 4 + 1]) / 255) } }; return m }
+        func darkest(_ p: Pixels) -> Double { var m = 1.0; for y in Int(Double(p.h) * 0.82)..<Int(Double(p.h) * 0.86) { for x in p.w / 10..<p.w * 9 / 10 { m = min(m, Double(p.rgba[(y * p.w + x) * 4 + 1]) / 255) } }; return m }
         XCTAssertGreaterThan(darkest(photo), 0.25)
         XCTAssertLessThan(darkest(out), 0.15)
-        let gray = Enhance.run(photo, .gray)
+        let gray = Enhance.run(photo, .gray(.passport))
         for c in paper.map({ spot(gray, $0.0, $0.1) }) { XCTAssertLessThan(c.max()! - c.min()!, 0.005) }
+    }
+    /// الإصبع والطاولة حول الصفحة يختفيان. وإصبع فوق السطور يبقى ظاهرًا، لأن ما تحته ضاع
+    func testMarginIsCleanedButTextIsNot() throws {
+        let out = Enhance.run(try XCTUnwrap(Pixels(Demo.photo())), .digital)
+        for (x, y) in [(0.518, 0.985), (0.5, 0.975), (0.004, 0.5), (0.996, 0.5), (0.3, 0.996), (0.004, 0.996), (0.996, 0.004)] {
+            let c = spot(out, x, y)
+            XCTAssertGreaterThan(c.min()!, 0.88, "\(x) \(y) \(c)")
+            XCTAssertLessThan(c.max()! - c.min()!, 0.05, "\(x) \(y) \(c)")
+        }
+        var keep = Look.digital
+        keep.edges = false
+        XCTAssertLessThan(spot(Enhance.run(try XCTUnwrap(Pixels(Demo.photo())), keep), 0.518, 0.985).min()!, 0.8)
+        let deep = Enhance.run(try XCTUnwrap(Pixels(Demo.photo(finger: 0.16))), .digital)
+        XCTAssertLessThan(spot(deep, 0.518, 0.985).min()!, 0.8)
+        XCTAssertLessThan(spot(deep, 0.518, 0.95).min()!, 0.8)
+    }
+    /// ما حُفظ بنسخة ١٫٣٠ يُقرأ، ولو أضفنا حقولًا بعدها
+    func testOldLooksStillOpen() throws {
+        let old = #"{"clean":1,"white":1,"light":0.2,"contrast":0,"color":0,"sharp":0.5}"#
+        let l = try JSONDecoder().decode(Look.self, from: Data(old.utf8))
+        XCTAssertEqual(l.light, 0.2)
+        XCTAssertTrue(l.edges)
+        XCTAssertEqual(try JSONDecoder().decode(Look.self, from: JSONEncoder().encode(Look.card)), .card)
+        XCTAssertEqual(try JSONDecoder().decode(Look.self, from: Data(#"{"clean":0,"white":0,"sharp":0}"#.utf8)), .raw)
+    }
+    /// جواز أضيف قبل الضبط يُضبط وحده مرة واحدة، وما أرجعته أنت إلى الأصل يبقى
+    func testUpgradeTunesOldPassportsOnce() async throws {
+        let v = vault("upgrade"), raw = Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]), paper = Paper.pdf([image()])
+        v.put(Doc(kind: .passport), pdf: raw, cover: nil)
+        v.put(Doc(kind: .contract, sensitive: false), pdf: paper, cover: nil)
+        await v.upgrade()
+        let p = try XCTUnwrap(v.docs.first { $0.kind == .passport }), c = try XCTUnwrap(v.docs.first { $0.kind == .contract })
+        XCTAssertEqual(p.looks, [.digital])
+        XCTAssertEqual(v.origin(p), raw)
+        XCTAssertNotEqual(try Data(contentsOf: v.url(p)), raw)
+        XCTAssertNil(c.looks)
+        XCTAssertEqual(try Data(contentsOf: v.url(c)), paper)
+        // نسخة قديمة من البيانات لا تمحو الضبط
+        v.put(Doc(id: p.id, kind: .passport, holder: "أمين"), pdf: nil, cover: nil)
+        XCTAssertEqual(v.docs.first { $0.id == p.id }?.looks, [.digital])
+        var back = try XCTUnwrap(v.docs.first { $0.id == p.id })
+        back.looks = nil
+        back.made = Develop.version
+        v.put(back, pdf: raw, cover: nil)
+        await v.upgrade()
+        XCTAssertNil(v.docs.first { $0.id == p.id }?.looks)
+        XCTAssertEqual(try Data(contentsOf: v.url(p)), raw)
+        // ضبط من نسخة أقدم يُعاد من الأصل
+        back.looks = [.digital]
+        back.made = nil
+        v.put(back, pdf: paper, cover: nil, origin: raw)
+        await v.upgrade()
+        XCTAssertNotEqual(try Data(contentsOf: v.url(p)), paper)
+        XCTAssertEqual(v.docs.first { $0.id == p.id }?.made, Develop.version)
     }
     /// السطور في الصفحة المضبوطة تُقرأ كما تُقرأ في الأصل: لا حرف ولا رقم تغيّر
     func testEnhanceKeepsTheText() async throws {
@@ -423,7 +477,7 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .passport, from: 1), [.raw, .raw])
         XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .residence), [.card, .raw])
         XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .bank), [.raw, .raw])
-        XCTAssertEqual(Develop.auto(raw, [.gray, .raw], .passport), [.gray, .raw])
+        XCTAssertEqual(Develop.auto(raw, [.gray(.passport), .raw], .passport), [.gray(.passport), .raw])
     }
     func testOriginIsKeptAndRestored() async throws {
         let v = vault("origin"), raw = Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]), made = try XCTUnwrap(Develop.pdf(raw, [.digital]))

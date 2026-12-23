@@ -122,15 +122,15 @@ enum Straighten {
         return (q.results ?? []).reduce(0) { $0 + Int(Double($1.topCandidates(1).first?.string.count ?? 0) * Double($1.confidence) * 10) }
     }
 
-    /// الصورة الشخصية من الوثيقة، بمقاس صور الجوازات
+    /// الصورة الشخصية من الوثيقة، بمقاس صور الجوازات، بلا ما طُبع حولها
     static func portrait(_ image: UIImage) -> UIImage? {
         guard let cg = image.cgImage else { return nil }
         let q = VNDetectFaceRectanglesRequest()
         try? VNImageRequestHandler(cgImage: cg).perform([q])
         guard let f = q.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width })?.boundingBox, f.width > 0.05 else { return nil }
         let w = CGFloat(cg.width), h = CGFloat(cg.height)
-        let fw = f.width * w, side = fw * 1.65
-        let r = CGRect(x: f.midX * w - side / 2, y: (1 - f.midY) * h - side * 45 / 35 * 0.52, width: side, height: side * 45 / 35)
+        let fw = f.width * w, side = fw * 1.40
+        let r = CGRect(x: f.midX * w - side / 2, y: (1 - f.midY) * h - side * 45 / 35 * 0.64, width: side, height: side * 45 / 35)
         guard let cut = cg.cropping(to: r.intersection(CGRect(x: 0, y: 0, width: w, height: h)).integral) else { return nil }
         return UIImage(cgImage: cut)
     }

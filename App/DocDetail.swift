@@ -207,6 +207,7 @@ struct DocDetail: View {
     private func apply(_ looks: [Look], _ pdf: Data, _ raw: Data) -> Bool {
         var d = doc
         d.looks = looks.allSatisfy { $0 == .raw } ? nil : looks
+        d.made = Develop.version
         return vault.put(d, pdf: pdf, cover: nil, origin: raw)
     }
 

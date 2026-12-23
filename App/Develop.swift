@@ -1,5 +1,6 @@
 import PDFKit
 import UIKit
+import Vision
 
 extension Pixels {
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -40,11 +41,25 @@ extension Look {
     static func ready(_ k: DocKind) -> Look { k.shape == .card ? .card : .digital }
     /// إلكترونية، بحبر أغمق وحروف أحدّ
     static func strong(_ k: DocKind) -> Look { var l = ready(k); l.light = 0.05; l.contrast = 0.45; l.color = 0.25; l.sharp = 0.9; return l }
-    static let gray = Look(contrast: 0.35, color: -1, sharp: 0.7)
+    static func gray(_ k: DocKind) -> Look { var l = ready(k); l.white = 1; l.contrast = 0.35; l.color = -1; l.sharp = 0.7; return l }
 }
 
 /// من الصفحات الأصلية وضبطها إلى الملف الذي تراه وترسله
 enum Develop {
+    /// تزيد كلما تحسّن الضبط، فتُعاد الوثائق المضبوطة من أصلها
+    static let version = 2
+
+    /// أماكن الصور الشخصية: الوجه وما حوله حتى حدود الصورة
+    static func faces(_ im: UIImage) -> [CGRect] {
+        guard let cg = Paper.shrink(im, to: 1200).cgImage else { return [] }
+        let q = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cgImage: cg).perform([q])
+        return (q.results ?? []).map { f in
+            let b = f.boundingBox
+            return CGRect(x: b.midX - b.width * 0.85, y: 1 - b.midY - b.height * 1.0, width: b.width * 1.7, height: b.height * 1.9)
+        }
+    }
+
     /// فارغ إذا تعذّر الضبط، فلا نحفظ ملفًا ناقصًا
     static func pdf(_ raw: Data, _ looks: [Look]) -> Data? {
         guard looks.contains(where: { $0 != .raw }) else { return raw }
@@ -56,7 +71,8 @@ enum Develop {
                 let s = Paper.size(p), mm = CGSize(width: s.width / 72 * 25.4, height: s.height / 72 * 25.4)
                 // الوضوح الذي حُفظت به: عشرون بكسلًا لكل مليمتر في الجواز والبطاقات
                 let side = Straighten.exact(mm) ? (max(mm.width, mm.height) * 20).rounded() : 2600
-                guard let im = Pixels(Paper.draw(p, side: side)).flatMap({ Enhance.run($0, looks[i]).image }) else { return nil }
+                let photo = Paper.draw(p, side: side)
+                guard let im = Pixels(photo).flatMap({ Enhance.run($0, looks[i], faces: faces(photo)).image }) else { return nil }
                 return PDFDocument(data: Paper.pdf([Sheet(image: im, mm: mm)]))
             }
             guard let one, let page = one.page(at: 0) else { return nil }

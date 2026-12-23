@@ -57,7 +57,25 @@ final class Vault: ObservableObject {
         if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }
         adoptDropped()
         publish()
-        if !quiet { Task { await readTexts() } }
+        if !quiet { Task { if !Demo.on { await upgrade() }; await readTexts() } }
+    }
+
+    /// وثائق أضفتها قبل الضبط، أو ضُبطت بنسخة أقدم منه: تُضبط وحدها، والأصل يبقى. ما أرجعته أنت إلى الأصل لا نلمسه
+    func upgrade() async {
+        for d in docs where (d.made ?? 0) < Develop.version {
+            guard let raw = origin(d) else { continue }
+            let stamp = edits[d.id], kind = d.kind, old = d.looks, new = d.made == nil && old == nil
+            let (looks, pdf) = await Task.detached(priority: .utility) { () -> ([Look], Data?) in
+                let none = [Look](repeating: .raw, count: Develop.pages(raw))
+                let l = old ?? (new && Paper.text(raw).isEmpty ? Develop.auto(raw, none, kind) : none)
+                return (l, l.contains { $0 != .raw } ? Develop.pdf(raw, l) : nil)
+            }.value
+            // ربما عدّلتها أنت في هذه الأثناء
+            guard var now = docs.first(where: { $0.id == d.id }), now.looks == old, now.made == d.made, edits[d.id] == stamp else { continue }
+            now.made = Develop.version
+            if pdf != nil { now.looks = looks }
+            put(now, pdf: pdf, cover: nil, origin: raw)
+        }
     }
 
     /// يقرأ نص ما لم يُقرأ بعد، وثيقة بعد وثيقة
@@ -127,6 +145,8 @@ final class Vault: ObservableObject {
         var new = doc
         let old = docs.first { $0.id == doc.id }
         let oldURL = old.map { url($0) }
+        // الملف لم يتغيّر: ما يصفه يبقى كما في الخزنة، ولو كانت عندك نسخة أقدم من البيانات
+        if pdf == nil, let old { new.looks = old.looks; new.pages = old.pages; new.made = max(new.made ?? 0, old.made ?? 0) == 0 ? nil : max(new.made ?? 0, old.made ?? 0) }
         new.fileName = new.sensitive ? nil : freeName(for: new, keeping: old?.fileName)
         let dest = url(new)
         do {

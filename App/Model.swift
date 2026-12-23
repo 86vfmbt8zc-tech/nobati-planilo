@@ -105,6 +105,7 @@ struct Doc: Codable, Identifiable, Hashable {
     var start: Date?                // للحجز: وقت الدخول. ولتذكرة القطار: وقت الانطلاق
     var place: String?              // عنوان الفندق
     var looks: [Look]?              // ضبط كل صفحة. موجود: الأصل محفوظ بجانب الملف
+    var made: Int?                  // بأي نسخة من الضبط صُنع الملف. فارغ: لم تُضبط الوثيقة بعد
 
     /// أقرب رحلة لم تنته في هذه التذكرة، أو آخرها
     var nextFlight: Flight? { flights?.first { !$0.over } ?? flights?.last }

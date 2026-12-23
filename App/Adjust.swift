@@ -8,8 +8,7 @@ final class Darkroom {
     private(set) var shown: [Int: UIImage] = [:]     // بعد الضبط
     private(set) var samples: [UIImage] = []         // نماذج الأشكال الجاهزة
     private(set) var failed = false
-    @ObservationIgnored private var pixels: [Int: Pixels] = [:]
-    @ObservationIgnored private var small: Pixels?
+    @ObservationIgnored private var ready: [Int: (Pixels, [CGRect])] = [:]
     @ObservationIgnored private var wanted: (page: Int, look: Look)?
     @ObservationIgnored private var busy = false
 
@@ -23,7 +22,8 @@ final class Darkroom {
         let im = pages[page]
         samples = await Task.detached(priority: .userInitiated) {
             guard let p = Pixels(Paper.shrink(im, to: 260)) else { return [] }
-            return looks.map { Enhance.run(p, $0).image ?? im }
+            let f = Develop.faces(im)
+            return looks.map { Enhance.run(p, $0, faces: f).image ?? im }
         }.value
     }
 
@@ -35,12 +35,12 @@ final class Darkroom {
             while let w = wanted {
                 wanted = nil
                 guard pages.indices.contains(w.page) else { continue }
-                let im = pages[w.page], ready = pixels[w.page]
-                let (p, out) = await Task.detached(priority: .userInitiated) { () -> (Pixels?, UIImage?) in
-                    guard let p = ready ?? Pixels(im) else { return (nil, nil) }
-                    return (p, w.look == .raw ? im : Enhance.run(p, w.look).image)
+                let im = pages[w.page], had = ready[w.page]
+                let (now, out) = await Task.detached(priority: .userInitiated) { () -> ((Pixels, [CGRect])?, UIImage?) in
+                    guard let r = had ?? Pixels(im).map({ ($0, Develop.faces(im)) }) else { return (nil, nil) }
+                    return (r, w.look == .raw ? im : Enhance.run(r.0, w.look, faces: r.1).image)
                 }.value
-                pixels[w.page] = p
+                ready[w.page] = now
                 shown[w.page] = out
             }
             busy = false
@@ -68,7 +68,7 @@ struct Adjust: View {
 
     private var look: Look { looks.indices.contains(page) ? looks[page] : .raw }
     private var styles: [(name: String, look: Look)] {
-        [("إلكترونية", .ready(kind)), ("أوضح", .strong(kind)), ("أبيض وأسود", .gray), ("الأصل", .raw)]
+        [("إلكترونية", .ready(kind)), ("أوضح", .strong(kind)), ("أبيض وأسود", .gray(kind)), ("الأصل", .raw)]
     }
     private static let knobs: [(name: String, key: WritableKeyPath<Look, Double>, low: Double)] = [
         ("إزالة الظل", \.clean, 0), ("بياض الورق", \.white, 0), ("الإضاءة", \.light, -1), ("التباين", \.contrast, -1), ("الألوان", \.color, -1), ("الحدّة", \.sharp, 0)
@@ -82,7 +82,7 @@ struct Adjust: View {
                         stage(geo.size)
                         presets
                         sliders
-                        Text("الضبط للضوء والألوان فقط، ولا يغيّر حرفًا ولا رقمًا. الأصل يبقى محفوظًا.")
+                        Text("الضبط للضوء والألوان والهامش الفارغ، ولا يغيّر حرفًا ولا رقمًا. الأصل يبقى محفوظًا.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
                     }
                     .padding(.top, 8).padding(.bottom, 28)
@@ -197,6 +197,9 @@ struct Adjust: View {
                 }
                 .padding(.horizontal, 16).frame(minHeight: 45)
             }
+            Divider().padding(.leading, 16)
+            Toggle("إزالة الإصبع والحواف", isOn: Binding(get: { look.edges }, set: { if looks.indices.contains(page) { looks[page].edges = $0 } }))
+                .padding(.horizontal, 16).frame(minHeight: 48).accessibilityIdentifier("edges")
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(.horizontal, 16)

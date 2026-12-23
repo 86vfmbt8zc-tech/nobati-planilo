@@ -177,7 +177,7 @@ struct EditDoc: View {
             PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label("من الصور", systemImage: "photo.on.rectangle") }
         } header: { Text(thumbs.isEmpty ? "الوثيقة" : pagesText(thumbs.count)) } footer: {
             if thumbs.isEmpty, doc.kind == .passport { Text("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.".westernIfNeeded) }
-            else if looks.contains(where: { $0 != .raw }) { Text("أزلنا الظل وصفرة الضوء من الصورة. الأصل محفوظ، وترجع إليه من «ضبط الصورة».") }
+            else if looks.contains(where: { $0 != .raw }) { Text("أزلنا الظل وصفرة الضوء وما حول الصفحة. الأصل محفوظ، وترجع إليه من «ضبط الصورة».") }
         }
     }
 
@@ -321,7 +321,10 @@ struct EditDoc: View {
             pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { dayText($0, f.start?.tz) + "، " + clock($0, f.start?.tz).time } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if pdf != nil { doc.looks = looks.allSatisfy { $0 == .raw } ? nil : looks }
+        if pdf != nil {
+            doc.looks = looks.allSatisfy { $0 == .raw } ? nil : looks
+            doc.made = Develop.version
+        }
         if vault.put(doc, pdf: pdf, cover: newCover, origin: raw) { haptic(.success); saved?(doc); dismiss() }
     }
 }

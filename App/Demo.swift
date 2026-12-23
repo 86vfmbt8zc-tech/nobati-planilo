@@ -78,7 +78,8 @@ enum Demo {
     }
 
     /// صفحة نموذجية كأنها مصوّرة تحت مصباح أصفر: باهتة وفيها ظل. الاسم والأرقام مخترعة
-    static func photo() -> UIImage {
+    /// finger: كم يدخل الإصبع إلى الصفحة من أسفل، بالنسبة إلى ارتفاعها
+    static func photo(finger: CGFloat = 0.035) -> UIImage {
         let s = CGSize(width: 2500, height: 1760), f = UIGraphicsImageRendererFormat()
         f.scale = 1
         f.opaque = true
@@ -114,6 +115,13 @@ enum Demo {
             c.cgContext.setBlendMode(.normal)
             UIColor(red: 0.78, green: 0.72, blue: 0.62, alpha: 0.30).setFill()
             c.fill(CGRect(origin: .zero, size: s), blendMode: .normal)
+            // الطاولة حول الصفحة، والإصبع الذي يمسكها
+            UIColor(red: 0.10, green: 0.09, blue: 0.09, alpha: 1).setStroke()
+            let rim = UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: s.width, height: s.height), cornerRadius: 50)
+            rim.lineWidth = 26
+            rim.stroke()
+            UIColor(red: 0.74, green: 0.50, blue: 0.38, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 1180, y: s.height * (1 - finger), width: 230, height: 420)).fill()
         }
     }
 
