@@ -42,6 +42,31 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(res.isHittable)
     }
 
+    /// التذكرة أسفل الشاشة وحدها، لا فوق الجواز
+    func test1Bottom() {
+        open("-few")
+        let trip = app.buttons["card-ticket"], res = app.buttons["card-residence"], pass = app.buttons["card-passport"]
+        XCTAssertTrue(trip.waitForExistence(timeout: 20))
+        sleep(2)
+        shot("37-bottom")
+        XCTAssertGreaterThan(trip.frame.minY, max(res.frame.maxY, pass.frame.maxY))
+        XCTAssertLessThanOrEqual(trip.frame.maxY, app.frame.maxY)
+        XCTAssertGreaterThan(trip.frame.maxY, app.frame.maxY - 90)
+        trip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["grabber"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("38-bottom-open")
+        pullDown()
+        XCTAssertFalse(detail)
+        XCTAssertGreaterThan(trip.frame.minY, pass.frame.maxY)
+        // ترتيب الوثائق لا يمس التذكرة
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).press(forDuration: 0.7, thenDragTo: res.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .slow, thenHoldForDuration: 1)
+        sleep(1)
+        XCTAssertGreaterThan(pass.frame.minY, res.frame.minY)
+        XCTAssertGreaterThan(trip.frame.minY, pass.frame.maxY)
+        shot("39-bottom-ordered")
+    }
+
     func test1Wallet() {
         open()
         let pass = app.buttons["card-passport"]
@@ -170,6 +195,8 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(c.waitForExistence(timeout: 20))
         sleep(3)
         shot("20-wallet")
+        app.swipeUp()
+        sleep(1)
         c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         XCTAssertTrue(app.buttons["add-boarding"].waitForExistence(timeout: 10))
         sleep(4)

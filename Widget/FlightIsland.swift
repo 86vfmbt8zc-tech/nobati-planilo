@@ -18,12 +18,9 @@ struct FlightIsland: Widget {
         } dynamicIsland: { c in
             let s = c.state, now = FlightNow(s), gate = now.showsGate && !s.gate.isEmpty
             return DynamicIsland {
-                // جانبا الكاميرا: رقم الرحلة، ثم المقعد أو زر التحديث
+                // جانبا الكاميرا: رقم الرحلة والمقعد
                 DynamicIslandExpandedRegion(.leading) { side(ltr(c.attributes.facts.number)) }
-                DynamicIslandExpandedRegion(.trailing) {
-                    if c.attributes.facts.live, now.showsGate, s.at != nil { RefreshButton().foregroundStyle(gilt).environment(\.layoutDirection, .rightToLeft).padding(.horizontal, 6).padding(.top, 2) }
-                    else { side(s.seat.isEmpty ? "" : "المقعد " + ltr(digits(s.seat))) }
-                }
+                DynamicIslandExpandedRegion(.trailing) { side(s.seat.isEmpty ? "" : "المقعد " + ltr(digits(s.seat))) }
                 DynamicIslandExpandedRegion(.bottom) { FlightCard(a: c.attributes.facts, s: s, island: true).padding(.horizontal, 6).padding(.top, 2) }
             } compactLeading: {
                 Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt).padding(.horizontal, 5)

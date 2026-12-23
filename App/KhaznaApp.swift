@@ -43,7 +43,6 @@ struct KhaznaApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        RefreshFlight.run = { await FlightDay.shared.refresh(quiet: true) }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: FlightDay.task, using: nil) { t in
             let job = Task { @MainActor in
                 FlightDay.shared.schedule()

@@ -93,9 +93,7 @@ struct DayPlan: View {
                     Text(source).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
-                if day.asking || reading { ProgressView() } else if Board.has(up.flight.from) {
-                    Button { Task { await day.refresh(quiet: true) } } label: { Image(systemName: "arrow.clockwise").frame(width: 44, height: 44) }.accessibilityLabel("اسأل المطار الآن")
-                }
+                if day.asking || reading { ProgressView().padding(.trailing, 12) }
             }
             .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 58)
             Divider().padding(.leading, 56)
@@ -111,8 +109,8 @@ struct DayPlan: View {
     }
     private var source: String {
         if day.missed { return "رحلتك ليست في لوحة المطار بعد" }
-        if let t = state.at { return "آخر تحديث " + hourText(t, nil) }
-        return Board.has(up.flight.from) ? "نسأل المطار عنها يوم السفر" : "صوّر شاشة المغادرة ونجد رحلتك فيها"
+        if let t = state.at { return "تتحدّث وحدها، آخر مرة " + hourText(t, nil) }
+        return Board.has(up.flight.from) ? "نسأل المطار عنها وحدنا يوم السفر" : "صوّر شاشة المغادرة ونجد رحلتك فيها"
     }
     private func action(_ t: String, _ icon: String) -> some View {
         HStack(spacing: 14) { Image(systemName: icon).frame(width: 28); Text(t); Spacer() }

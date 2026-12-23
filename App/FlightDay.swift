@@ -114,9 +114,15 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         let u = kept(docs) ?? Upcoming.next(docs)
         if u?.key != next?.key { live = Demo.live ?? Live(); missed = false }
         next = u
+        offer()
         keep()
         arm()
         await Island.flight(next, live)
+    }
+    /// عندك رحلة: نطلب المرافقة مرة واحدة، فبها يتحدّث كل شيء وحده. رفضها أو إطفاؤها يبقى كما اخترت
+    private func offer() {
+        guard !Demo.on, front, next != nil, ud.object(forKey: "follow") == nil else { return }
+        setFollow(true)
     }
     private func kept(_ docs: [Doc]) -> Upcoming? {
         guard let old = next, live.state(old).arrive > Date(), let f = docs.first(where: { $0.id == old.doc })?.flights?.first(where: { $0.from == old.flight.from && $0.depart == old.go }) else { return nil }
@@ -151,6 +157,7 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
     func refresh(quiet: Bool = false) async {
         guard !Demo.on, let u = next, Board.has(u.flight.from), !asking else { return }
         asking = true
+        asked = Date()
         defer { asking = false }
         let r = await Board.ask(u.flight)
         guard next?.key == u.key else { return }
@@ -259,6 +266,8 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
             r.notifyOnExit = false
             m.startMonitoring(for: r)
         }
+        // في الطريق: يوقظنا النظام كلما تحركت مسافة، فنسأل المطار ولو كان التطبيق مغلقًا
+        if want != nil, auth == .authorizedAlways, let left, left < 86400, left > -1200 { m.startMonitoringSignificantLocationChanges() } else { m.stopMonitoringSignificantLocationChanges() }
         let near = left.map { $0 < 4 * 3600 && $0 > -1200 } ?? false
         if want != nil, near, live.here || front { m.startUpdatingLocation() } else { m.stopUpdatingLocation() }
     }
@@ -315,12 +324,23 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
             self.place = p
             self.found()
             if let a = self.next?.flight.start, p.distance(from: CLLocation(latitude: a.lat, longitude: a.lon)) < 2500 { await self.arrive() }
+            await self.moved()
         }
     }
     nonisolated func locationManager(_ m: CLLocationManager, didEnterRegion r: CLRegion) {
         Task { @MainActor in if r.identifier == self.next?.flight.from { await self.arrive() } }
     }
     nonisolated func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { Task { @MainActor in self.found() } }
+
+    /// تحركت والتطبيق في الخلفية: نغتنم اللحظة ونسأل، لكن ليس أكثر من مرة كل خمس دقائق
+    private var asked = Date.distantPast
+    private func moved() async {
+        guard !front, today, asked.timeIntervalSinceNow < -300 else { return }
+        let job = Overtime()
+        defer { job.end() }
+        await refresh()
+        await road()
+    }
 
     /// دخلت المطار: نسأل عن البوابة فورًا
     private func arrive() async {

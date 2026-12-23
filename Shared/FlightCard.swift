@@ -1,4 +1,3 @@
-import AppIntents
 import SwiftUI
 
 enum Gold {
@@ -82,20 +81,8 @@ struct FlightCard: View {
         }
         .fixedSize()
     }
-    /// من أين عرفنا ومتى، وزر يسأل المطار الآن
+    /// من أين عرفنا ومتى. يتحدّث وحده
     private func source(_ t: Date) -> some View {
-        HStack(spacing: 6) {
-            Text("من لوحة المطار " + hourText(t, nil)).font(.caption2).opacity(0.75)
-            Spacer(minLength: 4)
-            RefreshButton()
-        }
-    }
-}
-
-/// يسأل المطار الآن
-struct RefreshButton: View {
-    var body: some View {
-        Button(intent: RefreshFlight()) { Label("حدّث", systemImage: "arrow.clockwise").font(.caption.weight(.semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4).background(gilt.opacity(0.16), in: Capsule()) }
-            .buttonStyle(.plain)
+        Text("من لوحة المطار، " + hourText(t, nil)).font(.caption2).opacity(0.75).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

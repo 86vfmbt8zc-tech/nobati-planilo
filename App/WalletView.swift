@@ -36,6 +36,9 @@ struct WalletView: View {
     @State private var deck = Place()       // مكان أول بطاقة في الشاشة. لا يعيد الرسم عند كل حركة تمرير
     @State private var grab: Grab?
     @State private var draft: [UUID]?       // الترتيب أثناء السحب
+    @State private var head: CGFloat = 0    // ارتفاع ما فوق البطاقات
+    @State private var room = CGSize.zero   // قياس الشاشة
+    private var tall: CGFloat { max(0, room.width - 32) / CardFace.ratio }
     @State private var stretch: CGFloat = 0 // تنفرد البطاقات عند سحب القائمة إلى الأسفل
     @State private var shown: Shown?
     @State private var piled = false        // بقية البطاقات متجمعة في الأسفل
@@ -115,18 +118,22 @@ struct WalletView: View {
     // MARK: القائمة
 
     private var ordered: [Doc] { draft.map { l in l.compactMap { i in vault.docs.first { $0.id == i } } } ?? settled }
-    /// ترتيبك أنت إذا رتّبتها بيدك. وإلا فيوم السفر تصعد التذكرة إلى الأعلى، وبعد الرحلة تنزل إلى الآخر
+    /// كومتان: وثائقك فوق، والتذاكر والحجوزات وحدها أسفل الشاشة.
+    /// داخل كل كومة ترتيبك أنت إذا رتّبتها بيدك. وإلا فالرحلة القادمة هي الظاهرة كاملة
     private var settled: [Doc] {
-        if vault.manual { return vault.docs }
-        let past = vault.docs.filter { $0.kind == .ticket && $0.upcoming == nil && $0.flights?.isEmpty == false }
-        let now = vault.docs.filter { TravelBar.today($0) }
-        return now + vault.docs.filter { d in !past.contains { $0.id == d.id } && !now.contains { $0.id == d.id } } + past
+        let docs = vault.docs.filter { !$0.kind.travels }, trips = vault.docs.filter(\.kind.travels)
+        if vault.manual { return docs + trips }
+        let next = TravelBar.next(vault.docs)
+        return docs + trips.filter { $0.id != next?.id }.reversed() + trips.filter { $0.id == next?.id }
     }
+    /// أين تبدأ كومة السفر. صفر: كومة واحدة
+    private func split(_ all: [Doc]) -> Int { all.firstIndex(where: \.kind.travels) ?? 0 }
 
     private func list(_ size: CGSize, bottom: CGFloat) -> some View {
-        let all = ordered, tall = (size.width - 32) / CardFace.ratio
+        let all = ordered
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+              VStack(alignment: .leading, spacing: 0) {
                 header.opacity(piled ? 0 : 1)
                 if let t = TravelBar.next(vault.docs) {
                     TravelBar(doc: t) { sheet = .trip(t.id) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
@@ -135,20 +142,23 @@ struct WalletView: View {
                     MailBar(found: f, pass: vault.docs.contains { $0.same(as: f.doc) }, more: inbox.fresh(vault.docs).count - 1, open: { sheet = .mail }, hide: { withAnimation { inbox.hide(f) } })
                         .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
+              }
+              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
                 ZStack(alignment: .top) {
                     ForEach(Array(all.enumerated()), id: \.element.id) { i, d in
                         cell(d, i, all, size, bottom)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: tall + strip * CGFloat(max(0, all.count - 1)), alignment: .top)
+                .frame(maxWidth: .infinity, minHeight: tall + slot(all.count - 1, all, 0), alignment: .top)
                 .background {
                     GeometryReader { g in Color.clear.preference(key: DeckKey.self, value: g.frame(in: .named("wallet"))) }
-                    CardGrip(can: { shown == nil && at($0.y, all.count) != nil }, began: lift, moved: drag, ended: drop)
+                    CardGrip(can: { shown == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop)
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 40)
+                .padding(.bottom, edge)
             }
         }
+        .onChange(of: size, initial: true) { _, s in room = s }
         .modifier(Stretch(value: $stretch))
         .scrollDisabled(piled)
         .scrollIndicators(.hidden)
@@ -164,7 +174,7 @@ struct WalletView: View {
         let pile = size.height + bottom - 72 - level * 11 + (opened ? 160 : 0) - deck.rect.minY
         let out = shown?.id == d.id
         let mine = grab.flatMap { $0.id == d.id ? $0 : nil }
-        let y = mine.map { $0.top + $0.y - $0.start } ?? (piled && !out ? pile : slot(i))
+        let y = mine.map { $0.top + $0.y - $0.start } ?? (piled && !out ? pile : slot(i, all, stretch))
         return CardButton(doc: d) { show(d, askNow: false) }
             .scaleEffect(mine != nil ? 1.035 : piled && !out ? 1 - level * 0.045 : 1, anchor: mine != nil ? .center : .top)
             .shadow(color: .black.opacity(mine != nil ? 0.38 : 0.16), radius: mine != nil ? 20 : 6, y: mine != nil ? 12 : -1)
@@ -174,28 +184,40 @@ struct WalletView: View {
             .accessibilityAction(named: "انقلها إلى الأعلى") { move(d, by: -1) }
             .accessibilityAction(named: "انقلها إلى الأسفل") { move(d, by: 1) }
     }
-    private func slot(_ i: Int) -> CGFloat { CGFloat(i) * (strip + min(stretch, 180) * 0.14) }
+    private let edge: CGFloat = 14
+    /// ارتفاع البطاقة رقم i. كومة السفر تلتصق بأسفل الشاشة ما دام فيها متسع، وإلا تأتي بعد الوثائق بفراغ
+    private func slot(_ i: Int, _ all: [Doc], _ pull: CGFloat) -> CGFloat {
+        guard i > 0 else { return 0 }
+        let step = strip + min(pull, 180) * 0.14, k = split(all)
+        guard k > 0, i >= k else { return CGFloat(i) * step }
+        let after = CGFloat(k - 1) * step + tall + 22
+        let low = room.height - head - edge - tall - CGFloat(all.count - 1 - k) * strip
+        return max(after, low) + CGFloat(i - k) * step
+    }
 
     // MARK: الترتيب بالإصبع، كما في محفظة أبل
 
     /// رقم البطاقة الظاهرة على هذا الارتفاع من الكومة
-    private func at(_ y: CGFloat, _ n: Int) -> Int? {
-        guard n > 1, y >= 0, y < slot(n - 1) + deck.rect.width / CardFace.ratio else { return nil }
-        return min(n - 1, Int(y / slot(1)))
+    private func at(_ y: CGFloat, _ all: [Doc]) -> Int? {
+        guard let i = all.indices.last(where: { slot($0, all, stretch) <= y }), y < slot(i, all, stretch) + tall else { return nil }
+        // بطاقة وحدها في كومتها لا مكان آخر لها
+        return group(i, all).count > 1 ? i : nil
     }
+    private func group(_ i: Int, _ all: [Doc]) -> Range<Int> { let k = split(all); return i < k ? 0..<k : k..<all.count }
     private func lift(_ y: CGFloat) {
-        let l = ordered.map(\.id)
-        guard let i = at(y, l.count) else { return }
+        let all = ordered
+        guard let i = at(y, all) else { return }
         tap(.medium)
-        draft = l
-        withAnimation(.spring(duration: 0.28, bounce: 0.25)) { grab = Grab(id: l[i], top: slot(i), start: y, y: y) }
+        draft = all.map(\.id)
+        withAnimation(.spring(duration: 0.28, bounce: 0.25)) { grab = Grab(id: all[i].id, top: slot(i, all, stretch), start: y, y: y) }
     }
     private func drag(_ y: CGFloat) {
         guard var g = grab, var l = draft, let i = l.firstIndex(of: g.id) else { return }
         g.y = y
         grab = g
-        let to = min(l.count - 1, max(0, Int(((g.top + g.y - g.start) / strip).rounded())))
-        guard to != i else { return }
+        // كل بطاقة تتحرك داخل كومتها
+        let all = ordered, top = g.top + g.y - g.start
+        guard let to = group(i, all).min(by: { abs(slot($0, all, 0) - top) < abs(slot($1, all, 0) - top) }), to != i else { return }
         l.remove(at: i)
         l.insert(g.id, at: to)
         UISelectionFeedbackGenerator().selectionChanged()
@@ -261,8 +283,8 @@ struct WalletView: View {
         // رفع الإصبع بعد الضغطة الطويلة ليس لمسة
         guard shown == nil, grab == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
-        let i = CGFloat(ordered.firstIndex { $0.id == d.id } ?? 0)
-        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: i * strip), askNow: askNow)
+        let all = ordered
+        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), askNow: askNow)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }

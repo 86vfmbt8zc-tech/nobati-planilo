@@ -22,6 +22,8 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
         case .other: return "وثيقة"
         }
     }
+    /// تذكرة أو حجز: له يوم ويمضي، فمكانه وحده أسفل المحفظة
+    var travels: Bool { self == .ticket || self == .hotel }
     /// كما تُقال في جملة: «اسحب للأعلى لفتح الجواز»
     var short: String {
         switch self {

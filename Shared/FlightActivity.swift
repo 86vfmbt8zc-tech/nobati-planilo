@@ -1,5 +1,4 @@
 import ActivityKit
-import AppIntents
 import Foundation
 
 /// يوم السفر في الجزيرة التفاعلية وعلى شاشة القفل.
@@ -26,12 +25,4 @@ struct ReadActivity: ActivityAttributes, Hashable {
     struct ContentState: Codable, Hashable { var step = 0; var text = ""; var done = false; var failed = false }
     static let steps = 5
     var began: Date
-}
-
-/// زر التحديث داخل الجزيرة. يعمل في التطبيق نفسه، ولو كان مغلقًا
-struct RefreshFlight: LiveActivityIntent {
-    static let title: LocalizedStringResource = "حدّث الرحلة"
-    static let isDiscoverable = false
-    @MainActor static var run: (() async -> Void)?
-    @MainActor func perform() async throws -> some IntentResult { await RefreshFlight.run?(); return .result() }
 }
