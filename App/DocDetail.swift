@@ -53,7 +53,7 @@ struct DocDetail: View {
             VStack(spacing: 0) {
                 Color.clear.frame(height: bar + (isOpen && leaf ? pageHeight : 0))
                 ZStack(alignment: .top) {
-                    if isOpen || angle > 0 || !pages.isEmpty { sheet }
+                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && step == .done) { sheet }
                     Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
                         CardFace(doc: doc, cover: cover)
                     } back: {
@@ -157,7 +157,8 @@ struct DocDetail: View {
         let u = vault.url(doc)
         async let read = Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
         if doc.sensitive { try? await Task.sleep(for: .seconds(0.4)) }
-        pages = await read
+        // التذكرة تُفتح على تصميمها، فلا تنتظر صور الملف
+        if !isTicket { pages = await read }
         if let first = pages.first, [DocShape.booklet, .card].contains(doc.kind.shape), doc.kind != .bank {
             portrait = Demo.on ? Demo.portrait : await Task.detached { Straighten.portrait(first) }.value
         }
@@ -172,6 +173,7 @@ struct DocDetail: View {
         tap(.soft)
         try? await Task.sleep(for: .seconds(0.9 * Demo.pace))
         settled = isOpen
+        if isTicket { pages = await read }
     }
 
     // MARK: الأجزاء

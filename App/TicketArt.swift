@@ -77,6 +77,22 @@ struct RouteMap {
         return p
     }
 
+    // خريطة رُسمت مرة لا تُرسم ثانية، فتطلع البطاقة من القائمة وخريطتها عليها
+    private final class Kept { let map: RouteMap; init(_ m: RouteMap) { map = m } }
+    private static let shelf: NSCache<NSString, Kept> = { let c = NSCache<NSString, Kept>(); c.countLimit = 10; return c }()
+    private static func key(_ f: Flight, _ ink: TicketInk, _ size: CGSize, _ compact: Bool, _ scale: CGFloat) -> NSString {
+        "\(f.from)-\(f.to)-\(ink.rawValue)-\(Int((size.width * scale).rounded()))-\(compact)" as NSString
+    }
+    static func kept(_ f: Flight, ink: TicketInk, size: CGSize, compact: Bool, scale: CGFloat) -> RouteMap? {
+        shelf.object(forKey: key(f, ink, size, compact, scale))?.map
+    }
+    static func drawn(_ f: Flight, ink: TicketInk, size: CGSize, k: CGFloat, compact: Bool, scale: CGFloat, calmly: Bool = false) async -> RouteMap? {
+        if let m = kept(f, ink: ink, size: size, compact: compact, scale: scale) { return m }
+        let m = await Task.detached(priority: calmly ? .utility : .userInitiated) { make(f, ink: ink, size: size, k: k, compact: compact, scale: scale) }.value
+        if let m { shelf.setObject(Kept(m), forKey: key(f, ink, size, compact, scale)) }
+        return m
+    }
+
     /// k: تكبير بالنسبة إلى تذكرة عرضها 361
     static func make(_ f: Flight, ink: TicketInk, size: CGSize, k: CGFloat, compact: Bool, scale: CGFloat) -> RouteMap? {
         guard let s = f.start, let e = f.end, s.code != e.code else { return nil }
@@ -295,8 +311,7 @@ struct TicketView: View {
     }
 
     private func draw() async {
-        let f = flight, i = ink, z = CGSize(width: width, height: cut), kk = k, sc = scale
-        let m = await Task.detached(priority: .userInitiated) { RouteMap.make(f, ink: i, size: z, k: kk, compact: false, scale: sc) }.value
+        let m = await RouteMap.drawn(flight, ink: ink, size: CGSize(width: width, height: cut), k: k, compact: false, scale: scale)
         guard !Task.isCancelled else { return }
         let first = map == nil
         withAnimation(.easeOut(duration: 0.3)) { map = m }
@@ -309,7 +324,7 @@ struct TicketView: View {
 
     @ViewBuilder private var picture: some View {
         ZStack(alignment: .top) {
-            if let map {
+            if let map = RouteMap.kept(flight, ink: ink, size: CGSize(width: width, height: cut), compact: false, scale: scale) ?? map {
                 // الخريطة لا تنعكس مع اتجاه الكتابة، فكل الأماكن من اليسار
                 ZStack {
                     Image(uiImage: map.image).resizable()
@@ -473,7 +488,7 @@ struct TicketFace: View {
             let k = g.size.width / 361
             ZStack(alignment: .top) {
                 ink.base
-                if let map {
+                if let map = RouteMap.kept(flight, ink: ink, size: g.size, compact: true, scale: scale) ?? map {
                     Image(uiImage: map.image).resizable()
                     RoadView(map: map, ink: ink, k: k, at: flight.progress() ?? 0.5).environment(\.layoutDirection, .leftToRight)
                 }
@@ -502,9 +517,12 @@ struct TicketFace: View {
                 .padding(.horizontal, 17)
             }
             .task(id: "\(flight.hashValue)-\(ink.rawValue)-\(g.size.width)") {
-                let f = flight, i = ink, z = g.size, sc = scale
-                guard z.width > 50 else { return }
-                map = await Task.detached(priority: .userInitiated) { RouteMap.make(f, ink: i, size: z, k: k, compact: true, scale: sc) }.value
+                guard g.size.width > 50 else { return }
+                map = await RouteMap.drawn(flight, ink: ink, size: g.size, k: k, compact: true, scale: scale)
+                // التذكرة الكبيرة تُرسم من الآن، فتُفتح فورًا عند لمسها
+                for f in doc.flights ?? [] where !f.over && !Task.isCancelled {
+                    _ = await RouteMap.drawn(f, ink: ink, size: CGSize(width: g.size.width, height: 396 * k), k: k, compact: false, scale: scale, calmly: true)
+                }
             }
         }
     }
