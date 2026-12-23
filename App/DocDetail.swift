@@ -173,11 +173,11 @@ struct DocDetail: View {
                 if v.translation.height > 90 || v.predictedEndTranslation.height > 260 { leave(); return }
                 let go = -v.translation.height > 70 || -v.predictedEndTranslation.height > 170
                 withAnimation(.spring(duration: 0.35)) { pull = 0; fall = 0 }
-                if go { Task { await go(on: step) } }
+                if go { Task { await act(on: step) } }
             }
     }
 
-    private func go(on s: Step) async {
+    private func act(on s: Step) async {
         if s == .ready { tap(); await reveal() } else { await ask() }
     }
 
@@ -372,7 +372,7 @@ struct DocDetail: View {
             .offset(y: -min(pull, 120) * 0.35)
             .opacity(up ? 1 : 0)
             .contentShape(Rectangle())
-            .onTapGesture { if waiting { Task { await go(on: step) } } }
+            .onTapGesture { if waiting { Task { await act(on: step) } } }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("open-mark")
