@@ -1,0 +1,45 @@
+name: Khazna diag
+on:
+  push:
+    branches: [khazna-diag]
+permissions:
+  contents: write
+concurrency:
+  group: khazna-diag
+  cancel-in-progress: true
+jobs:
+  diag:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Layered icon
+        run: |
+          sed -i '' -E '/AppIcon\.icon/s/lastKnownFileType = [^;]+;/lastKnownFileType = folder.iconcomposer.icon;/' Khazna.xcodeproj/project.pbxproj
+          grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj | tee /tmp/kz-pbx.txt
+      - name: Icon
+        continue-on-error: true
+        run: |
+          T="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+          for r in Default Dark ClearLight ClearDark TintedDark; do "$T" Resources/AppIcon.icon --export-image --output-file /tmp/kz-icon-$r.png --platform iOS --rendition $r --width 512 --height 512 --scale 1 2>&1 | tail -3; done
+          mkdir -p /tmp/plain && cp -R Resources/AppIcon.icon /tmp/plain/ && sed -i '' 's/"glass": true/"glass": false/' /tmp/plain/AppIcon.icon/icon.json
+          "$T" /tmp/plain/AppIcon.icon --export-image --output-file /tmp/kz-icon-Plain.png --platform iOS --rendition Default --width 512 --height 512 --scale 1 || true
+      - name: Build
+        run: |
+          (xcodebuild -version; sysctl -n hw.ncpu hw.memsize; xcodebuild -showsdks | grep -i ios) > /tmp/kz-env.txt
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -showBuildTimingSummary build > /tmp/kz-build.txt 2>&1 &
+          P=$!
+          for i in $(seq 1 60); do
+            sleep 10; kill -0 $P 2>/dev/null || break
+            if [ $((i % 6)) = 0 ]; then echo "== $((i*10))s"; tail -n 2 /tmp/kz-build.txt | cut -c1-200; ps axo pcpu,etime,command -r | head -7 | cut -c1-230; fi
+          done > /tmp/kz-watch.txt
+          kill $P 2>/dev/null || true
+          grep -E "error:|warning: .*App/|BUILD" /tmp/kz-build.txt | sort -u | head -60 > /tmp/kz-errors.txt || true
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "khazna-diag-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz-*.txt 2>/dev/null) --title diag --notes diag --prerelease --target khazna-diag
