@@ -39,6 +39,7 @@ struct DocDetail: View {
     @State private var copied = false
     @State private var deleting = false
     @State private var settled = false      // انتهت حركة الغلاف
+    @State private var under = false        // الصفحة مرّت تحت الشريط العلوي
     @State private var photo = false        // الصفحات صور، لا ملف فيه نص حقيقي
     @State private var raw: Data?           // الصفحات قبل الضبط، لشاشة الضبط
     @State private var marks: [CGRect] = []  // أين الكلمة التي بحثت عنها
@@ -61,6 +62,7 @@ struct DocDetail: View {
         ScrollView {
             VStack(spacing: 0) {
                 Color.clear.frame(height: bar + (isOpen && leaf ? pageHeight : 0))
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -3 } action: { under = $0 }
                 ZStack(alignment: .top) {
                     if isOpen || angle > 0 || !pages.isEmpty || (isTicket && step == .done) { sheet }
                     Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
@@ -244,7 +246,13 @@ struct DocDetail: View {
                 .accessibilityElement().accessibilityLabel("إغلاق").accessibilityAddTraits(.isButton).accessibilityIdentifier("grabber")
                 .accessibilityAction { leave() }
         }
-        .background { if settled { Rectangle().fill(.ultraThinMaterial).ignoresSafeArea(edges: .top) } }
+        // شفاف فوق الخلفية المصنفرة، ولا يظهر زجاجه إلا حين تمر الصفحة تحته
+        .background {
+            if settled {
+                Rectangle().fill(.ultraThinMaterial).ignoresSafeArea(edges: .top)
+                    .opacity(under ? 1 : 0).animation(.easeOut(duration: 0.2), value: under)
+            }
+        }
         .opacity(up ? 1 : 0)
     }
 

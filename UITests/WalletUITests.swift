@@ -617,6 +617,22 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
         sleep(3)
         shot("100-open-frost")
+        // الشريط العلوي: شفاف في مكانه، وزجاجي حين تمر الصفحة تحته
+        pullDown(from: 0.3, to: 0.85)
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 10))
+        sleep(2)
+        shot("101-back-in-wallet")
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(mark.waitForExistence(timeout: 6))
+        sleep(1)
+        mark.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
+        sleep(3)
+        shot("102-passport-frost")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        sleep(2)
+        shot("103-passport-under")
     }
 
     func test8Tools() {

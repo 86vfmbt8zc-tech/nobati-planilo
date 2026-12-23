@@ -1,1 +1,2 @@
 KhaznaUITests/WalletUITests/test3Look
+KhaznaUITests/WalletUITests/test9Film
