@@ -59,7 +59,8 @@ struct WalletView: View {
                     list(geo.size, bottom: geo.safeAreaInsets.bottom)
                 }
                 if let s = shown, let d = vault.docs.first(where: { $0.id == s.id }) {
-                    DocDetail(doc: d, from: s.from, size: geo.size, askNow: s.askNow, start: s.page, word: s.word, opened: $opened,
+                    let front = ahead(d, geo.size, geo.safeAreaInsets.bottom)
+                    DocDetail(doc: d, from: s.from, size: geo.size, askNow: s.askNow, gap: front.gap, pile: front.pile, start: s.page, word: s.word, opened: $opened,
                               close: hide, edit: { sheet = .edit(d) })
                         .id(s.token)
                         .transition(.identity)
@@ -186,6 +187,13 @@ struct WalletView: View {
             .zIndex(mine != nil ? 1000 : Double(i))
             .accessibilityAction(named: "انقلها إلى الأعلى") { move(d, by: -1) }
             .accessibilityAction(named: "انقلها إلى الأسفل") { move(d, by: 1) }
+    }
+    /// البطاقة التي أمام هذه في القائمة: كم تبعد عنها، وأين تنتظر في الكومة أسفل الشاشة
+    private func ahead(_ d: Doc, _ size: CGSize, _ bottom: CGFloat) -> (gap: CGFloat, pile: CGFloat) {
+        let all = ordered
+        guard let i = all.firstIndex(where: { $0.id == d.id }), i + 1 < all.count else { return (4000, 4000) }
+        let level = CGFloat(min(all.count - i - 2, 2))
+        return (slot(i + 1, all, 0) - slot(i, all, 0), size.height + bottom - 72 - level * 11)
     }
     private let edge: CGFloat = 14
     /// ارتفاع البطاقة رقم i. كومة السفر تلتصق بأسفل الشاشة ما دام فيها متسع، وإلا تأتي بعد الوثائق بفراغ

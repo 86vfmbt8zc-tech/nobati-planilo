@@ -10,6 +10,8 @@ struct DocDetail: View {
     let from: CGRect            // مكان البطاقة في القائمة، منه تطلع وإليه ترجع
     let size: CGSize
     let askNow: Bool            // فُتح من زر سريع: نطلب بصمة الوجه مباشرة
+    var gap: CGFloat = 4000     // كم يظهر منها في القائمة فوق البطاقة التي أمامها
+    var pile: CGFloat = 4000    // أين تنتظر البطاقة التي أمامها وهي في الكومة أسفل الشاشة
     var start = 0               // من البحث: الصفحة التي فيها الكلمة، من واحد
     var word = ""
     @Binding var opened: Bool
@@ -52,6 +54,8 @@ struct DocDetail: View {
         return p.size.width / p.size.height
     }
     private var isOpen: Bool { step == .open }
+    /// أين تبدأ البطاقة التي أمامها، من أعلى هذه. في الكومة أسفل الشاشة، أو في مكانها من القائمة
+    private var cut: CGFloat { up ? pile + (isOpen ? 160 : 0) - bar - (isOpen && leaf ? pageHeight : 0) : gap }
     /// وجها البطاقة يلمعان، ومن غيرها الصفحة الأولى
     private func shines(_ i: Int) -> Bool { i == 0 || (doc.kind.shape == .card && i < 2) }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
@@ -75,6 +79,11 @@ struct DocDetail: View {
                     .allowsHitTesting(!isOpen)
                 }
                 .frame(width: width)
+                // البطاقات التي أمامها في القائمة تمر فوقها، فلا تقفز خلفها في آخر الحركة
+                .overlay {
+                    Covered(cut: cut).fill(.black).shadow(color: .black.opacity(0.16), radius: 6, y: -1).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .mask { Covered(cut: cut, rest: true).fill(style: FillStyle(eoFill: true)) }
                 .scaleEffect(1 - min(fall, 500) / 5000)
                 .offset(y: up ? fall : from.minY - bar)
                 below.opacity(1 - Double(min(fall, 130)) / 130)
@@ -249,7 +258,13 @@ struct DocDetail: View {
         // شفاف فوق الخلفية المصنفرة، ولا يظهر زجاجه إلا حين تمر الصفحة تحته
         .background {
             if settled {
-                Rectangle().fill(.ultraThinMaterial).ignoresSafeArea(edges: .top)
+                Rectangle().fill(.ultraThinMaterial)
+                    .overlay(Color(.systemGroupedBackground).opacity(0.5))
+                    .overlay(doc.color.opacity(scheme == .dark ? 0.35 : 0.16))
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .padding(.bottom, -14)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
                     .opacity(under ? 1 : 0).animation(.easeOut(duration: 0.2), value: under)
             }
         }
@@ -473,6 +488,26 @@ struct DocDetail: View {
 }
 
 /// الوثيقة مفتوحة: السحب إلى الأسفل من أعلى الصفحة يغلقها عند رفع الإصبع
+/// ما تغطيه البطاقة الأمامية من هذه، أو ما يبقى ظاهرًا منها
+private struct Covered: Shape {
+    var cut: CGFloat
+    var rest = false
+    var animatableData: CGFloat {
+        get { cut }
+        set { cut = newValue }
+    }
+    func path(in r: CGRect) -> Path {
+        let c = CardFace.corner
+        var front = Path(roundedRect: CGRect(x: 0, y: cut, width: r.width, height: 5000), cornerRadius: c, style: .continuous)
+        guard rest else { return front }
+        // الغلاف وهو ينقلب أعرض من البطاقة قليلًا، فيُقصّ من الجانبين أيضًا
+        front.addRect(CGRect(x: -400, y: cut + c, width: 400, height: 5000 - c))
+        front.addRect(CGRect(x: r.width, y: cut + c, width: 400, height: 5000 - c))
+        front.addRect(CGRect(x: -400, y: -1000, width: r.width + 800, height: 12000))
+        return front
+    }
+}
+
 private struct PullToClose: ViewModifier {
     let on: Bool
     let close: () -> Void
