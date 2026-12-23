@@ -1,0 +1,3 @@
+KhaznaUITests/WalletUITests/test9Day
+KhaznaUITests/WalletUITests/test7Reading
+KhaznaTests/DayTests/testSchedulesAhead
