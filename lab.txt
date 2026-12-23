@@ -1,3 +1,1 @@
-KhaznaTests/KhaznaTests/testAlertBarPicksNearestExpiry
 KhaznaUITests/WalletUITests/test3Look
-KhaznaUITests/WalletUITests/test1Bottom

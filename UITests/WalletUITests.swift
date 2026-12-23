@@ -602,7 +602,7 @@ final class WalletUITests: XCTestCase {
 
     /// الخلفية المصنفرة خلف الوثيقة المفتوحة، والشريط التحذيري فوق المحفظة
     func test3Look() {
-        open("-few", "-tilt=0.05,0")
+        open("-few", "-dark", "-tilt=0.05,0")
         let res = app.buttons["card-residence"]
         XCTAssertTrue(res.waitForExistence(timeout: 20))
         sleep(2)
