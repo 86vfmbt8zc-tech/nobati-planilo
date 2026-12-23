@@ -56,18 +56,7 @@ extension Paper {
     /// مكان الكلمة في الصفحة، بالنسب من أعلى اليسار. من النص نفسه إذا كان في الملف، وإلا من صورة الصفحة
     static func find(_ q: String, in u: URL, page i: Int) async -> [CGRect] {
         guard Find.fold(q).count >= 2, let d = PDFDocument(url: u), let p = d.page(at: i) else { return [] }
-        let b = p.bounds(for: .cropBox)
-        if let t = p.string, t.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 {
-            guard p.rotation == 0 else { return [] }
-            var out: [CGRect] = []
-            for m in Find.marks(t, q).prefix(40) {
-                let a = t.index(t.startIndex, offsetBy: m.lowerBound), z = t.index(t.startIndex, offsetBy: m.upperBound)
-                guard let r = p.selection(for: NSRange(a..<z, in: t))?.bounds(for: p), r.width > 0.5, r.height > 0.5 else { continue }
-                let x: CGFloat = (r.minX - b.minX) / b.width, y: CGFloat = 1 - (r.maxY - b.minY) / b.height
-                out.append(CGRect(x: x, y: y, width: r.width / b.width, height: r.height / b.height))
-            }
-            return out
-        }
+        if let t = p.string, t.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 { return p.rotation == 0 ? printed(q, t, p) : [] }
         let words = await DocReader.boxes(draw(p, side: 2200))
         var out: [CGRect] = []
         for (t, box) in words {
@@ -81,6 +70,17 @@ extension Paper {
         }
         return out
     }
+    private static func printed(_ q: String, _ t: String, _ p: PDFPage) -> [CGRect] {
+        let b = p.bounds(for: .cropBox)
+        var out: [CGRect] = []
+        for m in Find.marks(t, q).prefix(40) {
+            let a = t.index(t.startIndex, offsetBy: m.lowerBound), z = t.index(t.startIndex, offsetBy: m.upperBound)
+            guard let r = p.selection(for: NSRange(a..<z, in: t))?.bounds(for: p), r.width > 0.5, r.height > 0.5 else { continue }
+            let x: CGFloat = (r.minX - b.minX) / b.width, y: CGFloat = 1 - (r.maxY - b.minY) / b.height
+            out.append(CGRect(x: x, y: y, width: r.width / b.width, height: r.height / b.height))
+        }
+        return out
+    }
 }
 
 /// علامة صفراء فوق الكلمة، تظهر بعد فتح الصفحة
@@ -91,15 +91,18 @@ struct Highlights: View {
     var body: some View {
         GeometryReader { g in
             ForEach(Array(spots.enumerated()), id: \.offset) { _, r in
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.yellow.opacity(0.42)).blendMode(.multiply)
-                    .overlay { RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(Color.orange.opacity(0.75), lineWidth: 1) }
+                mark
                     .frame(width: max(8, r.width * g.size.width + 6), height: max(8, r.height * g.size.height + 5))
                     .scaleEffect(on || calm ? 1 : 1.8).opacity(on ? 1 : 0)
                     .position(x: r.midX * g.size.width, y: r.midY * g.size.height)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
-        .allowsHitTesting(false).accessibilityElement().accessibilityLabel(spots.isEmpty ? "" : "الكلمة معلّمة في الصفحة").accessibilityIdentifier("marks").accessibilityHidden(spots.isEmpty)
+        .allowsHitTesting(false).accessibilityHidden(true)
         .onAppear { withAnimation(.spring(duration: 0.5, bounce: 0.25)) { on = true } }
+    }
+    private var mark: some View {
+        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.yellow.opacity(0.42)).blendMode(.multiply)
+            .overlay { RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(Color.orange.opacity(0.75), lineWidth: 1) }
     }
 }
