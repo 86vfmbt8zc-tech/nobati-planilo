@@ -1,1 +1,4 @@
-KhaznaUITests/WalletUITests/test9Map
+KhaznaUITests/WalletUITests/test3Look
+KhaznaUITests/WalletUITests/test1Wallet
+KhaznaUITests/WalletUITests/test2Empty
+KhaznaUITests/WalletUITests/test3Settings

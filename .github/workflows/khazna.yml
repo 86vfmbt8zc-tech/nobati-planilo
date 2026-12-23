@@ -13,12 +13,17 @@ concurrency:
 
 jobs:
   sim:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
+      - name: Layered icon
+        run: |
+          # أداة المشروع قد لا تعرف نوع ملف الأيقونة الجديدة
+          sed -i '' -E '/AppIcon\.icon/s/lastKnownFileType = [^;]+;/lastKnownFileType = folder.iconcomposer.icon;/' Khazna.xcodeproj/project.pbxproj
+          grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Boot simulator
@@ -59,12 +64,17 @@ jobs:
           gh release create "khazna-sim-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz-*.txt /tmp/kz.mp4 2>/dev/null) --title "khazna-sim-${{ github.run_number }}" --notes "صور خزنة من المحاكي" --prerelease --target khazna
 
   ipa:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
+      - name: Layered icon
+        run: |
+          # أداة المشروع قد لا تعرف نوع ملف الأيقونة الجديدة
+          sed -i '' -E '/AppIcon\.icon/s/lastKnownFileType = [^;]+;/lastKnownFileType = folder.iconcomposer.icon;/' Khazna.xcodeproj/project.pbxproj
+          grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Build app (no signing)

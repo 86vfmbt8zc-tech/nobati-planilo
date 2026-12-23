@@ -25,7 +25,7 @@ struct BoardingAdder: ViewModifier {
                 photo = nil
                 Task { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { await read(images: [im], file: nil) } else { note = "تعذّرت قراءة الصورة." } }
             }
-            .overlay { if busy { ProgressView().controlSize(.large).padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
+            .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
     }
 

@@ -68,7 +68,7 @@ struct MailView: View {
             if have { Label("عندك", systemImage: "checkmark").labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(.secondary) }
             else if opening == d.id.uuidString { ProgressView() }
             else {
-                Button("أضف") { Task { await take(f.uids, d, d.id.uuidString) } }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).foregroundStyle(Color(.systemBackground))
+                Button("أضف") { Task { await take(f.uids, d, d.id.uuidString) } }.glassyMain()
                     .disabled(opening != nil).accessibilityIdentifier("mail-add")
             }
         }
@@ -123,7 +123,7 @@ private struct MailLink: View {
                 Text("مرة واحدة فقط، وبعدها تجد خزنة تذاكرك وحجوزاتك في بريدك وحدها.").foregroundStyle(.secondary).padding(.horizontal, 4)
                 card(1, "افتح صفحة كلمات السر في قوقل", drawing: page) {
                     Button { openURL(URL(string: "https://myaccount.google.com/apppasswords")!) } label: { Text("افتح الصفحة").font(.headline).frame(maxWidth: .infinity, minHeight: 32) }
-                        .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 13))
+                        .glassy()
                     Text("إذا قالت لك «الإعداد غير متاح»، فعّل التحقق بخطوتين أولًا ثم ارجع إليها.").font(.footnote).foregroundStyle(.secondary)
                     Button { openURL(URL(string: "https://myaccount.google.com/signinoptions/twosv")!) } label: { Text("فعّل التحقق بخطوتين").font(.subheadline.weight(.medium)).frame(minHeight: 36) }
                 }
@@ -141,7 +141,7 @@ private struct MailLink: View {
                         Button { Task { await go() } } label: {
                             ZStack { Text("اربط البريد").font(.headline).opacity(inbox.busy ? 0 : 1); if inbox.busy { ProgressView().tint(Color(.systemBackground)) } }.frame(maxWidth: .infinity, minHeight: 36)
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14)).foregroundStyle(Color(.systemBackground))
+                        .glassyMain()
                         .disabled(inbox.busy || name.isEmpty || password.filter { !$0.isWhitespace }.count < 8).accessibilityIdentifier("mail-link")
                     }
                 }
@@ -177,7 +177,7 @@ private struct MailLink: View {
             more()
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .panel(20)
     }
 
     // رسمان صغيران لما ستراه في صفحة قوقل
@@ -232,7 +232,7 @@ struct MailBar: View {
             Button(action: hide) { Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).frame(width: 30, height: 44) }.accessibilityLabel("لا تذكّرني بهذا")
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 60)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .glassPlate(solid: true)
         .accessibilityIdentifier("mail-bar")
     }
 }

@@ -246,7 +246,7 @@ struct DocDetail: View {
                     Button("تعديل", systemImage: "pencil", action: edit)
                     Button("حذف", systemImage: "trash", role: .destructive) { deleting = true }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).frame(width: 20, height: 20) }
-                    .buttonStyle(.bordered).buttonBorderShape(.circle).tint(.secondary)
+                    .glassy(.circle)
                     .accessibilityLabel("خيارات")
                     .transition(.opacity)
             }
@@ -386,7 +386,7 @@ struct DocDetail: View {
                 Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 16).frame(minHeight: 52)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .glassTile(old: 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -450,7 +450,7 @@ struct DocDetail: View {
                     .buttonStyle(.plain).foregroundStyle(Color.accentColor)
                 }
             }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .glassPlate(old: 14, solid: true)
         }
     }
 
@@ -463,14 +463,14 @@ struct DocDetail: View {
                 Button("نسخة محمية", systemImage: "checkmark.shield") { extra = .copy }
                 Button("الملف كما هو", systemImage: "doc") { if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") } }
             } label: { face("مشاركة", "square.and.arrow.up") }
-                .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
+                .glassy(.roundedRectangle(radius: 22))
         }
         .disabled(pages.isEmpty)
     }
 
     private func action(_ t: String, _ icon: String, run: @escaping () -> Void) -> some View {
         Button(action: run) { face(t, icon) }
-            .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
+            .glassy(.roundedRectangle(radius: 22))
     }
     private func face(_ t: String, _ icon: String) -> some View {
         VStack(spacing: 5) {

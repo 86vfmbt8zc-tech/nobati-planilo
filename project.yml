@@ -19,7 +19,10 @@ targets:
       - App
       - Shared
       - path: Resources
-        excludes: ["Fonts/OFL.txt"]
+        excludes: ["Fonts/OFL.txt", "AppIcon.icon", "AppIcon.icon/**"]
+      - path: Resources/AppIcon.icon      # أيقونة بطبقات، يضيئها النظام ويلوّنها
+        type: file
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:

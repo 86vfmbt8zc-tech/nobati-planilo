@@ -14,12 +14,17 @@ concurrency:
 
 jobs:
   lab:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
+      - name: Layered icon
+        run: |
+          # أداة المشروع قد لا تعرف نوع ملف الأيقونة الجديدة
+          sed -i '' -E '/AppIcon\.icon/s/lastKnownFileType = [^;]+;/lastKnownFileType = folder.iconcomposer.icon;/' Khazna.xcodeproj/project.pbxproj
+          grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Boot simulator
@@ -33,6 +38,14 @@ jobs:
           set -o pipefail
           xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep -E "error:|BUILD" | tail -n 60
+      - name: Icon pictures
+        continue-on-error: true
+        run: |
+          T="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+          ls "$T"
+          for r in Default Dark ClearLight ClearDark TintedDark; do
+            "$T" Resources/AppIcon.icon --export-image --output-file /tmp/kz-icon-$r.png --platform iOS --rendition $r --width 512 --height 512 --scale 1 || true
+          done
       - name: Test and record
         run: |
           xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/kz.mp4 &

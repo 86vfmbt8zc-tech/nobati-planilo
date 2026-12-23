@@ -168,16 +168,16 @@ struct ProtectedCopy: View {
                             Toggle("غطِّ الرقم", isOn: $hide.animation()).padding(.horizontal, 16).frame(height: 50)
                         }
                     }
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .panel(14)
                     Text("اسحب بإصبعك فوق الصورة لتغطي أي شيء آخر. ما يُغطّى يُمحى من النسخة نهائيًا، والأصل يبقى كما هو.")
                         .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
                 }
                 .padding(16)
             }
             .background(Color(.systemGroupedBackground))
-            .safeAreaInset(edge: .bottom) {
+            .bottomButton {
                 Button(action: share) { Label("شارك النسخة", systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 15)).foregroundStyle(Color(.systemBackground))
+                    .glassyMain()
                     .disabled(busy || sheets.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
             }
             .navigationTitle("نسخة محمية").navigationBarTitleDisplayMode(.inline)
@@ -317,12 +317,12 @@ struct OneFile: View {
                 } footer: { Text("ملف على ورق عادي. الجواز والبطاقات بحجمها الحقيقي، والوجه والظهر في ورقة واحدة.") }
             }
             .environment(\.editMode, .constant(.active))
-            .safeAreaInset(edge: .bottom) {
+            .bottomButton {
                 Button { Task { await make() } } label: { Label("اصنع الملف", systemImage: "doc.badge.plus").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 15)).foregroundStyle(Color(.systemBackground))
+                    .glassyMain()
                     .disabled(picked.isEmpty || busy).padding(.horizontal, 16).padding(.bottom, 8)
             }
-            .overlay { if busy { ProgressView().controlSize(.large).padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
+            .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
             .navigationTitle("ملف واحد").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }

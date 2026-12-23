@@ -633,6 +633,9 @@ final class WalletUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         sleep(2)
         shot("103-passport-under")
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("104-home-icon")
     }
 
     func test8Tools() {

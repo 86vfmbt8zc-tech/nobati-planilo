@@ -33,7 +33,7 @@ struct TravelBar: View {
                 TimelineView(.periodic(from: .now, by: 30)) { t in line(f, t.date) }
                     .foregroundStyle(ink.text)
                     .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(ink.base, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .glassTile(ink.base)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -101,7 +101,7 @@ struct TripView: View {
                             suitcase(doc)
                             pack(doc)
                             Button { bundle = true } label: { Label("كل وثائق الرحلة في ملف واحد", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
-                                .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
+                                .glassy()
                         }
                         .padding(16)
                     }
@@ -138,7 +138,7 @@ struct TripView: View {
                 ProgressView(value: Double(n.ready), total: Double(max(1, n.all))).tint(done ? .green : .accentColor)
             }
             .padding(14)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .panel(16)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityIdentifier("suitcase")
@@ -176,7 +176,7 @@ struct TripView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .panel(16)
         }
     }
 

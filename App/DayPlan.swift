@@ -31,7 +31,7 @@ struct DayPlan: View {
             if Terminal.has(up.flight.from), left > 0 { AirportMapCard(up: up) }
             if mine, left < Island.lead, left > 0, Island.allowed, !Island.running {
                 Button { Task { await day.showAgain() } } label: { Label("أظهرها في الجزيرة", systemImage: "sparkles.rectangle.stack").frame(maxWidth: .infinity, minHeight: 34) }
-                    .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
+                    .glassy()
             }
             VStack(spacing: 0) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
@@ -39,7 +39,7 @@ struct DayPlan: View {
                     row(s)
                 }
             }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .panel(16)
             if mine, left < 86400, left > 0 { gate }
             company
         }
@@ -106,7 +106,7 @@ struct DayPlan: View {
             Button { typed = state.gate; typing = true } label: { action("اكتب رقم البوابة", "keyboard") }
         }
         .buttonStyle(.plain)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .panel(16)
     }
     private var source: String {
         if day.missed { return "رحلتك ليست في لوحة المطار بعد" }
@@ -146,7 +146,7 @@ struct DayPlan: View {
                     .padding(.horizontal, 14).frame(minHeight: 50)
                 }
             }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .panel(16)
             Text(day.denied ? "الموقع مقفل لتطبيق خزنة. شغّله من إعدادات الهاتف." : Board.has(up.flight.from)
                  ? "يعرف التطبيق وصولك إلى المطار فيقول لك بوابتك، ومتى يبدأ الصعود، وكل تغيير في الموعد. يعمل يوم السفر فقط. موقعك يبقى في هاتفك، وخرائط أبل وحدها تحسب به الطريق."
                  : "يعرف التطبيق وصولك إلى المطار ويذكّرك بالبوابة والصعود. يعمل يوم السفر فقط. موقعك يبقى في هاتفك، وخرائط أبل وحدها تحسب به الطريق.")

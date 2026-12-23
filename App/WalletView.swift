@@ -251,19 +251,23 @@ struct WalletView: View {
         HStack(spacing: 10) {
             Text("خزنة").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             Spacer()
-            if !vault.docs.isEmpty {
-                Button { sheet = .search } label: { Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).frame(width: 24, height: 24) }
-                    .accessibilityLabel("بحث")
+            GlassGroup {
+                HStack(spacing: 10) {
+                    if !vault.docs.isEmpty {
+                        Button { sheet = .search } label: { Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).frame(width: 24, height: 24) }
+                            .accessibilityLabel("بحث")
+                    }
+                    Menu {
+                        Button("ملف واحد من عدة وثائق", systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
+                        Button("الإعدادات", systemImage: "gearshape") { sheet = .settings }
+                    } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
+                        .accessibilityLabel("المزيد")
+                    Button { sheet = .add(nil) } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
+                        .accessibilityLabel("أضف وثيقة").accessibilityIdentifier("add")
+                }
             }
-            Menu {
-                Button("ملف واحد من عدة وثائق", systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
-                Button("الإعدادات", systemImage: "gearshape") { sheet = .settings }
-            } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
-                .accessibilityLabel("المزيد")
-            Button { sheet = .add(nil) } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
-                .accessibilityLabel("أضف وثيقة").accessibilityIdentifier("add")
         }
-        .buttonStyle(.bordered).buttonBorderShape(.circle)
+        .glassy(.circle)
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 14)
     }
 
@@ -281,7 +285,7 @@ struct WalletView: View {
             Spacer(minLength: 20)
             VStack(spacing: 12) {
                 Button { sheet = .add(.passport) } label: { Text("أضف الجواز").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 15)).foregroundStyle(Color(.systemBackground))
+                    .glassyMain()
                 Button("وثيقة أخرى") { sheet = .add(nil) }.frame(minHeight: 44)
             }
             .padding(.horizontal, 16).padding(.bottom, 12)
@@ -373,7 +377,7 @@ struct AlertBar: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .glassTile(tint)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

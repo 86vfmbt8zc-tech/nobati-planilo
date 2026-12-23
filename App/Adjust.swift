@@ -130,7 +130,7 @@ struct Adjust: View {
                         Image(uiImage: bare ? room.pages[i] : room.shown[i] ?? room.pages[i]).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.primary.opacity(0.10), lineWidth: 0.5) }
-                            .overlay(alignment: .top) { if bare { Text("الأصل").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).background(.thinMaterial, in: Capsule()).padding(10) } }
+                            .overlay(alignment: .top) { if bare { Text("الأصل").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).glassPlate(radius: 16, old: 16).padding(10) } }
                             .frame(maxWidth: w, maxHeight: h)
                             .tag(i)
                     }
@@ -201,7 +201,7 @@ struct Adjust: View {
             Toggle("إزالة الإصبع والحواف", isOn: Binding(get: { look.edges }, set: { if looks.indices.contains(page) { looks[page].edges = $0 } }))
                 .padding(.horizontal, 16).frame(minHeight: 48).accessibilityIdentifier("edges")
         }
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .panel(14)
         .padding(.horizontal, 16)
         .disabled(room.pages.isEmpty)
     }

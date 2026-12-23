@@ -77,7 +77,7 @@ struct EditDoc: View {
                     Button("حفظ", action: save).disabled(busy || (isNew && pdf == nil && !typed)).fontWeight(.semibold)
                 }
             }
-            .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text("نقرأ الوثيقة…").font(.footnote) } }.padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
+            .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text("نقرأ الوثيقة…").font(.footnote) } }.padding(26).glassPlate() } }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
             .onChange(of: photos) { _, l in
                 guard !l.isEmpty else { return }

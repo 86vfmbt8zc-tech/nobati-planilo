@@ -41,7 +41,7 @@ struct AddView: View {
                             .buttonBorderShape(.capsule).labelStyle(.titleAndIcon)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 58)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .panel(18)
                     Text("خزنة تقرأ ما تعطيها، وتعرف نوعه، وتركّب بطاقته وتقفلها. القراءة كلها داخل هاتفك.")
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.top, 4)
                     Button("اكتبها بنفسك") { typing = true }.frame(minHeight: 44).accessibilityIdentifier("add-type")
@@ -59,7 +59,7 @@ struct AddView: View {
                 }
             }
         }
-        .overlay { if busy { ProgressView().controlSize(.large).padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
+        .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
         .photosPicker(isPresented: $picking, selection: $photos, maxSelectionCount: 12, matching: .images)
         .onChange(of: photos) { _, l in
             guard !l.isEmpty else { return }
@@ -86,7 +86,7 @@ struct AddView: View {
             }
             .foregroundStyle(Color(red: 0.96, green: 0.89, blue: 0.68))
             .padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 104)
-            .background(Ink.royal, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .glassTile(Ink.royal, radius: 30, old: 22)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -102,7 +102,7 @@ struct AddView: View {
                 Text(s).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
             }
             .padding(15).frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .glassTile()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -266,7 +266,7 @@ struct AgentView: View {
     }
     private func big(_ t: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) { Text(t).font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 15)).foregroundStyle(Color(.systemBackground))
+            .glassyMain()
     }
 }
 
@@ -307,10 +307,10 @@ struct LinkView: View {
                 } else { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.accessibilityLabel("امسح") }
             }
             .padding(.horizontal, 16).frame(minHeight: 56)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .panel(16)
             Text(note ?? "في رسالة شركة الطيران أو الفندق رابط اسمه «تذكرتك» أو «حجزك». انسخه وألصقه هنا.").font(.footnote).foregroundStyle(note == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
             Button(action: start) { Text("افتحه واقرأه").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 15)).foregroundStyle(Color(.systemBackground))
+                .glassyMain()
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("link-go")
             Spacer()
         }
@@ -329,7 +329,7 @@ struct LinkView: View {
                         Spacer(minLength: 0)
                     }
                     Button { Task { await read(auto: false) } } label: { Text("اقرأ هذه الصفحة").font(.headline).frame(maxWidth: .infinity, minHeight: 34) }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 15)).foregroundStyle(Color(.systemBackground))
+                        .glassyMain()
                         .disabled(page.loading || reading).accessibilityIdentifier("link-read")
                 }
                 .padding(.horizontal, 18).padding(.vertical, 12).background(.bar)

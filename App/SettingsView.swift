@@ -59,7 +59,7 @@ struct SettingsView: View {
             .navigationTitle("الإعدادات")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
-            .overlay { if busy { ProgressView().controlSize(.large).padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
+            .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
             .alert("كلمة سر للنسخة", isPresented: $exporting) {
                 SecureField("ستة أحرف على الأقل", text: $password)
                 Button("حفظ") { Task { await export() } }
