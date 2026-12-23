@@ -105,11 +105,23 @@ final class ReadingTests: XCTestCase {
 
     /// ملف محفظة حقيقي البنية: مضغوط، وفيه pass.json
     private func zip(_ name: String, _ d: Data, deflate: Bool) throws -> Data {
-        func le(_ n: Int, _ k: Int) -> Data { Data((0..<k).map { UInt8(n >> (8 * $0) & 255) }) }
-        let body = deflate ? try (d as NSData).compressed(using: .zlib) as Data : d, how = deflate ? 8 : 0, n = Data(name.utf8)
-        let local = le(0x04034B50, 4) + le(20, 2) + le(0, 2) + le(how, 2) + le(0, 8) + le(body.count, 4) + le(d.count, 4) + le(n.count, 2) + le(0, 2) + n + body
-        let central = le(0x02014B50, 4) + le(20, 2) + le(20, 2) + le(0, 2) + le(how, 2) + le(0, 8) + le(body.count, 4) + le(d.count, 4) + le(n.count, 2) + le(0, 12) + le(0, 4) + n
-        return local + central + le(0x06054B50, 4) + le(0, 4) + le(1, 2) + le(1, 2) + le(central.count, 4) + le(local.count, 4) + le(0, 2)
+        // أرقام صغيرة الطرف أولًا، كل رقم بعدد بايتاته
+        func pack(_ l: [(Int, Int)]) -> Data {
+            var o = Data()
+            for (n, k) in l { for i in 0..<k { o.append(UInt8((n >> (8 * i)) & 255)) } }
+            return o
+        }
+        let body: Data = deflate ? try (d as NSData).compressed(using: .zlib) as Data : d
+        let how = deflate ? 8 : 0, n = Data(name.utf8)
+        var out = pack([(0x04034B50, 4), (20, 2), (0, 2), (how, 2), (0, 8), (body.count, 4), (d.count, 4), (n.count, 2), (0, 2)])
+        out.append(n)
+        out.append(body)
+        let start = out.count
+        out.append(pack([(0x02014B50, 4), (20, 2), (20, 2), (0, 2), (how, 2), (0, 8), (body.count, 4), (d.count, 4), (n.count, 2), (0, 12), (0, 4)]))
+        out.append(n)
+        let size = out.count - start
+        out.append(pack([(0x06054B50, 4), (0, 4), (1, 2), (1, 2), (size, 4), (start, 4), (0, 2)]))
+        return out
     }
     func testWalletPass() async throws {
         let j = #"{"organizationName":"Air","relevantDate":"2027-02-14T09:40+01:00","barcode":{"format":"PKBarcodeFormatAztec","message":"M1ROSSI/MARIO         EXX0000 VRNTUNBJ 0123 045Y014A0001 100"},"boardingPass":{"transitType":"PKTransitTypeAir","primaryFields":[{"key":"origin","value":"VRN"},{"key":"destination","value":"TUN"}],"headerFields":[{"key":"gate","label":"GATE","value":"12"}],"auxiliaryFields":[{"key":"seat","label":"SEAT","value":"14A"}]}}"#
