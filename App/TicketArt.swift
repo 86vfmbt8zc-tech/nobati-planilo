@@ -148,6 +148,8 @@ struct RouteMap {
             c.strokePath()
             let shade = CGGradient(colorsSpace: nil, colors: [0.94, 0.80, 0].map { ink.ui(5).withAlphaComponent($0).cgColor } as CFArray, locations: [0, 0.45, 1])!
             c.drawLinearGradient(shade, start: .zero, end: CGPoint(x: 0, y: 88 * k), options: [])
+            // في البطاقة المصغّرة تُكتب الرحلة في الأسفل، فيهدأ الرسم تحتها
+            if compact { c.drawLinearGradient(shade, start: CGPoint(x: 0, y: size.height), end: CGPoint(x: 0, y: size.height - 96 * k), options: []) }
         }
 
         // الطريق ينحني إلى الجهة التي تترك الأسماء مقروءة
