@@ -447,7 +447,7 @@ struct TicketView: View {
     @ViewBuilder private var big: some View {
         if zoomed, let code, let im = CodeArt.image(code) {
             ZStack {
-                ink.base.opacity(0.94)
+                ink.base
                 VStack(spacing: 20 * k) {
                     Text("من " + flight.fromCity + " إلى " + flight.toCity).font(.system(size: 17 * k, weight: .semibold))
                     Image(uiImage: im).interpolation(.none).resizable().scaledToFit()
