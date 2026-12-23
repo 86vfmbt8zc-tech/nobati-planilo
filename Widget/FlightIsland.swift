@@ -2,61 +2,92 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-struct FlightIsland: Widget {
-    private static let gilt = Color(red: 0.96, green: 0.89, blue: 0.68)
-    private static let ground = Color(red: 0.05, green: 0.08, blue: 0.32)
+private let gilt = Gold.ink
+private let ground = Gold.ground
 
+struct FlightIsland: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FlightActivity.self) { c in
-            card(c).padding(18).activityBackgroundTint(Self.ground).activitySystemActionForegroundColor(Self.gilt)
-                .widgetURL(URL(string: "khazna://trip/" + c.attributes.doc.uuidString))
+            Group {
+                // بدأت بطاقة البوابة وهذه ما زالت هنا: تصير سطرًا واحدًا
+                if c.isStale, c.attributes.stage == .day { FlightRow(a: c.attributes.facts, s: c.state).padding(.horizontal, 16).padding(.vertical, 10) }
+                else { FlightCard(a: c.attributes.facts, s: c.state).padding(16) }
+            }
+            .activityBackgroundTint(ground).activitySystemActionForegroundColor(gilt)
+            .widgetURL(link(c.attributes))
+        } dynamicIsland: { c in
+            let s = c.state, now = FlightNow(s), gate = now.showsGate && !s.gate.isEmpty
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.center) { FlightCard(a: c.attributes.facts, s: s).padding(.horizontal, 4).padding(.bottom, 6) }
+            } compactLeading: {
+                Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt).padding(.leading, 2)
+            } compactTrailing: {
+                if gate { GateMark(gate: s.gate, size: 15) }
+                else { FlightCount(s: s, now: now).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58) }
+            } minimal: {
+                if gate { Text(digits(s.gate)).font(.system(size: 14, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(gilt) }
+                else { Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt) }
+            }
+            .widgetURL(link(c.attributes))
+            .keylineTint(gilt)
+        }
+    }
+    private func link(_ a: FlightActivity) -> URL? { URL(string: "khazna://trip/" + a.facts.doc.uuidString) }
+}
+
+private struct FlightRow: View {
+    let a: FlightFacts
+    let s: FlightState
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "airplane")
+            Text(a.from + " إلى " + a.to)
+            Spacer(minLength: 6)
+            Text(hourText(s.depart, TimeZone(identifier: a.fromZone))).monospacedDigit()
+        }
+        .font(.footnote.weight(.medium)).foregroundStyle(gilt).environment(\.layoutDirection, .rightToLeft)
+    }
+}
+
+struct NoteIsland: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: NoteActivity.self) { c in
+            NoteCard(a: c.attributes, s: c.state).padding(16).activityBackgroundTint(ground).activitySystemActionForegroundColor(gilt)
+                .widgetURL(link(c.attributes))
         } dynamicIsland: { c in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { card(c).padding(.horizontal, 6).padding(.bottom, 8) }
-            } compactLeading: {
-                Image(systemName: "airplane").environment(\.layoutDirection, .rightToLeft).foregroundStyle(Self.gilt)
-            } compactTrailing: {
-                left(c).font(.system(size: 14, weight: .semibold)).foregroundStyle(Self.gilt).frame(maxWidth: 56)
-            } minimal: {
-                Image(systemName: "airplane").environment(\.layoutDirection, .rightToLeft).foregroundStyle(Self.gilt)
-            }
-            .widgetURL(URL(string: "khazna://trip/" + c.attributes.doc.uuidString))
+                DynamicIslandExpandedRegion(.center) { NoteCard(a: c.attributes, s: c.state).padding(.horizontal, 4).padding(.bottom, 8) }
+            } compactLeading: { Image(systemName: c.attributes.icon).foregroundStyle(gilt).padding(.leading, 2) } compactTrailing: {
+                if let g = c.state.goal, g > Date() { NoteCount(goal: g).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58) } else { Image(systemName: "bell.fill").foregroundStyle(gilt) }
+            } minimal: { Image(systemName: c.attributes.icon).foregroundStyle(gilt) }
+            .widgetURL(link(c.attributes)).keylineTint(gilt)
         }
     }
-
-    /// العدّ حتى الإقلاع، ثم حتى الوصول
-    @ViewBuilder private func left(_ c: ActivityViewContext<FlightActivity>) -> some View {
-        if c.isStale { Text("وصلت") }
-        else {
-            let goal = Date() < c.attributes.depart ? c.attributes.depart : c.attributes.arrive
-            Text(timerInterval: Date()...max(Date().addingTimeInterval(1), goal), countsDown: true).monospacedDigit().multilineTextAlignment(.center)
-        }
-    }
-
-    private func card(_ c: ActivityViewContext<FlightActivity>) -> some View {
-        let a = c.attributes
-        return VStack(spacing: 10) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 1) { Text(a.from).font(.title3.bold()); Text(a.departText).font(.subheadline).opacity(0.85) }
-                Spacer()
-                VStack(spacing: 1) {
-                    left(c).font(.title2.bold()).frame(maxWidth: 110)
-                    Text(c.isStale ? a.number : Date() < a.depart ? "حتى الإقلاع" : "حتى الوصول").font(.caption).opacity(0.75)
+    private func link(_ a: NoteActivity) -> URL? { URL(string: "khazna://doc/" + a.doc.uuidString) }
+}
+private struct NoteCount: View {
+    let goal: Date
+    var body: some View { Text(timerInterval: min(Date(), goal)...max(goal, Date().addingTimeInterval(1)), countsDown: true).monospacedDigit().multilineTextAlignment(.center).foregroundStyle(gilt) }
+}
+private struct NoteCard: View {
+    let a: NoteActivity
+    let s: NoteActivity.ContentState
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: a.icon).font(.system(size: 20, weight: .semibold)).frame(width: 42, height: 42).background(gilt.opacity(0.16), in: Circle())
+                VStack(alignment: .leading, spacing: 2) { Text(s.title).font(.headline).lineLimit(1).minimumScaleFactor(0.75); Text(s.line).font(.subheadline).opacity(0.85).lineLimit(2).minimumScaleFactor(0.8) }
+                Spacer(minLength: 4)
+                if let g = s.goal, g > Date() {
+                    VStack(spacing: 0) { NoteCount(goal: g).font(.title3.weight(.bold)).frame(maxWidth: 92); if !s.word.isEmpty { Text(s.word).font(.caption2).opacity(0.75) } }
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 1) { Text(a.to).font(.title3.bold()); Text(a.arriveText).font(.subheadline).opacity(0.85) }
             }
-            ProgressView(timerInterval: a.depart...max(a.depart.addingTimeInterval(60), a.arrive), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-                .tint(Self.gilt)
-            HStack {
-                Text("\u{2066}" + a.number + "\u{2069}").fontWeight(.semibold)
-                Spacer()
-                if !c.state.gate.isEmpty { Text("البوابة " + c.state.gate) }
-                if !c.state.seat.isEmpty { Spacer(); Text("المقعد " + c.state.seat) }
+            if !a.place.isEmpty, let u = Maps.link(a.place) {
+                Link(destination: u) { Label("افتح الطريق", systemImage: "arrow.triangle.turn.up.right.diamond.fill").font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).background(gilt.opacity(0.16), in: Capsule()) }
             }
-            .font(.subheadline)
         }
-        .foregroundStyle(Self.gilt)
+        .foregroundStyle(gilt)
         .environment(\.layoutDirection, .rightToLeft)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }

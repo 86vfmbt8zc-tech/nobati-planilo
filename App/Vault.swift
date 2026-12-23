@@ -84,7 +84,7 @@ final class Vault: ObservableObject {
     private func publish() {
         guard !quiet else { return }
         Summary.make(docs).save()
-        Task { await Island.sync(docs) }
+        Task { await FlightDay.shared.set(docs); await Island.notes(docs) }
     }
 
     private func save() {
@@ -256,9 +256,11 @@ enum Reminders {
     static func schedule(_ docs: [Doc]) async {
         let c = UNUserNotificationCenter.current()
         c.removeAllPendingNotificationRequests()
-        guard on, docs.contains(where: { ($0.daysLeft ?? -1) > 0 || $0.upcoming != nil }) else { return }
+        guard on, docs.contains(where: { ($0.daysLeft ?? -1) > 0 || $0.upcoming != nil || $0.start != nil }) else { return }
         guard (try? await c.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return }
         var list: [(Date, UNNotificationRequest)] = []
+        var island = false
+        if #available(iOS 26.0, *) { island = await Island.allowed }
         for d in docs {
             for f in d.flights ?? [] {
                 guard let go = f.depart else { continue }
@@ -266,7 +268,8 @@ enum Reminders {
                 for (h, title, body) in [(24.0, "غدًا رحلتك إلى " + f.toCity, "الإقلاع " + time + ". سجّل للرحلة إن لم تفعل، وأضف بطاقة الصعود إلى التذكرة."),
                                          (3.0, "رحلتك إلى " + f.toCity + " بعد 3 ساعات".westernIfNeeded, "الإقلاع " + time + ". التذكرة والجواز جاهزان في خزنة.")] {
                     let at = go.addingTimeInterval(-h * 3600)
-                    guard at > Date() else { continue }
+                    // الجزيرة تنبّهك بنفسها قبلها
+                    guard at > Date(), h > 3 || !island else { continue }
                     let n = UNMutableNotificationContent()
                     n.title = title
                     n.body = body
@@ -275,6 +278,14 @@ enum Reminders {
                     let t = UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false)
                     list.append((at, UNNotificationRequest(identifier: "\(d.id)-\(f.number)-\(Int(h))", content: n, trigger: t)))
                 }
+            }
+            if let t = d.start, d.flights?.isEmpty ?? true, let at = Calendar.current.date(byAdding: .day, value: -1, to: t), at > Date() {
+                let n = UNMutableNotificationContent()
+                n.title = "غدًا: " + d.name
+                n.body = (d.kind == .hotel ? "الدخول من " : d.kind == .ticket ? "الانطلاق " : "الموعد ") + hourText(t, nil) + (d.place.map { $0.isEmpty ? "" : "، " + $0 } ?? "")
+                n.sound = .default
+                n.userInfo = ["doc": d.id.uuidString]
+                list.append((at, UNNotificationRequest(identifier: "\(d.id)-start", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false))))
             }
             guard let e = d.expiry else { continue }
             for before in (d.kind == .passport ? [180, 90, 30, 7] : d.kind == .residence ? [90, 60, 30, 7] : [90, 30, 7]) {
@@ -290,6 +301,30 @@ enum Reminders {
             }
         }
         // النظام يقبل ٦٤ تنبيهًا على الأكثر
-        for (_, r) in list.sorted(by: { $0.0 < $1.0 }).prefix(60) { try? await c.add(r) }
+        for (_, r) in list.sorted(by: { $0.0 < $1.0 }).prefix(58) { try? await c.add(r) }
+        await flightDay()
+    }
+
+    /// تنبيها يوم السفر: الانطلاق والصعود. يتبدلان كلما تغيّر الموعد أو البوابة
+    @MainActor static func flightDay() async {
+        let c = UNUserNotificationCenter.current(), day = FlightDay.shared
+        c.removePendingNotificationRequests(withIdentifiers: ["go-leave", "go-board"])
+        guard on, let u = day.next else { return }
+        let s = day.live.state(u)
+        var l: [(String, Date, String, String)] = []
+        if day.follow, !s.here, let t = s.leave { l.append(("go-leave", t, "انطلق الآن إلى المطار", "لتكون هناك قبل الإقلاع بساعتين.")) }
+        // إذا أعلن المطار الصعود قبل موعده فقد قلناه
+        if FlightNow(s, Date()) != .off, ![.boarding, .last, .closed, .left].contains(s.said) {
+            let where_ = [s.gate.isEmpty ? "" : "البوابة " + ltr(digits(s.gate)), s.seat.isEmpty ? "" : "المقعد " + ltr(digits(s.seat))].filter { !$0.isEmpty }
+            l.append(("go-board", s.board, "موعد الصعود إلى الطائرة", where_.isEmpty ? "جهّز جوازك وبطاقة الصعود." : where_.joined(separator: "، ")))
+        }
+        for (id, at, title, body) in l where at > Date().addingTimeInterval(5) {
+            let n = UNMutableNotificationContent()
+            n.title = title
+            n.body = body
+            n.sound = .default
+            n.userInfo = ["trip": u.doc.uuidString]
+            try? await c.add(UNNotificationRequest(identifier: id, content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false)))
+        }
     }
 }

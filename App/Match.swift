@@ -9,6 +9,21 @@ enum Find {
         return String(o.map { c in c.wholeNumberValue.map { Character(String($0)) } ?? c })
     }
 
+    static func arabic(_ s: String) -> Int { s.unicodeScalars.filter { (0x0621...0x064A).contains($0.value) }.count }
+
+    /// كلمة قرأتها الكاميرا وفيها حرف واحد خطأ تبقى هي نفسها. الكلمات القصيرة لا تحتمل ذلك
+    static func near(_ a: String, _ b: String) -> Bool {
+        let a = Array(fold(a)), b = Array(fold(b))
+        if a == b { return true }
+        guard b.count >= 5, abs(a.count - b.count) <= 1 else { return false }
+        var i = 0
+        while i < min(a.count, b.count), a[i] == b[i] { i += 1 }
+        var j = 0
+        while j < min(a.count, b.count) - i, a[a.count - 1 - j] == b[b.count - 1 - j] { j += 1 }
+        return max(a.count, b.count) - i - j <= 1
+    }
+    static func has(_ s: String, _ w: String) -> Bool { s.split(whereSeparator: { $0.isWhitespace || ":،.-".contains($0) }).contains { near(String($0), w) } }
+
     struct Hit: Identifiable { let id = UUID(); let doc: Doc; let page: Int; let text: String }
 
     /// نتيجة لكل صفحة. ما في الوثائق المقفلة لا يظهر نصه، بل مكانه فقط

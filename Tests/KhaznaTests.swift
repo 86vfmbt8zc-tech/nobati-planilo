@@ -56,6 +56,14 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(r.country, "تونس")
         XCTAssertNil(r.expiry)
     }
+    /// حرف خطأ من الكاميرا، واسم في جزأين، وعنوان لم يُقرأ
+    func testReadsBlurredIdentity() {
+        let a = DocReader.parse(["الجمهوربة النونسية", "بطاقة التعربف الوطنبة", "01234567", "المثالي   اللقت", "علي   محمد   الاسـم", "بن أحمد بن علي المثالي"], hint: nil)
+        XCTAssertEqual([a.kind?.rawValue, a.holder, a.number], ["identity", "محمد علي المثالي", "01234567"])
+        let b = DocReader.parse(["01234567", "اللقب", "المثالي", "الاسم", "أحمد", "تاريخ الولادة"], hint: nil)
+        XCTAssertEqual([b.kind?.rawValue, b.holder, b.number], ["identity", "أحمد المثالي", "01234567"])
+        XCTAssertNotEqual(DocReader.parse(["عقد كراء", "بين السيد أحمد", "رقم 12345678"], hint: nil).kind, .identity)
+    }
     func testReadsInsurance() {
         let r = DocReader.parse(["COMPAGNIA ASSICURAZIONI", "Nome: MARIO ROSSI", "Polizza n° 12/3456789", "Decorrenza 01/01/2031", "Scadenza 31.12.2031"], hint: nil)
         XCTAssertEqual(r.kind, .insurance)

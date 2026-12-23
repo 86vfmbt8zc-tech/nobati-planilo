@@ -402,7 +402,7 @@ private struct Incoming: View {
     @State private var failed = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        if let given { AddView(path: [.agent], given: given) }
+        if let given { AddView(path: [.agent(AddView.Job(given))]) }
         else if failed {
             ContentUnavailableView { Label("تعذّر فتح الملف", systemImage: "doc.questionmark") } description: { Text("احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك.") } actions: { Button("حسنًا") { dismiss() } }
         } else {

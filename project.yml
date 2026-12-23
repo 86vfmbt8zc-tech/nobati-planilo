@@ -34,7 +34,11 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         ITSAppUsesNonExemptEncryption: false
         NSFaceIDUsageDescription: لفتح وثائقك المقفلة بوجهك.
-        NSCameraUsageDescription: لتصوير وثائقك.
+        NSCameraUsageDescription: لتصوير وثائقك، وشاشة المغادرة في المطار.
+        NSLocationWhenInUseUsageDescription: لنعرف وصولك إلى المطار يوم السفر فنقول لك بوابتك، ونحسب متى تنطلق إليه.
+        NSLocationAlwaysAndWhenInUseUsageDescription: لنعرف وصولك إلى المطار يوم السفر ولو كان التطبيق مغلقًا، فنقول لك بوابتك ومتى يبدأ الصعود، ونحسب متى تنطلق إليه.
+        UIBackgroundModes: [fetch, location]
+        BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.khazna.refresh]
         UIFileSharingEnabled: true
         NSSupportsLiveActivities: true
         LSSupportsOpeningDocumentsInPlace: true

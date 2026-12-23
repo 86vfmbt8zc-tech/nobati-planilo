@@ -193,6 +193,9 @@ final class ReadingTests: XCTestCase {
         for blur in [0.0, 2.2] {
             let p = await DocReader.look(identity(blur))
             log.append("blur \(blur)"); log += p.lines
+            if let cg = identity(blur).cgImage {
+                for (n, l, fix) in [("ar", ["ar-SA"], false), ("ar+en", ["ar-SA", "en-US"], false), ("ar fix", ["ar-SA"], true)] { log.append(n + ": " + DocReader.ask(cg, l, fix: fix).map { "\($0.text) (\($0.sure))" }.joined(separator: " | ")) }
+            }
             let r = await DocReader.grasp([p], hint: nil)
             log.append("=> \(r.kind?.rawValue ?? "-") | \(r.holder) | \(r.number) | \(r.country)")
             if blur == 0 {
@@ -236,14 +239,6 @@ final class ReadingTests: XCTestCase {
         XCTAssertEqual(Agent.tidy("عقد_الكراء"), "عقد الكراء")
         XCTAssertEqual(Agent.tidy("IMG_0733"), "")
         XCTAssertEqual(Agent.tidy("3f2b8c1d-77aa-4e0b-9a55-0a1b2c3d4e5f"), "")
-    }
-
-    /// عيّنة من لوحة مطار بولونيا كما هي اليوم، لنبني عليها القراءة
-    func testSavesAirportBoard() async throws {
-        var q = URLRequest(url: URL(string: "https://www.bologna-airport.it/en/flights/departing-from-bologna/live-flight-information/?idC=62178")!)
-        q.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
-        guard let (d, r) = try? await URLSession.shared.data(for: q) else { throw XCTSkip("لا إنترنت") }
-        try? (Data("\((r as? HTTPURLResponse)?.statusCode ?? 0)\n".utf8) + d).write(to: URL(fileURLWithPath: "/tmp/kz-blq.txt"))
     }
 
     /// خادم جيميل الحقيقي يرد بلغة نفهمها. بلا تسجيل دخول

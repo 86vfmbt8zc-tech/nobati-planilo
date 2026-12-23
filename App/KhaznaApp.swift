@@ -1,3 +1,4 @@
+import BackgroundTasks
 import CoreSpotlight
 import SwiftUI
 import UIKit
@@ -22,7 +23,10 @@ struct KhaznaApp: App {
                     if let s = a.userInfo?[CSSearchableItemActivityIdentifier] as? String, let id = UUID(uuidString: s) { router.target = .doc(id) }
                 }
                 .task { if Demo.on { await Demo.fill(vault) } else { vault.load() } }
-                .onChange(of: phase) { _, p in if p == .active, !Demo.on { vault.load() } }
+                .onChange(of: phase) { _, p in
+                    if p == .active, !Demo.on { vault.load() }
+                    if p == .active { FlightDay.shared.appear() } else if p == .background { FlightDay.shared.vanish(); FlightDay.shared.schedule() }
+                }
         }
     }
 
@@ -31,13 +35,25 @@ struct KhaznaApp: App {
         guard u.scheme == "khazna" else { return }
         // khazna://link?https://… من اختصار أو من تطبيق آخر
         if u.host == "link", let l = u.query(percentEncoded: false).flatMap(Links.first) { router.target = .link(l); return }
-        if u.host == "trip", let id = UUID(uuidString: u.lastPathComponent) { router.target = .trip(id) } else { router.target = u.host == "add" ? .add : .passport }
+        let id = UUID(uuidString: u.lastPathComponent)
+        if u.host == "trip", let id { router.target = .trip(id) } else if u.host == "doc", let id { router.target = .doc(id) } else { router.target = u.host == "add" ? .add : .passport }
     }
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        RefreshFlight.run = { await FlightDay.shared.refresh(quiet: true) }
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: FlightDay.task, using: nil) { t in
+            let job = Task { @MainActor in
+                FlightDay.shared.schedule()
+                await FlightDay.shared.refresh()
+                t.setTaskCompleted(success: true)
+            }
+            t.expirationHandler = { job.cancel() }
+        }
+        // قد يكون النظام أيقظنا لأنك دخلت المطار
+        FlightDay.shared.wake()
         // بقايا مشاركة لم تكتمل
         let tmp = FileManager.default.temporaryDirectory
         for f in (try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }

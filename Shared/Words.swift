@@ -79,3 +79,12 @@ func lengthText(_ a: Date, _ b: Date) -> String {
     let m = max(0, Int(b.timeIntervalSince(a) / 60))
     return digits("\(m / 60):" + String(format: "%02d", m % 60))
 }
+
+/// عنوان يُفتح في الخرائط
+enum Maps {
+    static func link(_ place: String) -> URL? {
+        var c = URLComponents(string: "https://maps.apple.com/")!
+        c.queryItems = [URLQueryItem(name: "daddr", value: place)]
+        return c.url
+    }
+}

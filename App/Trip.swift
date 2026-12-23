@@ -24,34 +24,48 @@ struct TravelBar: View {
     }
     static func today(_ d: Doc) -> Bool { d.upcoming.map { $0 < Date().addingTimeInterval(86400) } ?? false }
 
+    @ObservedObject private var day = FlightDay.shared
+
     var body: some View {
         if let f = doc.nextFlight {
             Button(action: action) {
-                TimelineView(.periodic(from: .now, by: 60)) { t in
-                    HStack(spacing: 13) {
-                        Image(systemName: "airplane").font(.system(size: 18, weight: .semibold))
-                            .frame(width: 42, height: 42).background(ink.halo, in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("رحلة " + f.toCity).font(.headline)
-                            Text(f.status(t.date) ?? "").font(.subheadline).opacity(0.85)
-                        }
-                        Spacer(minLength: 6)
-                        if TravelBar.today(doc), let d = f.boarding ?? f.depart {
-                            let c = clock(d, f.start?.tz)
-                            VStack(alignment: .trailing, spacing: 0) {
-                                Text(f.boarding == nil ? "الإقلاع" : "الصعود").font(.caption).opacity(0.8)
-                                Text(c.time).font(.title2.bold()).monospacedDigit()
-                            }
-                        } else { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).opacity(0.7) }
-                    }
-                }
-                .foregroundStyle(ink.text)
-                .padding(.horizontal, 14).padding(.vertical, 12)
-                .background(ink.base, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contentShape(Rectangle())
+                TimelineView(.periodic(from: .now, by: 30)) { t in line(f, t.date) }
+                    .foregroundStyle(ink.text)
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(ink.base, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("travel-bar")
+        }
+    }
+
+    /// في الساعات الأخيرة يقول الشريط ما تقوله الجزيرة
+    private func line(_ f: Flight, _ now: Date) -> some View {
+        let up = day.next.flatMap { $0.doc == doc.id && $0.go.timeIntervalSince(now) < Island.lead ? $0 : nil }
+        let s = up.map { day.live.state($0) }, step = s.map { FlightNow($0, now) }
+        return HStack(spacing: 13) {
+            Image(systemName: step?.icon ?? "airplane").font(.system(size: 18, weight: .semibold))
+                .frame(width: 42, height: 42).background(ink.halo, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                if let up, let s, let step {
+                    Text(step.title(up.facts, s, now)).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(step.line(up.facts, s)).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
+                } else {
+                    Text("رحلة " + f.toCity).font(.headline)
+                    Text(f.status(now) ?? "").font(.subheadline).opacity(0.85)
+                }
+            }
+            Spacer(minLength: 6)
+            if let s, step?.showsGate == true, !s.gate.isEmpty {
+                VStack(spacing: 0) { Text("البوابة").font(.caption).opacity(0.8); Text(digits(s.gate)).font(.title2.bold()).monospacedDigit() }
+            } else if TravelBar.today(doc), let d = s?.depart ?? f.boarding ?? f.depart {
+                let c = clock(d, f.start?.tz)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(s != nil || f.boarding == nil ? "الإقلاع" : "الصعود").font(.caption).opacity(0.8)
+                    Text(c.time).font(.title2.bold()).monospacedDigit()
+                }
+            } else { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).opacity(0.7) }
         }
     }
 }
@@ -80,6 +94,7 @@ struct TripView: View {
                         VStack(spacing: 18) {
                             TicketPager(doc: doc, width: g.size.width - 32, leg: $leg, zoomed: $zoomed) { boarding = true }
                             InkPicker(ink: $ink)
+                            if let u = Upcoming.next([doc]) { DayPlan(up: u) }
                             pack(doc)
                             Button { bundle = true } label: { Label("كل وثائق الرحلة في ملف واحد", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
                                 .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))

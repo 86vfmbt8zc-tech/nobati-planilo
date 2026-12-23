@@ -67,13 +67,9 @@ extension DocReader {
             r.holder = [first, family].map { $0.trimmingCharacters(in: .whitespaces).capitalized }.filter { !$0.isEmpty }.joined(separator: " ")
         }
         if k == .identity {                             // بطاقة التعريف التونسية: الاسم واللقب بجانب كلمتيهما، ولا تاريخ انتهاء فيها
-            func after(_ w: String) -> String {
-                guard let l = lines.first(where: { $0.contains(w) }) else { return "" }
-                return l.replacingOccurrences(of: w, with: " ").trimmingCharacters(in: CharacterSet(charactersIn: " :.،-")).split(separator: " ").joined(separator: " ")
-            }
-            if text.contains("التونسية") || text.contains("التعريف الوطنية") {
+            if tunisian(lines) {
                 r.country = "تونس"
-                r.holder = [after("الاسم"), after("اللقب")].filter { !$0.isEmpty }.joined(separator: " ")
+                r.holder = [value("الاسم", lines), value("اللقب", lines)].filter { !$0.isEmpty }.joined(separator: " ")
                 r.number = text.firstMatch(of: #/\b\d{8}\b/#).map { String($0.0) } ?? ""
                 return r
             }
@@ -90,6 +86,25 @@ extension DocReader {
         }
         if r.number.isEmpty, k == .identity, let m = text.firstMatch(of: #/\b\d{8}\b/#) { r.number = String(m.0) }
         return r
+    }
+
+    /// عنوان البطاقة، أو رقمها بثمانية أرقام مع كلمة الاسم أو اللقب. حرف واحد خطأ لا يهم
+    static func tunisian(_ lines: [String]) -> Bool {
+        func any(_ w: String) -> Bool { lines.contains { Find.has($0, w) } }
+        if any("التعريف"), any("الوطنية") || any("التونسية") || any("بطاقة") { return true }
+        let eight = #/\b\d{8}\b/#
+        guard lines.contains(where: { $0.contains(eight) }) else { return false }
+        return any("اللقب") || any("الاسم")
+    }
+    /// ما كُتب بجانب الكلمة. أجزاء السطر عندنا من اليسار، والعربية تُقرأ من اليمين
+    private static func value(_ w: String, _ lines: [String]) -> String {
+        func clean(_ s: String) -> String { String(s.map { $0.isLetter || $0 == "-" ? $0 : " " }).split(separator: " ").filter { !Find.near(String($0), w) && Find.arabic(String($0)) > 1 }.joined(separator: " ") }
+        guard let i = lines.firstIndex(where: { Find.has($0, w) }) else { return "" }
+        let here = lines[i].components(separatedBy: "   ").reversed().map(clean).filter { !$0.isEmpty }.joined(separator: " ")
+        if !here.isEmpty { return here }
+        // القيمة في السطر التالي إذا لم يكن سطر كلمة أخرى
+        guard i + 1 < lines.count, !["اللقب", "الاسم", "الولادة", "مكانها"].contains(where: { Find.has(lines[i + 1], $0) }) else { return "" }
+        return clean(lines[i + 1])
     }
 
     /// أوراق معروفة بعنوانها، والأنواع العامة لا تكفي لتسميتها
@@ -109,6 +124,7 @@ extension DocReader {
 
     static func kind(_ t: String) -> DocKind? {
         let s = t.lowercased()
+        if Find.arabic(t) > 8, tunisian(t.components(separatedBy: "\n")) { return .identity }
         if s.contains("check-in") || s.contains("check in") || s.contains("arrivo"), s.contains("check-out") || s.contains("check out") || s.contains("partenza"), ["booking", "hotel", "nott", "night", "nuit", "airbnb"].contains(where: s.contains) { return .hotel }
         let words: [(DocKind, [String])] = [
             (.passport, ["passaporto", "passeport", "passport", "جواز"]),

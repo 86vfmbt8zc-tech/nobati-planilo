@@ -10,6 +10,14 @@ enum Demo {
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
     static let wire: (() async throws -> Wire)? = on ? { DemoMail() } : nil
+    /// يوم السفر: gate رحلة تقترب، soon تبدأ بطاقتها بعد لحظات، air في الجو
+    static let day = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-day-") }.map { String($0.dropFirst(5)) }
+    static var live: Live? { day.map { $0 == "gate" ? Live(row: Board.Row(gate: "12"), at: Date()) : Live() } }
+    private static func soon() -> Flight? {
+        guard let day else { return nil }
+        let go = Date().addingTimeInterval(day == "gate" ? 70 * 60 + 45 : day == "soon" ? 6 * 3600 + 45 : -25 * 60)
+        return Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: go, arrive: go.addingTimeInterval(100 * 60), seat: "14A")
+    }
     private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
 
     static func fill(_ v: Vault) async {
@@ -37,7 +45,7 @@ enum Demo {
             var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: z)!
             return c.date(bySettingHour: h, minute: m, second: 0, of: day(days))!
         }
-        let out = Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
+        let out = soon() ?? Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
         let home = Flight(from: "DJE", to: "FCO", number: "BJ 001", depart: fly(38, 18, 40, "Africa/Tunis"), arrive: fly(38, 20, 25, "Europe/Rome"), boarding: fly(38, 18, 0, "Africa/Tunis"), gate: "7", seat: "14A")
         v.put(Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, codes: [DocCode(shape: .aztec, text: bcbp)], flights: [out, home]), pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
         v.put(Doc(kind: .contract, title: "عقد العمل", sensitive: false), pdf: UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
@@ -82,6 +90,7 @@ enum Demo {
     static let query = ""
     static let wire: (() async throws -> Wire)? = nil
     static let portrait: UIImage? = nil
+    static let live: Live? = nil
     static func fill(_ v: Vault) async {}
     #endif
 }

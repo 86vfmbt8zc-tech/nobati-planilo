@@ -32,6 +32,22 @@ enum Native {
         }
     }
 
+    static var canShoot: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
+    /// صورة واحدة بالكاميرا العادية
+    static func shoot() async -> UIImage? {
+        guard canShoot, let top else { return nil }
+        return await withCheckedContinuation { c in
+            let d = ShotDelegate { c.resume(returning: $0) }
+            let vc = UIImagePickerController()
+            vc.sourceType = .camera
+            vc.delegate = d
+            vc.isModalInPresentation = true
+            keep = d
+            top.present(vc, animated: true)
+        }
+    }
+
     /// ملف من تطبيق الملفات. النظام يعطينا نسخة، فيعمل أيضًا مع التطبيقات الموقّعة شخصيًا
     static func file(_ types: [UTType]) async -> URL? {
         guard let top else { return nil }
@@ -115,6 +131,18 @@ enum Native {
         }
         func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { finish(c, []) }
         func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { finish(c, []) }
+    }
+
+    private final class ShotDelegate: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        private var done: ((UIImage?) -> Void)?
+        init(_ done: @escaping (UIImage?) -> Void) { self.done = done }
+        private func finish(_ vc: UIViewController, _ im: UIImage?) {
+            let d = done
+            done = nil
+            vc.dismiss(animated: true) { d?(im) }
+        }
+        func imagePickerController(_ p: UIImagePickerController, didFinishPickingMediaWithInfo i: [UIImagePickerController.InfoKey: Any]) { finish(p, (i[.originalImage] as? UIImage).map { Paper.shrink($0, to: 2600) }) }
+        func imagePickerControllerDidCancel(_ p: UIImagePickerController) { finish(p, nil) }
     }
 
     private final class FileDelegate: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {

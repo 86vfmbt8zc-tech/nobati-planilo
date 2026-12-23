@@ -300,6 +300,63 @@ final class WalletUITests: XCTestCase {
         shot("27-trip-passport")
     }
 
+    /// يوم السفر: الصفحة، ثم الجزيرة وشاشة القفل. النظام يبدّل البطاقات في وقتها والتطبيق في الخلفية
+    func test9Day() {
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func island(_ n: String) {
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
+            sleep(1)
+            shot(n)
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+            sleep(2)
+        }
+        func locked(_ n: String) {
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.002)).press(forDuration: 0.05, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)))
+            sleep(2)
+            shot(n)
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+        }
+        open("-day-gate")
+        let t0 = Date()
+        let bar = app.buttons["travel-bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 20))
+        sleep(1)
+        shot("50-day-wallet")
+        bar.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["day-card"].waitForExistence(timeout: 10))
+        sleep(2)
+        app.swipeUp()
+        sleep(1)
+        shot("51-day")
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("52-island")
+        island("53-island-open")
+        let left = 62 - Date().timeIntervalSince(t0)
+        if left > 0 { Thread.sleep(forTimeInterval: left) }
+        shot("54-island-gate")
+        locked("55-lock")
+
+        open("-day-soon")
+        XCTAssertTrue(bar.waitForExistence(timeout: 20))
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("56-before")
+        sleep(52)
+        shot("57-started")
+        island("58-started-open")
+
+        open("-day-air")
+        XCTAssertTrue(app.buttons["card-passport"].waitForExistence(timeout: 20))
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        island("59-air")
+        app.activate()
+    }
+
     func test8Tools() {
         open("-find")
         XCTAssertTrue(app.buttons["card-residence"].waitForExistence(timeout: 20))

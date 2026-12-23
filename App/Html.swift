@@ -7,6 +7,7 @@ struct Html {
     var lines: [String] = []
     var links: [(text: String, url: String)] = []
     var data: [[String: Any]] = []          // schema.org: من JSON-LD ومن خصائص الصفحة معًا
+    private var all = false                 // يقرأ المخفي أيضًا
 
     init(_ s: String) {
         let root = Tree.parse(s)
@@ -36,7 +37,7 @@ struct Html {
     private func walk(_ n: Tree, _ b: inout Block) {
         for k in n.kids {
             if k.tag == "#text" { b.text(k.text); continue }
-            if Html.silent.contains(k.tag) || k.hidden { continue }
+            if Html.silent.contains(k.tag) || (k.hidden && !all) { continue }
             switch k.tag {
             case "br", "hr": b.cut()
             case "table": b.cut(); b.out += table(k)
@@ -51,13 +52,31 @@ struct Html {
     private func table(_ t: Tree) -> [String] {
         var out: [String] = []
         for r in rows(t) {
-            let cells = r.kids.filter { ($0.tag == "td" || $0.tag == "th") && !$0.hidden }.map { c -> [String] in var b = Block(); walk(c, &b); return b.done() }.filter { !$0.isEmpty }
+            let cells = r.kids.filter { ($0.tag == "td" || $0.tag == "th") && (all || !$0.hidden) }.map { c -> [String] in var b = Block(); walk(c, &b); return b.done() }.filter { !$0.isEmpty }
             guard cells.count > 1 else { out += cells.first ?? []; continue }
             for i in 0..<cells.map(\.count).max()! { out.append(cells.compactMap { i < $0.count ? $0[i] : nil }.joined(separator: "   ")) }
         }
         return out
     }
-    private func rows(_ t: Tree) -> [Tree] { t.kids.flatMap { k in k.hidden ? [] : k.tag == "tr" ? [k] : ["tbody", "thead", "tfoot", "form", "center"].contains(k.tag) ? rows(k) : [] } }
+    private func rows(_ t: Tree) -> [Tree] { t.kids.flatMap { k in k.hidden && !all ? [] : k.tag == "tr" ? [k] : ["tbody", "thead", "tfoot", "form", "center"].contains(k.tag) ? rows(k) : [] } }
+
+    /// سطر في لوحة: عنصر قائمة أو صف جدول فيه ما نريد، أو أكبر مربع ليس فيه غيره. ومعه آخر تاريخ كُتب قبله.
+    /// اللوحات تخفي بقية صفحاتها، فنقرأ المخفي أيضًا
+    static func rows(_ s: String, _ mine: (String) -> Bool, alone: (String) -> Bool) -> [(lines: [String], day: DateComponents?)] {
+        var out: [(lines: [String], day: DateComponents?)] = [], day: DateComponents?
+        func text(_ n: Tree) -> [String] { var h = Html(""); h.all = true; var b = Block(); h.walk(n, &b); return b.done() }
+        func nested(_ n: Tree) -> Bool { n.kids.contains { k in (["li", "tr", "article"].contains(k.tag) && mine(text(k).joined(separator: "\n"))) || nested(k) } }
+        func go(_ n: Tree) {
+            for k in n.kids where !silent.contains(k.tag) {
+                if k.tag == "#text" { continue }
+                let l = text(k), w = l.joined(separator: "\n")
+                guard mine(w) else { if let d = l.lazy.reversed().compactMap({ Days.find($0).last }).first { day = d }; continue }
+                if !nested(k), ["li", "tr", "article"].contains(k.tag) || alone(w) { out.append((l, day)) } else { go(k) }
+            }
+        }
+        go(Tree.parse(s))
+        return out
+    }
 
     // MARK: البيانات المخفية والروابط
 

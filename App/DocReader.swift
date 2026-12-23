@@ -45,35 +45,45 @@ enum DocReader {
     }
 
     /// نص صورة واحدة بكل اللغات المتاحة
-    static func words(_ im: UIImage) -> [String] {
-        guard let cg = im.cgImage else { return [] }
-        let t = textRequest()
-        try? VNImageRequestHandler(cgImage: cg).perform([t])
-        return rows((t.results ?? []).compactMap { o in o.topCandidates(1).first.map { ($0.string, o.boundingBox) } })
+    static func words(_ im: UIImage) -> [String] { im.cgImage.map { rows(seen($0)) } ?? [] }
+    /// كل كلمة ومكانها في الصورة
+    static func boxes(_ im: UIImage) async -> [(String, CGRect)] {
+        guard let cg = Paper.shrink(im, to: 2600).cgImage else { return [] }
+        return await Task.detached(priority: .userInitiated) { seen(cg) }.value
     }
     static var languages: [String] { (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? [] }
-    private static func textRequest() -> VNRecognizeTextRequest {
+
+    /// نموذج العربية في الهاتف غير نموذج الحروف اللاتينية، ولا يعملان معًا.
+    /// فنقرأ الصورة مرتين، ونأخذ من كل قراءة ما تحسنه
+    static func seen(_ cg: CGImage) -> [(String, CGRect)] {
+        let latin = ask(cg, ["it-IT", "fr-FR", "en-US", "de-DE"]), arab = ask(cg, ["ar-SA"]).filter { Find.arabic($0.text) >= 2 }
+        // حروف لاتينية بلا معنى في مكان كلمة عربية: قراءة خاطئة لها
+        let good = latin.filter { w in !arab.contains { a in
+            let c = a.box.intersection(w.box)
+            return !c.isNull && c.width * c.height > w.box.width * w.box.height * 0.5 && w.sure <= a.sure
+        } }
+        return (good + arab).map { ($0.text, $0.box) }
+    }
+    static func ask(_ cg: CGImage, _ langs: [String], fix: Bool = false) -> [(text: String, box: CGRect, sure: Float)] {
         let t = VNRecognizeTextRequest()
         t.recognitionLevel = .accurate
-        t.usesLanguageCorrection = false
-        let have = Set((try? t.supportedRecognitionLanguages()) ?? [])
-        let want = ["it-IT", "fr-FR", "en-US", "de-DE", "ar-SA"].filter(have.contains)
-        if !want.isEmpty { t.recognitionLanguages = want }
-        return t
+        t.usesLanguageCorrection = fix
+        let want = langs.filter(Set((try? t.supportedRecognitionLanguages()) ?? []).contains)
+        guard !want.isEmpty else { return [] }
+        t.recognitionLanguages = want
+        try? VNImageRequestHandler(cgImage: cg).perform([t])
+        return (t.results ?? []).compactMap { o in o.topCandidates(1).first.map { ($0.string, o.boundingBox, $0.confidence) } }
     }
 
     private static func scan(_ image: UIImage, text: Bool) async -> (lines: [String], codes: [DocCode]) {
         guard let cg = Paper.shrink(image, to: 2600).cgImage else { return ([], []) }
         return await Task.detached(priority: .userInitiated) {
-            let t = textRequest()
             let b = VNDetectBarcodesRequest()
-            let h = VNImageRequestHandler(cgImage: cg)
             #if targetEnvironment(simulator)
             b.revision = VNDetectBarcodesRequestRevision1     // المحاكي لا يشغّل النسخة الأحدث
             #endif
-            if text { try? h.perform([t]) }
-            try? h.perform([b])
-            let lines = rows((t.results ?? []).compactMap { o in o.topCandidates(1).first.map { ($0.string, o.boundingBox) } })
+            try? VNImageRequestHandler(cgImage: cg).perform([b])
+            let lines = text ? rows(seen(cg)) : []
             let codes = (b.results ?? []).compactMap { o -> DocCode? in
                 guard let s = o.payloadStringValue, !s.isEmpty else { return nil }
                 switch o.symbology {

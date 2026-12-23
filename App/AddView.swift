@@ -4,12 +4,18 @@ import UniformTypeIdentifiers
 
 /// من أين تأتي الوثيقة. بعدها القارئ يتولى كل شيء
 struct AddView: View {
-    enum Stop: Hashable { case link, mail, agent }
+    enum Stop: Hashable { case link, mail, agent(Job) }
+    /// ما أعطيته للقارئ. يسافر مع الصفحة نفسها، وإلا فُتحت فارغة
+    final class Job: Hashable {
+        let given: Given
+        init(_ g: Given) { given = g }
+        static func == (a: Job, b: Job) -> Bool { a === b }
+        func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
+    }
     @EnvironmentObject private var vault: Vault
     @ObservedObject private var inbox = Inbox.shared
     @Environment(\.dismiss) private var dismiss
     @State var path: [Stop] = []
-    @State var given: Given?
 
     @State private var photos: [PhotosPickerItem] = []
     @State private var picking = false
@@ -49,7 +55,7 @@ struct AddView: View {
                 switch s {
                 case .link: LinkView(got: take)
                 case .mail: MailView(got: take)
-                case .agent: if let given { AgentView(given: given, again: { path = [] }, close: { dismiss() }) }
+                case .agent(let j): AgentView(given: j.given, again: { path = [] }, close: { dismiss() })
                 }
             }
         }
@@ -65,7 +71,7 @@ struct AddView: View {
     }
 
     private var fresh: Int { inbox.fresh(vault.docs).count }
-    private func take(_ g: Given) { given = g; path.append(.agent) }
+    private func take(_ g: Given) { path.append(.agent(Job(g))) }
 
     private var hero: some View {
         Button { Task { let l = await Native.scan(); if !l.isEmpty { take(.images(l, flat: true)) } } } label: {
