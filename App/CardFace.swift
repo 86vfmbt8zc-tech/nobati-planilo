@@ -100,7 +100,8 @@ struct CardFace: View {
     /// على الأغلفة المصوّرة: لا نكتب شيئًا إلا إذا اقترب انتهاء الصلاحية
     @ViewBuilder private var warning: some View {
         if isPicture, let v = doc.validity, v.warn {
-            Label(v.text, systemImage: "exclamationmark.triangle.fill")
+            let left = doc.daysLeft ?? 0
+            Label(left > 0 ? "باقي " + spanText(days: left) : v.text, systemImage: "exclamationmark.triangle.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.black)
                 .padding(.horizontal, 10).padding(.vertical, 5)

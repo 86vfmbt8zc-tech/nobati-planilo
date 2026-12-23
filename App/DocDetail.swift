@@ -304,7 +304,7 @@ struct DocDetail: View {
         var l: [(String, String, Bool)] = []
         if !doc.holder.isEmpty, portrait == nil { l.append(("الاسم", doc.holder, false)) }
         if !doc.number.isEmpty { l.append((doc.kind == .ticket || doc.kind == .hotel ? "رقم الحجز" : "الرقم", ltr(digits(doc.number)), true)) }
-        if let v = doc.validity { l.append(("الصلاحية", v.text, false)) }
+        if let v = doc.validity { l.append(("الصلاحية", v.text.replacingOccurrences(of: "الصلاحية", with: "").split(separator: " ").joined(separator: " "), false)) }
         return l
     }
 

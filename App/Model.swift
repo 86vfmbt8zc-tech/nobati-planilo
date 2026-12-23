@@ -124,10 +124,10 @@ struct Doc: Codable, Identifiable, Hashable {
     var validity: (text: String, warn: Bool)? {
         guard let n = daysLeft, let e = expiry else { return nil }
         if n < 0 { return ("انتهت الصلاحية", true) }
-        if n == 0 { return ("تنتهي اليوم", true) }
+        if n == 0 { return ("تنتهي الصلاحية اليوم", true) }
         // دول كثيرة تطلب جوازًا صالحًا ستة أشهر على الأقل
-        if n <= (kind == .passport ? 180 : 90) { return ("تنتهي بعد " + spanText(days: n), true) }
-        return ("صالحة حتى " + dateText(e), false)
+        if n <= (kind == .passport ? 180 : 90) { return ("تنتهي الصلاحية بعد " + spanText(days: n), true) }
+        return ("الصلاحية حتى " + dateText(e), false)
     }
 }
 

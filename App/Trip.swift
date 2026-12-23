@@ -209,9 +209,9 @@ enum Trips {
     static func state(_ d: Doc, on day: Date?) -> (text: String, bad: Bool) {
         guard let e = d.expiry else { return ("", false) }
         let day = day ?? Date()
-        if e < day { return ("تنتهي قبل السفر", true) }
+        if e < day { return ("تنتهي الصلاحية قبل السفر", true) }
         if d.kind == .passport, e < day.addingTimeInterval(180 * 86400) { return ("أقل من ستة أشهر بعد السفر، ودول كثيرة لا تقبله", true) }
-        return ("صالحة حتى " + dateText(e), false)
+        return ("الصلاحية حتى " + dateText(e), false)
     }
 }
 

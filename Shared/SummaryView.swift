@@ -20,7 +20,7 @@ struct SummaryView: View {
             if let trip, wide || days(trip.depart) <= 14 || next == nil { block("airplane", "رحلة " + trip.to, days(trip.depart), day(trip)) }
             if let next, wide || trip == nil || days(trip!.depart) > 14 {
                 if wide, trip != nil { Rectangle().fill(gilt.opacity(0.25)).frame(width: 1) }
-                block(next.icon, next.name, days(next.ends), "تنتهي " + dateText(next.ends))
+                block(next.icon, next.name, days(next.ends), "حتى " + dateText(next.ends))
             }
             if trip == nil, next == nil {
                 VStack(alignment: .leading, spacing: 6) {
