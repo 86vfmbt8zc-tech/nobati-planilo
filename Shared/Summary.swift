@@ -4,8 +4,8 @@ import WidgetKit
 
 /// ما تراه أداة الشاشة الرئيسية. أسماء وتواريخ فقط: لا أرقام وثائق ولا صور
 struct Summary: Codable, Equatable {
-    struct Item: Codable, Equatable { var name: String; var icon: String; var ends: Date }
-    struct Trip: Codable, Equatable { var from: String; var to: String; var depart: Date; var zone: String }
+    struct Item: Codable, Hashable { var name: String; var icon: String; var ends: Date }
+    struct Trip: Codable, Equatable { var from: String; var to: String; var depart: Date; var zone: String; var left: Int? }     // left: ما بقي في قائمة السفر
     var items: [Item] = []
     var trip: Trip?
 

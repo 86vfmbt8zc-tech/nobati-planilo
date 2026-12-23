@@ -9,12 +9,14 @@ struct DocDetail: View {
     let from: CGRect            // مكان البطاقة في القائمة، منه تطلع وإليه ترجع
     let size: CGSize
     let askNow: Bool            // فُتح من زر سريع: نطلب بصمة الوجه مباشرة
+    var start = 0               // من البحث: الصفحة التي فيها الكلمة، من واحد
+    var word = ""
     @Binding var opened: Bool
     let close: (_ animated: Bool) -> Void
     let edit: () -> Void
 
     private enum Step { case shut, asking, done, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
     @AppStorage(MarkStyle.store) private var mark = MarkStyle.face
@@ -38,6 +40,7 @@ struct DocDetail: View {
     @State private var settled = false      // انتهت حركة الغلاف
     @State private var photo = false        // الصفحات صور، لا ملف فيه نص حقيقي
     @State private var raw: Data?           // الصفحات قبل الضبط، لشاشة الضبط
+    @State private var marks: [CGRect] = []  // أين الكلمة التي بحثت عنها
 
     private let bar: CGFloat = 44
     private var width: CGFloat { size.width - 32 }
@@ -47,8 +50,8 @@ struct DocDetail: View {
         return p.size.width / p.size.height
     }
     private var isOpen: Bool { step == .open }
-    /// صفحة البيانات وحدها تلمع، حين تكون مقصوصة على مقاس الجواز
-    private var shines: Bool { doc.kind == .passport && (1.25...1.65).contains(aspect) }
+    /// وجها البطاقة يلمعان، ومن غيرها الصفحة الأولى
+    private func shines(_ i: Int) -> Bool { i == 0 || (doc.kind.shape == .card && i < 2) }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
     private var leaf: Bool { doc.kind.shape == .booklet && aspect > 1.1 }
     private var pageHeight: CGFloat { isOpen && isTicket ? width * TicketView.ratio + ((doc.flights?.count ?? 1) > 1 ? 44 : 0) : isOpen ? min(width / aspect, size.height * 0.62) : cardHeight }
@@ -87,7 +90,7 @@ struct DocDetail: View {
         .contentShape(Rectangle())
         .simultaneousGesture(swipe, including: isOpen ? .subviews : .all)
         .defersSystemGestures(on: isOpen ? [] : .bottom)
-        .task { await start() }
+        .task { await begin() }
         .onChange(of: step) { _, s in
             if s == .open, doc.sensitive { Curtain.guards.insert("doc") } else { Curtain.guards.remove("doc") }
         }
@@ -98,6 +101,7 @@ struct DocDetail: View {
             case .copy: ProtectedCopy(doc: doc)
             case .trip: TripView(id: doc.id)
             case .renewal: Renewal(id: doc.id)
+            case .bag: PackingView(id: doc.id)
             case .adjust:
                 let r = raw ?? vault.origin(doc) ?? Data()
                 Adjust(kind: doc.kind, raw: r, looks: doc.looks ?? [], done: { apply($0, $1, r) })
@@ -112,7 +116,7 @@ struct DocDetail: View {
         }
     }
 
-    private func start() async {
+    private func begin() async {
         cover = vault.cover(doc)
         leg = doc.flights?.firstIndex { !$0.over } ?? 0
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
@@ -177,6 +181,7 @@ struct DocDetail: View {
         if !isTicket {
             pages = await read
             photo = await Task.detached(priority: .userInitiated) { (try? Data(contentsOf: u)).map { Paper.text($0).isEmpty } ?? false }.value && !pages.isEmpty
+            if start > 0 { page = min(start - 1, max(0, pages.count - 1)) }
         }
         if let first = pages.first, [DocShape.booklet, .card].contains(doc.kind.shape), doc.kind != .bank {
             portrait = Demo.on ? Demo.portrait : await Task.detached { Straighten.portrait(first) }.value
@@ -193,6 +198,7 @@ struct DocDetail: View {
         try? await Task.sleep(for: .seconds(0.9 * Demo.pace))
         settled = isOpen
         if isTicket { pages = await read }
+        if start > 0, !word.isEmpty, !isTicket, page == start - 1 { let (w, i) = (word, page); marks = await Task.detached(priority: .userInitiated) { await Paper.find(w, in: u, page: i) }.value }
     }
 
     /// تغيّر ملف الوثيقة وهي مفتوحة
@@ -262,10 +268,10 @@ struct DocDetail: View {
             if pages.isEmpty {
                 ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
             } else if pages.count == 1 {
-                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(kind: .page, on: shines))
+                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(kind: .page)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
             } else {
                 TabView(selection: $page) {
-                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(kind: .page, on: shines && i == 0)).tag(i) }
+                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(kind: .page, on: shines(i))).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
@@ -321,7 +327,8 @@ struct DocDetail: View {
     /// باب إلى وضع السفر أو ملف التجديد
     @ViewBuilder private var more: some View {
         if isTicket { door("وثائق الرحلة", "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), .trip) }
-        if doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door("ملف التجديد", "checklist", digits(n.0) + " من " + digits(n.1), .renewal) }
+        if isTicket { let n = Packing.count(doc); door("قائمة السفر", "checklist", n.ready == n.all ? "جاهزة" : digits(n.ready) + " من " + digits(n.all), .bag) }
+        if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door("ملف التجديد", "checklist", digits(n.0) + " من " + digits(n.1), .renewal) }
     }
     private func door(_ t: String, _ icon: String, _ note: String, _ e: Extra) -> some View {
         Button { extra = e } label: {

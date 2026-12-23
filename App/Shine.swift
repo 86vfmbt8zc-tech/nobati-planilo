@@ -46,17 +46,19 @@ final class Tilt {
     }
 }
 
-/// اللمعة نفسها: على الغلاف ذهب يعكس الضوء، وعلى صفحة البيانات ألوان تتبدّل مع الميل
+/// اللمعة نفسها: على الغلاف ذهب يعكس الضوء، وعلى الصفحة ألوان تتبدّل مع الميل. glow وband طبقة ضوء وحدها
 struct Shine: ViewModifier {
-    enum Kind { case cover, page }
+    enum Kind { case cover, page, glow, band }
+    static let store = "shine"
     let kind: Kind
     var on = true
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.scenePhase) private var phase
+    @AppStorage(Shine.store) private var wanted = true
     @State private var joined = false
 
     func body(content: Content) -> some View {
-        if on {
+        if on, wanted {
             content.colorEffect(shader)
                 .onAppear { join(phase != .background) }
                 .onDisappear { join(false) }
@@ -68,11 +70,21 @@ struct Shine: ViewModifier {
         switch kind {
         case .cover: return ShaderLibrary.foilCover(.boundingRect, .float2(t))
         case .page: return ShaderLibrary.foilPage(.boundingRect, .float2(t), .image(Image("Foil")))
+        case .glow, .band: return ShaderLibrary.foilGlow(.boundingRect, .float2(t), .float(kind == .glow ? 1 : 0), .image(Image("Foil")))
         }
     }
     private func join(_ yes: Bool) {
         guard yes != joined, !calm || !yes else { return }
         joined = yes
         if yes { Tilt.shared.join() } else { Tilt.shared.leave() }
+    }
+}
+
+/// ضوء فوق غلاف مرسوم أو مصوّر، بلا أن يُعاد رسم الغلاف نفسه عند كل حركة
+struct Glow: View {
+    var lines = true
+    @AppStorage(Shine.store) private var wanted = true
+    var body: some View {
+        if wanted { Rectangle().fill(.white).modifier(Shine(kind: lines ? .glow : .band)).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }

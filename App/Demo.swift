@@ -57,7 +57,7 @@ enum Demo {
         }
         let out = soon() ?? Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
         let home = Flight(from: "DJE", to: "FCO", number: "BJ 001", depart: fly(38, 18, 40, "Africa/Tunis"), arrive: fly(38, 20, 25, "Europe/Rome"), boarding: fly(38, 18, 0, "Africa/Tunis"), gate: "7", seat: "14A")
-        v.put(Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, codes: [DocCode(shape: .aztec, text: bcbp)], flights: [out, home]), pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
+        v.put(Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, codes: [DocCode(shape: .aztec, text: bcbp)], flights: [out, home], packing: Packing.start.enumerated().map { PackItem(title: $1, done: $0 < 3) }), pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
         guard !args.contains("-few") else { return }
         v.put(Doc(kind: .contract, title: "عقد العمل", sensitive: false), pdf: UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
             c.beginPage()

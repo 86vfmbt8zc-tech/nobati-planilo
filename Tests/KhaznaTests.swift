@@ -320,6 +320,81 @@ final class KhaznaTests: XCTestCase {
         v.remove(v.docs[0])
         XCTAssertTrue(v.text.isEmpty)
     }
+    /// قائمة السفر: المحوّل حين تختلف المقابس، والتذكير ليلة السفر بما بقي وحده
+    func testPackingList() throws {
+        func trip(_ to: String, _ go: Date = Date().addingTimeInterval(5 * 86400)) -> Doc { Doc(kind: .ticket, flights: [Flight(from: "BLQ", to: to, depart: go)]) }
+        XCTAssertFalse(Packing.fresh(trip("TUN"), usual: nil).contains { $0.title.contains("محوّل") })
+        XCTAssertTrue(Packing.fresh(trip("LHR"), usual: nil).contains { $0.title.contains("محوّل") })
+        XCTAssertTrue(Packing.fresh(trip("JFK"), usual: ["كتاب"]).map(\.title) == ["كتاب", "محوّل كهرباء"])
+        var d = trip("TUN")
+        d.packing = ["أ", "ب", "ج", "د"].map { PackItem(title: $0) }
+        d.packing![0].done = true
+        XCTAssertEqual(Packing.count(d).ready, 1)
+        let r = try XCTUnwrap(Packing.reminder(d)), c = Calendar.current
+        XCTAssertEqual(c.component(.hour, from: r.at), 19)
+        XCTAssertEqual(c.dateComponents([.day], from: c.startOfDay(for: r.at), to: c.startOfDay(for: d.flights![0].depart!)).day, 1)
+        XCTAssertTrue(r.body.contains("ب، ج، د") && !r.body.contains("أ،") && !r.body.contains("وغيرها"), r.body)
+        for i in d.packing!.indices { d.packing![i].done = true }
+        XCTAssertNil(Packing.reminder(d))
+        var late = trip("TUN", Date().addingTimeInterval(3600))
+        late.packing = [PackItem(title: "أ")]
+        XCTAssertNil(Packing.reminder(late))
+        XCTAssertEqual([1, 2, 3, 11].map(Packing.things).map { $0.filter { !$0.isNumber } }, ["غرض واحد", "غرضان", " أغراض", " غرضًا"])
+        // الأداة تعرف ما بقي، ولا تقول شيئًا قبل أن تفتح القائمة
+        d.packing![0].done = false
+        XCTAssertEqual(Summary.make([d]).trip?.left, 1)
+        d.packing = nil
+        XCTAssertNil(try XCTUnwrap(Summary.make([d]).trip).left)
+    }
+    func testRenewalForEveryKind() {
+        var pass = Doc(kind: .passport); pass.expiry = Date().addingTimeInterval(-5 * 86400)
+        var res = Doc(kind: .residence); res.expiry = Date().addingTimeInterval(300 * 86400)
+        // الجواز المنتهي يكفي لتجديد نفسه، ولا يكفي لتجديد الإقامة
+        XCTAssertEqual(Renewal.ready(pass, [pass, res]).0, 2)
+        XCTAssertEqual(Renewal.ready(res, [pass, res]).0, 1)
+        for k in DocKind.allCases where Renewal.applies(k) { XCTAssertGreaterThan(Renewal.start(k).count, 3); XCTAssertEqual(Renewal.ready(Doc(kind: k), []).0, 0) }
+        XCTAssertFalse(Renewal.applies(.contract))
+    }
+    func testSearchMarks() {
+        XCTAssertEqual(Find.marks("Città di Roma", "citta"), [0..<5])
+        XCTAssertEqual(Find.marks("رقم الإقامةِ هنا", "الاقامه"), [4..<11])
+        XCTAssertEqual(Find.marks("aXa xx AXA", "axa").count, 2)
+        XCTAssertTrue(Find.marks("نص", "ن").isEmpty)
+        XCTAssertEqual(String(SearchView.lit("un preavviso di", "PREAVVISO").characters), "un preavviso di")
+    }
+    /// الكلمة تُعلَّم في مكانها: في ملف نصي، وفي صورة ممسوحة
+    func testFindsWordOnThePage() async throws {
+        let text = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 600, height: 800)).pdfData { c in
+            c.beginPage()
+            ("Contratto di lavoro a tempo indeterminato" as NSString).draw(at: CGPoint(x: 60, y: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
+            ("preavviso" as NSString).draw(at: CGPoint(x: 300, y: 600), withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
+        }
+        let a = dir.appendingPathComponent("a.pdf"), b = dir.appendingPathComponent("b.pdf")
+        try text.write(to: a)
+        try Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]).write(to: b)
+        let one = await Paper.find("PREAVVISO", in: a, page: 0)
+        XCTAssertEqual(one.count, 1)
+        XCTAssertEqual(try XCTUnwrap(one.first).minX, 0.5, accuracy: 0.03)
+        XCTAssertEqual(try XCTUnwrap(one.first).midY, 0.765, accuracy: 0.03)
+        let two = await Paper.find("zenith", in: b, page: 0)
+        let z = try XCTUnwrap(two.first, "\(two)")
+        XCTAssertEqual(z.minX, 770 / 2500, accuracy: 0.03)
+        XCTAssertEqual(z.midY, (440 + 3 * 165 + 40) / 1760, accuracy: 0.03)
+        let none = await Paper.find("غير موجود", in: a, page: 0)
+        XCTAssertTrue(none.isEmpty)
+    }
+    func testSummarySaysWhatMattersFirst() {
+        let now = Date(), day = 86400.0
+        var s = Summary(items: [.init(name: "إقامة", icon: "house", ends: now.addingTimeInterval(40 * day))], trip: .init(from: "روما", to: "تونس", depart: now.addingTimeInterval(20 * day), zone: "Europe/Rome", left: 4))
+        XCTAssertEqual(s.first(now)?.trip, false)
+        XCTAssertEqual(s.first(now.addingTimeInterval(10 * day))?.trip, true)
+        XCTAssertFalse(s.trip!.foot(now).contains("الحقيبة"))
+        XCTAssertTrue(s.trip!.foot(now.addingTimeInterval(18 * day)).contains("الحقيبة"))
+        s.trip?.left = 0
+        XCTAssertFalse(s.trip!.foot(now.addingTimeInterval(18 * day)).contains("الحقيبة"))
+        XCTAssertNil(Summary().first(now))
+        XCTAssertEqual([0, 1, 2].map(Summary.span), ["اليوم", "غدًا", "يومان"])
+    }
     func testTripAndRenewal() {
         let go = Date().addingTimeInterval(20 * 86400)
         var pass = Doc(kind: .passport); pass.expiry = Date().addingTimeInterval(100 * 86400)

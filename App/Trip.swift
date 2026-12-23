@@ -7,6 +7,7 @@ extension Summary {
         s.items = Array(s.items.prefix(4))
         if let f = docs.flatMap({ $0.flights ?? [] }).filter({ ($0.depart ?? .distantPast) > Date() }).min(by: { $0.depart! < $1.depart! }) {
             s.trip = Trip(from: f.fromCity, to: f.toCity, depart: f.depart!, zone: f.start?.tz.identifier ?? TimeZone.current.identifier)
+            if let d = docs.first(where: { $0.flights?.contains(f) == true }), d.packing != nil { s.trip?.left = Packing.left(d).count }
         }
         return s
     }
@@ -84,6 +85,7 @@ struct TripView: View {
     @State private var adding: DocKind?
     @State private var bundle = false
     @State private var boarding = false
+    @State private var bag = false
 
     private var doc: Doc? { vault.docs.first { $0.id == id } }
 
@@ -96,6 +98,7 @@ struct TripView: View {
                             TicketPager(doc: doc, width: g.size.width - 32, leg: $leg, zoomed: $zoomed) { boarding = true }
                             InkPicker(ink: $ink)
                             if let u = day.current(doc) { DayPlan(up: u) }
+                            suitcase(doc)
                             pack(doc)
                             Button { bundle = true } label: { Label("كل وثائق الرحلة في ملف واحد", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
                                 .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
@@ -113,9 +116,32 @@ struct TripView: View {
         .onAppear { if let d = doc { leg = d.flights?.firstIndex { !$0.over } ?? 0 } }
         .sheet(item: $adding) { k in EditDoc(doc: Doc(kind: k), isNew: true, saved: link) }
         .sheet(isPresented: $picking) { picker }
+        .sheet(isPresented: $bag) { PackingView(id: id) }
         .sheet(isPresented: $bundle) { if let doc { OneFile(chosen: Trips.pack(doc, vault.docs).map(\.id) + [doc.id], title: "وثائق رحلة " + (doc.nextFlight?.toCity ?? "")) } }
         .modifier(BoardingAdder(shown: $boarding, id: id))
         .onChange(of: vault.docs.contains { $0.id == id }) { _, here in if !here { dismiss() } }
+    }
+
+    // MARK: الحقيبة
+
+    private func suitcase(_ t: Doc) -> some View {
+        let n = Packing.count(t), done = n.all > 0 && n.ready == n.all
+        return Button { bag = true } label: {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(spacing: 14) {
+                    Image(systemName: done ? "suitcase.fill" : "suitcase").foregroundStyle(done ? Color.green : Color.accentColor).frame(width: 28)
+                    Text("قائمة السفر").fontWeight(.medium)
+                    Spacer()
+                    Text(done ? "جاهزة" : digits(n.ready) + " من " + digits(n.all)).foregroundStyle(.secondary).monospacedDigit()
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                ProgressView(value: Double(n.ready), total: Double(max(1, n.all))).tint(done ? .green : .accentColor)
+            }
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("suitcase")
     }
 
     // MARK: الوثائق

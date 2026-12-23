@@ -102,6 +102,7 @@ struct Doc: Codable, Identifiable, Hashable {
     var flights: [Flight]?          // للتذكرة: رحلة أو أكثر
     var with: [UUID]?               // للتذكرة: وثائق أضفتها إلى هذه الرحلة
     var needs: [Need]?              // للإقامة: ملف التجديد
+    var packing: [PackItem]?        // للتذكرة: قائمة السفر
     var start: Date?                // للحجز: وقت الدخول. ولتذكرة القطار: وقت الانطلاق
     var place: String?              // عنوان الفندق
     var looks: [Look]?              // ضبط كل صفحة. موجود: الأصل محفوظ بجانب الملف
@@ -141,5 +142,12 @@ struct Need: Codable, Hashable, Identifiable {
     var title: String
     var kind: DocKind?      // تُربط وحدها بوثيقة من هذا النوع إذا كانت عندك
     var doc: UUID?
+    var done = false
+}
+
+/// غرض في قائمة السفر
+struct PackItem: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var title: String
     var done = false
 }

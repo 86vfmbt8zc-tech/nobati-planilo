@@ -296,6 +296,14 @@ enum Reminders {
         var list: [(Date, UNNotificationRequest)] = []
         for d in docs {
             let island = await Island.has(d.id)
+            if let p = Packing.reminder(d) {
+                let n = UNMutableNotificationContent()
+                n.title = p.title
+                n.body = p.body
+                n.sound = .default
+                n.userInfo = ["trip": d.id.uuidString]
+                list.append((p.at, UNNotificationRequest(identifier: "\(d.id)-bag", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: p.at.timeIntervalSinceNow, repeats: false))))
+            }
             for f in d.flights ?? [] {
                 guard let go = f.depart else { continue }
                 let c = clock(go, f.start?.tz), time = c.time + (c.mark.isEmpty ? "" : " " + c.mark)
@@ -327,7 +335,7 @@ enum Reminders {
                       let at = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: day), at > Date() else { continue }
                 let n = UNMutableNotificationContent()
                 n.title = d.name
-                n.body = "تنتهي الصلاحية بعد " + spanText(days: before) + (before == 180 ? "، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر." : d.kind == .residence && before >= 60 ? ". هذا وقت طلب التجديد، وملفه جاهز في خزنة." : ".")
+                n.body = "تنتهي الصلاحية بعد " + spanText(days: before) + (before == 180 ? "، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر." : d.kind == .residence && before >= 60 ? ". هذا وقت طلب التجديد، وملفه جاهز في خزنة." : Renewal.applies(d.kind) && before >= 30 ? ". ملف التجديد في خزنة يقول لك ما ينقص." : ".")
                 n.sound = .default
                 n.userInfo = ["doc": d.id.uuidString]
                 let t = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)

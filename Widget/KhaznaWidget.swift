@@ -67,15 +67,22 @@ struct SummaryWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Summary.kind, provider: SummaryProvider()) { SummaryBody(entry: $0) }
             .configurationDisplayName("خزنة")
-            .description("أقرب وثيقة تنتهي صلاحيتها، ورحلتك القادمة.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .description("رحلتك القادمة، وأقرب وثيقة تنتهي صلاحيتها.")
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 private struct SummaryBody: View {
     @Environment(\.widgetFamily) private var family
     let entry: SummaryEntry
     var body: some View {
-        SummaryView(data: entry.data, now: entry.date, wide: family == .systemMedium)
-            .containerBackground(for: .widget) { SummaryView.ground }
+        switch family {
+        case .systemLarge: SummaryLarge(data: entry.data, now: entry.date).containerBackground(for: .widget) { SummaryView.ground }
+        case .accessoryRectangular: SummaryLockWide(data: entry.data, now: entry.date).containerBackground(.clear, for: .widget)
+        case .accessoryCircular: ZStack { AccessoryWidgetBackground(); SummaryLockRound(data: entry.data, now: entry.date) }.containerBackground(.clear, for: .widget)
+        case .accessoryInline:
+            if let f = entry.data?.first(entry.date) { Label(f.name + "، " + Summary.span(f.days), systemImage: f.icon).containerBackground(.clear, for: .widget) }
+            else { Label("خزنة", systemImage: "lock.fill").containerBackground(.clear, for: .widget) }
+        default: SummaryView(data: entry.data, now: entry.date, wide: family == .systemMedium).containerBackground(for: .widget) { SummaryView.ground }
+        }
     }
 }

@@ -61,7 +61,7 @@ struct CardFace: View {
 
     @ViewBuilder private var art: some View {
         if let cover {
-            Image(uiImage: cover).resizable().scaledToFill()
+            Image(uiImage: cover).resizable().scaledToFill().overlay { Glow(lines: false) }
         } else if doc.kind == .ticket, let f = doc.nextFlight, !f.from.isEmpty, !f.to.isEmpty {
             TicketFace(doc: doc)
         } else if let n = doc.bundledCover {
@@ -71,6 +71,7 @@ struct CardFace: View {
                 doc.color
                 LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.16)], startPoint: .top, endPoint: .bottom)
                 Guilloche(color: .white.opacity(0.10), petals: Double(5 + doc.kind.name.count))
+                Glow()
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
                         Text(doc.name).font(.kufi(21)).lineLimit(1)

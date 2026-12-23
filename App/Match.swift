@@ -42,6 +42,19 @@ enum Find {
         }
         return out
     }
+    /// أين وقعت الكلمة في السطر، لنعلّمها بلون. الأرقام مواضع الحروف في النص الأصلي
+    static func marks(_ s: String, _ q: String) -> [Range<Int>] {
+        let f = Array(fold(q.trimmingCharacters(in: .whitespacesAndNewlines)))
+        guard f.count >= 2 else { return [] }
+        // حرف قد يختفي عند التوحيد (الحركات)، أو يصير حرفين، فنحفظ أصل كل واحد
+        var flat: [Character] = [], from: [Int] = []
+        for (i, c) in s.enumerated() { for x in fold(String(c)) { flat.append(x); from.append(i) } }
+        var out: [Range<Int>] = [], i = 0
+        while i + f.count <= flat.count {
+            if Array(flat[i..<(i + f.count)]) == f { out.append(from[i]..<(from[i + f.count - 1] + 1)); i += f.count } else { i += 1 }
+        }
+        return out
+    }
     /// الكلمات القريبة من النتيجة فقط
     private static func clip(_ line: String, _ f: String) -> String {
         let w = line.split(separator: " ").map(String.init)

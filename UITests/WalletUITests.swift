@@ -499,6 +499,98 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10))
     }
 
+    /// اللمعة على بطاقة الإقامة والعقد، غلافًا وصفحة
+    func test2ShineAll() {
+        for (i, a) in ["-0.35,0", "0.12,-0.04"].enumerated() {
+            open("-tilt=" + a)
+            let res = app.buttons["card-residence"]
+            XCTAssertTrue(res.waitForExistence(timeout: 20))
+            sleep(2)
+            shot("8\(3 + i)-shine-wallet")
+            res.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            sleep(2)
+            shot("8\(5 + i)-shine-residence")
+            app.descendants(matching: .any)["open-mark"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
+            sleep(3)
+            shot("8\(7 + i)-shine-residence-page")
+        }
+    }
+
+    /// قائمة السفر من التذكرة، وملف تجديد الجواز
+    func test2Packing() {
+        open("-few")
+        let trip = app.buttons["card-ticket"]
+        XCTAssertTrue(trip.waitForExistence(timeout: 20))
+        sleep(2)
+        trip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let bag = app.buttons["door-bag"]
+        XCTAssertTrue(bag.waitForExistence(timeout: 15))
+        for _ in 0..<3 where !bag.isHittable { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        bag.tap()
+        XCTAssertTrue(app.buttons["شاحن الهاتف"].waitForExistence(timeout: 8))
+        app.buttons["شاحن الهاتف"].tap()
+        sleep(1)
+        XCTAssertEqual(app.buttons["شاحن الهاتف"].value as? String, "جاهز")
+        shot("89-packing")
+        app.buttons["تم"].firstMatch.tap()
+        sleep(1)
+        app.buttons["door-trip"].tap()
+        XCTAssertTrue(app.buttons["suitcase"].waitForExistence(timeout: 8))
+        for _ in 0..<3 where !app.buttons["suitcase"].isHittable { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot("90-trip-bag")
+        app.terminate()
+        open("-few")
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(1)
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let mark = app.descendants(matching: .any)["open-mark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        sleep(1)
+        mark.tap()
+        let door = app.buttons["door-renewal"]
+        XCTAssertTrue(door.waitForExistence(timeout: 15))
+        for _ in 0..<3 where !door.isHittable { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        door.tap()
+        sleep(2)
+        shot("91-renewal-passport")
+    }
+
+    /// البحث يفتح الوثيقة على الكلمة. والأداة بكل مقاساتها في الإعدادات
+    func test2FindAndWidgets() {
+        open("-find")
+        XCTAssertTrue(app.buttons["card-residence"].waitForExistence(timeout: 20))
+        sleep(6)
+        app.buttons["بحث"].tap()
+        let hit = app.buttons["hit"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10))
+        sleep(1)
+        shot("92-search-lit")
+        hit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
+        sleep(4)
+        shot("93-search-page")
+        app.terminate()
+        open("-few")
+        XCTAssertTrue(app.buttons["المزيد"].waitForExistence(timeout: 20))
+        app.buttons["المزيد"].tap()
+        app.buttons["الإعدادات"].tap()
+        let shelf = app.descendants(matching: .any)["widget-preview"].firstMatch
+        for _ in 0..<6 where !(shelf.exists && shelf.frame.maxY < app.frame.maxY) { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot("94-widget-medium")
+        shelf.swipeRight(velocity: .slow)
+        sleep(1)
+        shot("95-widget-large")
+        shelf.swipeRight(velocity: .slow)
+        sleep(1)
+        shot("96-widget-lock")
+    }
+
     func test8Tools() {
         open("-find")
         XCTAssertTrue(app.buttons["card-residence"].waitForExistence(timeout: 20))

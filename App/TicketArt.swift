@@ -328,6 +328,7 @@ struct TicketView: View {
                 // الخريطة لا تنعكس مع اتجاه الكتابة، فكل الأماكن من اليسار
                 ZStack {
                     Image(uiImage: map.image).resizable()
+                    Glow(lines: false)          // على الخريطة وحدها: الرمز يبقى أبيض وأسود كما يريده الماسح
                     RoadView(map: map, ink: ink, k: k, at: at)
                     city(flight.fromCity, flight.depart, flight.start, map.labelA)
                     city(flight.toCity, flight.arrive, flight.end, map.labelB)
@@ -492,6 +493,7 @@ struct TicketFace: View {
                     Image(uiImage: map.image).resizable()
                     RoadView(map: map, ink: ink, k: k, at: flight.progress() ?? 0.5).environment(\.layoutDirection, .leftToRight)
                 }
+                Glow(lines: false)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 9) {
                         Text(flight.fromCity)

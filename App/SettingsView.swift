@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var vault: Vault
     @Environment(\.dismiss) private var dismiss
     @AppStorage("reminders") private var reminders = true
+    @AppStorage(Shine.store) private var shine = true
     @State private var exporting = false
     @State private var restoring: Data?
     @State private var password = ""
@@ -33,12 +34,10 @@ struct SettingsView: View {
                     Text("«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة.")
                 }
                 Section { MarkPicker() } header: { Text("علامة الفتح") }
+                Section { Toggle("لمعة تتحرك مع الهاتف", isOn: $shine) } header: { Text("شكل الوثائق") } footer: { Text("رسم من خزنة يظهر داخل التطبيق فقط، ولا يدخل في الملفات التي ترسلها.") }
                 Section {
-                    SummaryView(data: Summary.make(vault.docs), now: Date(), wide: true)
-                        .padding(18).frame(height: 158).background { SummaryView.ground }
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).accessibilityIdentifier("widget-preview")
-                } header: { Text("أداة الشاشة الرئيسية") } footer: { Text("اضغط مطوّلًا على الشاشة الرئيسية، ثم «تعديل»، ثم «إضافة أداة»، واختر خزنة. تعرض الأسماء والتواريخ فقط.") }
+                    WidgetShelf(data: Summary.make(vault.docs)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                } header: { Text("أداة الشاشة الرئيسية وشاشة القفل") } footer: { Text("اضغط مطوّلًا على الشاشة الرئيسية أو شاشة القفل، ثم أضف أداة واختر خزنة. تعرض الأسماء والتواريخ فقط.") }
                 Section {
                     Toggle("نبّهني قبل انتهاء الصلاحية", isOn: $reminders)
                         .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
@@ -111,5 +110,33 @@ struct SettingsView: View {
             note = n == 0 ? "لا توجد وثائق في هذه النسخة." : "تم الاسترجاع. عدد الوثائق: " + digits(n)
         } catch { note = error.localizedDescription }
         password = ""
+    }
+}
+
+/// كل مقاسات الأداة كما ستظهر، تقلّب بينها
+private struct WidgetShelf: View {
+    let data: Summary
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 14) {
+                tile(SummaryView(data: data, now: Date(), wide: true), 330, 158)
+                tile(SummaryLarge(data: data, now: Date()), 330, 345)
+                VStack(alignment: .leading, spacing: 14) {
+                    tile(SummaryView(data: data, now: Date(), wide: false), 158, 158)
+                    HStack(spacing: 12) {
+                        SummaryLockRound(data: data, now: Date()).frame(width: 62, height: 62)
+                        SummaryLockWide(data: data, now: Date()).frame(width: 150)
+                    }
+                    .padding(14).foregroundStyle(.white).tint(.white)
+                    .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("widget-preview")
+    }
+    private func tile(_ v: some View, _ w: CGFloat, _ h: CGFloat) -> some View {
+        v.padding(17).frame(width: w, height: h).background { SummaryView.ground }.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }

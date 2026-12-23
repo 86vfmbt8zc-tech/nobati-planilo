@@ -11,7 +11,7 @@ struct WalletView: View {
     @ObservedObject private var inbox = Inbox.shared
     @Environment(\.scenePhase) private var phase
 
-    private struct Shown: Equatable { var id: UUID; var from: CGRect; var askNow: Bool; var token = UUID() }
+    private struct Shown: Equatable { var id: UUID; var from: CGRect; var askNow: Bool; var page = 0; var word = ""; var token = UUID() }
     private enum Sheet: Identifiable {
         case add(DocKind?), edit(Doc), file(URL), settings, search, bundle, trip(UUID), mail, link(URL)
         var id: String {
@@ -59,7 +59,7 @@ struct WalletView: View {
                     list(geo.size, bottom: geo.safeAreaInsets.bottom)
                 }
                 if let s = shown, let d = vault.docs.first(where: { $0.id == s.id }) {
-                    DocDetail(doc: d, from: s.from, size: geo.size, askNow: s.askNow, opened: $opened,
+                    DocDetail(doc: d, from: s.from, size: geo.size, askNow: s.askNow, start: s.page, word: s.word, opened: $opened,
                               close: hide, edit: { sheet = .edit(d) })
                         .id(s.token)
                         .transition(.identity)
@@ -77,7 +77,7 @@ struct WalletView: View {
             case .mail: AddView(path: [.mail])
             case .link: AddView(path: [.link])
             case .settings: SettingsView()
-            case .search: SearchView { d in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d) } }
+            case .search: SearchView { d, page, word in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d, page: page, word: word) } }
             case .bundle: OneFile()
             case .trip(let i): TripView(id: i)
             }
@@ -279,12 +279,12 @@ struct WalletView: View {
 
     // MARK: الفتح والإغلاق
 
-    private func show(_ d: Doc, askNow: Bool) {
+    private func show(_ d: Doc, askNow: Bool, page: Int = 0, word: String = "") {
         // رفع الإصبع بعد الضغطة الطويلة ليس لمسة
         guard shown == nil, grab == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
         let all = ordered
-        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), askNow: askNow)
+        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), askNow: askNow, page: page, word: word)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }
@@ -314,14 +314,14 @@ struct WalletView: View {
         case .link(let u): LinkView.waiting = u; sheet = .link(u)
         }
     }
-    private func jump(_ d: Doc) {
+    private func jump(_ d: Doc, page: Int = 0, word: String = "") {
         sheet = nil
-        if shown?.id == d.id { return }
+        if shown?.id == d.id, word.isEmpty { return }
         hide(false)
         // لحظة قصيرة حتى تأخذ البطاقات أماكنها إذا كان التطبيق يُفتح الآن
         Task {
             try? await Task.sleep(for: .milliseconds(250))
-            show(d, askNow: true)
+            show(d, askNow: true, page: page, word: word)
         }
     }
 }
