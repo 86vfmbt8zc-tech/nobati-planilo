@@ -248,7 +248,7 @@ final class Agent: ObservableObject {
     }
 
     private func web(_ h: Html, _ pdf: Data?, _ u: URL) async -> [Draft] {
-        said[.read] = u.host()?.replacingOccurrences(of: "www.", with: "") ?? "الصفحة"
+        said[.read] = "صفحة من الإنترنت"
         let paper = pdf ?? Paper.note([h.title] + h.lines.prefix(30))
         show(await Task.detached { Paper.images(paper, limit: 1, side: 1400).first }.value)
         var l = Booking.read(h)
@@ -313,7 +313,7 @@ final class ReadLive {
 
     init() {
         guard Island.allowed else { return }
-        a = try? Activity.request(attributes: ReadActivity(began: Date()), content: ActivityContent(state: .init(text: Agent.Step.read.doing), staleDate: Date().addingTimeInterval(180), relevanceScore: 80))
+        a = try? Activity.request(attributes: ReadActivity(began: Date()), content: ActivityContent(state: .init(text: "لحظات وتصير بطاقة"), staleDate: Date().addingTimeInterval(180), relevanceScore: 80))
     }
     func show(_ n: Int, _ text: String) {
         step = n

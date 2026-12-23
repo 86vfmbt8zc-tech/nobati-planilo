@@ -75,6 +75,7 @@ struct TripView: View {
     @EnvironmentObject private var vault: Vault
     @EnvironmentObject private var router: Router
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var day = FlightDay.shared
     let id: UUID
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var zoomed = false
@@ -94,7 +95,7 @@ struct TripView: View {
                         VStack(spacing: 18) {
                             TicketPager(doc: doc, width: g.size.width - 32, leg: $leg, zoomed: $zoomed) { boarding = true }
                             InkPicker(ink: $ink)
-                            if let u = Upcoming.next([doc]) { DayPlan(up: u) }
+                            if let u = day.current(doc) { DayPlan(up: u) }
                             pack(doc)
                             Button { bundle = true } label: { Label("كل وثائق الرحلة في ملف واحد", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
                                 .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))

@@ -314,7 +314,7 @@ struct OneFile: View {
                         TextField("لمن؟", text: $to)
                         Picker("لغة الكتابة", selection: $tongue) { ForEach(Stamp.Tongue.allCases) { Text($0.name).tag($0) } }
                     }
-                } footer: { Text("ملف PDF بورق A4. الجواز والبطاقات بحجمها الحقيقي، والوجه والظهر في ورقة واحدة.") }
+                } footer: { Text("ملف على ورق عادي. الجواز والبطاقات بحجمها الحقيقي، والوجه والظهر في ورقة واحدة.") }
             }
             .environment(\.editMode, .constant(.active))
             .safeAreaInset(edge: .bottom) {

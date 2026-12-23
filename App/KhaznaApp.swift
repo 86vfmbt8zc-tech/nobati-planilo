@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         BGTaskScheduler.shared.register(forTaskWithIdentifier: FlightDay.task, using: nil) { t in
             let job = Task { @MainActor in
                 FlightDay.shared.schedule()
-                await FlightDay.shared.refresh()
+                await FlightDay.shared.background()
                 await Inbox.shared.background()
                 t.setTaskCompleted(success: true)
             }

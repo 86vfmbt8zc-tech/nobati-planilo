@@ -286,7 +286,7 @@ struct LinkView: View {
     var body: some View {
         Group { if opened { browser } else { ask } }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(opened ? page.address?.host()?.replacingOccurrences(of: "www.", with: "") ?? "رابط" : "من رابط").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(opened ? "صفحة الرابط" : "من رابط").navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 page.gotFile = { d, n in got(.file(d, n)) }
                 page.settled = { Task { await read(auto: true) } }
@@ -298,7 +298,7 @@ struct LinkView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("رابط التذكرة أو الحجز أو الملف").font(.headline)
             HStack(spacing: 10) {
-                TextField("https://", text: $text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("الصق الرابط هنا", text: $text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .environment(\.layoutDirection, .leftToRight).focused($typing).submitLabel(.go).onSubmit(start)
                     .accessibilityIdentifier("link-field")
                 if text.isEmpty {
@@ -337,7 +337,7 @@ struct LinkView: View {
     }
 
     private func start() {
-        guard let u = Links.first(in: text) else { note = "هذا ليس رابطًا. يبدأ الرابط عادة بـ https"; return }
+        guard let u = Links.first(in: text) else { note = "هذا ليس رابطًا. انسخ الرابط كاملًا من الرسالة."; return }
         go(u)
     }
     private func go(_ u: URL) { typing = false; note = nil; opened = true; page.open(u) }

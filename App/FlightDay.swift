@@ -110,13 +110,20 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     /// تغيّرت الوثائق
     func set(_ docs: [Doc]) async {
-        let u = Upcoming.next(docs)
+        // رحلة تأخرت تبقى هي رحلتك، ولو مرّ موعد وصولها الأصلي
+        let u = kept(docs) ?? Upcoming.next(docs)
         if u?.key != next?.key { live = Demo.live ?? Live(); missed = false }
         next = u
         keep()
         arm()
         await Island.flight(next, live)
     }
+    private func kept(_ docs: [Doc]) -> Upcoming? {
+        guard let old = next, live.state(old).arrive > Date(), let f = docs.first(where: { $0.id == old.doc })?.flights?.first(where: { $0.from == old.flight.from && $0.depart == old.go }) else { return nil }
+        return Upcoming(doc: old.doc, flight: f, go: old.go)
+    }
+    /// رحلة هذه التذكرة: التي نتابعها، أو القادمة فيها
+    func current(_ d: Doc) -> Upcoming? { next.flatMap { $0.doc == d.id ? $0 : nil } ?? Upcoming.next([d]) }
     private func keep() {
         guard !Demo.on else { return }
         ud.set(try? JSONEncoder().encode(next), forKey: "flight")
@@ -124,7 +131,13 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     /// من ست ساعات قبل الإقلاع إلى ما بعده بنصف ساعة
-    private var today: Bool { next.map { $0.go.timeIntervalSinceNow < Island.lead && $0.go.timeIntervalSinceNow > -1800 } ?? false }
+    private var today: Bool { left.map { $0 < Island.lead && $0 > -1800 } ?? false }
+    /// كم بقي على الإقلاع بموعده الأخير. فارغ إذا أقلعت أو أُلغيت
+    private var left: TimeInterval? {
+        guard let u = next else { return nil }
+        let s = live.state(u)
+        return s.said == .left || s.said == .off ? nil : s.depart.timeIntervalSinceNow
+    }
     /// متى نسأل المطار مرة أخرى
     private var pace: TimeInterval {
         guard let u = next else { return 600 }
@@ -166,7 +179,17 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: المتابعة
 
-    func appear() { front = true; wake(); if today { Task { await refresh(quiet: true) } } }
+    func appear() {
+        front = true
+        wake()
+        Task { if today { await refresh(quiet: true) }; await road() }
+    }
+    /// في الخلفية، حين يعطينا النظام لحظات
+    func background() async {
+        wake()
+        if today { await refresh() }
+        await road()
+    }
     func vanish() { front = false; arm() }
 
     private func arm() {
@@ -220,6 +243,7 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         m.delegate = self
         m.desiredAccuracy = kCLLocationAccuracyHundredMeters
         m.pausesLocationUpdatesAutomatically = false
+        m.allowsBackgroundLocationUpdates = true
         mgr = m
         auth = m.authorizationStatus
     }
@@ -235,32 +259,43 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
             r.notifyOnExit = false
             m.startMonitoring(for: r)
         }
-        let near = next.map { $0.go.timeIntervalSinceNow < 4 * 3600 && $0.go.timeIntervalSinceNow > -1200 } ?? false
-        if want != nil, near, live.here || front {
-            m.allowsBackgroundLocationUpdates = true
-            m.startUpdatingLocation()
-        } else {
-            m.stopUpdatingLocation()
-            m.allowsBackgroundLocationUpdates = false
-        }
+        let near = left.map { $0 < 4 * 3600 && $0 > -1200 } ?? false
+        if want != nil, near, live.here || front { m.startUpdatingLocation() } else { m.stopUpdatingLocation() }
     }
+
+    /// أين أنت الآن، مرة واحدة
+    private var waiting: CheckedContinuation<Void, Never>?
+    private func spot() async -> CLLocation? {
+        if let p = place, p.timestamp.timeIntervalSinceNow > -900 { return p }
+        guard let m = mgr, allowed, waiting == nil else { return place }
+        await withCheckedContinuation { c in
+            waiting = c
+            m.requestLocation()
+            Task { try? await Task.sleep(for: .seconds(12)); self.found() }
+        }
+        return place
+    }
+    private func found() { waiting?.resume(); waiting = nil }
 
     /// كم الطريق إلى المطار، ومتى تنطلق لتصل قبل الإقلاع بساعتين
     private func road() async {
-        guard follow, allowed, !live.here, let u = next, let a = u.flight.start, u.go.timeIntervalSinceNow < 36 * 3600, u.go.timeIntervalSinceNow > FlightNow.ahead else { return }
-        guard let p = place else { mgr?.requestLocation(); return }
-        let go = live.state(u).depart.addingTimeInterval(-FlightNow.ahead)
+        guard follow, allowed, !live.here, let u = next, let a = u.flight.start, let left, left < 36 * 3600, left > FlightNow.ahead, let p = await spot(), !live.here, next?.key == u.key else { return }
+        let be = live.state(u).depart.addingTimeInterval(-FlightNow.ahead)
         let q = MKDirections.Request()
         q.source = MKMapItem(placemark: MKPlacemark(coordinate: p.coordinate))
         q.destination = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: a.lat, longitude: a.lon)))
         q.transportType = ride == .car ? .automobile : .transit
-        q.arrivalDate = go
+        q.arrivalDate = be
         guard let r = try? await MKDirections(request: q).calculateETA(), next?.key == u.key else { return }
         // القطار له مواعيد: وقت انطلاقه أدق من مدة الطريق
-        let t = ride == .transit ? min(r.expectedDepartureDate, go.addingTimeInterval(-r.expectedTravelTime)) : go.addingTimeInterval(-r.expectedTravelTime)
+        let t = ride == .transit ? min(r.expectedDepartureDate, be.addingTimeInterval(-r.expectedTravelTime)) : be.addingTimeInterval(-r.expectedTravelTime)
         guard t > Date().addingTimeInterval(-3600) else { return }
         let m = Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 300).rounded(.down) * 300)
-        if live.leave != m { live.leave = m; keep(); await Island.flight(u, live); await Reminders.flightDay() }
+        guard live.leave != m else { return }
+        live.leave = m
+        keep()
+        await Island.flight(u, live)
+        await Reminders.flightDay()
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
@@ -278,19 +313,18 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let p = l.last else { return }
         Task { @MainActor in
             self.place = p
-            guard let a = self.next?.flight.start else { return }
-            let far = p.distance(from: CLLocation(latitude: a.lat, longitude: a.lon))
-            if far < 2500 { await self.arrive() } else if self.live.leave == nil { await self.road() }
+            self.found()
+            if let a = self.next?.flight.start, p.distance(from: CLLocation(latitude: a.lat, longitude: a.lon)) < 2500 { await self.arrive() }
         }
     }
     nonisolated func locationManager(_ m: CLLocationManager, didEnterRegion r: CLRegion) {
         Task { @MainActor in if r.identifier == self.next?.flight.from { await self.arrive() } }
     }
-    nonisolated func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {}
+    nonisolated func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { Task { @MainActor in self.found() } }
 
     /// دخلت المطار: نسأل عن البوابة فورًا
     private func arrive() async {
-        guard let u = next, !live.here, u.go.timeIntervalSinceNow < 5 * 3600, u.go > Date() else { return }
+        guard let u = next, !live.here, let left, left < 5 * 3600, left > 0 else { return }
         live.here = true
         keep()
         let job = Overtime()

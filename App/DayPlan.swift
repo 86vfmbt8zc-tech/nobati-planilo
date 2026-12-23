@@ -13,7 +13,9 @@ struct DayPlan: View {
     @State private var photo: PhotosPickerItem?
     @State private var reading = false
 
-    private var state: FlightState { day.live.state(up) }
+    /// ما نعرفه من المطار يخص الرحلة التي نتابعها فقط
+    private var mine: Bool { day.next?.key == up.key }
+    private var state: FlightState { (mine ? day.live : Live()).state(up) }
     private var left: TimeInterval { state.depart.timeIntervalSinceNow }
 
     var body: some View {
@@ -26,7 +28,7 @@ struct DayPlan: View {
                 }
                 .accessibilityIdentifier("day-card")
             }
-            if left < Island.lead, left > 0, Island.allowed, !Island.running {
+            if mine, left < Island.lead, left > 0, Island.allowed, !Island.running {
                 Button { Task { await day.showAgain() } } label: { Label("أظهرها في الجزيرة", systemImage: "sparkles.rectangle.stack").frame(maxWidth: .infinity, minHeight: 34) }
                     .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
             }
@@ -37,7 +39,7 @@ struct DayPlan: View {
                 }
             }
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            if left < 86400, left > 0 { gate }
+            if mine, left < 86400, left > 0 { gate }
             company
         }
         .alert("رقم البوابة", isPresented: $typing) {
@@ -60,7 +62,7 @@ struct DayPlan: View {
     private var steps: [Step] {
         let s = state, z = up.flight.start?.tz
         var l = [Step(icon: "sparkles.rectangle.stack", name: "تظهر الرحلة في الجزيرة", at: s.depart.addingTimeInterval(-Island.lead), zone: z)]
-        if let g = s.leave, day.follow { l.append(Step(icon: day.ride == .car ? "car.fill" : "tram.fill", name: "انطلق إلى المطار", at: g, zone: nil)) }
+        if mine, let g = s.leave, day.follow { l.append(Step(icon: day.ride == .car ? "car.fill" : "tram.fill", name: "انطلق إلى المطار", at: g, zone: nil)) }
         l.append(Step(icon: "suitcase.rolling.fill", name: "كن في المطار", at: s.depart.addingTimeInterval(-FlightNow.ahead), zone: z))
         l.append(Step(icon: "figure.walk", name: s.gate.isEmpty ? "امشِ إلى البوابة" : "امشِ إلى البوابة " + ltr(digits(s.gate)), at: s.board.addingTimeInterval(-FlightNow.walk), zone: z))
         l.append(Step(icon: "door.right.hand.open", name: "الصعود إلى الطائرة", at: s.board, zone: z))

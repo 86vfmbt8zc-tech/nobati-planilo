@@ -182,7 +182,7 @@ private struct MailLink: View {
     // رسمان صغيران لما ستراه في صفحة قوقل
     private var page: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) { Image(systemName: "lock.fill").font(.caption2); Text("myaccount.google.com").font(.footnote) }
+            HStack(spacing: 7) { Image(systemName: "lock.fill").font(.caption2); Text("حسابك في قوقل").font(.footnote) }
                 .foregroundStyle(.secondary).padding(.horizontal, 12).frame(height: 30).frame(maxWidth: .infinity)
                 .background(Color(.tertiarySystemGroupedBackground), in: Capsule()).environment(\.layoutDirection, .leftToRight)
             bar(0.62, 9); bar(0.86, 6); bar(0.74, 6)
@@ -197,7 +197,7 @@ private struct MailLink: View {
             }
             Image(systemName: "arrow.forward").foregroundStyle(.tertiary)
             VStack(spacing: 7) {
-                Text("abcd efgh\nijkl mnop").font(.system(.footnote, design: .monospaced).weight(.semibold)).multilineTextAlignment(.center).padding(.horizontal, 12).padding(.vertical, 8)
+                Text("••••  ••••\n••••  ••••").font(.system(.footnote, design: .monospaced).weight(.semibold)).multilineTextAlignment(.center).padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                 Label("انسخ", systemImage: "doc.on.doc").font(.caption).foregroundStyle(.secondary)
             }
