@@ -263,10 +263,10 @@ struct EditDoc: View {
             unread = r.isEmpty && doc.kind != .other
         }
         // عرفنا الآن أنها بطاقة: نقصها على مقاسها
-        guard doc.kind.millimeters != nil, let r = raw else { return }
-        let fixed = await refit(r, doc.kind)
+        guard doc.kind.millimeters != nil, let mine = raw else { return }
+        let fixed = await refit(mine, doc.kind)
         if let fixed { raw = fixed }
-        let now = shot || fixed != nil ? Develop.auto(raw ?? r, looks, doc.kind) : looks
+        let now = shot || fixed != nil ? Develop.auto(fixed ?? mine, looks, doc.kind) : looks
         if fixed != nil || now != looks { looks = now; await develop() }
     }
 

@@ -3,7 +3,7 @@ KhaznaTests/KhaznaTests/testEnhanceMakesPaperWhiteAndInkDark
 KhaznaTests/KhaznaTests/testEnhanceKeepsTheText
 KhaznaTests/KhaznaTests/testDevelopKeepsSizeAndOtherPages
 KhaznaTests/KhaznaTests/testOriginIsKeptAndRestored
-KhaznaTests/KhaznaTests/testBackup
+KhaznaTests/KhaznaTests/testBackupRoundTrip
 KhaznaTests/KhaznaTests/testNamesDoNotCollideAndSurviveReload
 KhaznaUITests/WalletUITests/test1Shine
 KhaznaUITests/WalletUITests/test1Adjust

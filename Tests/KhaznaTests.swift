@@ -374,6 +374,101 @@ final class KhaznaTests: XCTestCase {
         _ = try await w.restore(try await v.makeBackup(password: "كلمة سر"), password: "كلمة سر")
         XCTAssertEqual(w.docs.map(\.kind), [.car, .passport, .residence, .identity])
     }
+    // MARK: ضبط الصورة
+
+    /// متوسط اللون في مربع صغير، بالنسب
+    private func spot(_ p: Pixels, _ x: Double, _ y: Double) -> [Double] {
+        var s = [0.0, 0.0, 0.0], n = 0.0
+        let cx = Int(x * Double(p.w)), cy = Int(y * Double(p.h))
+        for j in max(0, cy - 6)...min(p.h - 1, cy + 6) { for i in max(0, cx - 6)...min(p.w - 1, cx + 6) { for k in 0..<3 { s[k] += Double(p.rgba[(j * p.w + i) * 4 + k]) / 255 }; n += 1 } }
+        return s.map { $0 / n }
+    }
+    func testEnhanceMakesPaperWhiteAndInkDark() throws {
+        let photo = try XCTUnwrap(Pixels(Demo.photo()))
+        XCTAssertEqual(Enhance.run(photo, .raw).rgba, photo.rgba)
+        let out = Enhance.run(photo, .digital)
+        XCTAssertEqual([out.w, out.h], [photo.w, photo.h])
+        let paper = [(0.02, 0.02), (0.5, 0.03), (0.98, 0.05), (0.02, 0.75), (0.5, 0.78), (0.98, 0.97)]
+        let was = paper.map { spot(photo, $0.0, $0.1) }, now = paper.map { spot(out, $0.0, $0.1) }
+        func luma(_ c: [Double]) -> Double { c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 }
+        XCTAssertGreaterThan(was.map(luma).max()! - was.map(luma).min()!, 0.15)       // الظل واضح في الصورة
+        XCTAssertLessThan(now.map(luma).max()! - now.map(luma).min()!, 0.06)         // ولا يبقى منه شيء
+        for c in now { XCTAssertGreaterThan(luma(c), 0.88); XCTAssertLessThan(c.max()! - c.min()!, 0.05) }
+        func darkest(_ p: Pixels) -> Double { var m = 1.0; for y in Int(Double(p.h) * 0.82)..<Int(Double(p.h) * 0.86) { for x in 0..<p.w { m = min(m, Double(p.rgba[(y * p.w + x) * 4 + 1]) / 255) } }; return m }
+        XCTAssertGreaterThan(darkest(photo), 0.25)
+        XCTAssertLessThan(darkest(out), 0.15)
+        let gray = Enhance.run(photo, .gray)
+        for c in paper.map({ spot(gray, $0.0, $0.1) }) { XCTAssertLessThan(c.max()! - c.min()!, 0.005) }
+    }
+    /// السطور في الصفحة المضبوطة تُقرأ كما تُقرأ في الأصل: لا حرف ولا رقم تغيّر
+    func testEnhanceKeepsTheText() async throws {
+        let photo = Demo.photo()
+        func read(_ im: UIImage) -> [String] { DocReader.words(im).map { $0.filter { $0.isLetter || $0.isNumber } }.filter { $0.count > 5 }.sorted() }
+        let a = read(photo), b = read(try XCTUnwrap(Enhance.run(try XCTUnwrap(Pixels(photo)), .digital).image))
+        XCTAssertTrue(b.contains { $0.contains("7408122") }, "\(b)")
+        XCTAssertFalse(a.isEmpty)
+    }
+    func testDevelopKeepsSizeAndOtherPages() throws {
+        let raw = try XCTUnwrap(Paper.merge(Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]), Paper.pdf([image(.red)])))
+        XCTAssertEqual(Develop.pdf(raw, [.raw, .raw]), raw)
+        let out = try XCTUnwrap(Develop.pdf(raw, [.digital, .raw])), a = try XCTUnwrap(PDFDocument(data: raw)), b = try XCTUnwrap(PDFDocument(data: out))
+        XCTAssertEqual(b.pageCount, 2)
+        for i in 0..<2 {
+            let x = Paper.size(try XCTUnwrap(a.page(at: i))), y = Paper.size(try XCTUnwrap(b.page(at: i)))
+            XCTAssertEqual(x.width, y.width, accuracy: 0.1)
+            XCTAssertEqual(x.height, y.height, accuracy: 0.1)
+        }
+        XCTAssertGreaterThan(spot(try XCTUnwrap(Pixels(Paper.images(out, limit: 1)[0])), 0.98, 0.97)[2], 0.85)
+        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .passport), [.digital, .raw])
+        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .passport, from: 1), [.raw, .raw])
+        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .residence), [.card, .raw])
+        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .bank), [.raw, .raw])
+        XCTAssertEqual(Develop.auto(raw, [.gray, .raw], .passport), [.gray, .raw])
+    }
+    func testOriginIsKeptAndRestored() async throws {
+        let v = vault("origin"), raw = Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]), made = try XCTUnwrap(Develop.pdf(raw, [.digital]))
+        var d = Doc(kind: .passport, looks: [.digital])
+        XCTAssertTrue(v.put(d, pdf: made, cover: nil, origin: raw))
+        let again = vault("origin")
+        XCTAssertEqual(again.docs.first?.looks, [.digital])
+        XCTAssertEqual(again.origin(again.docs[0]), raw)
+        XCTAssertEqual(try Data(contentsOf: again.url(again.docs[0])), made)
+        // تعديل البيانات وحدها لا يمس الأصل
+        d = again.docs[0]
+        d.holder = "أمين"
+        again.put(d, pdf: nil, cover: nil)
+        XCTAssertEqual(again.origin(again.docs[0]), raw)
+        let w = vault("origin-b")
+        _ = try await w.restore(try await again.makeBackup(password: "كلمة سر"), password: "كلمة سر")
+        XCTAssertEqual(w.origin(w.docs[0]), raw)
+        XCTAssertEqual(w.docs[0].looks, [.digital])
+        // الرجوع إلى الأصل، ثم الحذف: لا يبقى ملف
+        d.looks = nil
+        w.put(d, pdf: raw, cover: nil)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: w.originURL(d).path))
+        XCTAssertEqual(w.origin(w.docs[0]), raw)
+        again.remove(again.docs[0])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: again.originURL(d).path))
+    }
+
+    /// اللمعة تتبع يدك، وترجع إلى وضع الراحة إذا ثبتّ
+    func testTilt() {
+        let t = Tilt()
+        func hold(_ roll: Double, _ pitch: Double, _ seconds: Double) { for _ in 0..<Int(seconds * 60) { t.take(x: sin(roll), y: -sin(pitch) * cos(roll), z: -cos(pitch) * cos(roll), dt: 1.0 / 60) } }
+        hold(0, 0.8, 1)
+        XCTAssertEqual(t.now.dx, Tilt.rest.dx, accuracy: 0.02)
+        hold(0.35, 0.8, 0.5)
+        XCTAssertGreaterThan(t.now.dx, Tilt.rest.dx + 0.25)
+        hold(-0.35, 0.8, 0.5)
+        XCTAssertLessThan(t.now.dx, Tilt.rest.dx - 0.25)
+        hold(-0.35, 0.8, 40)
+        XCTAssertEqual(t.now.dx, Tilt.rest.dx, accuracy: 0.05)
+        hold(-0.35, 1.2, 0.5)
+        XCTAssertGreaterThan(t.now.dy, Tilt.rest.dy + 0.25)
+        // الهاتف مقلوب تمامًا: لا قفزات ولا أرقام فاسدة
+        hold(1.5, 3.1, 1); hold(1.5, -3.1, 1)
+        XCTAssertTrue(t.now.dx.isFinite && t.now.dy.isFinite && abs(t.now.dx) < 1 && abs(t.now.dy) < 1)
+    }
     func testNamesDoNotCollideAndSurviveReload() throws {
         let v = vault()
         for _ in 0..<2 { v.put(Doc(kind: .contract, title: "عقد / الكراء", sensitive: false), pdf: Paper.pdf([image()]), cover: nil) }
@@ -458,101 +553,5 @@ private extension UIImage {
         let c = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         c?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return p
-    }
-
-    /// اللمعة تتبع يدك، وترجع إلى وضع الراحة إذا ثبتّ
-    // MARK: ضبط الصورة
-
-    /// متوسط اللون في مربع صغير، بالنسب
-    private func spot(_ p: Pixels, _ x: Double, _ y: Double) -> [Double] {
-        var s = [0.0, 0.0, 0.0], n = 0.0
-        let cx = Int(x * Double(p.w)), cy = Int(y * Double(p.h))
-        for j in max(0, cy - 6)...min(p.h - 1, cy + 6) { for i in max(0, cx - 6)...min(p.w - 1, cx + 6) { for k in 0..<3 { s[k] += Double(p.rgba[(j * p.w + i) * 4 + k]) / 255 }; n += 1 } }
-        return s.map { $0 / n }
-    }
-    func testEnhanceMakesPaperWhiteAndInkDark() throws {
-        let photo = try XCTUnwrap(Pixels(Demo.photo()))
-        XCTAssertEqual(Enhance.run(photo, .raw).rgba, photo.rgba)
-        let out = Enhance.run(photo, .digital)
-        XCTAssertEqual([out.w, out.h], [photo.w, photo.h])
-        let paper = [(0.02, 0.02), (0.5, 0.03), (0.98, 0.05), (0.02, 0.75), (0.5, 0.78), (0.98, 0.97)]
-        let was = paper.map { spot(photo, $0.0, $0.1) }, now = paper.map { spot(out, $0.0, $0.1) }
-        func luma(_ c: [Double]) -> Double { c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 }
-        XCTAssertGreaterThan(was.map(luma).max()! - was.map(luma).min()!, 0.15)       // الظل واضح في الصورة
-        XCTAssertLessThan(now.map(luma).max()! - now.map(luma).min()!, 0.06)         // ولا يبقى منه شيء
-        for c in now { XCTAssertGreaterThan(luma(c), 0.88); XCTAssertLessThan(c.max()! - c.min()!, 0.05) }
-        func darkest(_ p: Pixels) -> Double { var m = 1.0; for y in Int(Double(p.h) * 0.82)..<Int(Double(p.h) * 0.86) { for x in 0..<p.w { m = min(m, Double(p.rgba[(y * p.w + x) * 4 + 1]) / 255) } }; return m }
-        XCTAssertGreaterThan(darkest(photo), 0.25)
-        XCTAssertLessThan(darkest(out), 0.15)
-        let gray = Enhance.run(photo, .gray)
-        for c in paper.map({ spot(gray, $0.0, $0.1) }) { XCTAssertLessThan(c.max()! - c.min()!, 0.005) }
-    }
-    /// السطور في الصفحة المضبوطة تُقرأ كما تُقرأ في الأصل: لا حرف ولا رقم تغيّر
-    func testEnhanceKeepsTheText() async throws {
-        let photo = Demo.photo()
-        func read(_ im: UIImage) -> [String] { DocReader.words(im).map { $0.filter { $0.isLetter || $0.isNumber } }.filter { $0.count > 5 }.sorted() }
-        let a = read(photo), b = read(try XCTUnwrap(Enhance.run(try XCTUnwrap(Pixels(photo)), .digital).image))
-        XCTAssertTrue(b.contains { $0.contains("7408122") }, "\(b)")
-        XCTAssertFalse(a.isEmpty)
-    }
-    func testDevelopKeepsSizeAndOtherPages() throws {
-        let raw = try XCTUnwrap(Paper.merge(Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]), Paper.pdf([image(.red)])))
-        XCTAssertEqual(Develop.pdf(raw, [.raw, .raw]), raw)
-        let out = try XCTUnwrap(Develop.pdf(raw, [.digital, .raw])), a = try XCTUnwrap(PDFDocument(data: raw)), b = try XCTUnwrap(PDFDocument(data: out))
-        XCTAssertEqual(b.pageCount, 2)
-        for i in 0..<2 {
-            let x = Paper.size(try XCTUnwrap(a.page(at: i))), y = Paper.size(try XCTUnwrap(b.page(at: i)))
-            XCTAssertEqual(x.width, y.width, accuracy: 0.1)
-            XCTAssertEqual(x.height, y.height, accuracy: 0.1)
-        }
-        XCTAssertGreaterThan(spot(try XCTUnwrap(Pixels(Paper.images(out, limit: 1)[0])), 0.98, 0.97)[2], 0.85)
-        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .passport), [.digital, .raw])
-        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .passport, from: 1), [.raw, .raw])
-        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .residence), [.card, .raw])
-        XCTAssertEqual(Develop.auto(raw, [.raw, .raw], .bank), [.raw, .raw])
-        XCTAssertEqual(Develop.auto(raw, [.gray, .raw], .passport), [.gray, .raw])
-    }
-    func testOriginIsKeptAndRestored() async throws {
-        let v = vault("origin"), raw = Paper.pdf([Sheet(image: Demo.photo(), mm: Straighten.passport)]), made = try XCTUnwrap(Develop.pdf(raw, [.digital]))
-        var d = Doc(kind: .passport, looks: [.digital])
-        XCTAssertTrue(v.put(d, pdf: made, cover: nil, origin: raw))
-        let again = vault("origin")
-        XCTAssertEqual(again.docs.first?.looks, [.digital])
-        XCTAssertEqual(again.origin(again.docs[0]), raw)
-        XCTAssertEqual(try Data(contentsOf: again.url(again.docs[0])), made)
-        // تعديل البيانات وحدها لا يمس الأصل
-        d = again.docs[0]
-        d.holder = "أمين"
-        again.put(d, pdf: nil, cover: nil)
-        XCTAssertEqual(again.origin(again.docs[0]), raw)
-        let w = vault("origin-b")
-        _ = try await w.restore(try await again.makeBackup(password: "كلمة سر"), password: "كلمة سر")
-        XCTAssertEqual(w.origin(w.docs[0]), raw)
-        XCTAssertEqual(w.docs[0].looks, [.digital])
-        // الرجوع إلى الأصل، ثم الحذف: لا يبقى ملف
-        d.looks = nil
-        w.put(d, pdf: raw, cover: nil)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: w.originURL(d).path))
-        XCTAssertEqual(w.origin(w.docs[0]), raw)
-        again.remove(again.docs[0])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: again.originURL(d).path))
-    }
-
-    @MainActor func testTilt() {
-        let t = Tilt()
-        func hold(_ roll: Double, _ pitch: Double, _ seconds: Double) { for _ in 0..<Int(seconds * 60) { t.take(x: sin(roll), y: -sin(pitch) * cos(roll), z: -cos(pitch) * cos(roll), dt: 1.0 / 60) } }
-        hold(0, 0.8, 1)
-        XCTAssertEqual(t.now.dx, Tilt.rest.dx, accuracy: 0.02)
-        hold(0.35, 0.8, 0.5)
-        XCTAssertGreaterThan(t.now.dx, Tilt.rest.dx + 0.25)
-        hold(-0.35, 0.8, 0.5)
-        XCTAssertLessThan(t.now.dx, Tilt.rest.dx - 0.25)
-        hold(-0.35, 0.8, 40)
-        XCTAssertEqual(t.now.dx, Tilt.rest.dx, accuracy: 0.05)
-        hold(-0.35, 1.2, 0.5)
-        XCTAssertGreaterThan(t.now.dy, Tilt.rest.dy + 0.25)
-        // الهاتف مقلوب تمامًا: لا قفزات ولا أرقام فاسدة
-        hold(1.5, 3.1, 1); hold(1.5, -3.1, 1)
-        XCTAssertTrue(t.now.dx.isFinite && t.now.dy.isFinite && abs(t.now.dx) < 1 && abs(t.now.dy) < 1)
     }
 }
