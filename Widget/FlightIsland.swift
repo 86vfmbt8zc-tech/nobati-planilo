@@ -91,3 +91,43 @@ private struct NoteCard: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
+
+struct ReadIsland: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: ReadActivity.self) { c in
+            ReadCard(s: c.state).padding(16).activityBackgroundTint(ground).activitySystemActionForegroundColor(gilt).widgetURL(URL(string: "khazna://home"))
+        } dynamicIsland: { c in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.center) { ReadCard(s: c.state).padding(.horizontal, 4).padding(.bottom, 8) }
+            } compactLeading: { Image(systemName: icon(c.state)).foregroundStyle(gilt).padding(.leading, 2) } compactTrailing: { ReadRing(s: c.state) } minimal: { ReadRing(s: c.state) }
+            .widgetURL(URL(string: "khazna://home")).keylineTint(gilt)
+        }
+    }
+    private func icon(_ s: ReadActivity.ContentState) -> String { s.done ? "wallet.pass.fill" : "doc.viewfinder" }
+}
+private struct ReadRing: View {
+    let s: ReadActivity.ContentState
+    var body: some View {
+        if s.done { Image(systemName: "checkmark.circle.fill").foregroundStyle(gilt) } else if s.failed { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(gilt) }
+        else { ProgressView(value: Double(s.step), total: Double(ReadActivity.steps)).progressViewStyle(.circular).tint(gilt).frame(width: 20, height: 20) }
+    }
+}
+private struct ReadCard: View {
+    let s: ReadActivity.ContentState
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: s.done ? "checkmark" : s.failed ? "exclamationmark" : "doc.viewfinder").font(.system(size: 20, weight: .semibold)).frame(width: 42, height: 42).background(gilt.opacity(0.16), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s.done ? "البطاقة جاهزة" : s.failed ? "لم تكتمل القراءة" : "أقرأ وثيقتك").font(.headline)
+                    Text(s.text).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+            }
+            if !s.failed {
+                HStack(spacing: 5) { ForEach(0..<ReadActivity.steps, id: \.self) { i in Capsule().fill(gilt.opacity(i < s.step ? 1 : 0.22)).frame(height: 4) } }
+            }
+        }
+        .foregroundStyle(gilt).environment(\.layoutDirection, .rightToLeft).dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}

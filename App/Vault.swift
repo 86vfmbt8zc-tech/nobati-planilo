@@ -84,7 +84,12 @@ final class Vault: ObservableObject {
     private func publish() {
         guard !quiet else { return }
         Summary.make(docs).save()
-        Task { await FlightDay.shared.set(docs); await Island.notes(docs) }
+        // بالترتيب: التنبيهات تعرف ما تكفّلت به الجزيرة
+        Task {
+            await FlightDay.shared.set(docs)
+            await Island.notes(docs)
+            if !Demo.on { await Reminders.schedule(docs) }
+        }
     }
 
     private func save() {
@@ -97,7 +102,6 @@ final class Vault: ObservableObject {
         if !quiet { Task { await readTexts() } }
         guard !quiet, !Demo.on else { return }
         reindex()
-        Task { await Reminders.schedule(docs) }
     }
 
     func url(_ d: Doc) -> URL {
@@ -259,9 +263,8 @@ enum Reminders {
         guard on, docs.contains(where: { ($0.daysLeft ?? -1) > 0 || $0.upcoming != nil || $0.start != nil }) else { return }
         guard (try? await c.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return }
         var list: [(Date, UNNotificationRequest)] = []
-        var island = false
-        if #available(iOS 26.0, *) { island = await Island.allowed }
         for d in docs {
+            let island = await Island.has(d.id)
             for f in d.flights ?? [] {
                 guard let go = f.depart else { continue }
                 let c = clock(go, f.start?.tz), time = c.time + (c.mark.isEmpty ? "" : " " + c.mark)

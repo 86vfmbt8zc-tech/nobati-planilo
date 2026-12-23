@@ -27,6 +27,9 @@ enum Island {
     /// الرحلة ظاهرة الآن
     static var running: Bool { Activity<FlightActivity>.activities.contains { $0.activityState == .active || $0.activityState == .stale } }
 
+    /// لهذه التذكرة بطاقة ظاهرة أو منتظرة وقتها
+    static func has(_ doc: UUID) -> Bool { Activity<FlightActivity>.activities.contains { $0.attributes.facts.doc == doc && $0.activityState != .ended && $0.activityState != .dismissed } }
+
     /// صحيح في المرة الأولى فقط. ما أزلته بيدك لا يرجع وحده
     private static func first(_ k: String) -> Bool {
         var l = UserDefaults.standard.stringArray(forKey: "shown") ?? []

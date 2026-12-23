@@ -215,6 +215,23 @@ final class WalletUITests: XCTestCase {
         shot("34-saved")
     }
 
+    /// تعطيه ملفًا وتخرج: القراءة تكمل، والجزيرة تقول النتيجة
+    func test7Reading() {
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        open("-empty", "-read")
+        XCTAssertTrue(app.navigationBars["أقرأ…"].waitForExistence(timeout: 20))
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("60-reading")
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
+        sleep(1)
+        shot("61-reading-open")
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+        for i in 0..<5 { sleep(4); shot("62-read-\(i)") }
+        app.activate()
+        XCTAssertTrue(app.buttons["تم"].waitForExistence(timeout: 60))
+    }
+
     /// بريد وهمي برسائل مخترعة: الربط، ثم الحجوزات، ثم بطاقة
     func test8Mail() {
         open("-dark")

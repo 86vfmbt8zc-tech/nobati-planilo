@@ -25,14 +25,19 @@ enum Demo {
             for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
         }
         v.load()
-        if ProcessInfo.processInfo.arguments.contains("-files") {
-            // رسالة حجز نموذجية في مجلد التطبيق، لتجربة فتح الملفات
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-files") || args.contains("-read") {
+            // رسالة حجز نموذجية، لتجربة فتح الملفات والقراءة
             let l = ["RESERVATION NUMBER (PNR): 21XXXX", "FLIGHT", "14 FEBRUARY 2027", "FROM            TO", "VRN            TUN", "10:20            12:05", "FLIGHT NUMBER", "BJ 123", "PASSENGERS", "Mr. MARIO ROSSI"]
             let d = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
-                c.beginPage()
-                for (i, t) in l.enumerated() { (t as NSString).draw(at: CGPoint(x: 60, y: 60 + CGFloat(i) * 42), withAttributes: [.font: UIFont.systemFont(ofSize: 22)]) }
+                for _ in 0..<(args.contains("-read") ? 3 : 1) {
+                    c.beginPage()
+                    for (i, t) in l.enumerated() { (t as NSString).draw(at: CGPoint(x: 60, y: 60 + CGFloat(i) * 42), withAttributes: [.font: UIFont.systemFont(ofSize: 22)]) }
+                }
             }
-            try? d.write(to: v.filesDir.appendingPathComponent("مثال حجز.pdf"))
+            let u = (args.contains("-read") ? FileManager.default.temporaryDirectory : v.filesDir).appendingPathComponent("مثال حجز.pdf")
+            try? d.write(to: u)
+            if args.contains("-read") { Router.shared.target = .file(u) }
         }
         guard !empty else { return }
         func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: Date())! }

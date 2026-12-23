@@ -1,3 +1,4 @@
+import ActivityKit
 import PDFKit
 import SwiftUI
 
@@ -31,10 +32,16 @@ final class Agent: ObservableObject {
 
     private struct Draft { var doc: Doc; var pdf: Data; var kinds = true }
     private var started = false
+    private var live: ReadLive?
 
     func run(_ g: Given, _ vault: Vault) async {
         guard !started else { return }
         started = true
+        // تخرج وهو يقرأ: يكمل عمله، وتتابعه في الجزيرة
+        let job = UIApplication.shared.beginBackgroundTask()
+        let live = ReadLive()
+        self.live = live
+        defer { Task { await live.finish(self.made, self.problem); UIApplication.shared.endBackgroundTask(job) } }
         let t = Date()
         var l = await drafts(g)
         guard !l.isEmpty else { return fail("لم أجد في هذا وثيقة أقرؤها. جرّب صورة أوضح، أو أعطني الملف نفسه.") }
@@ -74,7 +81,8 @@ final class Agent: ObservableObject {
             if let text { said[s] = text }
             now = Step(rawValue: s.rawValue + 1)
         }
-        tap(.soft)
+        if let n = now { live?.show(n.rawValue, said[s].map { s.did + ": " + $0 } ?? n.doing) }
+        if UIApplication.shared.applicationState == .active { tap(.soft) }
     }
 
     private func route(_ d: Doc) -> String { d.flights?.first.map { "من " + $0.fromCity + " إلى " + $0.toCity } ?? "" }
@@ -283,4 +291,33 @@ extension Mail {
         for f in files where !f.id.isEmpty { h = h.replacingOccurrences(of: "cid:" + f.id, with: "data:" + f.type + ";base64," + f.data.base64EncodedString()) }
         return h.localizedCaseInsensitiveContains("name=\"viewport\"") ? h : "<meta name=\"viewport\" content=\"width=640\">" + h
     }
+}
+
+/// خطوات القارئ في الجزيرة، تظهر فقط إذا خرجت من التطبيق
+@MainActor
+final class ReadLive {
+    private var a: Activity<ReadActivity>?
+    private var step = 0
+
+    init() {
+        guard Island.allowed else { return }
+        a = try? Activity.request(attributes: ReadActivity(began: Date()), content: ActivityContent(state: .init(text: Agent.Step.read.doing), staleDate: Date().addingTimeInterval(180), relevanceScore: 80))
+    }
+    func show(_ n: Int, _ text: String) {
+        step = n
+        guard let a else { return }
+        Task { await a.update(ActivityContent(state: .init(step: n, text: text), staleDate: Date().addingTimeInterval(180), relevanceScore: 80)) }
+    }
+    /// أنت خارج التطبيق: نقول النتيجة لحظات ثم تختفي
+    func finish(_ made: [Doc], _ problem: String?) async {
+        guard let a else { return }
+        guard UIApplication.shared.applicationState == .background, let text = problem == nil ? made.first?.name : "افتح خزنة وجرّب مصدرًا آخر" else { await a.end(nil, dismissalPolicy: .immediate); return }
+        let ok = problem == nil
+        let c = ActivityContent(state: ReadActivity.ContentState(step: ok ? ReadActivity.steps : step, text: text, done: ok, failed: !ok), staleDate: nil, relevanceScore: 80)
+        await a.update(c, alertConfiguration: AlertConfiguration(title: ok ? "البطاقة جاهزة" : "لم تكتمل القراءة", body: LocalizedStringResource(stringLiteral: text), sound: .default))
+        try? await Task.sleep(for: .seconds(7))
+        await a.end(c, dismissalPolicy: .after(Date().addingTimeInterval(600)))
+    }
+    /// بقايا قراءة أغلق النظام التطبيق وهي تعمل
+    static func clean() { Task { for a in Activity<ReadActivity>.activities { await a.end(nil, dismissalPolicy: .immediate) } } }
 }

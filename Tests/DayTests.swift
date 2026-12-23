@@ -1,3 +1,4 @@
+import ActivityKit
 import XCTest
 @testable import Khazna
 
@@ -126,6 +127,32 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(l[1].state.title, "آخر يوم لطلب التجديد")
         XCTAssertEqual(cal.dateComponents([.day], from: cal.startOfDay(for: l[1].from), to: cal.startOfDay(for: res.expiry!)).day, 60)
         XCTAssertEqual(l[2].state.title, "تنتهي الصلاحية اليوم")
+    }
+
+    /// هل يقبل النظام بطاقة تبدأ وحدها بعد أيام أو أشهر، وكم واحدة تنتظر معًا
+    func testSchedulesAhead() async throws {
+        guard #available(iOS 26.0, *), Island.allowed else { throw XCTSkip("النظام أقدم") }
+        var log = ""
+        for days in [1.0, 24, 80, 200] {
+            var f = flight
+            f.depart = Date().addingTimeInterval(days * 86400)
+            f.arrive = f.depart!.addingTimeInterval(6000)
+            let u = Upcoming(doc: UUID(), flight: f, go: f.depart!)
+            await Island.flight(u, Live())
+            let l = Activity<FlightActivity>.activities
+            log += "\(Int(days)): " + l.map { "\($0.attributes.stage) \($0.activityState) \(Int($0.attributes.starts.timeIntervalSinceNow / 3600))h" }.joined(separator: ", ") + " has=\(Island.has(u.doc))\n"
+            if days == 24 {
+                XCTAssertEqual(l.filter { $0.activityState == .pending }.count, 2)
+                // تأخرت الرحلة: تتبدل البطاقتان ولا تتكرران
+                await Island.flight(u, Live(row: Board.Row(time: u.go.addingTimeInterval(3600))))
+                let m = Activity<FlightActivity>.activities.filter { $0.activityState == .pending }
+                XCTAssertEqual(m.count, 2)
+                XCTAssertTrue(m.allSatisfy { $0.content.state.depart == u.go.addingTimeInterval(3600) })
+            }
+        }
+        await Island.flight(nil, Live())
+        log += "after: \(Activity<FlightActivity>.activities.map { "\($0.activityState)" })"
+        try? log.write(toFile: "/tmp/kz-island.txt", atomically: true, encoding: .utf8)
     }
 
     /// مطار بولونيا الآن: نأخذ رحلة من صفحته ونجد سطرها
