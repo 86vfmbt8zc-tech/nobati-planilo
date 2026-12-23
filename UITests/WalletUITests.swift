@@ -491,6 +491,9 @@ final class WalletUITests: XCTestCase {
             shot("\(66 + i)-map-\(n)")
             if i < 4 { app.webViews.buttons["التالي"].tap() }
         }
+        // المحاكي البطيء يضيع لمسة أحيانًا
+        let last = app.webViews.buttons["التالي"]
+        for _ in 0..<2 where last.exists { last.tap(); sleep(4) }
         XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'البوابة'")).firstMatch.exists)
         app.buttons["تم"].firstMatch.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 10))
