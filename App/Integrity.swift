@@ -74,7 +74,7 @@ struct TamperBlock: View {
             VStack(spacing: 22) {
                 Spacer()
                 Image(systemName: "exclamationmark.shield.fill").font(.system(size: 66)).foregroundStyle(Ink.gilt)
-                Text("هذا التطبيق تم تعديله").font(.title.weight(.bold))
+                Text("هذا التطبيق تم تعديله").font(.title.weight(.bold)).foregroundStyle(.white)
                 VStack(spacing: 14) {
                     Text("نسخة خزنة هذه ليست كما نُشرت: أُضيف إليها ما ليس منها. حمايةً لوثائقك، أوقفنا التطبيق ولم نفتح أيًّا منها.")
                     Text("أعد تثبيت نسخة نظيفة من خزنة، أو أزل التعديل، فيعمل كل شيء كالمعتاد. وثائقك المحفوظة لا تُمسّ.")
