@@ -293,7 +293,8 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let u = next, !live.here, u.go.timeIntervalSinceNow < 5 * 3600, u.go > Date() else { return }
         live.here = true
         keep()
-        let job = UIApplication.shared.beginBackgroundTask()
+        let job = Overtime()
+        defer { job.end() }
         arm()
         let old = live.state(u)
         let r = await Board.ask(u.flight)
@@ -301,6 +302,5 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         let s = live.state(u), now = FlightNow(s)
         // قلها له حين يدخل، لا حين يفتح التطبيق
         await Island.flight(u, live, news: front ? nil : Live.news(old, s, u.facts) ?? (now.title(u.facts, s), now.line(u.facts, s)))
-        UIApplication.shared.endBackgroundTask(job)
     }
 }

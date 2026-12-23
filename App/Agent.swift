@@ -38,10 +38,10 @@ final class Agent: ObservableObject {
         guard !started else { return }
         started = true
         // تخرج وهو يقرأ: يكمل عمله، وتتابعه في الجزيرة
-        let job = UIApplication.shared.beginBackgroundTask()
+        let job = Overtime()
         let live = ReadLive()
         self.live = live
-        defer { Task { await live.finish(self.made, self.problem); UIApplication.shared.endBackgroundTask(job) } }
+        defer { Task { await live.finish(self.made, self.problem); job.end() } }
         let t = Date()
         var l = await drafts(g)
         guard !l.isEmpty else { return fail("لم أجد في هذا وثيقة أقرؤها. جرّب صورة أوضح، أو أعطني الملف نفسه.") }
@@ -290,6 +290,18 @@ extension Mail {
         var h = html
         for f in files where !f.id.isEmpty { h = h.replacingOccurrences(of: "cid:" + f.id, with: "data:" + f.type + ";base64," + f.data.base64EncodedString()) }
         return h.localizedCaseInsensitiveContains("name=\"viewport\"") ? h : "<meta name=\"viewport\" content=\"width=640\">" + h
+    }
+}
+
+/// وقت إضافي بعد الخروج من التطبيق. إذا انتهى نتوقف ونكمل عند الرجوع
+@MainActor
+final class Overtime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    init() { id = UIApplication.shared.beginBackgroundTask { [weak self] in self?.end() } }
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 

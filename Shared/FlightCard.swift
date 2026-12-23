@@ -35,10 +35,11 @@ struct FlightCard: View {
     let a: FlightFacts
     let s: FlightState
     var t = Date()
+    var island = false          // حواف الجزيرة مستديرة، فنبتعد عنها
     private var now: FlightNow { FlightNow(s, t) }
 
     var body: some View {
-        VStack(spacing: 11) {
+        VStack(spacing: island ? 9 : 11) {
             HStack(alignment: .center, spacing: 12) {
                 if now.showsGate, !s.gate.isEmpty { GateMark(gate: s.gate, size: 24) }
                 else { Image(systemName: now.icon).font(.system(size: 20, weight: .semibold)).frame(width: 42, height: 42).background(gilt.opacity(0.16), in: Circle()) }
@@ -55,7 +56,7 @@ struct FlightCard: View {
                 }
             }
             road
-            if a.live, now.showsGate, let t = s.at { source(t) }
+            if a.live, now.showsGate, let t = s.at { source(t).padding(.horizontal, island ? 14 : 0) }
         }
         .foregroundStyle(gilt)
         .environment(\.layoutDirection, .rightToLeft)

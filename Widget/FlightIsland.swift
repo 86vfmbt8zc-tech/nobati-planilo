@@ -18,12 +18,18 @@ struct FlightIsland: Widget {
         } dynamicIsland: { c in
             let s = c.state, now = FlightNow(s), gate = now.showsGate && !s.gate.isEmpty
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { FlightCard(a: c.attributes.facts, s: s).padding(.horizontal, 4).padding(.bottom, 6) }
+                // جانبا الكاميرا: رقم الرحلة والمقعد
+                DynamicIslandExpandedRegion(.leading) { side(ltr(c.attributes.facts.number)) }
+                DynamicIslandExpandedRegion(.trailing) { side(s.seat.isEmpty ? "" : "المقعد " + ltr(digits(s.seat))) }
+                DynamicIslandExpandedRegion(.bottom) { FlightCard(a: c.attributes.facts, s: s, island: true).padding(.horizontal, 6).padding(.top, 2) }
             } compactLeading: {
-                Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt).padding(.leading, 2)
+                Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt).padding(.horizontal, 5)
             } compactTrailing: {
-                if gate { GateMark(gate: s.gate, size: 15) }
-                else { FlightCount(s: s, now: now).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58) }
+                Group {
+                    if gate { GateMark(gate: s.gate, size: 15) }
+                    else { FlightCount(s: s, now: now).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58) }
+                }
+                .padding(.horizontal, 5)
             } minimal: {
                 if gate { Text(digits(s.gate)).font(.system(size: 14, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(gilt) }
                 else { Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt) }
@@ -33,6 +39,7 @@ struct FlightIsland: Widget {
         }
     }
     private func link(_ a: FlightActivity) -> URL? { URL(string: "khazna://trip/" + a.facts.doc.uuidString) }
+    private func side(_ t: String) -> some View { Text(t).font(.footnote.weight(.semibold)).foregroundStyle(gilt.opacity(0.85)).lineLimit(1).fixedSize().padding(.horizontal, 8).padding(.top, 5) }
 }
 
 private struct FlightRow: View {
@@ -56,9 +63,9 @@ struct NoteIsland: Widget {
                 .widgetURL(link(c.attributes))
         } dynamicIsland: { c in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { NoteCard(a: c.attributes, s: c.state).padding(.horizontal, 4).padding(.bottom, 8) }
-            } compactLeading: { Image(systemName: c.attributes.icon).foregroundStyle(gilt).padding(.leading, 2) } compactTrailing: {
-                if let g = c.state.goal, g > Date() { NoteCount(goal: g).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58) } else { Image(systemName: "bell.fill").foregroundStyle(gilt) }
+                DynamicIslandExpandedRegion(.bottom) { NoteCard(a: c.attributes, s: c.state).padding(.horizontal, 8).padding(.bottom, 6) }
+            } compactLeading: { Image(systemName: c.attributes.icon).foregroundStyle(gilt).padding(.horizontal, 5) } compactTrailing: {
+                Group { if let g = c.state.goal, g > Date() { NoteCount(goal: g).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58) } else { Image(systemName: "bell.fill").foregroundStyle(gilt) } }.padding(.horizontal, 5)
             } minimal: { Image(systemName: c.attributes.icon).foregroundStyle(gilt) }
             .widgetURL(link(c.attributes)).keylineTint(gilt)
         }
@@ -98,8 +105,8 @@ struct ReadIsland: Widget {
             ReadCard(s: c.state).padding(16).activityBackgroundTint(ground).activitySystemActionForegroundColor(gilt).widgetURL(URL(string: "khazna://home"))
         } dynamicIsland: { c in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { ReadCard(s: c.state).padding(.horizontal, 4).padding(.bottom, 8) }
-            } compactLeading: { Image(systemName: icon(c.state)).foregroundStyle(gilt).padding(.leading, 2) } compactTrailing: { ReadRing(s: c.state) } minimal: { ReadRing(s: c.state) }
+                DynamicIslandExpandedRegion(.bottom) { ReadCard(s: c.state).padding(.horizontal, 8).padding(.bottom, 6) }
+            } compactLeading: { Image(systemName: icon(c.state)).foregroundStyle(gilt).padding(.horizontal, 5) } compactTrailing: { ReadRing(s: c.state).padding(.horizontal, 5) } minimal: { ReadRing(s: c.state) }
             .widgetURL(URL(string: "khazna://home")).keylineTint(gilt)
         }
     }
@@ -109,7 +116,7 @@ private struct ReadRing: View {
     let s: ReadActivity.ContentState
     var body: some View {
         if s.done { Image(systemName: "checkmark.circle.fill").foregroundStyle(gilt) } else if s.failed { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(gilt) }
-        else { ProgressView(value: Double(s.step), total: Double(ReadActivity.steps)).progressViewStyle(.circular).tint(gilt).frame(width: 20, height: 20) }
+        else { ProgressView(value: Double(s.step) + 0.5, total: Double(ReadActivity.steps)).progressViewStyle(.circular).tint(gilt).frame(width: 20, height: 20) }
     }
 }
 private struct ReadCard: View {
@@ -125,7 +132,7 @@ private struct ReadCard: View {
                 Spacer(minLength: 0)
             }
             if !s.failed {
-                HStack(spacing: 5) { ForEach(0..<ReadActivity.steps, id: \.self) { i in Capsule().fill(gilt.opacity(i < s.step ? 1 : 0.22)).frame(height: 4) } }
+                HStack(spacing: 5) { ForEach(0..<ReadActivity.steps, id: \.self) { i in Capsule().fill(gilt.opacity(i < s.step || s.done ? 1 : i == s.step ? 0.55 : 0.2)).frame(height: 4) } }
             }
         }
         .foregroundStyle(gilt).environment(\.layoutDirection, .rightToLeft).dynamicTypeSize(...DynamicTypeSize.xLarge)
