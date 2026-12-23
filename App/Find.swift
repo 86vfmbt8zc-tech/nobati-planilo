@@ -59,21 +59,27 @@ extension Paper {
         let b = p.bounds(for: .cropBox)
         if let t = p.string, t.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 {
             guard p.rotation == 0 else { return [] }
-            let hits = Find.marks(t, q).prefix(40).compactMap { m -> CGRect? in
+            var out: [CGRect] = []
+            for m in Find.marks(t, q).prefix(40) {
                 let a = t.index(t.startIndex, offsetBy: m.lowerBound), z = t.index(t.startIndex, offsetBy: m.upperBound)
-                return p.selection(for: NSRange(a..<z, in: t))?.bounds(for: p)
+                guard let r = p.selection(for: NSRange(a..<z, in: t))?.bounds(for: p), r.width > 0.5, r.height > 0.5 else { continue }
+                let x: CGFloat = (r.minX - b.minX) / b.width, y: CGFloat = 1 - (r.maxY - b.minY) / b.height
+                out.append(CGRect(x: x, y: y, width: r.width / b.width, height: r.height / b.height))
             }
-            return hits.filter { $0.width > 0.5 && $0.height > 0.5 }.map { CGRect(x: ($0.minX - b.minX) / b.width, y: 1 - ($0.maxY - b.minY) / b.height, width: $0.width / b.width, height: $0.height / b.height) }
+            return out
         }
         let words = await DocReader.boxes(draw(p, side: 2200))
-        return words.flatMap { t, box -> [CGRect] in
+        var out: [CGRect] = []
+        for (t, box) in words {
             let n = CGFloat(max(1, t.count)), rtl = Find.arabic(t) * 2 > t.count
-            return Find.marks(t, q).map { m in
-                // نقدّر مكان الكلمة داخل السطر من ترتيب حروفها
+            // نقدّر مكان الكلمة داخل السطر من ترتيب حروفها
+            for m in Find.marks(t, q) {
                 let a = CGFloat(m.lowerBound) / n, w = CGFloat(m.count) / n
-                return CGRect(x: box.minX + box.width * (rtl ? 1 - a - w : a), y: 1 - box.maxY, width: box.width * w, height: box.height)
+                let x: CGFloat = box.minX + box.width * (rtl ? 1 - a - w : a)
+                out.append(CGRect(x: x, y: 1 - box.maxY, width: box.width * w, height: box.height))
             }
         }
+        return out
     }
 }
 
