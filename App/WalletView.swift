@@ -28,7 +28,7 @@ struct WalletView: View {
 
     /// بطاقة مرفوعة بالإصبع: من أين بدأت، وأين الإصبع الآن
     private struct Grab: Equatable { var id: UUID; var top: CGFloat; var start: CGFloat; var y: CGFloat }
-    private final class Place { var rect = CGRect.zero }
+    private final class Place { var rect = CGRect.zero; var dropped = Date.distantPast }
 
     @State private var deck = Place()       // مكان أول بطاقة في الشاشة. لا يعيد الرسم عند كل حركة تمرير
     @State private var grab: Grab?
@@ -192,6 +192,7 @@ struct WalletView: View {
     }
     private func drop() {
         guard let l = draft else { return }
+        deck.dropped = Date()
         if l != settled.map(\.id) { vault.arrange(l) }
         withAnimation(.spring(duration: 0.36, bounce: 0.14)) { grab = nil; draft = nil }
     }
@@ -246,7 +247,8 @@ struct WalletView: View {
     // MARK: الفتح والإغلاق
 
     private func show(_ d: Doc, askNow: Bool) {
-        guard shown == nil, grab == nil else { return }
+        // رفع الإصبع بعد الضغطة الطويلة ليس لمسة
+        guard shown == nil, grab == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
         let i = CGFloat(ordered.firstIndex { $0.id == d.id } ?? 0)
         shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: i * strip), askNow: askNow)
@@ -355,6 +357,8 @@ private struct CardGrip: UIViewRepresentable {
             guard let s, press.view !== s else { return }
             s.addGestureRecognizer(press)
         }
+        /// زر البطاقة يبدأ مع اللمسة، فلا ننتظره. أما التمرير فيتوقف ما دامت البطاقة في يدك
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { !(o is UIPanGestureRecognizer) }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { deck.map { grip.can(g.location(in: $0)) } ?? false }
         @objc private func run(_ g: UILongPressGestureRecognizer) {
             guard let deck else { return }
