@@ -1,4 +1,4 @@
-import { Scene, PerspectiveCamera, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight, Shape, ExtrudeGeometry, ShapeGeometry, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, Line, LineBasicMaterial, EdgesGeometry, BufferGeometry, Float32BufferAttribute, Vector3, Vector2, Group, TubeGeometry, CurvePath, LineCurve3, QuadraticBezierCurve3, SphereGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, PlaneGeometry, CapsuleGeometry, RingGeometry, PCFShadowMap, BasicShadowMap, ShadowMaterial, GreaterDepth, OrthographicCamera, WebGLRenderTarget, DoubleSide, SRGBColorSpace, MathUtils } from 'three'
+import { Scene, PerspectiveCamera, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight, Shape, ExtrudeGeometry, ShapeGeometry, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, Line, LineBasicMaterial, EdgesGeometry, BufferGeometry, Float32BufferAttribute, Vector3, Vector2, Group, TubeGeometry, CurvePath, LineCurve3, QuadraticBezierCurve3, SphereGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, PlaneGeometry, CapsuleGeometry, RingGeometry, PCFShadowMap, ShadowMaterial, GreaterDepth, OrthographicCamera, WebGLRenderTarget, DoubleSide, SRGBColorSpace, MathUtils } from 'three'
 import * as P from './place.js'
 
 const INK = 0xf5e3ad, NIGHT = 0x0b1146, APRON = 0x101a63, DIM = 0x18236f, WALL = 0x222f8d, OURS = 0x3447bb, SHOP = 0x2a39a4
@@ -14,7 +14,7 @@ function shade(r) {
   p.castShadow = p.receiveShadow = b.castShadow = true; b.position.set(2.6, 1.3, -2.6); s.add(p, b, l)
   const look = on => { l.castShadow = on; r.shadowMap.needsUpdate = true; r.setRenderTarget(t); r.clear(); r.render(s, c); r.readRenderTargetPixels(t, 3, 4, 1, 1, px); r.setRenderTarget(null); return px[0] }
   let good = null
-  try { for (const type of [PCFShadowMap, BasicShadowMap]) { r.shadowMap.type = type; if (look(true) > look(false) * .85 && px[0] > 8) { good = type; break } } } catch { }
+  try { for (const type of [PCFShadowMap]) { r.shadowMap.type = type; if (look(true) > look(false) * .85 && px[0] > 8) { good = type; break } } } catch { }
   t.dispose(); r.shadowMap.enabled = good !== null; if (good !== null) r.shadowMap.type = good
   return good
 }

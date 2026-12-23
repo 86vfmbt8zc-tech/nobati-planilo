@@ -154,6 +154,8 @@ export function draw(now) {
   if (fly) { const f = Math.min(1, (now - fly.at) / fly.ms), e = ease(f), { a, b } = fly; view.t = a.t.clone().lerp(b.t, e); view.yaw = a.yaw + (b.yaw - a.yaw) * e; view.pitch = a.pitch + (b.pitch - a.pitch) * e; view.d = a.d * Math.pow(b.d / a.d, e); if (f === 1) fly = null; dirty = true }
   if (!calm && runner) { const all = step < 0, n = all ? stops.reduce((x, s) => x + long(s.path), 0) : long(stops[step].path); let d = (now / 1000 * (all ? 46 : 17)) % (n + (all ? 30 : 9)); let s = all ? stops[0] : stops[step]; if (all) for (const x of stops) { s = x; const l = long(x.path); if (d <= l) break; d -= l } runner.position.copy(s.curve.getPoint(Math.min(1, Math.max(0, d / long(s.path))))); if (beam) beam.material.opacity = .42 + .14 * Math.sin(now / 520) }
   for (const l of Object.values(S.veil)) if (l.o !== l.want) { l.o = calm || Math.abs(l.o - l.want) < .02 ? l.want : l.o + (l.want - l.o) * .14; l.m.material.opacity = l.o; l.m.material.depthWrite = l.o > .9; l.m.visible = l.o > .01; l.e.children.forEach(c => { c.material.opacity = Math.min(.75, l.o * 1.7) }); dirty = true }
+  // الضباب يبعد مع الكاميرا، فلا يختفي المبنى حين نراه كله
+  S.s.fog.near = view.d + 20; S.s.fog.far = view.d + 560
   eye(view); S.r.render(S.s, S.cam); place(innerWidth, innerHeight); dirty = Object.values(S.veil).some(l => l.o !== l.want)
 }
 function loop(now) { if (!document.hidden && (dirty || fly || !calm)) draw(now); requestAnimationFrame(loop) }
