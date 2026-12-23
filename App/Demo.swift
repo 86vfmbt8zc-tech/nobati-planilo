@@ -9,6 +9,8 @@ enum Demo {
     static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
+    /// أول بصمة لا تنجح، لتصوير العلامة الحمراء
+    static var stranger = ProcessInfo.processInfo.arguments.contains("-stranger")
     static let wire: (() async throws -> Wire)? = on ? { DemoMail() } : nil
     /// ميل ثابت للتصوير، لأن المحاكي لا يميل: ‎-tilt=0.3,-0.1
     static let tilt: CGVector? = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-tilt=") }.map { a in
@@ -146,6 +148,7 @@ enum Demo {
     static let on = false
     static let pace = 1.0
     static let dark = false
+    static var stranger = false
     static let query = ""
     static let wire: (() async throws -> Wire)? = nil
     static let portrait: UIImage? = nil

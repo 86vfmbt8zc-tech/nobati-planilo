@@ -13,6 +13,14 @@ final class WalletUITests: XCTestCase {
         sleep(1)
     }
     private var detail: Bool { app.descendants(matching: .any)["grabber"].exists }
+    /// بصمة الوجه تعمل وحدها، ثم تظهر «اسحب للأعلى» فنفتح
+    private func unlock() {
+        let m = app.descendants(matching: .any)["open-mark"].firstMatch
+        XCTAssertTrue(m.waitForExistence(timeout: 10))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'اسحب'"), object: m)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 12), .completed)
+        m.tap()
+    }
 
     /// ضغطة طويلة ثم سحب: الجواز ينزل تحت الإقامة ويبقى هناك
     func test1Order() {
@@ -31,7 +39,7 @@ final class WalletUITests: XCTestCase {
         shot("35-ordered")
         pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         XCTAssertTrue(app.descendants(matching: .any)["open-mark"].waitForExistence(timeout: 5))
-        sleep(1)
+        sleep(4)
         shot("36-no-button")
         pullDown()
         XCTAssertFalse(detail)
@@ -76,12 +84,12 @@ final class WalletUITests: XCTestCase {
         pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         let mark = app.descendants(matching: .any)["open-mark"]
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
-        sleep(1)
+        usleep(400_000)
         shot("2-shut")
+        sleep(3)
+        shot("3-asking")
         let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
         a.press(forDuration: 0.05, thenDragTo: b)
-        usleep(500_000)
-        shot("3-asking")
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 8))
         sleep(2)
         shot("4-open")
@@ -131,7 +139,7 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         sleep(1)
         shot("13-dark-shut")
-        mark.tap()
+        unlock()
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 8))
         sleep(2)
         shot("14-dark-open")
@@ -151,7 +159,7 @@ final class WalletUITests: XCTestCase {
         let mark = app.descendants(matching: .any)["open-mark"]
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         sleep(1)
-        mark.tap()
+        unlock()
         let page = app.descendants(matching: .any)["page"]
         XCTAssertTrue(page.waitForExistence(timeout: 8))
         sleep(1)
@@ -339,6 +347,7 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("26-trip-docs")
         app.buttons["trip-passport"].tap()
+        unlock()
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 12))
         sleep(1)
         shot("27-trip-passport")
@@ -411,7 +420,7 @@ final class WalletUITests: XCTestCase {
             pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()     // وسطه تحت البطاقة التي تليه
             sleep(2)
             shot("7\(1 + i)-shine-cover")
-            app.descendants(matching: .any)["open-mark"].firstMatch.tap()
+            unlock()
             XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
             sleep(3)
             shot("7\(4 + i)-shine-page")
@@ -428,7 +437,7 @@ final class WalletUITests: XCTestCase {
         let mark = app.descendants(matching: .any)["open-mark"].firstMatch
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         sleep(1)
-        mark.tap()
+        unlock()
         let go = app.buttons["ضبط"].firstMatch
         XCTAssertTrue(go.waitForExistence(timeout: 20))
         sleep(2)
@@ -510,7 +519,7 @@ final class WalletUITests: XCTestCase {
             res.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
             sleep(2)
             shot("8\(5 + i)-shine-residence")
-            app.descendants(matching: .any)["open-mark"].firstMatch.tap()
+            unlock()
             XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
             sleep(3)
             shot("8\(7 + i)-shine-residence-page")
@@ -550,7 +559,7 @@ final class WalletUITests: XCTestCase {
         let mark = app.descendants(matching: .any)["open-mark"].firstMatch
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         sleep(1)
-        mark.tap()
+        unlock()
         let door = app.buttons["door-renewal"]
         XCTAssertTrue(door.waitForExistence(timeout: 15))
         for _ in 0..<3 where !door.isHittable { app.swipeUp(velocity: .slow) }
@@ -600,7 +609,25 @@ final class WalletUITests: XCTestCase {
         XCTAssertFalse(app.buttons["card-passport"].exists)
     }
 
-    /// الخلفية المصنفرة خلف الوثيقة المفتوحة، والشريط التحذيري فوق المحفظة
+    /// بصمة لا تنجح: علامة حمراء، ثم لمسة تعيدها، ثم تنجح فتدعوك إلى السحب
+    func test3Stranger() {
+        open("-few", "-stranger")
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(1)
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let m = app.descendants(matching: .any)["open-mark"].firstMatch
+        let no = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'مرة أخرى'"), object: m)
+        XCTAssertEqual(XCTWaiter().wait(for: [no], timeout: 12), .completed)
+        sleep(1)
+        shot("105-face-no")
+        XCTAssertFalse(app.descendants(matching: .any)["page"].exists)
+        m.tap()
+        unlock()
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 8))
+    }
+
+    /// الخلفية خلف الوثيقة المفتوحة، والشريط التحذيري فوق المحفظة
     func test3Look() {
         open("-few", "-dark", "-tilt=0.05,0")
         let res = app.buttons["card-residence"]
@@ -613,7 +640,7 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(mark.waitForExistence(timeout: 6))
         sleep(2)
         shot("99-unlock-frost")
-        mark.tap()
+        unlock()
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
         sleep(3)
         shot("100-open-frost")
@@ -626,7 +653,7 @@ final class WalletUITests: XCTestCase {
         pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         XCTAssertTrue(mark.waitForExistence(timeout: 6))
         sleep(1)
-        mark.tap()
+        unlock()
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
         sleep(3)
         shot("102-passport-frost")
@@ -661,7 +688,7 @@ final class WalletUITests: XCTestCase {
         let mark = app.descendants(matching: .any)["open-mark"]
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         sleep(1)
-        mark.tap()
+        unlock()
         XCTAssertTrue(app.buttons["door-renewal"].waitForExistence(timeout: 8))
         sleep(2)
         app.buttons["door-renewal"].tap()
@@ -681,6 +708,7 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.buttons["card-passport"].waitForExistence(timeout: 20))
         sleep(1)
         app.open(URL(string: "khazna://passport")!)
+        unlock()
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 12))
         sleep(1)
         shot("11-direct")

@@ -11,7 +11,7 @@ struct WalletView: View {
     @ObservedObject private var inbox = Inbox.shared
     @Environment(\.scenePhase) private var phase
 
-    private struct Shown: Equatable { var id: UUID; var from: CGRect; var askNow: Bool; var page = 0; var word = ""; var token = UUID() }
+    private struct Shown: Equatable { var id: UUID; var from: CGRect; var page = 0; var word = ""; var token = UUID() }
     private enum Sheet: Identifiable {
         case add(DocKind?), edit(Doc), file(URL), settings, search, bundle, trip(UUID), mail, link(URL)
         var id: String {
@@ -52,7 +52,7 @@ struct WalletView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                Color(.systemGroupedBackground).ignoresSafeArea()
+                Color(.systemBackground).ignoresSafeArea()
                 if vault.loaded, vault.docs.isEmpty {
                     empty
                 } else {
@@ -60,7 +60,7 @@ struct WalletView: View {
                 }
                 if let s = shown, let d = vault.docs.first(where: { $0.id == s.id }) {
                     let front = ahead(d, geo.size, geo.safeAreaInsets.bottom)
-                    DocDetail(doc: d, from: s.from, size: geo.size, askNow: s.askNow, gap: front.gap, pile: front.pile, start: s.page, word: s.word, opened: $opened,
+                    DocDetail(doc: d, from: s.from, size: geo.size, gap: front.gap, pile: front.pile, start: s.page, word: s.word, opened: $opened,
                               close: hide, edit: { sheet = .edit(d) })
                         .id(s.token)
                         .transition(.identity)
@@ -179,7 +179,7 @@ struct WalletView: View {
         let out = shown?.id == d.id
         let mine = grab.flatMap { $0.id == d.id ? $0 : nil }
         let y = mine.map { $0.top + $0.y - $0.start } ?? (piled && !out ? pile : slot(i, all, stretch))
-        return CardButton(doc: d) { show(d, askNow: false) }
+        return CardButton(doc: d) { show(d) }
             .scaleEffect(mine != nil ? 1.035 : piled && !out ? 1 - level * 0.045 : 1, anchor: mine != nil ? .center : .top)
             .shadow(color: .black.opacity(mine != nil ? 0.38 : 0.16), radius: mine != nil ? 20 : 6, y: mine != nil ? 12 : -1)
             .offset(y: y)
@@ -294,12 +294,12 @@ struct WalletView: View {
 
     // MARK: الفتح والإغلاق
 
-    private func show(_ d: Doc, askNow: Bool, page: Int = 0, word: String = "") {
+    private func show(_ d: Doc, page: Int = 0, word: String = "") {
         // رفع الإصبع بعد الضغطة الطويلة ليس لمسة
         guard shown == nil, grab == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
         let all = ordered
-        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), askNow: askNow, page: page, word: word)
+        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), page: page, word: word)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }
@@ -336,7 +336,7 @@ struct WalletView: View {
         // لحظة قصيرة حتى تأخذ البطاقات أماكنها إذا كان التطبيق يُفتح الآن
         Task {
             try? await Task.sleep(for: .milliseconds(250))
-            show(d, askNow: true, page: page, word: word)
+            show(d, page: page, word: word)
         }
     }
 }

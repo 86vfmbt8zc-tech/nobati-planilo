@@ -13,6 +13,7 @@ enum FaceGate {
         defer { busy = false }
         if Demo.on {
             try? await Task.sleep(for: .seconds(1.2))
+            if Demo.stranger { Demo.stranger = false; return .failed("لم نتعرّف عليك.") }
             return .ok
         }
         // فُتح التطبيق للتو من زر: ننتظر حتى يصير أمامك، وإلا رفض النظام الطلب
@@ -28,7 +29,7 @@ enum FaceGate {
         } catch let err as LAError where [.userCancel, .systemCancel, .appCancel].contains(err.code) {
             return .cancelled
         } catch {
-            return .failed("لم نتعرّف عليك. حاول مرة أخرى.")
+            return .failed("لم نتعرّف عليك.")
         }
     }
 }

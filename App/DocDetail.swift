@@ -4,12 +4,10 @@ struct DocDetail: View {
     @EnvironmentObject private var vault: Vault
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.openURL) private var openURL
-    @Environment(\.colorScheme) private var scheme
 
     let doc: Doc
     let from: CGRect            // مكان البطاقة في القائمة، منه تطلع وإليه ترجع
     let size: CGSize
-    let askNow: Bool            // فُتح من زر سريع: نطلب بصمة الوجه مباشرة
     var gap: CGFloat = 4000     // كم يظهر منها في القائمة فوق البطاقة التي أمامها
     var pile: CGFloat = 4000    // أين تنتظر البطاقة التي أمامها وهي في الكومة أسفل الشاشة
     var start = 0               // من البحث: الصفحة التي فيها الكلمة، من واحد
@@ -18,11 +16,12 @@ struct DocDetail: View {
     let close: (_ animated: Bool) -> Void
     let edit: () -> Void
 
-    private enum Step { case shut, asking, done, open }
+    /// مقفلة، ثم بصمة الوجه، ثم علامة النجاح، ثم تنتظر سحبك، ثم مفتوحة
+    private enum Step { case shut, asking, done, ready, open }
     private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
-    @AppStorage(MarkStyle.store) private var mark = MarkStyle.face
+    @AppStorage(MarkStyle.store) private var mark = MarkStyle.touch
     @State private var step = Step.shut
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var extra: Extra?
@@ -38,6 +37,7 @@ struct DocDetail: View {
     @State private var page = 0
     @State private var cover: UIImage?
     @State private var note: String?
+    @State private var failed = false       // لم تنجح بصمة الوجه
     @State private var portrait: UIImage?
     @State private var copied = false
     @State private var deleting = false
@@ -55,6 +55,8 @@ struct DocDetail: View {
         return p.size.width / p.size.height
     }
     private var isOpen: Bool { step == .open }
+    /// تنتظر يدك: السحب يفتحها بعد النجاح، أو يعيد البصمة إن لم تنجح
+    private var waiting: Bool { step == .shut || step == .ready }
     /// أين تبدأ البطاقة التي أمامها، من أعلى هذه. في الكومة أسفل الشاشة، أو في مكانها من القائمة
     private var cut: CGFloat { clear ? pile + (isOpen ? 160 : 0) - bar - (isOpen && leaf ? pageHeight : 0) : gap }
     /// وجها البطاقة يلمعان، ومن غيرها الصفحة الأولى
@@ -69,7 +71,7 @@ struct DocDetail: View {
                 Color.clear.frame(height: bar + (isOpen && leaf ? pageHeight : 0))
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -3 } action: { under = $0 }
                 ZStack(alignment: .top) {
-                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && step == .done) { sheet }
+                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) { sheet.accessibilityHidden(!isOpen) }
                     Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
                         CardFace(doc: doc, cover: cover)
                     } back: {
@@ -139,7 +141,8 @@ struct DocDetail: View {
         withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
         try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         guard !Task.isCancelled else { return }
-        if !doc.sensitive { await reveal() } else if askNow { await ask() }
+        // المقفلة تطلب بصمة الوجه وحدها، ثم تنتظر أن تسحبها
+        if doc.sensitive { await ask() } else { step = .done; await load(); await reveal() }
     }
 
     private func leave() {
@@ -161,52 +164,65 @@ struct DocDetail: View {
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { v in
-                guard step == .shut, up else { return }
+                guard waiting, up else { return }
                 pull = max(0, -v.translation.height)
                 fall = max(0, v.translation.height)
             }
             .onEnded { v in
-                guard step == .shut, up else { return }
+                guard waiting, up else { return }
                 if v.translation.height > 90 || v.predictedEndTranslation.height > 260 { leave(); return }
                 let go = -v.translation.height > 70 || -v.predictedEndTranslation.height > 170
                 withAnimation(.spring(duration: 0.35)) { pull = 0; fall = 0 }
-                if go { Task { await ask() } }
+                if go { Task { await go(on: step) } }
             }
+    }
+
+    private func go(on s: Step) async {
+        if s == .ready { tap(); await reveal() } else { await ask() }
     }
 
     private func ask() async {
         guard step == .shut, up else { return }
-        tap()
-        withAnimation(.easeOut(duration: 0.2)) { step = .asking; note = nil }
+        withAnimation(.easeOut(duration: 0.2)) { step = .asking; note = nil; failed = false }
         switch await FaceGate.ask("لفتح «\(doc.name)»") {
         case .ok:
             haptic(.success)
-            await reveal()
+            withAnimation(.spring(duration: 0.3)) { step = .done }
+            // الصفحات تُقرأ أثناء علامة النجاح، فتنفتح مع إصبعك بلا انتظار
+            async let seen: Void? = try? Task.sleep(for: .seconds(0.55 * Demo.pace))
+            await load()
+            _ = await seen
+            guard !Task.isCancelled, up, step == .done else { return }
+            // من البحث: تريد صفحة بعينها، فتُفتح عليها مباشرة
+            if start > 0 { await reveal(); return }
+            withAnimation(.smooth(duration: 0.3)) { step = .ready }
         case .cancelled:
-            withAnimation { step = .shut }
+            withAnimation(.smooth(duration: 0.3)) { step = .shut }
         case .failed(let why):
             haptic(.error)
-            withAnimation { step = .shut; note = why }
+            withAnimation(.spring(duration: 0.3)) { step = .shut; note = why; failed = true }
         }
     }
 
-    private func reveal() async {
-        withAnimation(.spring(duration: 0.3)) { step = .done }
+    /// يقرأ الصفحات قبل الفتح
+    private func load() async {
         let u = vault.url(doc)
-        async let read = Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
-        if doc.sensitive { try? await Task.sleep(for: .seconds(0.4)) }
         // التذكرة تُفتح على تصميمها، فلا تنتظر صور الملف
         if !isTicket {
-            pages = await read
+            pages = await Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
             photo = await Task.detached(priority: .userInitiated) { (try? Data(contentsOf: u)).map { Paper.text($0).isEmpty } ?? false }.value && !pages.isEmpty
             if start > 0 { page = min(start - 1, max(0, pages.count - 1)) }
         }
         if let first = pages.first, [DocShape.booklet, .card].contains(doc.kind.shape), doc.kind != .bank {
             portrait = Demo.on ? Demo.portrait : await Task.detached { Straighten.portrait(first) }.value
         }
+    }
+
+    private func reveal() async {
+        let u = vault.url(doc)
         // الصفحة تأخذ مكانها تحت الغلاف قبل أن ينقلب، فلا تتقطع الحركة
-        try? await Task.sleep(for: .milliseconds(60))
-        guard !Task.isCancelled, up, step == .done else { return }
+        if step == .done { try? await Task.sleep(for: .milliseconds(60)) }
+        guard !Task.isCancelled, up, step == .done || step == .ready else { return }
         withAnimation(calm ? .easeOut(duration: 0.25) : .smooth(duration: 0.85).speed(1 / Demo.pace)) {
             angle = 180
             step = .open
@@ -215,7 +231,7 @@ struct DocDetail: View {
         tap(.soft)
         try? await Task.sleep(for: .seconds(0.9 * Demo.pace))
         settled = isOpen
-        if isTicket { pages = await read }
+        if isTicket { pages = await Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value }
         if start > 0, !word.isEmpty, !isTicket, page == start - 1 { let (w, i) = (word, page); marks = await Task.detached(priority: .userInitiated) { await Paper.find(w, in: u, page: i) }.value }
     }
 
@@ -264,8 +280,7 @@ struct DocDetail: View {
         .background {
             if settled {
                 Rectangle().fill(.ultraThinMaterial)
-                    .overlay(Color(.systemGroupedBackground).opacity(0.5))
-                    .overlay(doc.color.opacity(scheme == .dark ? 0.35 : 0.16))
+                    .overlay(Color(.systemBackground).opacity(0.6))
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                     .padding(.bottom, -14)
                     .ignoresSafeArea(edges: .top)
@@ -276,15 +291,9 @@ struct DocDetail: View {
         .opacity(up ? 1 : 0)
     }
 
-    /// خلف البطاقة المفتوحة: زجاج مصنفر بلون الوثيقة، مثل خلفية Apple Wallet، بدل الفراغ الأسود
+    /// خلف البطاقة المفتوحة: أبيض في الوضع الفاتح، وأسود في الداكن
     private var backdrop: some View {
-        ZStack {
-            Color(.systemGroupedBackground)
-            doc.color.opacity(scheme == .dark ? 0.5 : 0.22)
-            RadialGradient(colors: [doc.color.opacity(scheme == .dark ? 0.6 : 0.34), .clear],
-                           center: UnitPoint(x: 0.5, y: 0.26), startRadius: 0, endRadius: max(size.width, size.height) * 0.75)
-        }
-        .overlay(.ultraThinMaterial)
+        Color(.systemBackground)
         .ignoresSafeArea()
         .opacity(up ? 1 : 0)
         .animation(.easeOut(duration: 0.35), value: up)
@@ -350,8 +359,8 @@ struct DocDetail: View {
             .transition(.asymmetric(insertion: .opacity, removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 14) {
-                OpenMark(style: mark, done: step == .done, lift: min(1, pull / 70))
-                Text(step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : "اسحب للأعلى لفتح \(doc.kind.short)")
+                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 70))
+                Text(step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
                     .font(.body).foregroundStyle(.secondary)
                     .contentTransition(.opacity)
                 if let note {
@@ -363,7 +372,7 @@ struct DocDetail: View {
             .offset(y: -min(pull, 120) * 0.35)
             .opacity(up ? 1 : 0)
             .contentShape(Rectangle())
-            .onTapGesture { Task { await ask() } }
+            .onTapGesture { if waiting { Task { await go(on: step) } } }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("open-mark")
