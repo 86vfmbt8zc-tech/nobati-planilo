@@ -28,6 +28,7 @@ struct DayPlan: View {
                 }
                 .accessibilityIdentifier("day-card")
             }
+            if Terminal.has(up.flight.from), left > 0 { AirportMapCard(up: up) }
             if mine, left < Island.lead, left > 0, Island.allowed, !Island.running {
                 Button { Task { await day.showAgain() } } label: { Label("أظهرها في الجزيرة", systemImage: "sparkles.rectangle.stack").frame(maxWidth: .infinity, minHeight: 34) }
                     .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0b1146"><title>مطار بولونيا من فوق</title>
+<style>
+:root{--ink:#f5e3ad;--night:#0b1146;--card:#141d68;--soft:#a9b3ee}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:400 17px/1.35 -apple-system,system-ui,"SF Arabic","Segoe UI","Noto Sans Arabic","Noto Naskh Arabic",sans-serif;position:fixed;inset:0;-webkit-text-size-adjust:100%}
+@supports(font:-apple-system-body){html{font:-apple-system-body}body{font-family:inherit;font-size:1rem}}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;touch-action:manipulation;cursor:pointer}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#tags>*{position:absolute;top:0;right:auto;left:0;white-space:nowrap;transition:opacity .18s;will-change:transform}
+#tags .hide{opacity:0;pointer-events:none}
+.pin{pointer-events:auto;width:36px;height:36px;border-radius:50%;background:var(--card);border:1.5px solid var(--ink);display:grid;place-items:center;box-shadow:0 4px 12px rgba(4,7,40,.5)}
+.pin::after{content:"";position:absolute;inset:-6px;border-radius:50%}
+.pin svg{width:21px;height:21px}
+.pin.on{background:var(--ink);color:var(--night)}
+.pin.gate{width:auto;min-width:46px;height:40px;padding:0 11px;border-radius:12px;background:var(--ink);color:var(--night);font-weight:800;font-size:23px}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.no{text-align:center;color:var(--soft);font-size:13px;line-height:1.3}.no b{display:block;font-weight:600;font-size:15px;color:#d5dbff}.no i{font-style:normal}
+.spot{font-size:14px;font-weight:600;color:var(--night);background:var(--ink);border-radius:9px;padding:3px 9px}
+.dim{font-size:13px;color:var(--soft)}
+.num{font-size:12px;font-weight:600;color:#7f8ce0;font-variant-numeric:tabular-nums}.num.mine{color:var(--ink);font-size:14px}
+#panel{position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:460px;background:var(--card);border-radius:28px;padding:18px 18px 16px;box-shadow:0 14px 40px rgba(3,6,38,.55);touch-action:pan-y}
+#say{min-height:3.7em}
+#t{font-size:1.36rem;font-weight:700;line-height:1.3;text-wrap:balance}
+#d{color:#c6cdf7;margin-top:3px;font-size:1rem;text-wrap:pretty}
+#row{display:flex;align-items:center;gap:14px;margin-top:12px}
+#rail{flex:1;display:flex;justify-content:space-between;position:relative;min-width:0}
+#rail::before{content:"";position:absolute;inset-inline:18px;top:50%;height:2px;margin-top:-1px;background:#3542a6}
+#rail button{position:relative;width:36px;height:44px;display:grid;place-items:center}
+#rail button::before{content:"";position:absolute;width:36px;height:36px;border-radius:50%;background:#26339a;transition:background .2s}
+#rail svg{width:20px;height:20px;position:relative;color:#c6cdf7}
+#rail .past::before{background:#4a5bd6}#rail .past svg{color:#fff}
+#rail .on::before{background:var(--ink)}#rail .on svg{color:var(--night)}
+#next{min-width:96px;height:48px;border-radius:24px;background:var(--ink);color:var(--night);font-weight:700;padding:0 18px;white-space:nowrap}
+#next:active{opacity:.8}button:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:24px}
+#foot{margin-top:11px;font-size:.72rem;color:#939ee6;text-align:center}
+</style></head><body>
+<canvas id="c" role="img" aria-label="مجسم مطار بولونيا وطريقك فيه. دوّره بإصبع وقرّبه بإصبعين"></canvas><div id="tags"></div>
+<section id="panel"><div id="say" aria-live="polite"><h1 id="t"></h1><p id="d"></p></div><div id="row"><div id="rail"></div><button id="next"></button></div><p id="foot">الطريق تقريبي داخل القاعات. المبنى © أوبن ستريت ماب</p></section>
+<script>/*CONFIG*/</script><script>/*APP*/</script></body></html>

@@ -12,7 +12,7 @@ enum Demo {
     static let wire: (() async throws -> Wire)? = on ? { DemoMail() } : nil
     /// يوم السفر: gate رحلة تقترب، soon تبدأ بطاقتها بعد لحظات، air في الجو
     static let day = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-day-") }.map { String($0.dropFirst(5)) }
-    static var live: Live? { day.map { $0 == "gate" ? Live(row: Board.Row(gate: "12"), at: Date()) : Live() } }
+    static var live: Live? { day.map { $0 == "gate" ? Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date()) : Live() } }
     private static func soon() -> Flight? {
         guard let day else { return nil }
         let go = Date().addingTimeInterval(day == "gate" ? 70 * 60 + 45 : day == "soon" ? 6 * 3600 + 45 : -25 * 60)

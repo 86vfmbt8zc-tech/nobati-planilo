@@ -177,4 +177,26 @@ final class DayTests: XCTestCase {
         XCTAssertGreaterThan(hit, 5)
         XCTAssertGreaterThan(gates, 0)
     }
+
+    /// ما يصل إلى مجسم المطار من اللوحة والتذكرة
+    func testTerminal() {
+        func plan(_ to: String, _ gate: String, _ desks: String) -> Terminal {
+            let f = Flight(from: "BLQ", to: to, number: "BJ 000", depart: Date().addingTimeInterval(7200))
+            let up = Upcoming(doc: UUID(), flight: f, go: f.depart!)
+            return Terminal(up, Live(row: Board.Row(gate: gate, desks: desks), at: Date()).state(up))
+        }
+        let a = plan("TUN", "21", "A15-17")
+        XCTAssertEqual([a.desk, a.desks, String(a.gate), String(a.schengen)], ["A", "15-17", "21", "false"])
+        let b = plan("CDG", "12", "C43")
+        XCTAssertEqual([b.desk, b.desks, String(b.gate), String(b.schengen)], ["C", "43", "12", "true"])
+        XCTAssertEqual(plan("TUN", "", "").gate, 0)
+        XCTAssertEqual(plan("TUN", "99", "'];alert(1)").script, "{arabic:\(phoneUsesArabicDigits),desk:'',desks:'',gate:0,schengen:false}")
+        // البوابة خلف الختم تعني ختمًا، مهما كانت الوجهة
+        XCTAssertFalse(plan("CDG", "19", "").schengen)
+        for c in ["LHR", "IST", "CMN", "DUB", "TIA", "DXB", "ALG", "DJE"] { XCTAssertFalse(plan(c, "", "").schengen, c) }
+        for c in ["FCO", "MUC", "ZRH", "ATH", "OTP", "MLA", "WAW", "VIE"] { XCTAssertTrue(plan(c, "", "").schengen, c) }
+        XCTAssertTrue(Terminal.has("BLQ"))
+        XCTAssertFalse(Terminal.has("TUN"))
+        XCTAssertNotNil(Bundle.main.url(forResource: "terminal", withExtension: "html"))
+    }
 }

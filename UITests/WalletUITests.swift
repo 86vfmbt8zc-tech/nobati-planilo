@@ -401,6 +401,38 @@ final class WalletUITests: XCTestCase {
         app.activate()
     }
 
+    /// المطار من فوق: من بطاقة يوم السفر، خطوة خطوة إلى البوابة
+    func test9Map() {
+        open("-day-gate")
+        let bar = app.buttons["travel-bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 20))
+        sleep(1)
+        bar.tap()
+        let card = app.buttons["airport-map"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !card.isHittable { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot("63-map-card")
+        card.tap()
+        let next = app.webViews.buttons["ابدأ"]
+        XCTAssertTrue(next.waitForExistence(timeout: 40))
+        sleep(3)
+        shot("64-map")
+        let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.45))
+        c.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35)))
+        sleep(1)
+        shot("65-map-turned")
+        next.tap()
+        for (i, n) in ["bag", "stairs", "check", "stamp", "gate"].enumerated() {
+            sleep(3)
+            shot("\(66 + i)-map-\(n)")
+            if i < 4 { app.webViews.buttons["التالي"].tap() }
+        }
+        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'البوابة'")).firstMatch.exists)
+        app.buttons["تم"].firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+    }
+
     func test8Tools() {
         open("-find")
         XCTAssertTrue(app.buttons["card-residence"].waitForExistence(timeout: 20))

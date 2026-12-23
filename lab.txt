@@ -1,3 +1,2 @@
-KhaznaUITests/WalletUITests/test1Bottom
-KhaznaUITests/WalletUITests/test1Order
-KhaznaUITests/WalletUITests/test7Ticket
+KhaznaTests/DayTests
+KhaznaUITests/WalletUITests/test9Map
