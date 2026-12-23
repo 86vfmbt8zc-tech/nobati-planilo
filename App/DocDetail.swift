@@ -30,6 +30,7 @@ struct DocDetail: View {
     @State private var zoomed = false
     @State private var boarding = false
     @State private var up = false
+    @State private var clear = false        // خرجت من خلف البطاقات التي أمامها
     @State private var angle = 0.0
     @State private var pull: CGFloat = 0
     @State private var fall: CGFloat = 0           // كم نزلت البطاقة مع الإصبع
@@ -55,7 +56,7 @@ struct DocDetail: View {
     }
     private var isOpen: Bool { step == .open }
     /// أين تبدأ البطاقة التي أمامها، من أعلى هذه. في الكومة أسفل الشاشة، أو في مكانها من القائمة
-    private var cut: CGFloat { up ? pile + (isOpen ? 160 : 0) - bar - (isOpen && leaf ? pageHeight : 0) : gap }
+    private var cut: CGFloat { clear ? pile + (isOpen ? 160 : 0) - bar - (isOpen && leaf ? pageHeight : 0) : gap }
     /// وجها البطاقة يلمعان، ومن غيرها الصفحة الأولى
     private func shines(_ i: Int) -> Bool { i == 0 || (doc.kind.shape == .card && i < 2) }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
@@ -81,7 +82,8 @@ struct DocDetail: View {
                 .frame(width: width)
                 // البطاقات التي أمامها في القائمة تمر فوقها، فلا تقفز خلفها في آخر الحركة
                 .overlay {
-                    Covered(cut: cut).fill(.black).shadow(color: .black.opacity(0.16), radius: 6, y: -1).allowsHitTesting(false).accessibilityHidden(true)
+                    Covered(cut: cut).fill(.black).shadow(color: .black.opacity(0.16), radius: 6, y: -1)
+                        .clipped().allowsHitTesting(false).accessibilityHidden(true)
                 }
                 .mask { Covered(cut: cut, rest: true).fill(style: FillStyle(eoFill: true)) }
                 .scaleEffect(1 - min(fall, 500) / 5000)
@@ -133,6 +135,8 @@ struct DocDetail: View {
         cover = vault.cover(doc)
         leg = doc.flights?.firstIndex { !$0.over } ?? 0
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
+        // أسرع من الصعود: تظهر كاملة قبل أن تذوب البطاقات التي كانت أمامها
+        withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
         try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         guard !Task.isCancelled else { return }
         if !doc.sensitive { await reveal() } else if askNow { await ask() }
@@ -143,6 +147,7 @@ struct DocDetail: View {
         zoomed = false
         withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) {
             up = false
+            clear = false
             angle = 0
             pull = 0
             fall = 0
@@ -487,7 +492,6 @@ struct DocDetail: View {
     }
 }
 
-/// الوثيقة مفتوحة: السحب إلى الأسفل من أعلى الصفحة يغلقها عند رفع الإصبع
 /// ما تغطيه البطاقة الأمامية من هذه، أو ما يبقى ظاهرًا منها
 private struct Covered: Shape {
     var cut: CGFloat
@@ -508,6 +512,7 @@ private struct Covered: Shape {
     }
 }
 
+/// الوثيقة مفتوحة: السحب إلى الأسفل من أعلى الصفحة يغلقها عند رفع الإصبع
 private struct PullToClose: ViewModifier {
     let on: Bool
     let close: () -> Void
