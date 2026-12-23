@@ -72,7 +72,9 @@ struct RouteMap {
         let p = merc(s.lon, s.lat), q = merc(e.lon, e.lat)
         // إطار يضم المدينتين، ولا يقترب أكثر من اللازم في الرحلات القصيرة
         let side = Double(compact ? 60 * k : 104 * k), top = Double(compact ? 74 * k : 96 * k), low = Double(compact ? 46 * k : 82 * k)
-        let zoom = min((Double(size.width) - 2 * side) / max(abs(p.x - q.x), 1e-6), (Double(size.height) - top - low) / max(abs(p.y - q.y), 1e-6), Double(2300 * k))
+        let zx: Double = (Double(size.width) - 2 * side) / max(abs(p.x - q.x), 1e-6)
+        let zy: Double = (Double(size.height) - top - low) / max(abs(p.y - q.y), 1e-6)
+        let zoom: Double = min(zx, zy, Double(2300 * k))
         let mid = (p + q) / 2, at = SIMD2(Double(size.width) / 2, (top + Double(size.height) - low) / 2)
         func pt(_ m: SIMD2<Double>) -> CGPoint { CGPoint(x: (m.x - mid.x) * zoom + at.x, y: (m.y - mid.y) * zoom + at.y) }
         let a = pt(p), b = pt(q)
@@ -133,11 +135,17 @@ struct RouteMap {
         let d = hypot(b.x - a.x, b.y - a.y), bow = min(46 * k, d * 0.2)
         var best: (cost: CGFloat, map: RouteMap)?
         for w in [bow, -bow] {
-            var n = CGPoint(x: -(b.y - a.y) / max(d, 1), y: (b.x - a.x) / max(d, 1))
+            let len: CGFloat = max(d, 1)
+            var n = CGPoint(x: (a.y - b.y) / len, y: (b.x - a.x) / len)
             if (n.x > 0) != (w > 0) { n = CGPoint(x: -n.x, y: -n.y) }
-            let c = CGPoint(x: (a.x + b.x) / 2 + n.x * bow * 2, y: (a.y + b.y) / 2 + n.y * bow * 2)
-            let road = stride(from: 0.0, through: 1, by: 0.01).map { t in
-                CGPoint(x: (1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * c.x + t * t * b.x, y: (1 - t) * (1 - t) * a.y + 2 * t * (1 - t) * c.y + t * t * b.y)
+            let mx: CGFloat = (a.x + b.x) / 2, my: CGFloat = (a.y + b.y) / 2
+            let c = CGPoint(x: mx + n.x * bow, y: my + n.y * bow)
+            let road: [CGPoint] = (0...100).map { i in
+                let t = CGFloat(i) / 100, u: CGFloat = 1 - t
+                let p0: CGFloat = u * u, p1: CGFloat = 2 * t * u, p2: CGFloat = t * t
+                let x: CGFloat = p0 * a.x + p1 * c.x + p2 * b.x
+                let y: CGFloat = p0 * a.y + p1 * c.y + p2 * b.y
+                return CGPoint(x: x, y: y)
             }
             let la = place(a, f.fromCity, size, k, shore, road, avoid: nil), lb = place(b, f.toCity, size, k, shore, road, avoid: la.1.rect)
             let cost = la.0 + lb.0
