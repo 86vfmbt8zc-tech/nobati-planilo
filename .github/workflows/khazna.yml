@@ -43,6 +43,9 @@ jobs:
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test-without-building > /tmp/kz-test.log 2>&1
           CODE=$?
           sleep 2; kill -INT $REC; sleep 4
+          # ماذا قالت أداة الجزيرة والنظام عنها
+          xcrun simctl spawn "$UDID" log show --style compact --last 45m --predicate '(process CONTAINS "KhaznaWidget") OR ((process == "chronod" OR process == "liveactivitiesd" OR process == "SpringBoard") AND eventMessage CONTAINS[c] "khazna" AND (eventMessage CONTAINS[c] "error" OR eventMessage CONTAINS[c] "fail" OR eventMessage CONTAINS[c] "activity"))' 2>/dev/null | cut -c1-420 | awk '!seen[substr($0,25,180)]++' | tail -n 700 > /tmp/kz-widget.txt || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*hazna*.ips 2>/dev/null | head -4); do echo "== $f" >> /tmp/kz-crash.txt; head -c 9000 "$f" >> /tmp/kz-crash.txt; done
           grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 60
           exit $CODE
       - name: Publish pictures
