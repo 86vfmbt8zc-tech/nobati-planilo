@@ -10,6 +10,17 @@ struct SettingsView: View {
     @State private var password = ""
     @State private var busy = false
     @State private var note: String?
+    @ObservedObject private var inbox = Inbox.shared
+
+    /// حال ذكاء أبل في هذا الهاتف
+    private var smart: (String, String) {
+        switch Smart.state {
+        case .on: return ("مع ذكاء أبل", "خزنة تقرأ بنفسها، وتستعين بذكاء أبل داخل الهاتف للوثائق التي لا تعرفها.")
+        case .off: return ("بلا ذكاء أبل", "شغّل ذكاء أبل من إعدادات الهاتف لتفهم خزنة أيضًا الوثائق التي لا تعرفها. القراءة تبقى داخل الهاتف.")
+        case .loading: return ("ذكاء أبل يُنزَّل", "سيعمل وحده عندما يكتمل تنزيله.")
+        case .no: return ("داخل الهاتف", "خزنة تقرأ الجوازات والبطاقات والتذاكر والحجوزات بنفسها.")
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -39,7 +50,11 @@ struct SettingsView: View {
                     Text("ملف واحد مشفّر بكلمة سر تختارها. احفظه حيث تريد، ولا تنسَ كلمة السر: بدونها لا يفتحه أحد. حذف التطبيق يحذف الوثائق المقفلة معه.")
                 }
                 Section {
-                    Label("لا حساب، ولا إنترنت. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت.", systemImage: "lock.shield").foregroundStyle(.secondary)
+                    HStack { Label("القارئ", systemImage: "text.viewfinder"); Spacer(); Text(smart.0).foregroundStyle(.secondary) }
+                    if let u = inbox.user { HStack { Label(u, systemImage: "envelope").lineLimit(1); Spacer(); Button("افصل", role: .destructive) { inbox.unlink() }.buttonStyle(.borderless) } }
+                } header: { Text("القراءة") } footer: { Text(smart.1) }
+                Section {
+                    Label("لا حساب ولا خادم وسيط. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت. الإنترنت فقط لما تطلبه: رابط تفتحه، بريدك إذا ربطته، ولوحة المطار يوم رحلتك.", systemImage: "lock.shield").foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("الإعدادات")

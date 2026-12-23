@@ -45,7 +45,9 @@ targets:
           - CFBundleTypeName: وثيقة
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
-            LSItemContentTypes: [com.adobe.pdf, public.image]
+            LSItemContentTypes: [com.adobe.pdf, public.image, com.apple.pkpass, public.email-message]
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
         UIApplicationShortcutItems:
           - UIApplicationShortcutItemType: passport
             UIApplicationShortcutItemTitle: افتح الجواز

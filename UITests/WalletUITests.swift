@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 final class WalletUITests: XCTestCase {
@@ -189,29 +190,97 @@ final class WalletUITests: XCTestCase {
         app.buttons["ink-0"].tap()
     }
 
-    /// من تطبيق الملفات إلى تذكرة معبّأة، بلمسة واحدة على الملف
+    /// من تطبيق الملفات إلى بطاقة في مكانها: لمسة على الملف، والقارئ يكمل
     func test7Files() {
         open("-empty", "-files")
         XCTAssertTrue(app.buttons["وثيقة أخرى"].waitForExistence(timeout: 20))
         app.buttons["وثيقة أخرى"].tap()
-        sleep(2)
-        app.buttons["من الملفات"].tap()
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 8))
+        sleep(1)
+        shot("40-sources")
+        app.buttons["add-files"].tap()
         let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'مثال حجز'")).firstMatch
         if !file.waitForExistence(timeout: 10) {
-            shot("32-picker")
             for n in ["Browse", "تصفح", "Recents", "الحديثة"] where app.buttons[n].exists { app.buttons[n].firstMatch.tap(); sleep(2); if file.exists { break } }
             for n in ["On My iPhone", "على الـ iPhone", "خزنة"] where !file.exists { let c = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch; if c.exists { c.tap(); sleep(2) } }
         }
-        shot("32-picker")
         XCTAssertTrue(file.waitForExistence(timeout: 5))
         file.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'VRN'")).firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["تم"].waitForExistence(timeout: 60))
         sleep(1)
         shot("33-filled")
-        app.buttons["حفظ"].tap()
+        app.buttons["تم"].tap()
         XCTAssertTrue(app.buttons["card-ticket"].waitForExistence(timeout: 8))
         sleep(3)
         shot("34-saved")
+    }
+
+    /// بريد وهمي برسائل مخترعة: الربط، ثم الحجوزات، ثم بطاقة
+    func test8Mail() {
+        open("-dark")
+        XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 20))
+        app.buttons["add"].tap()
+        XCTAssertTrue(app.buttons["add-mail"].waitForExistence(timeout: 8))
+        sleep(1)
+        shot("41-sources-dark")
+        app.buttons["add-mail"].tap()
+        sleep(1)
+        shot("42-mail-steps")
+        app.swipeUp()
+        let u = app.textFields["mail-user"], p = app.secureTextFields["mail-pass"]
+        XCTAssertTrue(u.waitForExistence(timeout: 5))
+        u.tap(); u.typeText("mario.rossi")
+        p.tap(); p.typeText("abcdefghijklmnop\n")
+        let add = app.buttons["mail-add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 40))
+        sleep(2)
+        shot("43-mail-found")
+        app.buttons.matching(identifier: "mail-add").element(boundBy: 1).tap()
+        sleep(3)
+        shot("44-agent")
+        XCTAssertTrue(app.buttons["تم"].waitForExistence(timeout: 60))
+        sleep(1)
+        shot("45-agent-done")
+        app.buttons["تم"].tap()
+        sleep(2)
+        shot("46-wallet-mail")
+        XCTAssertEqual(app.buttons.matching(identifier: "card-ticket").count, 2)
+    }
+
+    /// رابط: صفحة شركة طيران حديثة، ثم رابط ينزل ملفًا
+    func test8Link() throws {
+        let l = try NWListener(using: .tcp, on: 8137)
+        let page = """
+        <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your booking</title><style>body{font-family:-apple-system;margin:20px}.r{display:flex;justify-content:space-between;font-size:30px;font-weight:700}.s{color:#667}</style></head><body>
+        <h2>Example Air</h2><p class="s">Booking reference</p><p><b>21XXXX</b></p><div class="r"><div>VRN</div><div>TUN</div></div><div class="r"><div>10:20</div><div>12:05</div></div><p>14 February 2027</p><p>Flight BJ 123</p><p>Mr. MARIO ROSSI</p></body></html>
+        """
+        l.newConnectionHandler = { c in
+            c.start(queue: .global())
+            c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, _ in
+                let b = Data(page.utf8)
+                c.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(b.count)\r\nConnection: close\r\n\r\n".utf8) + b, completion: .contentProcessed { _ in c.cancel() })
+            }
+        }
+        l.start(queue: .global())
+        defer { l.cancel() }
+        open("-empty")
+        XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 20))
+        app.buttons["add"].tap()
+        XCTAssertTrue(app.buttons["add-link"].waitForExistence(timeout: 8))
+        app.buttons["add-link"].tap()
+        let f = app.textFields["link-field"]
+        XCTAssertTrue(f.waitForExistence(timeout: 5))
+        f.tap()
+        f.typeText("http://127.0.0.1:8137/ticket")
+        shot("47-link")
+        app.buttons["link-go"].tap()
+        sleep(1)
+        shot("48-link-page")
+        XCTAssertTrue(app.buttons["تم"].waitForExistence(timeout: 60))
+        sleep(1)
+        shot("49-link-done")
+        app.buttons["تم"].tap()
+        XCTAssertTrue(app.buttons["card-ticket"].waitForExistence(timeout: 8))
     }
 
     func test8Trip() {

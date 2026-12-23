@@ -1,4 +1,3 @@
-import CoreLocation
 import Foundation
 
 struct Flight: Codable, Hashable {
@@ -153,6 +152,7 @@ enum TicketText {
             if l.count >= 2 { pairs.append((l[0], l[1], i, i)); open = nil }
             else if let c = r.strong.first ?? (l.count == 1 && rows[i].count < 28 ? l[0] : nil) {
                 if let o = open, o.0 != c, i - o.1 <= 9 { pairs.append((o.0, c, o.1, i)); open = nil }
+                else if let o = open, o.0 == c, i - o.1 <= 4 { continue }      // المطار نفسه مرتين: رمزه ثم اسمه
                 else if pairs.last.map({ ($0.0 != c && $0.1 != c) || i - $0.3 > 6 }) ?? true { open = (c, i) }
             }
         }
@@ -168,7 +168,7 @@ enum TicketText {
             if let i = (max(low, p.2 - 2)...max(p.2 - 2, min(high, p.3 + 5))).filter({ seen.indices.contains($0) && seen[$0].clocks.count >= 2 })
                 .min(by: { ($0 < p.2 ? 2 * (p.2 - $0) : $0 - p.3) < ($1 < p.2 ? 2 * (p.2 - $1) : $1 - p.3) }) { two = Array(seen[i].clocks.prefix(2)) }
             else { two = (p.2...max(p.2, min(high, p.3 + 4))).filter(seen.indices.contains).flatMap { seen[$0].clocks }.prefix(2).map { $0 } }
-            if let d = near.flatMap({ year($0, now) }) {
+            if let d = near.flatMap({ Days.year($0, now) }) {
                 f.depart = two.first.flatMap { at(d, $0, f.start?.tz) } ?? at(d, Clock(h: 0, m: 0, arabic: false), f.start?.tz)
                 f.arrive = two.count > 1 ? at(d, two[1], f.end?.tz) : nil
                 // شاشة عربية تُقرأ من اليمين، فينعكس الترتيب
@@ -209,32 +209,8 @@ enum TicketText {
             r.clocks.append(Clock(h: h, m: mi, arabic: ["ص", "م"].contains(mark)))
         }
         for m in s.matches(of: #/\b([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?-?(\d{2,4})\b/#) where Airlines.has(String(m.1)) { r.numbers.append("\(m.1) \(m.2)") }
-        let c = Calendar(identifier: .gregorian)
-        r.days = DocReader.dates(s).map { c.dateComponents([.year, .month, .day], from: $0) }
-        for m in s.matches(of: #/\b(\d{1,2})(?:er)?[\s.\-]{0,2}(\p{L}{3,10})\.?[\s,.\-]{0,2}(\d{4}|\d{2}(?!:|\d))?/#) {
-            guard let d = Int(m.1), (1...31).contains(d), let mo = month(String(m.2)) else { continue }
-            let y = m.3.flatMap { Int($0) }.map { $0 < 100 ? 2000 + $0 : $0 }
-            r.days.append(DateComponents(year: y, month: mo, day: d))
-        }
+        r.days = Days.find(s)
         return r
-    }
-
-    private static func month(_ w: String) -> Int? {
-        let s = Find.fold(w)
-        let list: [(Int, [String])] = [
-            (1, ["jan", "gen", "يناير", "جانفي"]), (2, ["feb", "fev", "فبراير", "فيفري"]), (3, ["mar", "mae", "مارس"]), (4, ["apr", "avr", "ابريل", "افريل"]),
-            (5, ["may", "mai", "mag", "مايو", "ماي"]), (6, ["jun", "juin", "giu", "يونيو", "جوان"]), (7, ["jul", "juil", "lug", "يوليو", "جويليه"]), (8, ["aug", "aou", "ago", "اغسطس", "اوت"]),
-            (9, ["sep", "set", "سبتمبر"]), (10, ["oct", "ott", "okt", "اكتوبر"]), (11, ["nov", "نوفمبر"]), (12, ["dec", "dic", "dez", "ديسمبر"])
-        ]
-        return list.first { $0.1.contains { s.hasPrefix($0) } }?.0
-    }
-    /// تاريخ بلا سنة: أقرب مرة قادمة
-    private static func year(_ d: DateComponents, _ now: Date) -> DateComponents? {
-        if d.year != nil { return d }
-        let c = Calendar(identifier: .gregorian), y = c.component(.year, from: now)
-        var o = d
-        for k in [y, y + 1] { o.year = k; if let t = c.date(from: o), t > now.addingTimeInterval(-2 * 86400) { return o } }
-        return nil
     }
     private static func at(_ d: DateComponents, _ t: Clock, _ tz: TimeZone?) -> Date? {
         var c = Calendar(identifier: .gregorian)
@@ -242,7 +218,7 @@ enum TicketText {
         return c.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: t.h, minute: t.m))
     }
 
-    private static func booking(_ rows: [String]) -> String {
+    static func booking(_ rows: [String]) -> String {
         let label = #/pnr|reservation|réservation|booking|prenotazione|buchung|confirmation|record locator|تأكيد|رقم الحجز/#.ignoresCase()
         for (i, r) in rows.enumerated() where r.firstMatch(of: label) != nil {
             for s in [r, i + 1 < rows.count ? rows[i + 1] : ""] {
@@ -256,10 +232,17 @@ enum TicketText {
         }
         return ""
     }
-    private static func holder(_ rows: [String]) -> String {
+    static func holder(_ rows: [String]) -> String {
         for r in rows {
             if let m = r.firstMatch(of: #/\b(?:MR|MRS|MS|MISS|MSTR|MME|MLLE|SIG|HERR|FRAU|Mr|Mrs|Ms|Mme|Sig)\.?\s+([A-Z][A-Z'\-]+(?:\s[A-Z][A-Z'\-]+){1,4})\s*$/#) { return String(m.1).capitalized }
             if let m = r.firstMatch(of: #/\b[A-Z][A-Z' \-]{1,24}\/[A-Z][A-Z' \-]{1,30}/#) { return BoardingCode.person(String(m.0)) }
+        }
+        // «Dear Anna Rossi,» في أول الرسالة
+        let no: Set = ["customer", "client", "cliente", "guest", "passenger", "passeggero", "passager", "traveler", "traveller", "viaggiatore", "sir", "madam", "member", "user", "utente", "ospite", "عميلنا", "زبون"]
+        for r in rows.prefix(25) {
+            guard let m = r.firstMatch(of: #/^(?:Dear|Gentile|Caro|Cara|Bonjour|Cher|Ch[eè]re|Hello|Hi|Ciao|Hallo|عزيزي|عزيزتي|مرحبًا|مرحبا)\s+(?:(?:Mr|Mrs|Ms|Sig|Mme|M)\.?\s+)?(\p{L}[\p{L}'\-]+(?:\s+\p{L}[\p{L}'\-]+){1,4})\s*[,!:]?$/#.ignoresCase()) else { continue }
+            let w = m.1.split(separator: " ").map(String.init)
+            if !w.contains(where: { no.contains($0.lowercased()) }) { let s = w.joined(separator: " "); return s == s.uppercased() ? s.capitalized : s }
         }
         return ""
     }

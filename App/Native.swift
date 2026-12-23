@@ -46,6 +46,19 @@ enum Native {
         }
     }
 
+    /// محتوى ملف، من تطبيقنا أو من تطبيق آخر، مع انتظاره إذا كان في السحابة
+    static func load(_ u: URL) async -> (Data, String)? {
+        let open = u.startAccessingSecurityScopedResource()
+        defer { if open { u.stopAccessingSecurityScopedResource() } }
+        let d = await Task.detached(priority: .userInitiated) { () -> Data? in
+            if let d = try? Data(contentsOf: u) { return d }
+            var out: Data?
+            NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: nil) { out = try? Data(contentsOf: $0) }
+            return out
+        }.value
+        return d.map { ($0, u.lastPathComponent) }
+    }
+
     static func contact() async -> (name: String, phone: String)? {
         guard let top else { return nil }
         return await withCheckedContinuation { c in

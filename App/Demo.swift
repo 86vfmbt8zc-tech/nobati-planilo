@@ -9,6 +9,7 @@ enum Demo {
     static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
+    static let wire: (() async throws -> Wire)? = on ? { DemoMail() } : nil
     private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
 
     static func fill(_ v: Vault) async {
@@ -79,6 +80,7 @@ enum Demo {
     static let pace = 1.0
     static let dark = false
     static let query = ""
+    static let wire: (() async throws -> Wire)? = nil
     static let portrait: UIImage? = nil
     static func fill(_ v: Vault) async {}
     #endif

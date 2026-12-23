@@ -8,11 +8,12 @@ private struct DeckKey: PreferenceKey {
 struct WalletView: View {
     @EnvironmentObject private var vault: Vault
     @EnvironmentObject private var router: Router
+    @ObservedObject private var inbox = Inbox.shared
     @Environment(\.scenePhase) private var phase
 
     private struct Shown: Equatable { var id: UUID; var from: CGRect; var askNow: Bool; var token = UUID() }
     private enum Sheet: Identifiable {
-        case add(DocKind?), edit(Doc), file(URL), settings, search, bundle, trip(UUID)
+        case add(DocKind?), edit(Doc), file(URL), settings, search, bundle, trip(UUID), mail, link(URL)
         var id: String {
             switch self {
             case .add: return "add"
@@ -22,6 +23,8 @@ struct WalletView: View {
             case .search: return "search"
             case .bundle: return "bundle"
             case .trip(let i): return "trip" + i.uuidString
+            case .mail: return "mail"
+            case .link(let u): return u.absoluteString
             }
         }
     }
@@ -64,9 +67,12 @@ struct WalletView: View {
         .onPreferenceChange(DeckKey.self) { deck.rect = $0 }
         .sheet(item: $sheet) { s in
             switch s {
-            case .add(let k): EditDoc(doc: Doc(kind: k ?? .other), isNew: true, chooseKind: k == nil)
+            case .add(let k?): EditDoc(doc: Doc(kind: k), isNew: true)
+            case .add: AddView()
             case .edit(let d): EditDoc(doc: d, isNew: false)
-            case .file(let u): EditDoc(doc: Doc(kind: .other), isNew: true, chooseKind: true, incoming: u)
+            case .file(let u): Incoming(url: u)
+            case .mail: AddView(path: [.mail])
+            case .link: AddView(path: [.link])
             case .settings: SettingsView()
             case .search: SearchView { d in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d) } }
             case .bundle: OneFile()
@@ -76,6 +82,7 @@ struct WalletView: View {
         .onChange(of: router.target, initial: true) { _, _ in follow() }
         .onChange(of: vault.loaded) { _, _ in follow() }
         .onChange(of: phase) { _, p in guardScreen(p) }
+        .task(id: phase) { if phase == .active { await inbox.scan(force: false) } }
         .alert("خزنة", isPresented: Binding(get: { vault.problem != nil }, set: { if !$0 { vault.problem = nil } })) {
             Button("حسنًا") {}
         } message: { Text(vault.problem ?? "") }
@@ -123,6 +130,10 @@ struct WalletView: View {
                 header.opacity(piled ? 0 : 1)
                 if let t = TravelBar.next(vault.docs) {
                     TravelBar(doc: t) { sheet = .trip(t.id) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
+                }
+                if let f = inbox.fresh(vault.docs).first {
+                    MailBar(found: f, more: inbox.fresh(vault.docs).count - 1, open: { sheet = .mail }, hide: { withAnimation { inbox.hide(f) } })
+                        .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
                 ZStack(alignment: .top) {
                     ForEach(Array(all.enumerated()), id: \.element.id) { i, d in
@@ -278,6 +289,7 @@ struct WalletView: View {
             if vault.docs.contains(where: { $0.id == id }) { hide(false); sheet = .trip(id) }
         case .add: sheet = .add(nil)
         case .file(let u): sheet = .file(u)
+        case .link(let u): LinkView.waiting = u; sheet = .link(u)
         }
     }
     private func jump(_ d: Doc) {
@@ -380,5 +392,27 @@ private struct Stretch: ViewModifier {
         if #available(iOS 18.0, *) {
             content.onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, v in value = v }
         } else { content }
+    }
+}
+
+/// ملف أرسلته إلى خزنة من تطبيق آخر: يقرؤه القارئ مباشرة
+private struct Incoming: View {
+    let url: URL
+    @State private var given: Given?
+    @State private var failed = false
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        if let given { AddView(path: [.agent], given: given) }
+        else if failed {
+            ContentUnavailableView { Label("تعذّر فتح الملف", systemImage: "doc.questionmark") } description: { Text("احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك.") } actions: { Button("حسنًا") { dismiss() } }
+        } else {
+            ProgressView().controlSize(.large).task {
+                if let (d, n) = await Native.load(url) {
+                    // النظام يضع نسخة في مجلدنا، فلا نتركها بعد قراءتها
+                    if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
+                    given = .file(d, n)
+                } else { failed = true }
+            }
+        }
     }
 }

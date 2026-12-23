@@ -59,6 +59,16 @@ enum Straighten {
         return best
     }
 
+    /// ملف ممسوح ضوئيًا: يُقص كما تُقص الصور. فارغ إذا كان ورقة عادية أو مقصوصًا من قبل
+    static func refit(_ d: Data, _ k: DocKind) -> Data? {
+        guard Paper.text(d).isEmpty else { return nil }
+        let l = Paper.sheets(d, limit: 5)
+        guard (1...4).contains(l.count), !l.allSatisfy({ exact($0.mm) }) else { return nil }
+        let out = l.map { exact($0.mm) ? $0 : run($0.image, kind: k == .other ? nil : k) }
+        guard out.contains(where: { $0.mm != nil }) else { return nil }
+        return Paper.pdf(zip(out, l).map { $0.mm == nil ? $1 : $0 })
+    }
+
     private static func near(_ a: CGFloat, _ r: CGFloat) -> Bool { abs(a / r - 1) < 0.10 }
 
     /// الصورة كلها هي الصفحة، أو جزء منها نحسب مكانه من السطور

@@ -9,7 +9,6 @@ struct EditDoc: View {
     @State var doc: Doc
     let isNew: Bool
     var chooseKind = false
-    var incoming: URL?
     var saved: ((Doc) -> Void)?
 
     @State private var pdf: Data?               // ملف جديد أو معدّل. فارغ: لم يتغيّر
@@ -109,7 +108,6 @@ struct EditDoc: View {
             let u = vault.url(doc)
             thumbs = await Task.detached { Paper.images(u, limit: 30, side: 400) }.value
         }
-        if let incoming { await add(files: [incoming]) }
     }
 
     // MARK: الصفحات
@@ -188,19 +186,11 @@ struct EditDoc: View {
     /// لقطة شاشة: مستقيمة أصلًا، والقص يضيع نصفها
     static func isScreenshot(_ d: Data, _ im: UIImage) -> Bool { d.starts(with: [0x89, 0x50, 0x4E, 0x47]) || im.size.height / max(im.size.width, 1) > 1.95 }
 
-    /// ملف ممسوح ضوئيًا: يُقص كما تُقص الصور. فارغ إذا كان ورقة عادية أو مقصوصًا من قبل
     private func refit(_ d: Data, _ k: DocKind) async -> Data? {
         guard k == .other || k.millimeters != nil else { return nil }
         reading = true
         defer { reading = false }
-        return await Task.detached(priority: .userInitiated) {
-            guard Paper.text(d).isEmpty else { return nil }
-            let l = Paper.sheets(d, limit: 5)
-            guard (1...4).contains(l.count), !l.allSatisfy({ Straighten.exact($0.mm) }) else { return nil }
-            let out = l.map { Straighten.exact($0.mm) ? $0 : Straighten.run($0.image, kind: k == .other ? nil : k) }
-            guard out.contains(where: { $0.mm != nil }) else { return nil }
-            return Paper.pdf(zip(out, l).map { $0.mm == nil ? $1 : $0 })
-        }.value
+        return await Task.detached(priority: .userInitiated) { Straighten.refit(d, k) }.value
     }
 
     private func remove(_ i: Int) {

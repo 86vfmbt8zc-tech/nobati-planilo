@@ -51,7 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (grep -E "error:|warning: .*(App|Shared|Widget)/" /tmp/kz-build.log | sort -u | head -60; echo ----; tail -n 20 /tmp/kz-build.log; echo ----; grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 80) > /tmp/kz-log.txt || true
-          gh release create "khazna-sim-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz.mp4 2>/dev/null) /tmp/kz-log.txt --title "khazna-sim-${{ github.run_number }}" --notes "صور خزنة من المحاكي" --prerelease --target khazna
+          gh release create "khazna-sim-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz-*.txt /tmp/kz.mp4 2>/dev/null) --title "khazna-sim-${{ github.run_number }}" --notes "صور خزنة من المحاكي" --prerelease --target khazna
 
   ipa:
     runs-on: macos-latest

@@ -29,6 +29,8 @@ struct KhaznaApp: App {
     private func open(_ u: URL) {
         if u.isFileURL { router.target = .file(u); return }
         guard u.scheme == "khazna" else { return }
+        // khazna://link?https://… من اختصار أو من تطبيق آخر
+        if u.host == "link", let l = u.query(percentEncoded: false).flatMap(Links.first) { router.target = .link(l); return }
         if u.host == "trip", let id = UUID(uuidString: u.lastPathComponent) { router.target = .trip(id) } else { router.target = u.host == "add" ? .add : .passport }
     }
 }

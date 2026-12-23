@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 
 enum DocShape { case booklet, card, sheet }
 
@@ -101,6 +100,8 @@ struct Doc: Codable, Identifiable, Hashable {
     var flights: [Flight]?          // للتذكرة: رحلة أو أكثر
     var with: [UUID]?               // للتذكرة: وثائق أضفتها إلى هذه الرحلة
     var needs: [Need]?              // للإقامة: ملف التجديد
+    var start: Date?                // للحجز: وقت الدخول. ولتذكرة القطار: وقت الانطلاق
+    var place: String?              // عنوان الفندق
 
     /// أقرب رحلة لم تنته في هذه التذكرة، أو آخرها
     var nextFlight: Flight? { flights?.first { !$0.over } ?? flights?.last }
@@ -113,7 +114,6 @@ struct Doc: Codable, Identifiable, Hashable {
         return kind.name
     }
     var rgb: [Double] { tint ?? kind.rgb }
-    var color: Color { Color(red: rgb[0], green: rgb[1], blue: rgb[2]) }
 
     var daysLeft: Int? {
         guard let e = expiry else { return nil }

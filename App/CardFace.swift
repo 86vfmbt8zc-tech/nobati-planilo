@@ -1,6 +1,7 @@
 import SwiftUI
 
 extension Doc {
+    var color: Color { Color(red: rgb[0], green: rgb[1], blue: rgb[2]) }
     /// غلاف الجواز التونسي المرفق مع التطبيق، ما لم تضع صورة غلافك
     var bundledCover: String? { kind == .passport && isTunisian ? "TunisiaPassport" : nil }
     private var isTunisian: Bool {
