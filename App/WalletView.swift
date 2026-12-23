@@ -142,6 +142,9 @@ struct WalletView: View {
                     MailBar(found: f, pass: vault.docs.contains { $0.same(as: f.doc) }, more: inbox.fresh(vault.docs).count - 1, open: { sheet = .mail }, hide: { withAnimation { inbox.hide(f) } })
                         .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
+                if let u = AlertBar.urgent(vault.docs) {
+                    AlertBar(doc: u) { jump(u) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
+                }
               }
               .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
                 ZStack(alignment: .top) {
@@ -323,6 +326,51 @@ struct WalletView: View {
             try? await Task.sleep(for: .milliseconds(250))
             show(d, askNow: true, page: page, word: word)
         }
+    }
+}
+
+/// شريط تحذير فوق المحفظة: الوثيقة الأقرب إلى انتهاء صلاحيتها، مثل إشعار دائم. لمسه يفتحها
+struct AlertBar: View {
+    let doc: Doc
+    let action: () -> Void
+
+    /// الوثيقة الأكثر إلحاحًا: أقربها انتهاءً بين ما استحقّ الانتباه. التذاكر والحجوزات لها شريط السفر
+    static func urgent(_ docs: [Doc]) -> Doc? {
+        docs.filter { !$0.kind.travels && ($0.validity?.warn ?? false) }
+            .min { ($0.daysLeft ?? .max) < ($1.daysLeft ?? .max) }
+    }
+    private var expired: Bool { (doc.daysLeft ?? 0) < 0 }
+    private var line: String {
+        guard let n = doc.daysLeft else { return "" }
+        if n < 0 { return "انتهت صلاحيتها" }
+        if n == 0 { return "تنتهي صلاحيتها اليوم" }
+        return "تنتهي صلاحيتها بعد " + spanText(days: n)
+    }
+    private var tint: Color {
+        expired ? Color(red: 0.62, green: 0.14, blue: 0.12) : Color(red: 0.76, green: 0.43, blue: 0.07)
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 13) {
+                Image(systemName: expired ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 18, weight: .semibold)).frame(width: 42, height: 42)
+                    .background(.white.opacity(0.18), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(doc.name).font(.headline).lineLimit(1)
+                    Text(line).font(.subheadline).opacity(0.92).lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).opacity(0.75)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("alert-bar")
+        .accessibilityLabel(doc.name + "، " + line)
     }
 }
 

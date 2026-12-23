@@ -1,2 +1,3 @@
-KhaznaTests/KhaznaTests/testIntegritySpotsHooksNotSystem
-KhaznaUITests/WalletUITests/test3Tamper
+KhaznaTests/KhaznaTests/testAlertBarPicksNearestExpiry
+KhaznaUITests/WalletUITests/test3Look
+KhaznaUITests/WalletUITests/test1Bottom

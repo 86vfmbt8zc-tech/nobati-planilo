@@ -4,6 +4,7 @@ struct DocDetail: View {
     @EnvironmentObject private var vault: Vault
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var scheme
 
     let doc: Doc
     let from: CGRect            // مكان البطاقة في القائمة، منه تطلع وإليه ترجع
@@ -82,6 +83,7 @@ struct DocDetail: View {
         .modifier(PullToClose(on: isOpen, close: leave))
         .scrollDisabled(!isOpen)
         .scrollIndicators(.hidden)
+        .background { backdrop }
         .overlay(alignment: .top) { topBar }
         .overlay(alignment: .bottom) {
             // بقية البطاقات في الأسفل: لمسها يرجعك إليها
@@ -242,8 +244,23 @@ struct DocDetail: View {
                 .accessibilityElement().accessibilityLabel("إغلاق").accessibilityAddTraits(.isButton).accessibilityIdentifier("grabber")
                 .accessibilityAction { leave() }
         }
-        .background { if settled { Color(.systemGroupedBackground).ignoresSafeArea(edges: .top) } }
+        .background { if settled { Rectangle().fill(.ultraThinMaterial).ignoresSafeArea(edges: .top) } }
         .opacity(up ? 1 : 0)
+    }
+
+    /// خلف البطاقة المفتوحة: زجاج مصنفر بلون الوثيقة، مثل خلفية Apple Wallet، بدل الفراغ الأسود
+    private var backdrop: some View {
+        ZStack {
+            Color(.systemGroupedBackground)
+            doc.color.opacity(scheme == .dark ? 0.5 : 0.22)
+            RadialGradient(colors: [doc.color.opacity(scheme == .dark ? 0.6 : 0.34), .clear],
+                           center: UnitPoint(x: 0.5, y: 0.26), startRadius: 0, endRadius: max(size.width, size.height) * 0.75)
+        }
+        .overlay(.ultraThinMaterial)
+        .ignoresSafeArea()
+        .opacity(up ? 1 : 0)
+        .animation(.easeOut(duration: 0.35), value: up)
+        .accessibilityHidden(true)
     }
 
     private var insideCover: some View {

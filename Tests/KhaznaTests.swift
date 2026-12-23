@@ -396,6 +396,17 @@ final class KhaznaTests: XCTestCase {
         XCTAssertNil(Summary().first(now))
         XCTAssertEqual([0, 1, 2].map(Summary.span), ["اليوم", "غدًا", "يومان"])
     }
+    func testAlertBarPicksNearestExpiry() {
+        var pass = Doc(kind: .passport); pass.expiry = Date().addingTimeInterval(300 * 86400)   // بعيدة
+        var res = Doc(kind: .residence); res.expiry = Date().addingTimeInterval(40 * 86400)     // قريبة
+        let ticket = Doc(kind: .ticket, flights: [Flight(from: "BLQ", to: "TUN", depart: Date().addingTimeInterval(5 * 86400))])
+        XCTAssertEqual(AlertBar.urgent([pass, res, ticket])?.id, res.id)
+        pass.expiry = Date().addingTimeInterval(1000 * 86400)
+        res.expiry = Date().addingTimeInterval(1000 * 86400)
+        XCTAssertNil(AlertBar.urgent([pass, res, ticket]))      // لا شيء قريب
+        var old = Doc(kind: .license); old.expiry = Date().addingTimeInterval(-3 * 86400)
+        XCTAssertEqual(AlertBar.urgent([pass, res, old])?.id, old.id)   // المنتهية أولًا
+    }
     func testTripAndRenewal() {
         let go = Date().addingTimeInterval(20 * 86400)
         var pass = Doc(kind: .passport); pass.expiry = Date().addingTimeInterval(100 * 86400)

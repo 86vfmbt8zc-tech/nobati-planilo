@@ -600,6 +600,25 @@ final class WalletUITests: XCTestCase {
         XCTAssertFalse(app.buttons["card-passport"].exists)
     }
 
+    /// الخلفية المصنفرة خلف الوثيقة المفتوحة، والشريط التحذيري فوق المحفظة
+    func test3Look() {
+        open("-few", "-tilt=0.05,0")
+        let res = app.buttons["card-residence"]
+        XCTAssertTrue(res.waitForExistence(timeout: 20))
+        sleep(2)
+        XCTAssertTrue(app.descendants(matching: .any)["alert-bar"].exists)
+        shot("98-wallet-alert")
+        res.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let mark = app.descendants(matching: .any)["open-mark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 6))
+        sleep(2)
+        shot("99-unlock-frost")
+        mark.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
+        sleep(3)
+        shot("100-open-frost")
+    }
+
     func test8Tools() {
         open("-find")
         XCTAssertTrue(app.buttons["card-residence"].waitForExistence(timeout: 20))
