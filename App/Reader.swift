@@ -50,23 +50,30 @@ enum Paper {
         // ملف طويل: صفحات أخف حتى لا تمتلئ الذاكرة
         let side = d.pageCount > 6 ? min(side, 1000) : side
         return (0..<min(limit, d.pageCount)).compactMap { i in
-            guard let p = d.page(at: i) else { return nil }
-            var b = p.bounds(for: .cropBox).size
-            if p.rotation % 180 != 0 { b = CGSize(width: b.height, height: b.width) }
-            let k = side / max(b.width, b.height, 1)
-            let s = CGSize(width: max(1, (b.width * k).rounded()), height: max(1, (b.height * k).rounded()))
-            let f = UIGraphicsImageRendererFormat()
-            f.scale = 1
-            f.opaque = true
-            return UIGraphicsImageRenderer(size: s, format: f).image { c in
-                UIColor.white.setFill()
-                c.fill(CGRect(origin: .zero, size: s))
-                c.cgContext.interpolationQuality = .high
-                c.cgContext.translateBy(x: 0, y: s.height)
-                c.cgContext.scaleBy(x: s.width / b.width, y: -s.height / b.height)
-                p.draw(with: .cropBox, to: c.cgContext)
-            }
+            d.page(at: i).map { draw($0, side: side) }
         }
+    }
+
+    /// صفحة واحدة صورةً، أطول ضلع فيها side
+    static func draw(_ p: PDFPage, side: CGFloat) -> UIImage {
+        let b = size(p), k = side / max(b.width, b.height, 1)
+        let s = CGSize(width: max(1, (b.width * k).rounded()), height: max(1, (b.height * k).rounded()))
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        f.opaque = true
+        return UIGraphicsImageRenderer(size: s, format: f).image { c in
+            UIColor.white.setFill()
+            c.fill(CGRect(origin: .zero, size: s))
+            c.cgContext.interpolationQuality = .high
+            c.cgContext.translateBy(x: 0, y: s.height)
+            c.cgContext.scaleBy(x: s.width / b.width, y: -s.height / b.height)
+            p.draw(with: .cropBox, to: c.cgContext)
+        }
+    }
+    /// مقاس الصفحة كما تراها، بعد دورانها
+    static func size(_ p: PDFPage) -> CGSize {
+        let b = p.bounds(for: .cropBox).size
+        return p.rotation % 180 == 0 ? b : CGSize(width: b.height, height: b.width)
     }
 
     /// يقص الصورة على حواف الوثيقة إذا كانت واضحة

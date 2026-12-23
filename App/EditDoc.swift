@@ -12,6 +12,10 @@ struct EditDoc: View {
     var saved: ((Doc) -> Void)?
 
     @State private var pdf: Data?               // ملف جديد أو معدّل. فارغ: لم يتغيّر
+    @State private var raw: Data?               // الصفحات نفسها كما صُوّرت، قبل الضبط
+    @State private var looks: [Look] = []       // ضبط كل صفحة
+    @State private var adjusting = false
+    @State private var photo = false            // صفحات مصوّرة، فيفيدها الضبط
     @State private var thumbs: [UIImage] = []
     @State private var cover: UIImage?
     @State private var newCover: UIImage?
@@ -87,6 +91,14 @@ struct EditDoc: View {
             }
         }
         .interactiveDismissDisabled(pdf != nil)
+        .sheet(isPresented: $adjusting) {
+            if let r = raw { Adjust(kind: doc.kind, raw: r, looks: looks) { l, out in 
+                looks = l
+                pdf = out
+                Task { thumbs = await Task.detached { Paper.images(out, limit: 30, side: 400) }.value }
+                return true
+            } }
+        }
         .task { await begin() }
         .onChange(of: thumbs.isEmpty || !doc.sensitive) { _, free in
             if free { Curtain.guards.remove("edit") } else { Curtain.guards.insert("edit") }
@@ -107,7 +119,29 @@ struct EditDoc: View {
             cover = vault.cover(doc)
             let u = vault.url(doc)
             thumbs = await Task.detached { Paper.images(u, limit: 30, side: 400) }.value
+            photo = await Task.detached { (try? Data(contentsOf: u)).map { Paper.text($0).isEmpty } ?? false }.value && !thumbs.isEmpty
         }
+    }
+
+    /// أول تغيير في صفحات وثيقة محفوظة: نبدأ من الأصل، لا من النسخة المضبوطة
+    private func take() {
+        guard raw == nil, !isNew, let o = vault.origin(doc) else { return }
+        raw = o
+        looks = doc.looks ?? []
+        let n = Develop.pages(o)
+        if looks.count != n { looks = (0..<n).map { looks.indices.contains($0) ? looks[$0] : .raw } }
+    }
+    /// من الأصل وضبطه إلى الملف والصور المصغّرة
+    private func develop() async {
+        guard let r = raw else { return }
+        let l = looks
+        let (out, small, plain) = await Task.detached(priority: .userInitiated) { () -> (Data?, [UIImage], Bool) in
+            let out = Develop.pdf(r, l)
+            return (out, Paper.images(out ?? r, limit: 30, side: 400), Paper.text(r).isEmpty)
+        }.value
+        if out == nil { looks = l.map { _ in .raw } }
+        pdf = out ?? r
+        withAnimation { thumbs = small; photo = plain && !small.isEmpty }
     }
 
     // MARK: الصفحات
@@ -133,6 +167,9 @@ struct EditDoc: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            if photo, !busy {
+                Button { take(); adjusting = raw != nil } label: { Label("ضبط الصورة", systemImage: "slider.horizontal.3") }.accessibilityIdentifier("adjust")
+            }
             if Native.canScan {
                 Button { Task { await append(images: Native.scan(), scanned: true) } } label: { Label(thumbs.isEmpty ? "امسح بالكاميرا" : "امسح صفحة أخرى", systemImage: "doc.viewfinder") }
             }
@@ -140,6 +177,7 @@ struct EditDoc: View {
             PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label("من الصور", systemImage: "photo.on.rectangle") }
         } header: { Text(thumbs.isEmpty ? "الوثيقة" : pagesText(thumbs.count)) } footer: {
             if thumbs.isEmpty, doc.kind == .passport { Text("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.".westernIfNeeded) }
+            else if looks.contains(where: { $0 != .raw }) { Text("أزلنا الظل وصفرة الضوء من الصورة. الأصل محفوظ، وترجع إليه من «ضبط الصورة».") }
         }
     }
 
@@ -150,17 +188,21 @@ struct EditDoc: View {
         defer { busy = false; reading = false }
         let kind = doc.kind == .other ? nil : doc.kind
         let new = await Task.detached(priority: .userInitiated) { Paper.pdf(images.map { Straighten.run($0, kind: kind, scanned: scanned) }) }.value
-        await append(new)
+        await append(new, shot: true)
     }
 
-    private func append(_ data: Data) async {
-        let base = pdf ?? (isNew ? nil : try? Data(contentsOf: vault.url(doc)))
-        let first = base == nil
+    /// shot: صفحات صوّرتها، فنضبطها وحدنا إذا كانت جوازًا أو بطاقة
+    private func append(_ data: Data, shot: Bool = false) async {
+        take()
+        let base = raw, first = base == nil
         let all = await Task.detached(priority: .userInitiated) { Paper.merge(base, data) }.value
         guard let all else { note = "تعذّرت قراءة هذا الملف. إذا كان محميًا بكلمة سر، فأزلها ثم أعد المحاولة."; return }
-        pdf = all
-        thumbs = await Task.detached { Paper.images(all, limit: 30, side: 400) }.value
-        if first { await readData(all) }
+        raw = all
+        let old = looks.count
+        looks += [Look](repeating: .raw, count: max(0, Develop.pages(all) - old))
+        if shot { looks = Develop.auto(all, looks, doc.kind, from: old) }
+        await develop()
+        if first { await readData(all, shot: shot) }
     }
 
     private func add(files: [URL]) async {
@@ -171,7 +213,7 @@ struct EditDoc: View {
             let d = await Task.detached { try? Data(contentsOf: u) }.value
             if open { u.stopAccessingSecurityScopedResource() }
             guard let d else { note = "تعذّر فتح الملف."; continue }
-            if let im = UIImage(data: d) { await append(images: [im], scanned: EditDoc.isScreenshot(d, im)) } else { await append(await refit(d, doc.kind) ?? d) }
+            if let im = UIImage(data: d) { await append(images: [im], scanned: EditDoc.isScreenshot(d, im)) } else { let cut = await refit(d, doc.kind); await append(cut ?? d, shot: cut != nil) }
             if pdf != nil, isNew, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
         }
     }
@@ -194,13 +236,17 @@ struct EditDoc: View {
     }
 
     private func remove(_ i: Int) {
-        guard let base = pdf ?? (try? Data(contentsOf: vault.url(doc))), let out = Paper.removing(i, from: base) else { return }
-        pdf = out
+        take()
+        guard let r = raw, let out = Paper.removing(i, from: r) else { return }
+        raw = out
+        if looks.indices.contains(i) { looks.remove(at: i) }
         withAnimation { _ = thumbs.remove(at: i) }
+        busy = true
+        Task { await develop(); busy = false }
     }
 
     /// يعبّي ما استطاع قراءته من الصورة. لا يغيّر ما كتبته أنت
-    private func readData(_ d: Data) async {
+    private func readData(_ d: Data, shot: Bool) async {
         reading = true
         defer { reading = false }
         let ims = await Task.detached(operation: { Paper.images(d, limit: 3, side: 2400) }).value
@@ -217,10 +263,11 @@ struct EditDoc: View {
             unread = r.isEmpty && doc.kind != .other
         }
         // عرفنا الآن أنها بطاقة: نقصها على مقاسها
-        if doc.kind.millimeters != nil, let p = pdf, let fixed = await refit(p, doc.kind) {
-            pdf = fixed
-            thumbs = await Task.detached { Paper.images(fixed, limit: 30, side: 400) }.value
-        }
+        guard doc.kind.millimeters != nil, let r = raw else { return }
+        let fixed = await refit(r, doc.kind)
+        if let fixed { raw = fixed }
+        let now = shot || fixed != nil ? Develop.auto(raw ?? r, looks, doc.kind) : looks
+        if fixed != nil || now != looks { looks = now; await develop() }
     }
 
     // MARK: الغلاف وجهة الاتصال
@@ -274,7 +321,8 @@ struct EditDoc: View {
             pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { dayText($0, f.start?.tz) + "، " + clock($0, f.start?.tz).time } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if vault.put(doc, pdf: pdf, cover: newCover) { haptic(.success); saved?(doc); dismiss() }
+        if pdf != nil { doc.looks = looks.allSatisfy { $0 == .raw } ? nil : looks }
+        if vault.put(doc, pdf: pdf, cover: newCover, origin: raw) { haptic(.success); saved?(doc); dismiss() }
     }
 }
 

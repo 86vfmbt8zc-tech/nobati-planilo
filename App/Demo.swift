@@ -47,7 +47,7 @@ enum Demo {
         guard !empty else { return }
         func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: Date())! }
         let me = "أمين الظاهري"
-        v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(1500), contactName: "القنصلية التونسية", contactPhone: "+39000000000", codes: nil), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
+        v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(1500), contactName: "القنصلية التونسية", contactPhone: "+39000000000", codes: nil), pdf: args.contains("-photo") ? Paper.pdf([Sheet(image: photo(), mm: Straighten.passport)]) : Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
         v.put(Doc(kind: .residence, holder: me, number: "I0000000", country: "إيطاليا", expiry: day(62)), pdf: Paper.pdf([page("بطاقة إقامة", CGSize(width: 1200, height: 757)), page("الظهر", CGSize(width: 1200, height: 757))]), cover: nil)
         if !args.contains("-few") { v.put(Doc(kind: .license, holder: me, number: "00/000000", expiry: day(2100)), pdf: Paper.pdf([page("رخصة سياقة", CGSize(width: 1200, height: 757))]), cover: nil) }
         // تذكرة نموذجية: الأسماء والأرقام مخترعة
@@ -75,6 +75,46 @@ enum Demo {
         UIColor(red: 0.50, green: 0.55, blue: 0.51, alpha: 1).setFill()
         UIBezierPath(ovalIn: CGRect(x: 50, y: 45, width: 75, height: 92)).fill()
         UIBezierPath(ovalIn: CGRect(x: 14, y: 155, width: 147, height: 150)).fill()
+    }
+
+    /// صفحة نموذجية كأنها مصوّرة تحت مصباح أصفر: باهتة وفيها ظل. الاسم والأرقام مخترعة
+    static func photo() -> UIImage {
+        let s = CGSize(width: 2500, height: 1760), f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        f.opaque = true
+        return UIGraphicsImageRenderer(size: s, format: f).image { c in
+            UIColor(red: 0.97, green: 0.97, blue: 0.96, alpha: 1).setFill()
+            c.fill(CGRect(origin: .zero, size: s))
+            UIColor(red: 0.80, green: 0.88, blue: 0.82, alpha: 1).setStroke()
+            for i in 0..<34 {
+                let b = UIBezierPath(), y = 260 + CGFloat(i) * 30
+                b.move(to: CGPoint(x: 700, y: y))
+                for k in 1...18 { b.addQuadCurve(to: CGPoint(x: 700 + CGFloat(k) * 100, y: y), controlPoint: CGPoint(x: 650 + CGFloat(k) * 100, y: y + (k % 2 == 0 ? 34 : -34))) }
+                b.lineWidth = 3
+                b.stroke()
+            }
+            portrait?.draw(in: CGRect(x: 100, y: 440, width: 600, height: 770))
+            let ink = UIColor(red: 0.16, green: 0.17, blue: 0.20, alpha: 1), green = UIColor(red: 0.20, green: 0.42, blue: 0.32, alpha: 1)
+            func put(_ t: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: UIColor, mono: Bool = false) {
+                (t as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: [.font: mono ? UIFont.monospacedSystemFont(ofSize: size, weight: .medium) : UIFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: color])
+            }
+            put("SPECIMEN", 110, 90, 92, ink)
+            put("نموذج", 2100, 80, 100, ink)
+            for (i, l) in [("Surname", "SPECIMEN"), ("Given names", "ANNA MARIA"), ("Date of birth", "12-08-1974"), ("Place", "ZENITH"), ("Date of expiry", "15-04-2032")].enumerated() {
+                put(l.0, 770, 400 + CGFloat(i) * 165, 34, green)
+                put(l.1, 770, 440 + CGFloat(i) * 165, 66, ink, mono: true)
+            }
+            put("P<UTOSPECIMEN<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", 120, 1420, 85, ink, mono: true)
+            put("X000000<<0UTO7408122F3204159<<<<<<<<<<<<<<00", 120, 1580, 85, ink, mono: true)
+            // ضوء أصفر من اليسار، وظل اليد في الزاوية
+            c.cgContext.setBlendMode(.multiply)
+            let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(red: 0.93, green: 0.86, blue: 0.72, alpha: 1).cgColor, UIColor(red: 0.62, green: 0.56, blue: 0.45, alpha: 1).cgColor] as CFArray, locations: [0, 1])!
+            c.cgContext.drawLinearGradient(g, start: CGPoint(x: 200, y: 0), end: CGPoint(x: 2500, y: 1760), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            // الصورة الباهتة: السواد رماديّ
+            c.cgContext.setBlendMode(.normal)
+            UIColor(red: 0.78, green: 0.72, blue: 0.62, alpha: 0.30).setFill()
+            c.fill(CGRect(origin: .zero, size: s))
+        }
     }
 
     private static func page(_ t: String, _ s: CGSize) -> UIImage {

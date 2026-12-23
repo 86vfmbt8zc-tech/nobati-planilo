@@ -408,7 +408,7 @@ final class WalletUITests: XCTestCase {
             let pass = app.buttons["card-passport"]
             XCTAssertTrue(pass.waitForExistence(timeout: 20))
             sleep(1)
-            pass.tap()
+            pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()     // وسطه تحت البطاقة التي تليه
             sleep(2)
             shot("7\(1 + i)-shine-cover")
             app.descendants(matching: .any)["open-mark"].firstMatch.tap()
@@ -416,6 +416,50 @@ final class WalletUITests: XCTestCase {
             sleep(3)
             shot("7\(4 + i)-shine-page")
         }
+    }
+
+    /// ضبط صورة الجواز: من الوثيقة المفتوحة إلى نسخة إلكترونية، ثم الرجوع إلى الأصل
+    func test1Adjust() {
+        open("-few", "-photo", "-tilt=0.02,0")
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(1)
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let mark = app.descendants(matching: .any)["open-mark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        sleep(1)
+        mark.tap()
+        let go = app.buttons["ضبط"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 20))
+        sleep(2)
+        shot("77-adjust-before")
+        go.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["adjust-page"].waitForExistence(timeout: 20))
+        sleep(4)
+        shot("78-adjust")
+        app.buttons["look-1"].tap()
+        sleep(2)
+        shot("79-adjust-strong")
+        app.sliders["knob-4"].adjust(toNormalizedSliderPosition: 0.9)
+        sleep(2)
+        shot("80-adjust-knob")
+        app.buttons["look-0"].tap()
+        sleep(1)
+        app.navigationBars.buttons["حفظ"].tap()
+        XCTAssertTrue(go.waitForExistence(timeout: 20))
+        sleep(3)
+        shot("81-adjust-after")
+        go.tap()
+        XCTAssertTrue(app.buttons["look-3"].waitForExistence(timeout: 20))
+        sleep(2)
+        XCTAssertTrue(app.buttons["look-0"].isSelected)
+        XCTAssertFalse(app.navigationBars.buttons["حفظ"].isEnabled)
+        app.buttons["look-3"].tap()
+        sleep(1)
+        app.navigationBars.buttons["حفظ"].tap()
+        XCTAssertTrue(go.waitForExistence(timeout: 20))
+        sleep(3)
+        shot("82-adjust-back")
     }
 
     /// المطار من فوق: من بطاقة يوم السفر، خطوة خطوة إلى البوابة

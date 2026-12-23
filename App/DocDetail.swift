@@ -14,7 +14,7 @@ struct DocDetail: View {
     let edit: () -> Void
 
     private enum Step { case shut, asking, done, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
     @AppStorage(MarkStyle.store) private var mark = MarkStyle.face
@@ -36,6 +36,8 @@ struct DocDetail: View {
     @State private var copied = false
     @State private var deleting = false
     @State private var settled = false      // انتهت حركة الغلاف
+    @State private var photo = false        // الصفحات صور، لا ملف فيه نص حقيقي
+    @State private var raw: Data?           // الصفحات قبل الضبط، لشاشة الضبط
 
     private let bar: CGFloat = 44
     private var width: CGFloat { size.width - 32 }
@@ -96,8 +98,12 @@ struct DocDetail: View {
             case .copy: ProtectedCopy(doc: doc)
             case .trip: TripView(id: doc.id)
             case .renewal: Renewal(id: doc.id)
+            case .adjust:
+                let r = raw ?? vault.origin(doc) ?? Data()
+                Adjust(kind: doc.kind, raw: r, looks: doc.looks ?? [], done: { apply($0, $1, r) })
             }
         }
+        .onChange(of: vault.edits[doc.id]) { _, _ in Task { await reload() } }
         .modifier(FullBright(on: zoomed))
         .modifier(BoardingAdder(shown: $boarding, id: doc.id))
         .confirmationDialog("تُحذف «\(doc.name)» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", isPresented: $deleting, titleVisibility: .visible) {
@@ -168,7 +174,10 @@ struct DocDetail: View {
         async let read = Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
         if doc.sensitive { try? await Task.sleep(for: .seconds(0.4)) }
         // التذكرة تُفتح على تصميمها، فلا تنتظر صور الملف
-        if !isTicket { pages = await read }
+        if !isTicket {
+            pages = await read
+            photo = await Task.detached(priority: .userInitiated) { (try? Data(contentsOf: u)).map { Paper.text($0).isEmpty } ?? false }.value && !pages.isEmpty
+        }
         if let first = pages.first, [DocShape.booklet, .card].contains(doc.kind.shape), doc.kind != .bank {
             portrait = Demo.on ? Demo.portrait : await Task.detached { Straighten.portrait(first) }.value
         }
@@ -184,6 +193,21 @@ struct DocDetail: View {
         try? await Task.sleep(for: .seconds(0.9 * Demo.pace))
         settled = isOpen
         if isTicket { pages = await read }
+    }
+
+    /// تغيّر ملف الوثيقة وهي مفتوحة
+    private func reload() async {
+        guard isOpen else { return }
+        let u = vault.url(doc)
+        let l = await Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value
+        guard isOpen else { return }
+        withAnimation(.easeOut(duration: 0.25)) { pages = l; page = min(page, max(0, l.count - 1)) }
+        if portrait != nil, !Demo.on, let first = l.first { portrait = await Task.detached { Straighten.portrait(first) }.value ?? portrait }
+    }
+    private func apply(_ looks: [Look], _ pdf: Data, _ raw: Data) -> Bool {
+        var d = doc
+        d.looks = looks.allSatisfy { $0 == .raw } ? nil : looks
+        return vault.put(d, pdf: pdf, cover: nil, origin: raw)
     }
 
     // MARK: الأجزاء
@@ -379,6 +403,7 @@ struct DocDetail: View {
     private var actions: some View {
         HStack(spacing: 10) {
             if CodeSheet.has(doc), !isTicket { action("رمز", "qrcode") { extra = .code } }
+            if photo { action("ضبط", "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } } }
             action("معاينة", "eye") { Native.preview(vault.url(doc), title: doc.name) }
             Menu {
                 Button("نسخة محمية", systemImage: "checkmark.shield") { extra = .copy }

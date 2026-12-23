@@ -64,6 +64,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.khazna
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"      # ضبط الصور حساب طويل، وبدون هذا تبطؤ التجارب مئة مرة
     dependencies:
       - target: KhaznaWidget
   KhaznaWidget:

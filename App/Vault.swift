@@ -18,6 +18,8 @@ final class Vault: ObservableObject {
     /// نص كل صفحة، للبحث داخل الوثائق. يُحسب في الهاتف ويُحفظ مقفلًا
     @Published private(set) var text: [UUID: [String]] = [:]
     @Published private(set) var reading = false
+    /// كم مرة تغيّر ملف الوثيقة، لتعيد الشاشة المفتوحة رسمه
+    @Published private(set) var edits: [UUID: Int] = [:]
     /// رتّبتها بيدك: يبقى ترتيبك كما هو، والجديدة تأتي في الأمام
     @Published private(set) var manual = false
 
@@ -109,14 +111,17 @@ final class Vault: ObservableObject {
         return privateDir.appendingPathComponent(d.id.uuidString + ".pdf")
     }
     func coverURL(_ d: Doc) -> URL { privateDir.appendingPathComponent(d.id.uuidString + ".cover.jpg") }
+    /// الصفحات كما صُوّرت، قبل الضبط
+    func originURL(_ d: Doc) -> URL { privateDir.appendingPathComponent(d.id.uuidString + ".origin.pdf") }
+    func origin(_ d: Doc) -> Data? { (d.looks == nil ? nil : try? Data(contentsOf: originURL(d))) ?? (try? Data(contentsOf: url(d))) }
     func cover(_ d: Doc) -> UIImage? { d.hasCover ? UIImage(contentsOfFile: coverURL(d).path) : nil }
     func fileExists(_ d: Doc) -> Bool { FileManager.default.fileExists(atPath: url(d).path) }
 
     // MARK: التعديل
 
-    /// يضيف وثيقة أو يحدّثها. pdf فارغ: الملف لم يتغيّر
+    /// يضيف وثيقة أو يحدّثها. pdf فارغ: الملف لم يتغيّر. origin: الصفحات قبل الضبط
     @discardableResult
-    func put(_ doc: Doc, pdf: Data?, cover: UIImage?) -> Bool {
+    func put(_ doc: Doc, pdf: Data?, cover: UIImage?, origin: Data? = nil) -> Bool {
         guard loaded else { return false }
         let fm = FileManager.default
         var new = doc
@@ -126,10 +131,14 @@ final class Vault: ObservableObject {
         let dest = url(new)
         do {
             if let pdf {
+                // الأصل أولًا: إذا امتلأت الذاكرة لم نفقد شيئًا
+                if let origin, new.looks != nil { try origin.write(to: originURL(new), options: [.atomic, .completeFileProtection]) } else { new.looks = nil }
                 try pdf.write(to: dest, options: new.sensitive ? [.atomic, .completeFileProtection] : [.atomic])
                 if let o = oldURL, o != dest { try? fm.removeItem(at: o) }
+                if new.looks == nil { try? fm.removeItem(at: originURL(new)) }
                 new.pages = PDFDocument(data: pdf)?.pageCount ?? 1
                 text[new.id] = nil
+                edits[new.id, default: 0] += 1
             } else if let o = oldURL, o != dest {
                 try fm.moveItem(at: o, to: dest)
                 try? fm.setAttributes([.protectionKey: new.sensitive ? FileProtectionType.complete : .completeUntilFirstUserAuthentication], ofItemAtPath: dest.path)
@@ -162,6 +171,7 @@ final class Vault: ObservableObject {
     func remove(_ doc: Doc) {
         try? FileManager.default.removeItem(at: url(doc))
         try? FileManager.default.removeItem(at: coverURL(doc))
+        try? FileManager.default.removeItem(at: originURL(doc))
         docs.removeAll { $0.id == doc.id }
         text[doc.id] = nil
         save()
@@ -235,6 +245,7 @@ final class Vault: ObservableObject {
         for d in docs {
             files[d.id.uuidString] = try Data(contentsOf: url(d))
             if d.hasCover, let c = try? Data(contentsOf: coverURL(d)) { files[d.id.uuidString + ".cover"] = c }
+            if d.looks != nil, let o = try? Data(contentsOf: originURL(d)) { files[d.id.uuidString + ".origin"] = o }
         }
         let b = Backup(docs: docs, files: files, manual: manual)
         return try await Task.detached(priority: .userInitiated) { try Backup.seal(b, password: password) }.value
@@ -246,7 +257,7 @@ final class Vault: ObservableObject {
         var n = 0
         for d in b.docs {
             guard let f = b.files[d.id.uuidString] else { continue }
-            if put(d, pdf: f, cover: b.files[d.id.uuidString + ".cover"].flatMap(UIImage.init(data:))) { n += 1 }
+            if put(d, pdf: f, cover: b.files[d.id.uuidString + ".cover"].flatMap(UIImage.init(data:)), origin: b.files[d.id.uuidString + ".origin"]) { n += 1 }
         }
         if b.manual == true, !manual { arrange(b.docs.map(\.id)) }
         return n
