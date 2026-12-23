@@ -1,11 +1,2 @@
-KhaznaTests/KhaznaTests/testPackingList
-KhaznaTests/KhaznaTests/testRenewalForEveryKind
-KhaznaTests/KhaznaTests/testSearchMarks
-KhaznaTests/KhaznaTests/testFindsWordOnThePage
-KhaznaTests/KhaznaTests/testSummarySaysWhatMattersFirst
-KhaznaTests/KhaznaTests/testTripAndRenewal
-KhaznaTests/KhaznaTests/testSearchFoldsArabicAndAccents
-KhaznaTests/KhaznaTests/testBackupRoundTrip
-KhaznaUITests/WalletUITests/test2ShineAll
-KhaznaUITests/WalletUITests/test2Packing
+KhaznaTests/KhaznaTests/testTilt
 KhaznaUITests/WalletUITests/test2FindAndWidgets

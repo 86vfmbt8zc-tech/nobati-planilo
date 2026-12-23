@@ -113,28 +113,30 @@ struct SettingsView: View {
     }
 }
 
-/// كل مقاسات الأداة كما ستظهر، تقلّب بينها
+/// كل مقاسات الأداة كما ستظهر، مقاس في كل صفحة
 private struct WidgetShelf: View {
     let data: Summary
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 14) {
-                tile(SummaryView(data: data, now: Date(), wide: true), 330, 158)
-                tile(SummaryLarge(data: data, now: Date()), 330, 345)
-                VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 0) {
+                page("متوسطة") { tile(SummaryView(data: data, now: Date(), wide: true), 330, 158) }
+                page("كبيرة") { tile(SummaryLarge(data: data, now: Date()), 330, 330) }
+                page("صغيرة، وشاشة القفل") {
                     tile(SummaryView(data: data, now: Date(), wide: false), 158, 158)
-                    HStack(spacing: 12) {
+                    HStack(spacing: 14) {
                         SummaryLockRound(data: data, now: Date()).frame(width: 62, height: 62)
-                        SummaryLockWide(data: data, now: Date()).frame(width: 150)
+                        SummaryLockWide(data: data, now: Date()).frame(width: 160)
                     }
                     .padding(14).foregroundStyle(.white).tint(.white).environment(\.colorScheme, .dark)
                     .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
             }
-            .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden).scrollClipDisabled()
+        .scrollTargetBehavior(.paging).scrollIndicators(.visible)
         .accessibilityElement(children: .contain).accessibilityIdentifier("widget-preview")
+    }
+    private func page(_ name: String, @ViewBuilder _ v: () -> some View) -> some View {
+        VStack(spacing: 13) { v(); Text(name).font(.footnote).foregroundStyle(.secondary) }.containerRelativeFrame(.horizontal).padding(.bottom, 14)
     }
     private func tile(_ v: some View, _ w: CGFloat, _ h: CGFloat) -> some View {
         v.padding(17).frame(width: w, height: h).background { SummaryView.ground }.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))

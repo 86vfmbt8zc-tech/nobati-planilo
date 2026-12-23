@@ -11,6 +11,7 @@ final class Tilt {
 
     @ObservationIgnored private let motion = CMMotionManager()
     @ObservationIgnored private var users = 0
+    @ObservationIgnored private var tick = 0
     @ObservationIgnored private var home: (x: Double, y: Double)?
     @ObservationIgnored private var soft = (x: 0.0, y: 0.0)
 
@@ -41,6 +42,9 @@ final class Tilt {
         let k = 1 - exp(-dt * 11)
         soft.x += (max(-0.8, min(0.8, dx * 1.15)) - soft.x) * k
         soft.y += (max(-0.8, min(0.8, dy * 1.15)) - soft.y) * k
+        // بطاقات كثيرة أمامك معًا: نصف السرعة يكفي العين ويوفّر البطارية
+        tick &+= 1
+        if users > 3, tick % 2 == 1 { return }
         let next = CGVector(dx: Tilt.rest.dx + soft.x, dy: Tilt.rest.dy + soft.y)
         if abs(next.dx - now.dx) + abs(next.dy - now.dy) > 0.0012 { now = next }
     }
