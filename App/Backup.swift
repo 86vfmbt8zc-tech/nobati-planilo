@@ -6,6 +6,7 @@ import Foundation
 struct Backup: Codable {
     var docs: [Doc]
     var files: [String: Data]
+    var manual: Bool?          // هل الترتيب ترتيبك أنت
 
     enum Failure: LocalizedError {
         case notOurs, wrongPassword

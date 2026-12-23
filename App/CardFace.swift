@@ -82,7 +82,7 @@ struct CardFace: View {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 3) {
                             if !doc.holder.isEmpty { Text(doc.holder).font(.subheadline.weight(.medium)).lineLimit(1) }
-                            Text(doc.validity?.text ?? doc.kind.name)
+                            Text(doc.validity?.text ?? (doc.title.isEmpty ? "" : doc.kind.name))
                                 .font(.footnote)
                                 .foregroundStyle(doc.validity?.warn == true ? amber : .white.opacity(0.78))
                         }

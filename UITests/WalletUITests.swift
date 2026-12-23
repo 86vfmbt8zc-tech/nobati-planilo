@@ -6,6 +6,41 @@ final class WalletUITests: XCTestCase {
     private func shot(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/kz-\(n).png")) }
     private func open(_ extra: String...) { app.launchArguments = ["-demo", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_TN"] + extra; app.launch() }
 
+    /// البطاقة إلى الأسفل بالإصبع، فترجع إلى مكانها
+    private func pullDown(from y: CGFloat = 0.2, to z: CGFloat = 0.62) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: z)))
+        sleep(1)
+    }
+    private var detail: Bool { app.descendants(matching: .any)["grabber"].exists }
+
+    /// ضغطة طويلة ثم سحب: الجواز ينزل تحت الإقامة ويبقى هناك
+    func test1Order() {
+        open()
+        let pass = app.buttons["card-passport"], res = app.buttons["card-residence"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(2)
+        XCTAssertLessThan(pass.frame.minY, res.frame.minY)
+        let a = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        a.press(forDuration: 0.9)                       // ضغطة طويلة بلا سحب لا تفتح شيئًا
+        sleep(1)
+        XCTAssertFalse(detail)
+        a.press(forDuration: 0.7, thenDragTo: res.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .slow, thenHoldForDuration: 1)
+        sleep(1)
+        XCTAssertGreaterThan(pass.frame.minY, res.frame.minY)
+        shot("35-ordered")
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["open-mark"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("36-no-button")
+        pullDown()
+        XCTAssertFalse(detail)
+        XCTAssertGreaterThan(pass.frame.minY, res.frame.minY)
+        app.swipeUp()                                   // والتمرير ما زال يعمل
+        app.swipeDown()
+        sleep(1)
+        XCTAssertTrue(res.isHittable)
+    }
+
     func test1Wallet() {
         open()
         let pass = app.buttons["card-passport"]
@@ -35,8 +70,8 @@ final class WalletUITests: XCTestCase {
         shot("18-bars")
         app.buttons["تم"].tap()
         sleep(1)
-        app.buttons["إغلاق"].tap()
-        sleep(1)
+        for _ in 0..<4 where detail { pullDown(from: 0.3, to: 0.8) }
+        XCTAssertFalse(detail)
         XCTAssertTrue(pass.isHittable)
         shot("5-back")
         app.buttons["card-car"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
@@ -55,7 +90,7 @@ final class WalletUITests: XCTestCase {
         sleep(5)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         sleep(14)      // بلا أسئلة للتطبيق أثناء الحركة، فهي تقطّع التصوير
-        app.buttons["إغلاق"].tap()
+        pullDown(from: 0.3, to: 0.8)
         sleep(4)
     }
 

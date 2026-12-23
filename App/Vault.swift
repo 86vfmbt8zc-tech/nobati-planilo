@@ -18,11 +18,14 @@ final class Vault: ObservableObject {
     /// نص كل صفحة، للبحث داخل الوثائق. يُحسب في الهاتف ويُحفظ مقفلًا
     @Published private(set) var text: [UUID: [String]] = [:]
     @Published private(set) var reading = false
+    /// رتّبتها بيدك: يبقى ترتيبك كما هو، والجديدة تأتي في الأمام
+    @Published private(set) var manual = false
 
     let privateDir: URL
     let filesDir: URL
     private var index: URL { privateDir.appendingPathComponent("index.json") }
     private var textFile: URL { privateDir.appendingPathComponent("text.json") }
+    private var manualFile: URL { privateDir.appendingPathComponent("manual") }
     private let quiet: Bool        // للتجارب: بلا بحث النظام ولا تنبيهات
 
     init(privateDir: URL? = nil, filesDir: URL? = nil, quiet: Bool = false) {
@@ -48,6 +51,7 @@ final class Vault: ObservableObject {
             docs = list
         }
         loaded = true
+        manual = FileManager.default.fileExists(atPath: manualFile.path)
         if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }
         adoptDropped()
         publish()
@@ -137,9 +141,18 @@ final class Vault: ObservableObject {
             return false
         }
         if let i = docs.firstIndex(where: { $0.id == new.id }) { docs[i] = new } else { docs.append(new) }
-        docs = Vault.sorted(docs)
+        if !manual { docs = Vault.sorted(docs) }
         save()
         return true
+    }
+
+    /// ترتيبك بالإصبع
+    func arrange(_ ids: [UUID]) {
+        let place = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        docs = docs.enumerated().sorted { (place[$0.element.id] ?? .max, $0.offset) < (place[$1.element.id] ?? .max, $1.offset) }.map(\.element)
+        manual = true
+        try? Data().write(to: manualFile)
+        save()
     }
 
     func remove(_ doc: Doc) {
@@ -194,7 +207,7 @@ final class Vault: ObservableObject {
             docs.append(d)
             changed = true
         }
-        if changed { docs = Vault.sorted(docs); save() }
+        if changed { if !manual { docs = Vault.sorted(docs) }; save() }
     }
 
     // MARK: البحث في الهاتف (الاسم والنوع فقط، بلا أرقام ولا أسماء أشخاص)
@@ -219,7 +232,7 @@ final class Vault: ObservableObject {
             files[d.id.uuidString] = try Data(contentsOf: url(d))
             if d.hasCover, let c = try? Data(contentsOf: coverURL(d)) { files[d.id.uuidString + ".cover"] = c }
         }
-        let b = Backup(docs: docs, files: files)
+        let b = Backup(docs: docs, files: files, manual: manual)
         return try await Task.detached(priority: .userInitiated) { try Backup.seal(b, password: password) }.value
     }
 
@@ -231,6 +244,7 @@ final class Vault: ObservableObject {
             guard let f = b.files[d.id.uuidString] else { continue }
             if put(d, pdf: f, cover: b.files[d.id.uuidString + ".cover"].flatMap(UIImage.init(data:))) { n += 1 }
         }
+        if b.manual == true, !manual { arrange(b.docs.map(\.id)) }
         return n
     }
 }

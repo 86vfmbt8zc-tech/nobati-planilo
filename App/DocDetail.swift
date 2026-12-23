@@ -27,6 +27,7 @@ struct DocDetail: View {
     @State private var up = false
     @State private var angle = 0.0
     @State private var pull: CGFloat = 0
+    @State private var fall: CGFloat = 0           // كم نزلت البطاقة مع الإصبع
     @State private var pages: [UIImage] = []
     @State private var page = 0
     @State private var cover: UIImage?
@@ -36,7 +37,7 @@ struct DocDetail: View {
     @State private var deleting = false
     @State private var settled = false      // انتهت حركة الغلاف
 
-    private let bar: CGFloat = 54
+    private let bar: CGFloat = 44
     private var width: CGFloat { size.width - 32 }
     private var cardHeight: CGFloat { width / CardFace.ratio }
     private var aspect: CGFloat {
@@ -62,18 +63,23 @@ struct DocDetail: View {
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
                     .shadow(color: .black.opacity(isOpen ? 0.10 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
-                    .onTapGesture { if step == .shut { leave() } }
                 }
                 .frame(width: width)
-                .offset(y: up ? 0 : from.minY - bar)
-                below
+                .scaleEffect(1 - min(fall, 500) / 5000)
+                .offset(y: up ? fall : from.minY - bar)
+                below.opacity(1 - Double(min(fall, 130)) / 130)
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 40)
         }
+        .modifier(PullToClose(on: isOpen, close: leave))
         .scrollDisabled(!isOpen)
         .scrollIndicators(.hidden)
         .overlay(alignment: .top) { topBar }
+        .overlay(alignment: .bottom) {
+            // بقية البطاقات في الأسفل: لمسها يرجعك إليها
+            if !isOpen { Color.clear.frame(height: 96).contentShape(Rectangle()).onTapGesture(perform: leave).accessibilityHidden(true) }
+        }
         .contentShape(Rectangle())
         .simultaneousGesture(swipe, including: isOpen ? .subviews : .all)
         .defersSystemGestures(on: isOpen ? [] : .bottom)
@@ -114,6 +120,7 @@ struct DocDetail: View {
             up = false
             angle = 0
             pull = 0
+            fall = 0
             step = .shut
         }
         close(true)
@@ -122,16 +129,17 @@ struct DocDetail: View {
     // MARK: الفتح
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 12)
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { v in
-                guard step == .shut else { return }
+                guard step == .shut, up else { return }
                 pull = max(0, -v.translation.height)
+                fall = max(0, v.translation.height)
             }
             .onEnded { v in
-                guard step == .shut else { return }
-                if v.translation.height > 110 { leave(); return }
+                guard step == .shut, up else { return }
+                if v.translation.height > 90 || v.predictedEndTranslation.height > 260 { leave(); return }
                 let go = -v.translation.height > 70 || -v.predictedEndTranslation.height > 170
-                withAnimation(.spring(duration: 0.35)) { pull = 0 }
+                withAnimation(.spring(duration: 0.35)) { pull = 0; fall = 0 }
                 if go { Task { await ask() } }
             }
     }
@@ -178,11 +186,9 @@ struct DocDetail: View {
 
     // MARK: الأجزاء
 
+    /// لا زر إغلاق: تسحب البطاقة إلى الأسفل فترجع إلى مكانها. والخط الصغير يدل على ذلك
     private var topBar: some View {
         HStack {
-            Button(action: leave) { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 20, height: 20) }
-                .buttonStyle(.bordered).buttonBorderShape(.circle).tint(.secondary)
-                .accessibilityLabel("إغلاق")
             Spacer()
             if isOpen {
                 Menu {
@@ -195,7 +201,14 @@ struct DocDetail: View {
             }
         }
         .padding(.horizontal, 16)
-        .frame(height: 44)
+        .frame(height: bar - 4)
+        .overlay {
+            Capsule().fill(.tertiary).frame(width: 38, height: 5)
+                .frame(width: 130, height: bar - 4).contentShape(Rectangle())
+                .onTapGesture(perform: leave)
+                .accessibilityElement().accessibilityLabel("إغلاق").accessibilityAddTraits(.isButton).accessibilityIdentifier("grabber")
+                .accessibilityAction { leave() }
+        }
         .background { if settled { Color(.systemGroupedBackground).ignoresSafeArea(edges: .top) } }
         .opacity(up ? 1 : 0)
     }
@@ -394,6 +407,34 @@ struct DocDetail: View {
         Task {
             try? await Task.sleep(for: .seconds(1.6))
             withAnimation { copied = false }
+        }
+    }
+}
+
+/// الوثيقة مفتوحة: السحب إلى الأسفل من أعلى الصفحة يغلقها عند رفع الإصبع
+private struct PullToClose: ViewModifier {
+    let on: Bool
+    let close: () -> Void
+    @State private var over: CGFloat = 0
+    @State private var armed = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, v in
+                    over = v
+                    guard on, (v > 62) != armed else { return }
+                    armed.toggle()
+                    if armed { tap(.light) }
+                }
+                .onScrollPhaseChange { old, new, c in
+                    guard on, old == .interacting, new != .interacting else { return }
+                    if over > 62 || (over > 16 && abs(c.velocity?.dy ?? 0) > 900) { close() }
+                }
+        } else {
+            content.simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
+                if on, v.translation.height > 220, v.startLocation.y < 420 { close() }
+            })
         }
     }
 }

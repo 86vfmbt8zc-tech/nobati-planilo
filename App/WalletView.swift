@@ -1,8 +1,8 @@
 import SwiftUI
 
-private struct FrameKey: PreferenceKey {
-    static let defaultValue: [UUID: CGRect] = [:]
-    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) { value.merge(nextValue()) { $1 } }
+private struct DeckKey: PreferenceKey {
+    static let defaultValue = CGRect.zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { let n = nextValue(); if n != .zero { value = n } }
 }
 
 struct WalletView: View {
@@ -26,7 +26,14 @@ struct WalletView: View {
         }
     }
 
-    @State private var frames: [UUID: CGRect] = [:]
+    /// بطاقة مرفوعة بالإصبع: من أين بدأت، وأين الإصبع الآن
+    private struct Grab: Equatable { var id: UUID; var top: CGFloat; var start: CGFloat; var y: CGFloat }
+    private final class Place { var rect = CGRect.zero }
+
+    @State private var deck = Place()       // مكان أول بطاقة في الشاشة. لا يعيد الرسم عند كل حركة تمرير
+    @State private var grab: Grab?
+    @State private var draft: [UUID]?       // الترتيب أثناء السحب
+    @State private var stretch: CGFloat = 0 // تنفرد البطاقات عند سحب القائمة إلى الأسفل
     @State private var shown: Shown?
     @State private var piled = false        // بقية البطاقات متجمعة في الأسفل
     @State private var opened = false       // الوثيقة مفتوحة، فتختفي الكومة أيضًا
@@ -54,7 +61,7 @@ struct WalletView: View {
             }
             .coordinateSpace(name: "wallet")
         }
-        .onPreferenceChange(FrameKey.self) { frames = $0 }
+        .onPreferenceChange(DeckKey.self) { deck.rect = $0 }
         .sheet(item: $sheet) { s in
             switch s {
             case .add(let k): EditDoc(doc: Doc(kind: k ?? .other), isNew: true, chooseKind: k == nil)
@@ -100,52 +107,99 @@ struct WalletView: View {
 
     // MARK: القائمة
 
-    /// يوم السفر تصعد التذكرة إلى الأعلى، وبعد الرحلة تنزل إلى الآخر
-    private var ordered: [Doc] {
+    private var ordered: [Doc] { draft.map { l in l.compactMap { i in vault.docs.first { $0.id == i } } } ?? settled }
+    /// ترتيبك أنت إذا رتّبتها بيدك. وإلا فيوم السفر تصعد التذكرة إلى الأعلى، وبعد الرحلة تنزل إلى الآخر
+    private var settled: [Doc] {
+        if vault.manual { return vault.docs }
         let past = vault.docs.filter { $0.kind == .ticket && $0.upcoming == nil && $0.flights?.isEmpty == false }
         let now = vault.docs.filter { TravelBar.today($0) }
         return now + vault.docs.filter { d in !past.contains { $0.id == d.id } && !now.contains { $0.id == d.id } } + past
     }
 
     private func list(_ size: CGSize, bottom: CGFloat) -> some View {
-        ScrollView {
+        let all = ordered, tall = (size.width - 32) / CardFace.ratio
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header.opacity(piled ? 0 : 1)
                 if let t = TravelBar.next(vault.docs) {
                     TravelBar(doc: t) { sheet = .trip(t.id) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
-                VStack(spacing: strip - (size.width - 32) / CardFace.ratio) {
-                    ForEach(Array(ordered.enumerated()), id: \.element.id) { i, d in
-                        cell(d, i, size, bottom)
+                ZStack(alignment: .top) {
+                    ForEach(Array(all.enumerated()), id: \.element.id) { i, d in
+                        cell(d, i, all, size, bottom)
                     }
+                }
+                .frame(maxWidth: .infinity, minHeight: tall + strip * CGFloat(max(0, all.count - 1)), alignment: .top)
+                .background {
+                    GeometryReader { g in Color.clear.preference(key: DeckKey.self, value: g.frame(in: .named("wallet"))) }
+                    CardGrip(can: { shown == nil && at($0.y, all.count) != nil }, began: lift, moved: drag, ended: drop)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
             }
         }
+        .modifier(Stretch(value: $stretch))
         .scrollDisabled(piled)
         .scrollIndicators(.hidden)
         .allowsHitTesting(shown == nil)
         .accessibilityHidden(shown != nil)
     }
 
-    private func cell(_ d: Doc, _ i: Int, _ size: CGSize, _ bottom: CGFloat) -> some View {
+    private func cell(_ d: Doc, _ i: Int, _ all: [Doc], _ size: CGSize, _ bottom: CGFloat) -> some View {
         // ترتيب البطاقة في الكومة بعد إخراج المفتوحة منها، والأمامية رقمها صفر
-        let rest = ordered.filter { $0.id != shown?.id }
+        let rest = all.filter { $0.id != shown?.id }
         let depth = rest.firstIndex { $0.id == d.id }.map { rest.count - 1 - $0 } ?? 0
         let level = CGFloat(min(depth, 2))
-        let y = size.height + bottom - 72 - level * 11 + (opened ? 160 : 0)
-        let f = frames[d.id] ?? .zero
+        let pile = size.height + bottom - 72 - level * 11 + (opened ? 160 : 0) - deck.rect.minY
         let out = shown?.id == d.id
+        let mine = grab.flatMap { $0.id == d.id ? $0 : nil }
+        let y = mine.map { $0.top + $0.y - $0.start } ?? (piled && !out ? pile : slot(i))
         return CardButton(doc: d) { show(d, askNow: false) }
-            .background {
-                GeometryReader { g in Color.clear.preference(key: FrameKey.self, value: [d.id: g.frame(in: .named("wallet"))]) }
-            }
-            .scaleEffect(piled && !out ? 1 - level * 0.045 : 1, anchor: .top)
-            .offset(y: piled && !out ? y - f.minY : 0)
+            .scaleEffect(mine != nil ? 1.035 : piled && !out ? 1 - level * 0.045 : 1, anchor: mine != nil ? .center : .top)
+            .shadow(color: .black.opacity(mine != nil ? 0.38 : 0.16), radius: mine != nil ? 20 : 6, y: mine != nil ? 12 : -1)
+            .offset(y: y)
             .opacity(out || (piled && depth > 2) ? 0 : 1)
-            .shadow(color: .black.opacity(0.16), radius: 6, y: -1)
-            .zIndex(Double(i))
+            .zIndex(mine != nil ? 1000 : Double(i))
+            .accessibilityAction(named: "انقلها إلى الأعلى") { move(d, by: -1) }
+            .accessibilityAction(named: "انقلها إلى الأسفل") { move(d, by: 1) }
+    }
+    private func slot(_ i: Int) -> CGFloat { CGFloat(i) * (strip + min(stretch, 180) * 0.14) }
+
+    // MARK: الترتيب بالإصبع، كما في محفظة أبل
+
+    /// رقم البطاقة الظاهرة على هذا الارتفاع من الكومة
+    private func at(_ y: CGFloat, _ n: Int) -> Int? {
+        guard n > 1, y >= 0, y < slot(n - 1) + deck.rect.width / CardFace.ratio else { return nil }
+        return min(n - 1, Int(y / slot(1)))
+    }
+    private func lift(_ y: CGFloat) {
+        let l = ordered.map(\.id)
+        guard let i = at(y, l.count) else { return }
+        tap(.medium)
+        draft = l
+        withAnimation(.spring(duration: 0.28, bounce: 0.25)) { grab = Grab(id: l[i], top: slot(i), start: y, y: y) }
+    }
+    private func drag(_ y: CGFloat) {
+        guard var g = grab, var l = draft, let i = l.firstIndex(of: g.id) else { return }
+        g.y = y
+        grab = g
+        let to = min(l.count - 1, max(0, Int(((g.top + g.y - g.start) / strip).rounded())))
+        guard to != i else { return }
+        l.remove(at: i)
+        l.insert(g.id, at: to)
+        UISelectionFeedbackGenerator().selectionChanged()
+        withAnimation(.spring(duration: 0.32, bounce: 0.12)) { draft = l }
+    }
+    private func drop() {
+        guard let l = draft else { return }
+        if l != settled.map(\.id) { vault.arrange(l) }
+        withAnimation(.spring(duration: 0.36, bounce: 0.14)) { grab = nil; draft = nil }
+    }
+    private func move(_ d: Doc, by n: Int) {
+        var l = ordered.map(\.id)
+        guard let i = l.firstIndex(of: d.id), l.indices.contains(i + n) else { return }
+        l.swapAt(i, i + n)
+        withAnimation { vault.arrange(l) }
     }
 
     private var header: some View {
@@ -192,9 +246,10 @@ struct WalletView: View {
     // MARK: الفتح والإغلاق
 
     private func show(_ d: Doc, askNow: Bool) {
-        guard shown == nil else { return }
+        guard shown == nil, grab == nil else { return }
         tap(.light)
-        shown = Shown(id: d.id, from: frames[d.id] ?? CGRect(x: 16, y: 300, width: 0, height: 0), askNow: askNow)
+        let i = CGFloat(ordered.firstIndex { $0.id == d.id } ?? 0)
+        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: i * strip), askNow: askNow)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }
@@ -253,5 +308,73 @@ private struct CardButton: View {
                 .offset(y: configuration.isPressed ? -5 : 0)
                 .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
         }
+    }
+}
+
+/// ضغطة طويلة ثم سحب، على قائمة النظام نفسها، فلا تعطّل التمرير ولا اللمس.
+/// كل ارتفاع محسوب من أعلى الكومة
+private struct CardGrip: UIViewRepresentable {
+    let can: (CGPoint) -> Bool
+    let began: (CGFloat) -> Void
+    let moved: (CGFloat) -> Void
+    let ended: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> Probe {
+        let v = Probe()
+        v.isUserInteractionEnabled = false
+        v.found = { [weak c = context.coordinator] in c?.attach($0) }
+        return v
+    }
+    func updateUIView(_ v: Probe, context: Context) { context.coordinator.grip = self }
+    static func dismantleUIView(_ v: Probe, coordinator: Coordinator) { coordinator.press.view?.removeGestureRecognizer(coordinator.press) }
+
+    final class Probe: UIView {
+        var found: ((Probe) -> Void)?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { found?(self) }
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var grip: CardGrip
+        private weak var deck: UIView?
+        lazy var press: UILongPressGestureRecognizer = {
+            let g = UILongPressGestureRecognizer(target: self, action: #selector(run))
+            g.minimumPressDuration = 0.32
+            g.delegate = self
+            return g
+        }()
+        init(_ g: CardGrip) { grip = g }
+
+        func attach(_ v: Probe) {
+            deck = v
+            var s = v.superview
+            while let x = s, !(x is UIScrollView) { s = x.superview }
+            guard let s, press.view !== s else { return }
+            s.addGestureRecognizer(press)
+        }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { deck.map { grip.can(g.location(in: $0)) } ?? false }
+        @objc private func run(_ g: UILongPressGestureRecognizer) {
+            guard let deck else { return }
+            let y = g.location(in: deck).y
+            switch g.state {
+            case .began: grip.began(y)
+            case .changed: grip.moved(y)
+            case .ended, .cancelled, .failed: grip.ended()
+            default: break
+            }
+        }
+    }
+}
+
+/// كم سُحبت القائمة إلى الأسفل من أعلاها
+private struct Stretch: ViewModifier {
+    @Binding var value: CGFloat
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, v in value = v }
+        } else { content }
     }
 }

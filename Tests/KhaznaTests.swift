@@ -349,6 +349,23 @@ final class KhaznaTests: XCTestCase {
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: v.filesDir.path).isEmpty)
         XCTAssertTrue(v.fileExists(v.docs[0]))
     }
+    /// ترتيبك بالإصبع يبقى بعد إغلاق التطبيق، والوثيقة الجديدة تأتي في الأمام
+    func testMyOrderStays() async throws {
+        let v = vault()
+        for k in [DocKind.car, .residence, .passport] { v.put(Doc(kind: k), pdf: Paper.pdf([image()]), cover: nil) }
+        XCTAssertEqual(v.docs.map(\.kind), [.passport, .residence, .car])
+        v.arrange([v.docs[2].id, v.docs[0].id, v.docs[1].id])
+        XCTAssertEqual(v.docs.map(\.kind), [.car, .passport, .residence])
+        v.put(Doc(kind: .identity), pdf: Paper.pdf([image()]), cover: nil)
+        var pass = v.docs[1]; pass.number = "1"
+        v.put(pass, pdf: nil, cover: nil)
+        let again = vault()
+        XCTAssertTrue(again.manual)
+        XCTAssertEqual(again.docs.map(\.kind), [.car, .passport, .residence, .identity])
+        let w = vault("order")
+        _ = try await w.restore(try await v.makeBackup(password: "كلمة سر"), password: "كلمة سر")
+        XCTAssertEqual(w.docs.map(\.kind), [.car, .passport, .residence, .identity])
+    }
     func testNamesDoNotCollideAndSurviveReload() throws {
         let v = vault()
         for _ in 0..<2 { v.put(Doc(kind: .contract, title: "عقد / الكراء", sensitive: false), pdf: Paper.pdf([image()]), cover: nil) }
