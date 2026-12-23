@@ -17,7 +17,6 @@ struct EditDoc: View {
     @State private var cover: UIImage?
     @State private var newCover: UIImage?
     @State private var busy = false
-    @State private var fromFiles = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var coverPhoto: PhotosPickerItem?
     @State private var hasExpiry = false
@@ -25,6 +24,7 @@ struct EditDoc: View {
     @State private var note: String?
     @State private var readNote = false
     @State private var reading = false
+    @State private var unread = false
     @State private var ready = false
     @State private var flights: [Flight] = []
 
@@ -55,6 +55,7 @@ struct EditDoc: View {
                             .environment(\.calendar, Calendar(identifier: .gregorian))
                     }
                 } header: { Text("البيانات") } footer: {
+                    if unread { Text("لم نتمكن من قراءة البيانات من هذه الصورة. اكتبها بنفسك، أو جرّب صورة أوضح.") }
                     if readNote { Text("قرأنا هذه البيانات من صورة الوثيقة داخل هاتفك. تأكد منها قبل الحفظ.") }
                 }
                 Section {
@@ -75,9 +76,6 @@ struct EditDoc: View {
             }
             .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text("نقرأ الوثيقة…").font(.footnote) } }.padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
-            .fileImporter(isPresented: $fromFiles, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { r in
-                if case .success(let l) = r { Task { await add(files: l) } }
-            }
             .onChange(of: photos) { _, l in
                 guard !l.isEmpty else { return }
                 photos = []
@@ -140,7 +138,7 @@ struct EditDoc: View {
             if Native.canScan {
                 Button { Task { await append(images: Native.scan(), scanned: true) } } label: { Label(thumbs.isEmpty ? "امسح بالكاميرا" : "امسح صفحة أخرى", systemImage: "doc.viewfinder") }
             }
-            Button { fromFiles = true } label: { Label("من الملفات", systemImage: "folder") }
+            Button { Task { if let u = await Native.file([.pdf, .image]) { await add(files: [u]) } } } label: { Label("من الملفات", systemImage: "folder") }
             PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label("من الصور", systemImage: "photo.on.rectangle") }
         } header: { Text(thumbs.isEmpty ? "الوثيقة" : pagesText(thumbs.count)) } footer: {
             if thumbs.isEmpty, doc.kind == .passport { Text("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.".westernIfNeeded) }
@@ -175,8 +173,8 @@ struct EditDoc: View {
             let d = await Task.detached { try? Data(contentsOf: u) }.value
             if open { u.stopAccessingSecurityScopedResource() }
             guard let d else { note = "تعذّر فتح الملف."; continue }
-            if let im = UIImage(data: d) { await append(images: [im], scanned: EditDoc.isScreenshot(d, im)) } else { await append(d) }
-            if pdf != nil, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
+            if let im = UIImage(data: d) { await append(images: [im], scanned: EditDoc.isScreenshot(d, im)) } else { await append(await refit(d, doc.kind) ?? d) }
+            if pdf != nil, isNew, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
         }
     }
 
@@ -189,6 +187,21 @@ struct EditDoc: View {
     }
     /// لقطة شاشة: مستقيمة أصلًا، والقص يضيع نصفها
     static func isScreenshot(_ d: Data, _ im: UIImage) -> Bool { d.starts(with: [0x89, 0x50, 0x4E, 0x47]) || im.size.height / max(im.size.width, 1) > 1.95 }
+
+    /// ملف ممسوح ضوئيًا: يُقص كما تُقص الصور. فارغ إذا كان ورقة عادية أو مقصوصًا من قبل
+    private func refit(_ d: Data, _ k: DocKind) async -> Data? {
+        guard k == .other || k.millimeters != nil else { return nil }
+        reading = true
+        defer { reading = false }
+        return await Task.detached(priority: .userInitiated) {
+            guard Paper.text(d).isEmpty else { return nil }
+            let l = Paper.sheets(d, limit: 5)
+            guard (1...4).contains(l.count), !l.allSatisfy({ Straighten.exact($0.mm) }) else { return nil }
+            let out = l.map { Straighten.exact($0.mm) ? $0 : Straighten.run($0.image, kind: k == .other ? nil : k) }
+            guard out.contains(where: { $0.mm != nil }) else { return nil }
+            return Paper.pdf(zip(out, l).map { $0.mm == nil ? $1 : $0 })
+        }.value
+    }
 
     private func remove(_ i: Int) {
         guard let base = pdf ?? (try? Data(contentsOf: vault.url(doc))), let out = Paper.removing(i, from: base) else { return }
@@ -211,6 +224,12 @@ struct EditDoc: View {
             if !r.codes.isEmpty { doc.codes = r.codes }
             if !r.flights.isEmpty, flights.allSatisfy(\.isEmpty) { flights = r.flights }
             readNote = !r.isEmpty
+            unread = r.isEmpty && doc.kind != .other
+        }
+        // عرفنا الآن أنها بطاقة: نقصها على مقاسها
+        if doc.kind.millimeters != nil, let p = pdf, let fixed = await refit(p, doc.kind) {
+            pdf = fixed
+            thumbs = await Task.detached { Paper.images(fixed, limit: 30, side: 400) }.value
         }
     }
 

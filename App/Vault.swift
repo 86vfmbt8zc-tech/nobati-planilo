@@ -59,13 +59,21 @@ final class Vault: ObservableObject {
         guard loaded, !reading else { return }
         reading = true
         defer { reading = false }
+        for d in docs where text[d.id] == nil {
+            let u = url(d)
+            if let t = await Task.detached(priority: .utility, operation: { (try? Data(contentsOf: u)).flatMap(Paper.quick) }).value { text[d.id] = t }
+        }
         while let d = docs.first(where: { text[$0.id] == nil }) {
             let u = url(d)
             let t = await Task.detached(priority: .utility) { (try? Data(contentsOf: u)).map(Paper.searchable) }.value
             guard docs.contains(where: { $0.id == d.id }) else { continue }
             text[d.id] = t ?? []
-            if let j = try? JSONEncoder().encode(text) { try? j.write(to: textFile, options: [.atomic, .completeFileProtection]) }
+            saveTexts()
         }
+        saveTexts()
+    }
+    private func saveTexts() {
+        if let j = try? JSONEncoder().encode(text) { try? j.write(to: textFile, options: [.atomic, .completeFileProtection]) }
     }
 
     /// ما تعرضه أداة الشاشة الرئيسية: أسماء وتواريخ فقط

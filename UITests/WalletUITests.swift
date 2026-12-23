@@ -179,7 +179,7 @@ final class WalletUITests: XCTestCase {
         sleep(3)
         shot("28-search")
         app.buttons["إغلاق"].firstMatch.tap()
-        sleep(1)
+        sleep(2)
         app.buttons["المزيد"].tap()
         app.buttons["ملف واحد من عدة وثائق"].tap()
         sleep(1)

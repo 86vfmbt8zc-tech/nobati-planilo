@@ -4,11 +4,10 @@ import SwiftUI
 /// بحث لا يفرّق بين أ وا، ولا ة وه، ولا الحركات، ولا é وe
 enum Find {
     static func fold(_ s: String) -> String {
-        var o = s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+        let bare = String(String.UnicodeScalarView(s.unicodeScalars.filter { !(0x064B...0x0652).contains($0.value) && $0.value != 0x0670 }))
+        var o = bare.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
         for (a, b) in [("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ٱ", "ا"), ("ة", "ه"), ("ى", "ي"), ("ـ", "")] { o = o.replacingOccurrences(of: a, with: b) }
-        return String(o.unicodeScalars.filter { !(0x064B...0x0652).contains($0.value) }.map { u in
-            Character(u).wholeNumberValue.map { Character(String($0)) } ?? Character(u)
-        })
+        return String(o.map { c in c.wholeNumberValue.map { Character(String($0)) } ?? c })
     }
 
     struct Hit: Identifiable { let id = UUID(); let doc: Doc; let page: Int; let text: String }
@@ -44,7 +43,7 @@ struct SearchView: View {
     @Environment(\.dismiss) private var dismiss
     let open: (Doc) -> Void
     @State private var q = Demo.query
-    @State private var active = true
+    @State private var active = !Demo.on
 
     var body: some View {
         NavigationStack {

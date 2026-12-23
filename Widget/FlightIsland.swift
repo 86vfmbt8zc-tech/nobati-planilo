@@ -14,11 +14,11 @@ struct FlightIsland: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) { card(c).padding(.horizontal, 6).padding(.bottom, 8) }
             } compactLeading: {
-                Image(systemName: "airplane").rotationEffect(.degrees(180)).foregroundStyle(Self.gilt)
+                Image(systemName: "airplane").environment(\.layoutDirection, .rightToLeft).foregroundStyle(Self.gilt)
             } compactTrailing: {
                 left(c).font(.system(size: 14, weight: .semibold)).foregroundStyle(Self.gilt).frame(maxWidth: 56)
             } minimal: {
-                Image(systemName: "airplane").rotationEffect(.degrees(180)).foregroundStyle(Self.gilt)
+                Image(systemName: "airplane").environment(\.layoutDirection, .rightToLeft).foregroundStyle(Self.gilt)
             }
             .widgetURL(URL(string: "khazna://trip/" + c.attributes.doc.uuidString))
         }

@@ -166,7 +166,7 @@ enum TicketText {
             // الوقتان: في سطر واحد قريب من المطارين، أو كل وقت بجانب مطاره
             var two: [Clock] = []
             if let i = (max(low, p.2 - 2)...max(p.2 - 2, min(high, p.3 + 5))).filter({ seen.indices.contains($0) && seen[$0].clocks.count >= 2 })
-                .min(by: { abs($0 - p.3) < abs($1 - p.3) }) { two = Array(seen[i].clocks.prefix(2)) }
+                .min(by: { ($0 < p.2 ? 2 * (p.2 - $0) : $0 - p.3) < ($1 < p.2 ? 2 * (p.2 - $1) : $1 - p.3) }) { two = Array(seen[i].clocks.prefix(2)) }
             else { two = (p.2...max(p.2, min(high, p.3 + 4))).filter(seen.indices.contains).flatMap { seen[$0].clocks }.prefix(2).map { $0 } }
             if let d = near.flatMap({ year($0, now) }) {
                 f.depart = two.first.flatMap { at(d, $0, f.start?.tz) } ?? at(d, Clock(h: 0, m: 0, arabic: false), f.start?.tz)
@@ -246,10 +246,12 @@ enum TicketText {
         let label = #/pnr|reservation|réservation|booking|prenotazione|buchung|confirmation|record locator|تأكيد|رقم الحجز/#.ignoresCase()
         for (i, r) in rows.enumerated() where r.firstMatch(of: label) != nil {
             for s in [r, i + 1 < rows.count ? rows[i + 1] : ""] {
-                for m in s.matches(of: #/\b[A-Z0-9]{5,7}\b/#) {
-                    let v = String(m.0)
-                    if v.contains(where: \.isLetter), v.contains(where: \.isNumber) || (v.count == 6 && s.contains(":")), Find.fold(v).firstMatch(of: label) == nil { return v }
+                let l = s.matches(of: #/\b[A-Z0-9]{5,7}\b/#).map { String($0.0) }.filter { v in
+                    v.contains(where: \.isLetter) && !(Airlines.has(String(v.prefix(2))) && v.dropFirst(2).allSatisfy(\.isNumber))
                 }
+                if let v = l.first(where: { $0.contains(where: \.isNumber) }) { return v }
+                // ستة حروف بلا أرقام: فقط إذا جاءت بعد النقطتين
+                if let m = s.firstMatch(of: #/:\s*([A-Z]{6})\b/#) { return String(m.1) }
             }
         }
         return ""

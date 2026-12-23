@@ -23,6 +23,7 @@ struct Sheet: Sendable {
 enum Straighten {
     static let passport = CGSize(width: 125, height: 88)
     static let card = CGSize(width: 85.6, height: 53.98)
+    static func exact(_ mm: CGSize?) -> Bool { mm.map { m in [passport, card].contains { abs($0.width - m.width) < 0.6 && abs($0.height - m.height) < 0.6 } } ?? false }
 
     /// scanned: صورة من ماسح أبل، قصّها النظام ورأيت أنت حدودها، فلا نقصها مرة ثانية
     static func run(_ photo: UIImage, kind: DocKind?, scanned: Bool = false) -> Sheet {

@@ -203,6 +203,12 @@ extension Paper {
         let s = (0..<min(6, p.pageCount)).compactMap { p.page(at: $0)?.string }.joined(separator: "\n")
         return s.count > 60 ? s.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } : []
     }
+    /// نص الصفحات إذا كانت كلها نصًا حقيقيًا، وهو سريع. وإلا فارغ
+    static func quick(_ d: Data) -> [String]? {
+        guard let p = PDFDocument(data: d), p.pageCount > 0 else { return nil }
+        let l = (0..<min(40, p.pageCount)).map { p.page(at: $0)?.string ?? "" }
+        return l.allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 } ? l : nil
+    }
     /// نص كل صفحة للبحث: من الملف نفسه، أو من صورته
     static func searchable(_ d: Data) -> [String] {
         guard let p = PDFDocument(data: d) else { return [] }

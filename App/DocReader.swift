@@ -50,7 +50,7 @@ enum DocReader {
         if hint == nil || hint == .ticket, ticket(text, &out) || ticket(all, &out) { return out }
         if !text.isEmpty { all = text }
         let r = parse(all, hint: hint)
-        out.kind = r.kind; out.holder = r.holder; out.number = r.number; out.expiry = r.expiry
+        out.kind = r.kind; out.holder = r.holder; out.number = r.number; out.expiry = r.expiry; out.country = r.country
         if out.holder.isEmpty || out.number.isEmpty || out.expiry == nil { await smart(all, &out) }
         return out
     }
@@ -155,6 +155,18 @@ enum DocReader {
                 if let m = l.firstMatch(of: #/^5\s?[.,]\s*([A-Z0-9\/ -]{5,})/#) { r.number = String(m.1).replacingOccurrences(of: " ", with: "") }
             }
             r.holder = [first, family].map { $0.trimmingCharacters(in: .whitespaces).capitalized }.filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        if k == .identity {                             // بطاقة التعريف التونسية: الاسم واللقب بجانب كلمتيهما، ولا تاريخ انتهاء فيها
+            func after(_ w: String) -> String {
+                guard let l = lines.first(where: { $0.contains(w) }) else { return "" }
+                return l.replacingOccurrences(of: w, with: " ").trimmingCharacters(in: CharacterSet(charactersIn: " :.،-")).split(separator: " ").joined(separator: " ")
+            }
+            if text.contains("التونسية") || text.contains("التعريف الوطنية") {
+                r.country = "تونس"
+                r.holder = [after("الاسم"), after("اللقب")].filter { !$0.isEmpty }.joined(separator: " ")
+                r.number = text.firstMatch(of: #/\b\d{8}\b/#).map { String($0.0) } ?? ""
+                return r
+            }
         }
         if r.expiry == nil { r.expiry = expiry(lines) }
         if r.number.isEmpty {

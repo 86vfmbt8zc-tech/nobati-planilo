@@ -6,7 +6,6 @@ struct BoardingAdder: ViewModifier {
     @EnvironmentObject private var vault: Vault
     @Binding var shown: Bool
     let id: UUID
-    @State private var files = false
     @State private var gallery = false
     @State private var photo: PhotosPickerItem?
     @State private var busy = false
@@ -17,7 +16,7 @@ struct BoardingAdder: ViewModifier {
             .confirmationDialog("بطاقة الصعود", isPresented: $shown, titleVisibility: .visible) {
                 if Native.canScan { Button("صوّرها بالكاميرا") { Task { if let im = await Native.scan().first { await read(images: [im], file: nil) } } } }
                 Button("من الصور") { gallery = true }
-                Button("من الملفات") { files = true }
+                Button("من الملفات") { Task { if let u = await Native.file([.pdf, .image]) { await read(file: u) } } }
                 Button("إلغاء", role: .cancel) {}
             } message: { Text("تأخذها من شركة الطيران بعد التسجيل للرحلة.") }
             .photosPicker(isPresented: $gallery, selection: $photo, matching: .images)
@@ -26,15 +25,16 @@ struct BoardingAdder: ViewModifier {
                 photo = nil
                 Task { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { await read(images: [im], file: nil) } else { note = "تعذّرت قراءة الصورة." } }
             }
-            .fileImporter(isPresented: $files, allowedContentTypes: [.pdf, .image]) { r in
-                guard case .success(let u) = r else { return }
-                let open = u.startAccessingSecurityScopedResource()
-                defer { if open { u.stopAccessingSecurityScopedResource() } }
-                guard let d = try? Data(contentsOf: u) else { note = "تعذّر فتح الملف."; return }
-                Task { if let im = UIImage(data: d) { await read(images: [im], file: nil) } else { await read(images: Paper.images(d, limit: 4, side: 2400), file: d) } }
-            }
             .overlay { if busy { ProgressView().controlSize(.large).padding(26).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+    }
+
+    private func read(file u: URL) async {
+        let open = u.startAccessingSecurityScopedResource()
+        let d = try? Data(contentsOf: u)
+        if open { u.stopAccessingSecurityScopedResource() }
+        guard let d else { note = "تعذّر فتح الملف."; return }
+        if let im = UIImage(data: d) { await read(images: [im], file: nil) } else { await read(images: Paper.images(d, limit: 4, side: 2400), file: d) }
     }
 
     private func read(images: [UIImage], file: Data?) async {

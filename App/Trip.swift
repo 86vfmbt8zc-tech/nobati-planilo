@@ -29,7 +29,7 @@ struct TravelBar: View {
             Button(action: action) {
                 TimelineView(.periodic(from: .now, by: 60)) { t in
                     HStack(spacing: 13) {
-                        Image(systemName: "airplane").font(.system(size: 18, weight: .semibold)).rotationEffect(.degrees(180))
+                        Image(systemName: "airplane").font(.system(size: 18, weight: .semibold))
                             .frame(width: 42, height: 42).background(ink.halo, in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
                             Text("رحلة " + f.toCity).font(.headline)

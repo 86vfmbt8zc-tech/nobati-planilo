@@ -47,6 +47,15 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(r.number, "U1A23456B")
         XCTAssertEqual(day(r.expiry), [2035, 2, 1])
     }
+    /// بطاقة تعريف تونسية بأسماء مخترعة. الكلمة قد تأتي قبل القيمة أو بعدها حسب قراءة الصورة
+    func testReadsTunisianIdentity() {
+        let r = DocReader.parse(["الجمهورية التونسية", "بطاقة التعريف الوطنية", "01234567", "المثالي   اللقب", "الاسم   محمد علي", "تاريخ الولادة 10 فيفري 1990"], hint: nil)
+        XCTAssertEqual(r.kind, .identity)
+        XCTAssertEqual(r.number, "01234567")
+        XCTAssertEqual(r.holder, "محمد علي المثالي")
+        XCTAssertEqual(r.country, "تونس")
+        XCTAssertNil(r.expiry)
+    }
     func testReadsInsurance() {
         let r = DocReader.parse(["COMPAGNIA ASSICURAZIONI", "Nome: MARIO ROSSI", "Polizza n° 12/3456789", "Decorrenza 01/01/2031", "Scadenza 31.12.2031"], hint: nil)
         XCTAssertEqual(r.kind, .insurance)
@@ -121,6 +130,16 @@ final class KhaznaTests: XCTestCase {
             page.draw(at: CGPoint(x: -page.size.width / 2, y: -page.size.height / 2))
         }
         try expectDataPage(Straighten.run(photo, kind: .passport), "على طاولة")
+    }
+    /// جواز ممسوح في ملف بصفحتيه، كما يحفظه ماسح الهاتف
+    func testCutsPassportInsideFile() throws {
+        let scan = Paper.pdf([spread()])
+        XCTAssertTrue(Paper.text(scan).isEmpty)
+        let page = try XCTUnwrap(Paper.sheets(scan).first)
+        XCTAssertFalse(Straighten.exact(page.mm))
+        let out = Straighten.run(page.image, kind: nil)
+        try expectDataPage(out, "داخل ملف")
+        XCTAssertTrue(Straighten.exact(Paper.sheets(Paper.pdf([out])).first?.mm))
     }
     func testCardSizeWithoutLines() {
         XCTAssertNil(Straighten.run(image(.white, CGSize(width: 1000, height: 1414)), kind: .contract).mm)

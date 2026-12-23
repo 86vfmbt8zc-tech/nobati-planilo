@@ -27,19 +27,33 @@ enum TicketInk: Int, CaseIterable, Identifiable {
     var halo: Color { Color(uiColor: ui(2)) }
 }
 
-/// سواحل العالم الحقيقية (من بيانات نيتشرل إيرث المفتوحة)
+/// سواحل العالم الحقيقية (من بيانات نيتشرل إيرث المفتوحة)، محسوبة على إسقاط مركاتور
 enum Coast {
-    static let rings: [[SIMD2<Double>]] = {
+    struct Ring { var points: [SIMD2<Double>]; var low: SIMD2<Double>; var high: SIMD2<Double> }
+
+    static func flat(_ lon: Double, _ lat: Double) -> SIMD2<Double> {
+        let r = max(-84, min(84, lat)) * .pi / 180
+        return SIMD2(lon * .pi / 180, -log(tan(.pi / 4 + r / 2)))
+    }
+
+    static let rings: [Ring] = {
         guard let u = Bundle.main.url(forResource: "coast", withExtension: "bin"), let d = try? Data(contentsOf: u) else { return [] }
-        var out: [[SIMD2<Double>]] = [], i = 0
-        func word() -> UInt16 { defer { i += 2 }; return UInt16(d[i]) | UInt16(d[i + 1]) << 8 }
-        while i + 2 <= d.count {
-            let n = Int(word())
-            guard i + n * 4 <= d.count else { break }
-            out.append((0..<n).map { _ in
-                let x = Double(Int16(bitPattern: word())) / 180, y = Double(Int16(bitPattern: word())) / 180
-                return SIMD2(x, y)
-            })
+        let w: [Int16] = d.withUnsafeBytes { raw in (0..<(raw.count / 2)).map { Int16(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) } }
+        var out: [Ring] = [], i = 0
+        while i < w.count {
+            let n = Int(UInt16(bitPattern: w[i]))
+            i += 1
+            guard i + n * 2 <= w.count else { break }
+            var r = Ring(points: [], low: SIMD2(repeating: .infinity), high: SIMD2(repeating: -.infinity))
+            r.points.reserveCapacity(n)
+            for k in 0..<n {
+                let p = flat(Double(w[i + k * 2]) / 180, Double(w[i + k * 2 + 1]) / 180)
+                r.points.append(p)
+                r.low = SIMD2(min(r.low.x, p.x), min(r.low.y, p.y))
+                r.high = SIMD2(max(r.high.x, p.x), max(r.high.y, p.y))
+            }
+            out.append(r)
+            i += n * 2
         }
         return out
     }()
@@ -47,7 +61,8 @@ enum Coast {
 
 /// خريطة رحلة واحدة: صورتها، ومكان المدينتين، وأين يُكتب اسماهما دون أن يغطيا الساحل أو الطريق
 struct RouteMap {
-    struct Label { var rect: CGRect; var toRight: Bool }
+    enum Side { case left, right, center }
+    struct Label { var rect: CGRect; var side: Side }
     let image: UIImage
     let a: CGPoint
     let b: CGPoint
@@ -65,11 +80,7 @@ struct RouteMap {
     /// k: تكبير بالنسبة إلى تذكرة عرضها 361
     static func make(_ f: Flight, ink: TicketInk, size: CGSize, k: CGFloat, compact: Bool, scale: CGFloat) -> RouteMap? {
         guard let s = f.start, let e = f.end, s.code != e.code else { return nil }
-        func merc(_ lon: Double, _ lat: Double) -> SIMD2<Double> {
-            let r = max(-84, min(84, lat)) * .pi / 180
-            return SIMD2(lon * .pi / 180, -log(tan(.pi / 4 + r / 2)))
-        }
-        let p = merc(s.lon, s.lat), q = merc(e.lon, e.lat)
+        let p = Coast.flat(s.lon, s.lat), q = Coast.flat(e.lon, e.lat)
         // إطار يضم المدينتين، ولا يقترب أكثر من اللازم في الرحلات القصيرة
         let side = Double(compact ? 60 * k : 104 * k), top = Double(compact ? 74 * k : 96 * k), low = Double(compact ? 46 * k : 82 * k)
         let zx: Double = (Double(size.width) - 2 * side) / max(abs(p.x - q.x), 1e-6)
@@ -83,12 +94,20 @@ struct RouteMap {
         let land = CGMutablePath(), box = CGRect(origin: .zero, size: size).insetBy(dx: -40 * k, dy: -40 * k)
         var shore: [CGPoint] = []
         for r in Coast.rings {
-            let l = r.map { pt(merc($0.x, $0.y)) }
-            guard let x0 = l.map(\.x).min(), let x1 = l.map(\.x).max(), let y0 = l.map(\.y).min(), let y1 = l.map(\.y).max(),
-                  x1 > box.minX, x0 < box.maxX, y1 > box.minY, y0 < box.maxY else { continue }
-            land.addLines(between: l)
+            let lo = pt(r.low), hi = pt(r.high)
+            guard hi.x > box.minX, lo.x < box.maxX, hi.y > box.minY, lo.y < box.maxY else { continue }
+            // نقاط أقرب من نصف بكسل لا يراها أحد
+            var line: [CGPoint] = []
+            line.reserveCapacity(r.points.count)
+            for m in r.points {
+                let q = pt(m)
+                if let l = line.last, abs(l.x - q.x) + abs(l.y - q.y) < 0.7 { continue }
+                line.append(q)
+            }
+            guard line.count > 2 else { continue }
+            land.addLines(between: line)
             land.closeSubpath()
-            shore += l.filter { box.contains($0) }
+            for q in line where box.contains(q) { shore.append(q) }
         }
 
         let fmt = UIGraphicsImageRendererFormat()
@@ -106,9 +125,9 @@ struct RouteMap {
             c.setLineWidth(0.7 * k)
             var g = -180.0
             while g <= 180 {
-                let x = pt(merc(g, 0)).x
+                let x = pt(Coast.flat(g, 0)).x
                 if x > 0, x < size.width { c.move(to: CGPoint(x: x, y: 0)); c.addLine(to: CGPoint(x: x, y: size.height)) }
-                if abs(g) < 84 { let y = pt(merc(0, g)).y; if y > 0, y < size.height { c.move(to: CGPoint(x: 0, y: y)); c.addLine(to: CGPoint(x: size.width, y: y)) } }
+                if abs(g) < 84 { let y = pt(Coast.flat(0, g)).y; if y > 0, y < size.height { c.move(to: CGPoint(x: 0, y: y)); c.addLine(to: CGPoint(x: size.width, y: y)) } }
                 g += step
             }
             c.strokePath()
@@ -127,8 +146,8 @@ struct RouteMap {
             c.setStrokeColor(line.cgColor)
             c.setLineWidth(1.1 * k)
             c.strokePath()
-            let shade = CGGradient(colorsSpace: nil, colors: [ink.ui(5).withAlphaComponent(0.88).cgColor, ink.ui(5).withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
-            c.drawLinearGradient(shade, start: .zero, end: CGPoint(x: 0, y: (compact ? 78 : 70) * k), options: [])
+            let shade = CGGradient(colorsSpace: nil, colors: [0.94, 0.80, 0].map { ink.ui(5).withAlphaComponent($0).cgColor } as CFArray, locations: [0, 0.45, 1])!
+            c.drawLinearGradient(shade, start: .zero, end: CGPoint(x: 0, y: 88 * k), options: [])
         }
 
         // الطريق ينحني إلى الجهة التي تترك الأسماء مقروءة
@@ -157,19 +176,26 @@ struct RouteMap {
     private static func place(_ p: CGPoint, _ city: String, _ size: CGSize, _ k: CGFloat, _ shore: [CGPoint], _ road: [CGPoint], avoid: CGRect?) -> (CGFloat, Label) {
         let font = UIFont(name: "KhaznaKufi-SemiBold", size: 32 * k) ?? .systemFont(ofSize: 32 * k, weight: .bold)
         let w = max(92 * k, (city as NSString).size(withAttributes: [.font: font]).width + 4 * k), h = 64 * k
+        let gap: CGFloat = 15 * k
+        var spots: [(CGRect, Side, CGFloat)] = []
+        for dy in [-0.72, -0.3, 0.05] as [CGFloat] {
+            spots.append((CGRect(x: p.x + gap, y: p.y + dy * h, width: w, height: h), .right, 0))
+            spots.append((CGRect(x: p.x - gap - w, y: p.y + dy * h, width: w, height: h), .left, 0))
+        }
+        for y in [p.y + 13 * k, p.y - h - 9 * k] { spots.append((CGRect(x: p.x - w / 2, y: y, width: w, height: h), .center, 14)) }
+
         var best: (CGFloat, Label)?
-        for right in [true, false] {
-            for dy in [-0.72, -0.3, 0.05] as [CGFloat] {
-                let r = CGRect(x: right ? p.x + 15 * k : p.x - 15 * k - w, y: p.y + dy * h, width: w, height: h)
-                var c: CGFloat = 0
-                if r.minX < 14 * k || r.maxX > size.width - 14 * k { c += 400 }
-                if r.minY < 46 * k || r.maxY > size.height - 6 * k { c += 400 }
-                let near = r.insetBy(dx: -4 * k, dy: -2 * k), wide = r.insetBy(dx: -10 * k, dy: -5 * k)
-                c += CGFloat(shore.reduce(0) { near.contains($1) ? $0 + 1 : $0 }) * 3
-                c += CGFloat(road.reduce(0) { wide.contains($1) ? $0 + 1 : $0 }) * 60
-                if let avoid, avoid.intersects(r) { c += 900 }
-                if best == nil || c < best!.0 { best = (c, Label(rect: r, toRight: right)) }
-            }
+        for (r, side, start) in spots {
+            var c = start
+            if r.minX < 14 * k || r.maxX > size.width - 14 * k { c += 600 }
+            if r.minY < 46 * k || r.maxY > size.height - 6 * k { c += 600 }
+            if let avoid, avoid.intersects(r) { c += 900 }
+            let near = r.insetBy(dx: -4 * k, dy: -2 * k), wide = r.insetBy(dx: -10 * k, dy: -5 * k)
+            var touch = 0, cross = 0
+            for q in shore where near.contains(q) { touch += 1 }
+            for q in road where wide.contains(q) { cross += 1 }
+            c += min(CGFloat(touch) * 3, 300) + min(CGFloat(cross) * 60, 500)
+            if best == nil || c < best!.0 { best = (c, Label(rect: r, side: side)) }
         }
         return best!
     }
@@ -261,6 +287,7 @@ struct TicketView: View {
         }
         .frame(width: width, height: 586 * k)
         .clipShape(TicketShape(cut: cut, k: k))
+        .overlay { if ink == .paper { TicketShape(cut: cut, k: k).stroke(ink.line.opacity(0.35), lineWidth: 1) } }
         .dynamicTypeSize(.large)
         .task(id: "\(flight.hashValue)-\(ink.rawValue)-\(width)") { await draw() }
     }
@@ -293,7 +320,7 @@ struct TicketView: View {
                 // مطار لا نعرف مكانه: المدينتان بلا خريطة
                 VStack(spacing: 18 * k) {
                     name(flight.fromCity, flight.depart, flight.start, .center)
-                    Image(systemName: "airplane").font(.system(size: 30 * k)).rotationEffect(.degrees(90)).foregroundStyle(ink.text)
+                    Image(systemName: "airplane").font(.system(size: 30 * k)).rotationEffect(.degrees(-90)).foregroundStyle(ink.text)
                     name(flight.toCity, flight.arrive, flight.end, .center)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -309,9 +336,9 @@ struct TicketView: View {
     }
 
     private func city(_ t: String, _ d: Date?, _ p: Airport?, _ l: RouteMap.Label) -> some View {
-        name(t, d, p, l.toRight ? .trailing : .leading).environment(\.layoutDirection, .rightToLeft)
+        name(t, d, p, l.side == .right ? .trailing : l.side == .left ? .leading : .center).environment(\.layoutDirection, .rightToLeft)
             .shadow(color: ink.halo, radius: 5 * k).shadow(color: ink.halo, radius: 2 * k)
-            .frame(width: l.rect.width, height: l.rect.height, alignment: l.toRight ? .topLeading : .topTrailing)
+            .frame(width: l.rect.width, height: l.rect.height, alignment: l.side == .right ? .topLeading : l.side == .left ? .topTrailing : .top)
             .position(x: l.rect.midX, y: l.rect.midY)
     }
     private func name(_ t: String, _ d: Date?, _ p: Airport?, _ side: HorizontalAlignment) -> some View {
@@ -451,7 +478,7 @@ struct TicketFace: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 9) {
                         Text(flight.fromCity)
-                        Image(systemName: "airplane").font(.system(size: 14)).rotationEffect(.degrees(180))
+                        Image(systemName: "airplane").font(.system(size: 14))
                         Text(flight.toCity)
                         Spacer(minLength: 8)
                         if let d = flight.depart { Text(dayText(d, flight.start?.tz)).font(.system(size: 13.5, weight: .medium)).opacity(0.92) }

@@ -6,7 +6,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("reminders") private var reminders = true
     @State private var exporting = false
-    @State private var picking = false
     @State private var restoring: Data?
     @State private var password = ""
     @State private var busy = false
@@ -35,7 +34,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Button { password = ""; exporting = true } label: { Label("احفظ نسخة احتياطية", systemImage: "arrow.up.doc") }.disabled(vault.docs.isEmpty)
-                    Button { picking = true } label: { Label("استرجع من نسخة", systemImage: "arrow.down.doc") }
+                    Button { Task { await pick() } } label: { Label("استرجع من نسخة", systemImage: "arrow.down.doc") }
                 } header: { Text("النسخة الاحتياطية") } footer: {
                     Text("ملف واحد مشفّر بكلمة سر تختارها. احفظه حيث تريد، ولا تنسَ كلمة السر: بدونها لا يفتحه أحد. حذف التطبيق يحذف الوثائق المقفلة معه.")
                 }
@@ -58,14 +57,15 @@ struct SettingsView: View {
                 Button("إلغاء", role: .cancel) {}
             }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { r in
-                guard case .success(let u) = r else { return }
-                let open = u.startAccessingSecurityScopedResource()
-                defer { if open { u.stopAccessingSecurityScopedResource() } }
-                password = ""
-                if let d = try? Data(contentsOf: u) { restoring = d } else { note = "تعذّر فتح الملف." }
-            }
         }
+    }
+
+    private func pick() async {
+        guard let u = await Native.file([.data]) else { return }
+        let open = u.startAccessingSecurityScopedResource()
+        defer { if open { u.stopAccessingSecurityScopedResource() } }
+        password = ""
+        if let d = try? Data(contentsOf: u) { restoring = d } else { note = "تعذّر فتح الملف." }
     }
 
     private func step(_ n: Int, _ t: String) -> some View {

@@ -1,4 +1,5 @@
 import ContactsUI
+import UniformTypeIdentifiers
 import QuickLook
 import UIKit
 import VisionKit
@@ -26,6 +27,20 @@ enum Native {
             let vc = VNDocumentCameraViewController()
             vc.delegate = d
             vc.isModalInPresentation = true
+            keep = d
+            top.present(vc, animated: true)
+        }
+    }
+
+    /// ملف من تطبيق الملفات. النظام يعطينا نسخة، فيعمل أيضًا مع التطبيقات الموقّعة شخصيًا
+    static func file(_ types: [UTType]) async -> URL? {
+        guard let top else { return nil }
+        return await withCheckedContinuation { c in
+            let d = FileDelegate { c.resume(returning: $0) }
+            let vc = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+            vc.allowsMultipleSelection = false
+            vc.delegate = d
+            vc.presentationController?.delegate = d
             keep = d
             top.present(vc, animated: true)
         }
@@ -87,6 +102,19 @@ enum Native {
         }
         func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { finish(c, []) }
         func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { finish(c, []) }
+    }
+
+    private final class FileDelegate: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+        private var done: ((URL?) -> Void)?
+        init(_ done: @escaping (URL?) -> Void) { self.done = done }
+        private func finish(_ u: URL?) {
+            let d = done
+            done = nil
+            d?(u)
+        }
+        func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) { finish(l.first) }
+        func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { finish(nil) }
+        func presentationControllerDidDismiss(_ p: UIPresentationController) { finish(nil) }
     }
 
     private final class ContactDelegate: NSObject, CNContactPickerDelegate {
