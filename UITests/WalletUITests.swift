@@ -154,6 +154,31 @@ final class WalletUITests: XCTestCase {
         app.buttons["ink-0"].tap()
     }
 
+    /// من تطبيق الملفات إلى تذكرة معبّأة، بلمسة واحدة على الملف
+    func test7Files() {
+        open("-empty", "-files")
+        XCTAssertTrue(app.buttons["وثيقة أخرى"].waitForExistence(timeout: 20))
+        app.buttons["وثيقة أخرى"].tap()
+        sleep(2)
+        app.buttons["من الملفات"].tap()
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'مثال حجز'")).firstMatch
+        if !file.waitForExistence(timeout: 10) {
+            shot("32-picker")
+            for n in ["Browse", "تصفح", "Recents", "الحديثة"] where app.buttons[n].exists { app.buttons[n].firstMatch.tap(); sleep(2); if file.exists { break } }
+            for n in ["On My iPhone", "على الـ iPhone", "خزنة"] where !file.exists { let c = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch; if c.exists { c.tap(); sleep(2) } }
+        }
+        shot("32-picker")
+        XCTAssertTrue(file.waitForExistence(timeout: 5))
+        file.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'VRN'")).firstMatch.waitForExistence(timeout: 15))
+        sleep(1)
+        shot("33-filled")
+        app.buttons["حفظ"].tap()
+        XCTAssertTrue(app.buttons["card-ticket"].waitForExistence(timeout: 8))
+        sleep(3)
+        shot("34-saved")
+    }
+
     func test8Trip() {
         open()
         let bar = app.buttons["travel-bar"]
@@ -185,6 +210,7 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         app.buttons["pick-passport"].tap()
         app.buttons["pick-residence"].tap()
+        app.buttons["pick-contract"].tap()
         sleep(1)
         shot("29-onefile")
         app.buttons["إغلاق"].firstMatch.tap()

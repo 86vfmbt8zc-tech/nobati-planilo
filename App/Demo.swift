@@ -16,6 +16,15 @@ enum Demo {
             for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
         }
         v.load()
+        if ProcessInfo.processInfo.arguments.contains("-files") {
+            // رسالة حجز نموذجية في مجلد التطبيق، لتجربة فتح الملفات
+            let l = ["RESERVATION NUMBER (PNR): 21XXXX", "FLIGHT", "14 FEBRUARY 2027", "FROM            TO", "VRN            TUN", "10:20            12:05", "FLIGHT NUMBER", "BJ 123", "PASSENGERS", "Mr. MARIO ROSSI"]
+            let d = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+                c.beginPage()
+                for (i, t) in l.enumerated() { (t as NSString).draw(at: CGPoint(x: 60, y: 60 + CGFloat(i) * 42), withAttributes: [.font: UIFont.systemFont(ofSize: 22)]) }
+            }
+            try? d.write(to: v.filesDir.appendingPathComponent("مثال حجز.pdf"))
+        }
         guard !empty else { return }
         func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: Date())! }
         let me = "أمين الظاهري"

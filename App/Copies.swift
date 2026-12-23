@@ -316,7 +316,7 @@ struct OneFile: View {
                     }
                 } footer: { Text("ملف PDF بورق A4. الجواز والبطاقات بحجمها الحقيقي، والوجه والظهر في ورقة واحدة.") }
             }
-            .environment(\.editMode, .constant(picked.count > 1 ? .active : .inactive))
+            .environment(\.editMode, .constant(.active))
             .safeAreaInset(edge: .bottom) {
                 Button { Task { await make() } } label: { Label("اصنع الملف", systemImage: "doc.badge.plus").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 15)).foregroundStyle(Color(.systemBackground))
