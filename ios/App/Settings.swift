@@ -155,11 +155,12 @@ struct SettingsView: View {
                     .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onSubmit { Task { await store.refresh() } }
             }
         } header: {
             Text("الفريق")
         } footer: {
-            Text("المفتاح يفتح جدول زملائك في صفحة الفريق.")
+            Text("المفتاح يفتح نوباتك وجدول زملائك.")
         }
     }
 
@@ -186,9 +187,9 @@ struct SettingsView: View {
 
     private var about: some View {
         Section {
-            if !store.updated.isEmpty {
+            if let at = store.updatedAt {
                 LabeledContent("آخر تحديث للجدول") {
-                    Text(ltr(String(store.updated.prefix(16)).replacingOccurrences(of: "T", with: " ")))
+                    Text(relativeDayName(at) + "، " + ltr(clockText(at)))
                 }
             }
             LabeledContent("الإصدار") {
@@ -198,7 +199,7 @@ struct SettingsView: View {
         } header: {
             Text("عن التطبيق")
         } footer: {
-            Text("يتحدّث الجدول وحده كل يوم، وكلما فتحت التطبيق.")
+            Text("يتحدّث الجدول وحده كل ساعتين تقريبًا، وكلما فتحت التطبيق.")
         }
     }
 }

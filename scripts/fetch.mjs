@@ -1,9 +1,10 @@
 // بوت نوباتي: يدخل Planilo، يقرا صفحة النوبات، ويبعثها لـ Zapier.
-// الأسرار (تتحط في GitHub Secrets من أمين بيده): PLANILO_USER، PLANILO_PASS، NOBATI_WEBHOOK
+// الأسرار (تتحط في GitHub Secrets من أمين بيده): PLANILO_USER، PLANILO_PASS، NOBATI_WEBHOOK، TEAM_KEY
+// النوبات والفريق يتكتبو مشفّرين بـ TEAM_KEY. KEEP_PLAIN_SHIFTS=1 يخلّي النسخة المكشوفة لين يتنصّب التطبيق الجديد.
 // ما نطبعوش في اللوغ أي محتوى من النوبات أو الباسورد.
 import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { decrypt, encrypt, mergeDays, shouldPost, shouldWait } from "./store.mjs";
 
 function writeStatus(ok, reason = "") {
   mkdirSync("data", { recursive: true });
@@ -14,13 +15,28 @@ function fail(code, reason) {
   process.exit(code);
 }
 
-const { PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK } = process.env;
-for (const [k, v] of Object.entries({ PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK })) {
+const { PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK, TEAM_KEY } = process.env;
+for (const [k, v] of Object.entries({ PLANILO_USER, PLANILO_PASS, NOBATI_WEBHOOK, TEAM_KEY })) {
   if (!v) { console.error(`ناقص السر: ${k}`); fail(2, "secrets"); }
 }
 
 const LOGIN = "https://app.planilo.it/it/login";
 const SHIFTS = "https://app.planilo.it/it/area-utente/gestione-risorse-umane/turni-di-lavoro";
+
+const readJson = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
+if (shouldWait(readJson("data/status.json"), process.env.GITHUB_EVENT_NAME)) {
+  console.log("كلمة السر مرفوضة من قريب، نستنّاو قبل محاولة جديدة");
+  process.exit(0);
+}
+// آخر نسخة محفوظة: المشفّرة أولا، وإلا المكشوفة القديمة
+function lastShifts() {
+  const enc = readJson("data/shifts.enc");
+  if (enc) {
+    try { return { updated: enc.updated, posted: enc.posted, days: decrypt(enc.data, TEAM_KEY).days }; }
+    catch { console.log("النسخة القديمة ما تفتحتش بالمفتاح الحالي"); }
+  }
+  return readJson("data/shifts.json");
+}
 
 async function alertWebhook(reason) {
   await fetch(NOBATI_WEBHOOK, {
@@ -99,13 +115,6 @@ async function readTeam(page, me) {
   }
   return out;
 }
-function encryptTeam(obj, pass) {
-  const key = createHash("sha256").update(pass.trim()).digest();
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key, iv);
-  const ct = Buffer.concat([c.update(JSON.stringify(obj), "utf8"), c.final()]);
-  return Buffer.concat([iv, ct, c.getAuthTag()]).toString("base64");
-}
 const allDays = new Map();
 
 const browser = await chromium.launch();
@@ -158,37 +167,55 @@ try {
   const WEEKS = 5; // الأسبوع الحالي + 4 جاية
   const next = page.locator("a.mr-3.no-offline").first().locator('xpath=following::a[contains(@class,"ml-3")][1]');
   const weekLabel = () => page.evaluate(() => (document.body.innerText.match(/\d\d\.\d\d(?:\.\d\d)? - \d\d\.\d\d\.\d\d/) || [""])[0]);
+  const weeks = [];
   for (let i = 0; i < WEEKS; i++) {
     const label = await weekLabel();
     const text = await page.evaluate(() => document.body.innerText);
     console.log(`أسبوع ${i}: ${label} (${text.length})`);
     for (const d of parseWeek(label, text)) allDays.set(d.date, d);
-    const res = await fetch(NOBATI_WEBHOOK, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: `SHIFTS|${new Date().toISOString()}|week${i}|${label}\n${text}` }),
-    });
-    console.log(`Zapier: ${res.status}`);
-    if (!res.ok) process.exit(4);
+    weeks.push(`SHIFTS|${new Date().toISOString()}|week${i}|${label}\n${text}`);
     if (i === WEEKS - 1) break;
     await next.click();
     await page.waitForFunction((old) => !document.body.innerText.includes(old), label, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(1500);
   }
-  if (process.env.TEAM_KEY) {
-    try {
-      const team = await readTeam(page, PLANILO_USER.trim());
-      mkdirSync("data", { recursive: true });
-      writeFileSync("data/team.enc", JSON.stringify({ v: 1, updated: new Date().toISOString(), data: encryptTeam({ days: team }, process.env.TEAM_KEY) }));
-      console.log(`الفريق: ${team.length} أيام`);
-    } catch (e) {
-      console.log("الفريق فشل: " + String(e.message).slice(0, 100));
-    }
-  }
+  const fresh = [...allDays.values()];
+  if (!fresh.length) throw new Error("ما لقينا حتى يوم في صفحة النوبات");
   mkdirSync("data", { recursive: true });
-  writeFileSync("data/shifts.json", JSON.stringify({ updated: new Date().toISOString(), days: [...allDays.values()].filter((d) => Math.abs(new Date(d.date) - Date.now()) < 50 * 86400000).sort((a, b) => a.date.localeCompare(b.date)) }, null, 1));
+  try {
+    const team = await readTeam(page, PLANILO_USER.trim());
+    writeFileSync("data/team.enc", JSON.stringify({ v: 1, updated: new Date().toISOString(), data: encrypt({ days: team }, TEAM_KEY) }));
+    console.log(`الفريق: ${team.length} أيام`);
+  } catch (e) {
+    console.log("الفريق فشل: " + String(e.message).slice(0, 100));
+  }
+
+  const old = lastShifts();
+  let posted = old?.posted ?? null;
+  if (shouldPost(old, fresh)) {
+    posted = null;   // لو Zapier طاح، المحاولة الجاية تعاود
+    let ok = true;
+    for (const text of weeks) {
+      const res = await fetch(NOBATI_WEBHOOK, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      }).catch(() => null);
+      console.log(`Zapier: ${res?.status ?? "ما وصلش"}`);
+      if (!res?.ok) { ok = false; process.exitCode = 4; break; }
+    }
+    if (ok) posted = new Date().toISOString();
+  } else {
+    console.log("Zapier: ما تبدّل شي");
+  }
+
+  const updated = new Date().toISOString();
+  const days = mergeDays(old?.days ?? [], fresh);
+  writeFileSync("data/shifts.enc", JSON.stringify({ v: 1, updated, posted, data: encrypt({ days }, TEAM_KEY) }));
+  if (process.env.KEEP_PLAIN_SHIFTS === "1") writeFileSync("data/shifts.json", JSON.stringify({ updated, days }, null, 1));
+  else if (existsSync("data/shifts.json")) rmSync("data/shifts.json");
   writeStatus(true);
-  console.log(`كتبت data/shifts.json: ${allDays.size} يوم`);
+  console.log(`كتبت النوبات: ${days.length} يوم`);
 } catch (e) {
   console.error("خطأ:", e.message.split("\n")[0]);
   await alertWebhook("error: " + e.message.split("\n")[0].slice(0, 150));

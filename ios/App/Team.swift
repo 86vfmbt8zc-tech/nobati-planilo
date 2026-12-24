@@ -281,10 +281,16 @@ struct TeamKeyCard: View {
     @EnvironmentObject var store: Store
     @State private var text = ""
     let bad: Bool
+    let title: String
+
+    init(bad: Bool, title: String = "أدخل مفتاح الفريق لعرض زملائك") {
+        self.bad = bad
+        self.title = title
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(bad ? "المفتاح غير صحيح، حاول مرة أخرى" : "أدخل مفتاح الفريق لعرض زملائك", systemImage: "key.fill")
+            Label(bad ? "المفتاح غير صحيح، حاول مرة أخرى" : title, systemImage: "key.fill")
                 .font(.headline)
             TextField("الصق المفتاح هنا", text: $text)
                 .textInputAutocapitalization(.never)
@@ -293,7 +299,7 @@ struct TeamKeyCard: View {
                 .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             Button {
                 store.teamKey = text
-                Task { await store.loadTeam() }
+                Task { await store.refresh() }
             } label: {
                 Text("حفظ").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
             }

@@ -24,6 +24,10 @@ struct TodayView: View {
                     if let a = store.alert {
                         AlertBanner(text: a).padding(.horizontal, 16)
                     }
+                    if !store.shiftsState.isEmpty {
+                        TeamKeyCard(bad: store.shiftsState == "badkey", title: "أدخل مفتاح الفريق لعرض نوباتك")
+                            .padding(.horizontal, 16)
+                    }
                     DayStrip(days: days, selected: plan.date) { picked = $0 }
                     TimelineView(.periodic(from: .now, by: 20)) { ctx in
                         DayDetail(plan: plan, now: ctx.date, isToday: isToday,

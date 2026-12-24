@@ -8,7 +8,7 @@ import UserNotifications
 import AlarmKit
 #endif
 
-// شكل ملف النوبات اللي يكتبه البوت: data/shifts.json
+// شكل النوبات بعد فك التشفير (data/shifts.enc)، وهي نفسها النسخة المحفوظة في الهاتف
 struct RemoteDay: Codable {
     var date: String            // 2026-12-20
     var off: Bool?
@@ -45,8 +45,20 @@ let rome: Calendar = {
 
 struct TeamPerson: Codable { var name: String; var times: [[String]]; var mine: Bool? }
 struct TeamDay: Codable { var date: String; var people: [TeamPerson] }
-struct TeamFile: Codable { var v: Int; var updated: String?; var data: String }
 struct TeamPayload: Codable { var days: [TeamDay] }
+
+// غلاف الملفات المشفّرة (النوبات والفريق): data = base64( iv 12 ++ النص المشفّر ++ tag 16 )
+struct SealedFile: Codable {
+    var v: Int
+    var updated: String?
+    var data: String
+
+    func open(_ passphrase: String) -> Data? {
+        let key = SymmetricKey(data: SHA256.hash(data: Data(passphrase.utf8)))
+        guard let raw = Data(base64Encoded: data), let box = try? AES.GCM.SealedBox(combined: raw) else { return nil }
+        return try? AES.GCM.open(box, using: key)
+    }
+}
 
 struct BotStatus: Codable {
     var ok: Bool
@@ -62,7 +74,7 @@ final class Store: ObservableObject {
     static let secretsPage = "https://github.com/86vfmbt8zc-tech/nobati-planilo/settings/secrets/actions"
     // صافي الساعة بعد الضرائب حسب كشوف الراتب (تقدير ثابت، من غير إعداد)
     let netPerHour: Double = 7.8
-    static let dataURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/shifts.json"
+    static let dataURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/shifts.enc"
 
     @Published var days: [DayPlan] = []
     @Published var updated: String = ""
@@ -71,7 +83,9 @@ final class Store: ObservableObject {
     @Published var alert: String? = nil
     @Published var team: [TeamDay] = []
     @Published var teamState = ""      // "" جاهز، "nokey" ما فما مفتاح، "badkey" مفتاح غلط، "empty" ما فما بيانات
+    @Published var shiftsState = ""    // "" جاهز، "nokey" ما فما مفتاح، "badkey" مفتاح غلط
     @AppStorage("teamKey") var teamKey: String = ""
+    private var passphrase: String { teamKey.trimmingCharacters(in: .whitespacesAndNewlines) }
     static let teamURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/team.enc"
 
     @AppStorage("hoursBalance") var hoursBalance: Double = -7.84
@@ -105,14 +119,9 @@ final class Store: ObservableObject {
         #endif
         loading = true
         defer { loading = false }
-        var data: Data?
-        if let url = URL(string: Store.dataURL + "?t=\(Int(Date().timeIntervalSince1970))") {
-            var req = URLRequest(url: url)
-            req.cachePolicy = .reloadIgnoringLocalCacheData
-            req.timeoutInterval = 15
-            data = try? await URLSession.shared.data(for: req).0
-        }
-        if let d = data, (try? JSONDecoder().decode(RemoteFile.self, from: d)) != nil {
+        let data: Data?
+        if let d = await loadShifts() {
+            data = d
             UserDefaults.standard.set(d, forKey: "cachedShifts")
             status = ""
         } else {
@@ -135,27 +144,52 @@ final class Store: ObservableObject {
         scheduleBackgroundRefresh()
     }
 
+    private func download(_ address: String) async -> SealedFile? {
+        guard let url = URL(string: address + "?t=\(Int(Date().timeIntervalSince1970))") else { return nil }
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 15
+        guard let (d, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(SealedFile.self, from: d)
+    }
+
+    // نوباتك: مشفّرة بنفس مفتاح الفريق. ترجع nil إذا ما تنجّمش تتقرا، والتطبيق يكمّل بآخر نسخة محفوظة
+    private func loadShifts() async -> Data? {
+        #if DEBUG
+        if Store.sample { return Store.sampleShifts() }
+        #endif
+        let key = passphrase
+        if key.isEmpty { shiftsState = "nokey"; return nil }
+        guard let file = await download(Store.dataURL) else {
+            if shiftsState == "nokey" { shiftsState = "" }
+            return nil
+        }
+        guard let plain = file.open(key),
+              var shifts = try? JSONDecoder().decode(RemoteFile.self, from: plain) else { shiftsState = "badkey"; return nil }
+        shiftsState = ""
+        shifts.updated = file.updated
+        return try? JSONEncoder().encode(shifts)
+    }
+
     // زملاء الشغل: ملف مشفّر ما يتفتح كان بالمفتاح اللي عندك
     func loadTeam() async {
         #if DEBUG
         if Store.shots { team = Store.sampleTeam(); teamState = ""; return }
         #endif
-        let key = teamKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = passphrase
         if key.isEmpty { teamState = "nokey"; return }
-        guard let url = URL(string: Store.teamURL + "?t=\(Int(Date().timeIntervalSince1970))") else { return }
-        var req = URLRequest(url: url)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.timeoutInterval = 15
-        guard let (d, resp) = try? await URLSession.shared.data(for: req),
-              (resp as? HTTPURLResponse)?.statusCode == 200,
-              let file = try? JSONDecoder().decode(TeamFile.self, from: d),
-              let raw = Data(base64Encoded: file.data) else { teamState = "empty"; return }
-        let k = SymmetricKey(data: SHA256.hash(data: Data(key.utf8)))
-        guard let box = try? AES.GCM.SealedBox(combined: raw),
-              let plain = try? AES.GCM.open(box, using: k),
+        guard let file = await download(Store.teamURL) else { teamState = "empty"; return }
+        guard let plain = file.open(key),
               let payload = try? JSONDecoder().decode(TeamPayload.self, from: plain) else { teamState = "badkey"; return }
         team = payload.days
         teamState = ""
+    }
+
+    var updatedAt: Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: updated) ?? ISO8601DateFormatter().date(from: updated)
     }
 
     // هل البوت دخل Planilo؟ وإلا نبّه أمين
@@ -175,10 +209,7 @@ final class Store: ObservableObject {
             }
         }
         if problem == nil, !updated.isEmpty {
-            let f = ISO8601DateFormatter()
-            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            let f2 = ISO8601DateFormatter()
-            if let t = f.date(from: updated) ?? f2.date(from: updated), Date().timeIntervalSince(t) > 30 * 3600 {
+            if let t = updatedAt, Date().timeIntervalSince(t) > 30 * 3600 {
                 problem = "النوبات ما تحدّثتش من أكثر من يوم"
             }
         }
@@ -193,17 +224,10 @@ final class Store: ObservableObject {
         }
     }
 
-    // تحديث يومي تلقائي: بعد البوت (5:30 و16:00 بتوقيت روما)
+    // تحديث تلقائي في الخلفية: البوت يخدم كل ساعتين، والنظام هو اللي يختار اللحظة بالضبط
     func scheduleBackgroundRefresh() {
-        let now = Date()
-        var best: Date?
-        for (h, m) in [(5, 50), (16, 10)] {
-            var d = rome.date(bySettingHour: h, minute: m, second: 0, of: now)!
-            if d <= now { d = rome.date(byAdding: .day, value: 1, to: d)! }
-            if best == nil || d < best! { best = d }
-        }
         let req = BGAppRefreshTaskRequest(identifier: Store.refreshID)
-        req.earliestBeginDate = best
+        req.earliestBeginDate = Date().addingTimeInterval(2 * 3600)
         try? BGTaskScheduler.shared.submit(req)
     }
 
@@ -580,6 +604,22 @@ final class Store: ObservableObject {
             let list = people.enumerated().filter { ($0.offset + i) % 4 != 3 }.map { TeamPerson(name: $0.element.0, times: $0.element.1, mine: false) }
             return TeamDay(date: f.string(from: d), people: list)
         }
+    }
+
+    // صور المحاكي تُنشر للعموم، لذلك نوباتها تجريبية دائما ولا تقرأ الجدول الحقيقي
+    static let sample = ProcessInfo.processInfo.arguments.contains { $0 == "-shots" || $0.hasPrefix("-liquid") }
+    static func sampleShifts() -> Data? {
+        let f = DateFormatter()
+        f.calendar = rome
+        f.timeZone = rome.timeZone
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let list = (0..<14).map { i -> RemoteDay in
+            let d = rome.date(byAdding: .day, value: i, to: rome.startOfDay(for: Date()))!
+            let times: [[String]] = i % 7 == 5 ? [] : i % 7 == 3 ? [["17:00", "22:15"]] : [["07:40", "12:10"], ["18:15", "22:15"]]
+            return RemoteDay(date: f.string(from: d), off: times.isEmpty, times: times, guestsMorning: nil, guestsEvening: nil)
+        }
+        return try? JSONEncoder().encode(RemoteFile(updated: ISO8601DateFormatter().string(from: Date()), days: list))
     }
 
     static let awayDemo = ProcessInfo.processInfo.arguments.contains("-awayDemo")
