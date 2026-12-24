@@ -7,15 +7,18 @@ struct SettingsView: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var commute = Commute.shared
     @State private var tested = false
+    @State private var calendar = PhoneCalendar.on
+    @ObservedObject private var wifi = Wifi.shared
 
     var body: some View {
         NavigationStack {
             Form {
+                wake
                 reminders
                 island
                 route
                 team
-                balance
+                extras
                 about
             }
             .navigationTitle("الإعدادات")
@@ -24,6 +27,48 @@ struct SettingsView: View {
             } message: {
                 Text("بعد " + loc("5") + " ثوانٍ يصلك إشعار، وبعد " + loc("20") + " ثانية تنبيه قوي، وتظهر الجزيرة الآن.")
             }
+        }
+    }
+
+    // MARK: الاستيقاظ
+
+    private var wake: some View {
+        Section {
+            Toggle(isOn: $store.wakeOn) {
+                SettingLabel("منبّه الاستيقاظ", "sunrise.fill", .orange)
+            }
+            if store.wakeOn {
+                Stepper(value: $store.wakeMinutes, in: 30...150, step: 5) {
+                    SettingLabel("قبل النوبة بـ " + minutesText(store.wakeMinutes), "timer", .orange)
+                }
+            }
+        } header: {
+            Text("الصباح")
+        } footer: {
+            Text("يرنّ وحده قبل كل نوبة صباح، ويتبعها إذا تغيّرت. وإذا كنت في مدينة أخرى أو كان الثلج يؤخّرك، يوقظك أبكر.")
+        }
+        .onChange(of: store.wakeOn) { Task { await store.schedule() } }
+        .onChange(of: store.wakeMinutes) { Task { await store.schedule() } }
+    }
+
+    // MARK: ملخص الليلة والروزنامة
+
+    private var extras: some View {
+        Section {
+            Toggle(isOn: $store.nightOn) {
+                SettingLabel("ملخص الغد كل ليلة", "moon.stars.fill", .indigo)
+            }
+            Toggle(isOn: $calendar) {
+                SettingLabel("نوباتك في روزنامة الآيفون", "calendar", .red)
+            }
+        } header: {
+            Text("الليلة والروزنامة")
+        } footer: {
+            Text("يصلك الملخص الساعة " + loc("9") + " ليلًا أو بعد نهاية نوبتك. وتُكتب النوبات في روزنامة خاصة اسمها ميقات.")
+        }
+        .onChange(of: store.nightOn) { Task { await store.schedule() } }
+        .onChange(of: calendar) { _, on in
+            if on { PhoneCalendar.on = true; Task { await PhoneCalendar.sync(store.days) } } else { PhoneCalendar.turnOff() }
         }
     }
 
@@ -95,6 +140,8 @@ struct SettingsView: View {
             place("مكان العمل", "briefcase.fill", .brown, saved: commute.workSet, hint: "اضغط وأنت في العمل") {
                 commute.setHere(home: false)
             }
+            network("ويفي البيت", .home)
+            network("ويفي الفندق", .work)
             Picker(selection: $commute.zoneRadius) {
                 Text(loc("50") + " متر").tag(50.0)
                 Text(loc("100") + " متر").tag(100.0)
@@ -119,8 +166,35 @@ struct SettingsView: View {
         } header: {
             Text("الطريق إلى العمل")
         } footer: {
-            Text("ينبّهك التطبيق متى تنطلق لتصل قبل النوبة بـ " + minutesText(Commute.earlyMinutes) + ". يحسب الطريق من البيت، وإذا كنت في مدينة أخرى يحسبه من موقعك الحالي ويعيد الحساب كلما تنقّلت.")
+            Text("ينبّهك التطبيق متى تنطلق لتصل قبل النوبة بـ " + minutesText(commute.earlyMinutes) + ". يحسب الطريق من البيت، وإذا كنت في مدينة أخرى يحسبه من موقعك الحالي ويعيد الحساب كلما تنقّلت. وصولك يُحسب حين يتصل هاتفك بويفي الفندق، وخروجك حين ينقطع ويفي البيت، والموقع يؤكد الاثنين.")
         }
+    }
+
+    // الشبكة تُحفظ وحدها أول مرة تكون في المكان. الزر لمن يريد إضافتها بيده
+    private func network(_ title: String, _ spot: Spot) -> some View {
+        let known = !spot.networks.isEmpty, here = spot.match(wifi.current) != .none
+        return Button {
+            if let id = wifi.current { spot.learn(id); commute.objectWillChange.send() }
+        } label: {
+            HStack {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                        Text(here ? "متصل بها الآن" : wifi.current == nil ? (known ? "محفوظة" : "تُحفظ وحدها حين تتصل بها هناك")
+                             : known ? "محفوظة. اضغط لإضافة الشبكة الحالية" : "اضغط إذا كنت متصلًا بها الآن")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    SettingIcon("wifi", .green)
+                }
+                Spacer()
+                Image(systemName: known ? "checkmark.circle.fill" : "plus.circle")
+                    .foregroundStyle(known ? Color.green : Color.secondary)
+            }
+        }
+        .foregroundStyle(.primary)
+        .disabled(wifi.current == nil || here)
     }
 
     private func place(_ title: String, _ icon: String, _ color: Color, saved: Bool, hint: String,
@@ -161,25 +235,6 @@ struct SettingsView: View {
             Text("الفريق")
         } footer: {
             Text("المفتاح يفتح نوباتك وجدول زملائك.")
-        }
-    }
-
-    // MARK: رصيد الساعات
-
-    private var balance: some View {
-        Section {
-            Stepper(value: $store.hoursBalance, in: -100...100, step: 0.25) {
-                HStack {
-                    SettingLabel("الرصيد", "plusminus", .purple)
-                    Spacer()
-                    Text(ltr(String(format: "%.2f", store.hoursBalance)) + " ساعة")
-                        .foregroundStyle(store.hoursBalance < 0 ? Color.red : Color.secondary)
-                }
-            }
-        } header: {
-            Text("رصيد الساعات")
-        } footer: {
-            Text("الساعات الزائدة أو الناقصة عن عقدك. عدّلها حين يتغير الرقم في كشف الراتب.")
         }
     }
 

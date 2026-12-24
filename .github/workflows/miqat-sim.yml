@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       pick:
-        description: "design أو tabs أو island"
+        description: "design أو away أو done أو tabs أو island"
         default: design
 
 permissions:
@@ -45,6 +45,7 @@ jobs:
         run: |
           set +e
           case "${{ inputs.pick }}" in
+            design) PICK="-only-testing:MiqatUITests/TabsUITests/test5Design" ;;
             away) PICK="-only-testing:MiqatUITests/TabsUITests/test6Away" ;;
             done) PICK="-only-testing:MiqatUITests/TabsUITests/test7Done" ;;
             island) PICK="-only-testing:MiqatUITests/TabsUITests/test3Island" ;;

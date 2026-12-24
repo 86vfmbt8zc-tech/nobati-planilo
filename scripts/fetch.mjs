@@ -4,7 +4,9 @@
 // ما نطبعوش في اللوغ أي محتوى من النوبات أو الباسورد.
 import { chromium } from "playwright";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { decrypt, encrypt, mergeDays, shouldPost, shouldWait } from "./store.mjs";
+import { execFileSync } from "node:child_process";
+import { decrypt, encrypt, mergeDays, romeDay, shouldPost, shouldWait } from "./store.mjs";
+import { parsePayslip } from "./payslip.mjs";
 
 function writeStatus(ok, reason = "") {
   mkdirSync("data", { recursive: true });
@@ -115,6 +117,40 @@ async function readTeam(page, me) {
   }
   return out;
 }
+// ===== كشوف الراتب: نقراو كل كشف جديد مرة وحدة، ونحفظو الأرقام برك (بلا اسم وبلا وثيقة) =====
+const DOCS = "https://app.planilo.it/it/area-utente/gestione-risorse-umane/documenti";
+const LIST = ".planilodlist-container";
+async function openFolder(page, name) {
+  const before = await page.locator(LIST).innerText();
+  await page.locator("a.planilodlist-changefolder").filter({ hasText: name }).first().dblclick();
+  await page.waitForFunction(([sel, old]) => { const c = document.querySelector(sel); return c && c.innerText !== old; }, [LIST, before], { timeout: 20000 });
+  await page.waitForTimeout(1000);
+}
+function pdfText(buffer) {
+  return execFileSync("pdftotext", ["-layout", "-", "-"], { input: buffer, encoding: "utf8", maxBuffer: 1e7 });
+}
+async function readPayslips(page, old) {
+  await page.goto(DOCS, { waitUntil: "networkidle", timeout: 60000 });
+  await openFolder(page, /salari e tasse/i);
+  await openFolder(page, /buste paga/i);
+  const files = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} tbody tr`)]
+    .map((r) => ({ name: r.innerText.trim().replace(/\s+/g, " "), id: r.querySelector("a.planilodlist-download")?.dataset.id })), LIST);
+  const seen = new Set(old?.seen ?? []);
+  const slips = new Map((old?.slips ?? []).map((s) => [s.month, s]));
+  for (const f of files) {
+    if (!f.id || !/\.pdf$/i.test(f.name) || seen.has(f.name)) continue;
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => /\/ajax\/document$/.test(r.url()), { timeout: 30000 }),
+      page.locator(`a.planilodlist-download[data-id="${f.id}"]`).first().click(),
+    ]);
+    const slip = parsePayslip(pdfText(Buffer.from((await res.json()).blob_content, "base64")));
+    if (slip) slips.set(slip.month, slip);
+    seen.add(f.name);
+    await page.waitForTimeout(600);
+  }
+  return { slips: [...slips.values()].sort((a, b) => a.month.localeCompare(b.month)), seen: [...seen] };
+}
+
 const allDays = new Map();
 
 const browser = await chromium.launch();
@@ -216,6 +252,20 @@ try {
   else if (existsSync("data/shifts.json")) rmSync("data/shifts.json");
   writeStatus(true);
   console.log(`كتبت النوبات: ${days.length} يوم`);
+
+  // كشف الراتب يخرج مرة في الشهر: نشوفو عليه مرة في اليوم، ولو فشل النوبات محفوظة
+  const pay = readJson("data/pay.enc");
+  if (!pay || romeDay(pay.updated) !== romeDay(Date.now())) {
+    try {
+      let known = null;
+      try { known = pay && decrypt(pay.data, TEAM_KEY); } catch { /* المفتاح تبدّل: نقراو الكل من جديد */ }
+      const pays = await readPayslips(page, known);
+      writeFileSync("data/pay.enc", JSON.stringify({ v: 1, updated: new Date().toISOString(), data: encrypt(pays, TEAM_KEY) }));
+      console.log(`كشوف الراتب: ${pays.slips.length} من ${pays.seen.length}`);
+    } catch (e) {
+      console.log("كشوف الراتب فشلت: " + String(e.message).split("\n")[0].slice(0, 100));
+    }
+  }
 } catch (e) {
   console.error("خطأ:", e.message.split("\n")[0]);
   await alertWebhook("error: " + e.message.split("\n")[0].slice(0, 150));

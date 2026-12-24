@@ -27,6 +27,8 @@ struct MiqatApp: App {
                 if #available(iOS 18.0, *) {
                     if ProcessInfo.processInfo.arguments.contains("-liquidLab") {
                         LabRootView()
+                    } else if ProcessInfo.processInfo.arguments.contains("-widgetLab") {
+                        WidgetLab()
                     } else {
                         RootView()
                     }

@@ -237,6 +237,11 @@ private struct DayDetail: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let sky = t.sky {
+                    Label(sky.text, systemImage: sky.icon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.cyan)
+                }
             }
             Spacer(minLength: 8)
             if late {
@@ -497,7 +502,7 @@ private struct WeekSummary: View {
                         Text("رصيد الساعات")
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 13)
-                        Text(ltr(String(format: "%.2f", store.hoursBalance)) + " ساعة")
+                        Text(ltr(String(format: "%.1f", store.hoursBalance)) + " ساعة")
                             .font(.subheadline)
                             .foregroundStyle(store.hoursBalance < 0 ? Color.red : Color.secondary)
                             .gridColumnAlignment(.trailing)

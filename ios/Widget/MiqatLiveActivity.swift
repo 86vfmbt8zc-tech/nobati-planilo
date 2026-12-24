@@ -4,7 +4,10 @@ import WidgetKit
 
 @main
 struct MiqatWidgetBundle: WidgetBundle {
-    var body: some Widget { MiqatLiveActivity() }
+    var body: some Widget {
+        MiqatLiveActivity()
+        ShiftWidget()
+    }
 }
 
 private let accent = Color(red: 0.19, green: 0.82, blue: 0.40)
@@ -18,6 +21,11 @@ private func alertIcon(_ s: MiqatAttributes.ContentState) -> String {
 // رسائل الطريق فقط (1-3) فيها عدّاد لبداية النوبة
 private func walking(_ s: MiqatAttributes.ContentState) -> Bool { (1...3).contains(s.style) }
 private func shiftTimes(_ s: MiqatAttributes.ContentState) -> String { ltrd(s.shiftText ?? s.timeText, arab: s.arab) }
+
+private func mates(_ s: MiqatAttributes.ContentState) -> String? {
+    guard !isDone(s), let m = s.mates else { return nil }
+    return "معك " + digits(m, arab: s.arab)
+}
 
 // المرحلة تُحسب من الوقت الحالي كل ما تُرسم الجزيرة، فما تبقى عالقة على نوبة انتهت
 private func stage(_ s: MiqatAttributes.ContentState) -> String {
@@ -217,6 +225,10 @@ private struct LockCard: View {
                         }
                     }
                     if isDone(state) { DoneInfo(state: state) } else { Bar(state: state) }
+                    if let m = mates(state) {
+                        Text(m).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
         }
@@ -274,8 +286,9 @@ struct MiqatLiveActivity: Widget {
                             HStack {
                                 Image(systemName: "clock.fill").foregroundStyle(accent)
                                 Text(shiftTimes(st)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                                Spacer()
-                                Text("ميقات").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
+                                Spacer(minLength: 8)
+                                Text(mates(st) ?? "ميقات").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                                    .lineLimit(1).minimumScaleFactor(0.8)
                             }
                         }.padding(.horizontal, 6).padding(.top, 2)
                     }

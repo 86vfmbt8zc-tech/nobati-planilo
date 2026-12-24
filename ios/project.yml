@@ -32,7 +32,8 @@ targets:
         NSSupportsLiveActivities: true
         CADisableMinimumFrameDurationOnPhone: true
         NSSupportsLiveActivitiesFrequentUpdates: false
-        NSAlarmKitUsageDescription: ينبّهك التطبيق بتنبيه قوي قبل نوبة العمل بنصف ساعة.
+        NSAlarmKitUsageDescription: يوقظك التطبيق قبل نوبة الصباح، وينبّهك متى تخرج إلى العمل.
+        NSCalendarsFullAccessUsageDescription: يكتب التطبيق نوباتك في روزنامة خاصة اسمها ميقات، ولا يغيّر مواعيدك الأخرى.
         NSLocationWhenInUseUsageDescription: يحتاج التطبيق موقعك ليحسب متى تنطلق إلى العمل.
         NSLocationAlwaysAndWhenInUseUsageDescription: يحسب التطبيق وقت انطلاقك من مكانك الحالي حتى وهو مغلق، ويتابعك في الطريق إلى العمل، ويحدّث أرباحك في الجزيرة أثناء النوبة.
         UIBackgroundModes: [fetch, location]
@@ -53,6 +54,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: ميقات
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
