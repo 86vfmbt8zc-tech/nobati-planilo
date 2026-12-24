@@ -78,11 +78,11 @@ try {
   await snap("payslips");
   step = "files";
   const files = list.filter((r) => !isDir(r) && r.links.some((l) => /planilodlist-download\b/.test(l.cls)));
-  for (const f of files.length > 5 ? [files[0], files[1], ...files.slice(-3)] : files) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
+  for (const f of files.filter((f) => /2026|dicembre 2025/.test(f.text))) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
   step = "ccnl";
   await reset();
   await open(/salari e tasse/i);
-  await open(/contratto collettivo/i);
+  for (const f of (await open(/contratto collettivo/i)).filter((r) => !isDir(r))) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
   step = "done";
 } catch (e) {
   out.notes.push(`${step}: ${e.message.split("\n")[0]}`);
