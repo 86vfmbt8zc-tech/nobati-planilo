@@ -441,7 +441,7 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(who(["NATO A TUNISI", "TUNISIA"]), "- -")
         XCTAssertEqual(who(["PERMIS DE CONDUIRE", "1. MARTIN"]), "- license")
         // سطور الجواز فوق كل شيء
-        XCTAssertEqual(who(["P<UTOSPECIMEN<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "X000000<<0UTO7408122F3204159<<<<<<<<<<<<<<00"]), "- passport")
+        XCTAssertEqual(who(["P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "L898902C36UTO7408122F1204159ZE184226B<<<<<10"]), "- passport")
     }
     func testNamesOfCountries() {
         for (k, id) in [("تونس", "TN"), ("TUN", "TN"), ("Tunisia", "TN"), ("D", "DE"), ("إيطاليا", "IT"), ("ايطاليا", "IT"), ("Italia", "IT"), ("ITA", "IT"), ("الجزائر", "DZ"), ("Algérie", "DZ")] { XCTAssertEqual(Nation.named(k)?.id, id, k) }

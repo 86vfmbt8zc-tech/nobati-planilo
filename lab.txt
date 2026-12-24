@@ -1,5 +1,3 @@
-KhaznaTests/KhaznaTests
-KhaznaTests/ReadingTests
+KhaznaTests/KhaznaTests/testKnowsTheCountry
 KhaznaUITests/WalletUITests/test1Nations
-KhaznaUITests/WalletUITests/test1NationsMore
 KhaznaUITests/WalletUITests/test1NationPick

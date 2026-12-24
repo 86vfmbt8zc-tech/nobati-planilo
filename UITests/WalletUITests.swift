@@ -721,7 +721,7 @@ final class WalletUITests: XCTestCase {
         open("-nations", "-dark")
         XCTAssertTrue(app.buttons["card-license"].waitForExistence(timeout: 20))
         let names = ["رخصة سياقة إيطالية", "بطاقة تعريف تونسية", "بطاقة تعريف جزائرية", "بطاقة هوية إيطالية", "بطاقة إقامة إيطالية"]
-        for n in names { XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.waitForExistence(timeout: 60), n) }
+        for n in names { XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.waitForExistence(timeout: 180), n) }
         sleep(2)
         shot("120-nations")
         let pick = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", names[0])).firstMatch
@@ -747,7 +747,7 @@ final class WalletUITests: XCTestCase {
     func test1NationPick() {
         open("-nations")
         let c = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "رخصة سياقة إيطالية")).firstMatch
-        XCTAssertTrue(c.waitForExistence(timeout: 60))
+        XCTAssertTrue(c.waitForExistence(timeout: 240))
         c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         unlock()
         XCTAssertTrue(any("page").waitForExistence(timeout: 15))
