@@ -58,13 +58,18 @@ try {
   page.on("console", (m) => out.net.push("console " + m.text().slice(0, 300)));
   page.on("pageerror", (e) => out.net.push("pageerror " + String(e).slice(0, 300)));
   page.on("response", async (r) => { if (["xhr", "fetch"].includes(r.request().resourceType())) out.net.push(`${r.request().method()} ${r.url()} ${r.status()} REQ ${(r.request().postData() || "").slice(0, 300)} RES ${(await r.text().catch(() => "")).slice(0, 4000)}`); });
+  const srcs = await page.evaluate(() => [...document.scripts].map((x) => x.src || "inline:" + x.textContent));
+  for (const u of srcs) {
+    const code = u.startsWith("inline:") ? u : /planilo/.test(u) ? await (await ctx.request.get(u)).text().catch(() => "") : "";
+    for (const m of code.matchAll(/planilodlist-(changefolder|downloadfolder|download|open|file)/g))
+      out.net.push(`${u.slice(0, 120)} @${m.index}: ${code.slice(Math.max(0, m.index - 500), m.index + 1200)}`);
+  }
   const a = page.locator("a.planilodlist-changefolder").filter({ hasText: /salari e tasse/i });
-  out.notes.push("count " + await a.count());
-  await a.last().click();
-  await page.waitForTimeout(9000);
-  await snap("after-click");
+  out.net.push("events " + await a.last().evaluate((el) => { const j = window.jQuery; const f = (n) => j?._data?.(n, "events"); const o = {}; for (let n = el; n; n = n.parentElement || (n === document ? null : document)) { const e = f(n); if (e) o[(n.id || n.nodeName) + "." + (n.className || "")] = Object.entries(e).map(([k, v]) => k + ":" + v.map((x) => x.selector || "-").join(",")); if (n === document) break; } return JSON.stringify(o); }));
+  await a.last().dblclick();
+  await page.waitForTimeout(6000);
+  await snap("after-dblclick");
   out.tree.push({ crumb: await crumb(), rows: await rows() });
-  out.html = await page.evaluate(() => document.querySelector("#docf-container").outerHTML.slice(0, 200000));
   step = "done";
 } catch (e) {
   out.notes.push(`${step}: ${e.message.split("\n")[0]}`);
