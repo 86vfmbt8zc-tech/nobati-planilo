@@ -1,6 +1,6 @@
 name: Khazna diag
 
-# ماذا يستطيع ذكاء أبل في أدوات iOS 27: هل يقبل الصور؟
+# بناء سريع بأدوات iOS 27 لما في فرع التجارب، بلا محاكي
 on:
   push:
     branches: [khazna-diag]
@@ -13,12 +13,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  look:
+  build:
     runs-on: xcode-27
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - name: Interface
+      - uses: actions/checkout@v4
+        with:
+          ref: khazna-lab
+      - run: xcrun swift --version
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Build
         run: |
-          S=$(xcrun --sdk iphoneos --show-sdk-path); echo "$S"
-          F=$(find "$S/System/Library/Frameworks/FoundationModels.framework" -name "arm64*-apple-ios.swiftinterface" | head -1); echo "$F"; wc -l "$F"
-          for r in 287,327 376,436 437,503 1478,1545 1590,1612 2284,2300 2700,2960; do echo "=== $r"; sed -n "${r}p" "$F" | grep -v '^ *@available' ; done
+          set -o pipefail
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/b.log | grep --line-buffered -E "error:|BUILD" 
+          grep -nE "Smart.swift.*(warning|note)" /tmp/b.log | head || true
