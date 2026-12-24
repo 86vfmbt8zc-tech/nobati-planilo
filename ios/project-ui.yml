@@ -1,0 +1,28 @@
+include:
+  - project.yml
+targets:
+  # ملف الأداة يدخل نسخة التصوير فقط، لنرى أشكالها بلا شاشة رئيسية
+  Miqat:
+    sources:
+      - path: Widget/ShiftWidget.swift
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WIDGETLAB
+  MiqatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Miqat
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.miqat.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  MiqatUI:
+    build:
+      targets:
+        Miqat: all
+        MiqatUITests: [test]
+    test:
+      targets: [MiqatUITests]
