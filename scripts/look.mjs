@@ -40,11 +40,42 @@ try {
   await page.getByRole("button", { name: /login/i }).click();
   await page.locator('input[type="password"]').waitFor({ state: "hidden", timeout: 25000 });
   step = "folder";
-  await page.goto(HOME + "/gestione-risorse-umane/documenti", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForTimeout(3000);
-  await page.getByText(/^\s*salari e tasse\s*$/i).first().click();
-  await snap("salari");
-  out.html = await page.evaluate(() => document.querySelector("main, .content, #content, .page-content")?.outerHTML?.slice(0, 200000) || document.body.outerHTML.slice(0, 200000));
+  await page.goto(HOME + "/gestione-risorse-umane/documenti", { waitUntil: "networkidle", timeout: 60000 });
+  const rows = () => page.evaluate(() => [...document.querySelectorAll(".planilodlist-container tbody tr")].map((r) => ({
+    text: r.innerText.trim().replace(/\s+/g, " "), links: [...r.querySelectorAll("a")].map((a) => ({ cls: a.className, href: a.getAttribute("href"), title: a.title, data: { ...a.dataset } })) })));
+  const crumb = () => page.evaluate(() => document.querySelector(".planilodlist-container .breadcrumb")?.innerText.trim().replace(/\s+/g, " ") || "");
+  out.tree = [];
+  async function enter(re) {
+    const before = await crumb();
+    await page.locator("a.planilodlist-changefolder").filter({ hasText: re }).last().click();
+    await page.waitForFunction((b) => { const c = document.querySelector(".planilodlist-container .breadcrumb")?.innerText.trim().replace(/\s+/g, " "); return c !== undefined && c !== b; }, before, { timeout: 20000 });
+    await page.waitForTimeout(1500);
+    const r = await rows();
+    out.tree.push({ crumb: await crumb(), rows: r });
+    return r;
+  }
+  let list = await enter(/salari e tasse/i);
+  // ندخلو في مجلد آخر عام لو فمّا مجلدات أعوام
+  for (let depth = 0; depth < 3; depth++) {
+    const years = list.filter((r) => /changefolder/.test(JSON.stringify(r.links)) && /20\d\d/.test(r.text)).map((r) => r.text).sort();
+    if (!years.length) break;
+    list = await enter(new RegExp(years.at(-1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
+  await snap("files");
+  out.html = await page.evaluate(() => document.querySelector("#docf-container").outerHTML.slice(0, 200000));
+  step = "files";
+  const idx = list.map((r, i) => i).filter((i) => !/changefolder/.test(JSON.stringify(list[i].links)));
+  const pick = [...new Set([...idx.slice(0, 2), ...idx.slice(-3)])];
+  for (const i of pick) {
+    try {
+      const tr = page.locator(".planilodlist-container tbody tr").nth(i);
+      const dl = tr.locator("a[class*=download], a[title*=carica]");
+      const target = (await dl.count()) ? dl.first() : tr.locator("a").first();
+      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), target.click()]);
+      const b = readFileSync(await d.path());
+      out.files.push({ t: list[i].text, name: d.suggestedFilename(), data: b.toString("base64") });
+    } catch (e) { out.notes.push(`file ${i}: ${e.message.split("\n")[0]}`); }
+  }
   step = "done";
 } catch (e) {
   out.notes.push(`${step}: ${e.message.split("\n")[0]}`);
