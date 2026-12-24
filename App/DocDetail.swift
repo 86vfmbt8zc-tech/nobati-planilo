@@ -75,7 +75,7 @@ struct DocDetail: View {
                 ZStack(alignment: .top) {
                     if isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) { sheet.accessibilityHidden(!isOpen) }
                     Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
-                        CardFace(doc: doc, cover: cover)
+                        CardFace(doc: doc, cover: cover, twin: vault.twin(doc))
                     } back: {
                         insideCover
                     }
@@ -429,7 +429,7 @@ struct DocDetail: View {
                 .accessibilityLabel("الصورة الشخصية")
             VStack(alignment: .leading, spacing: 4) {
                 Text(doc.holder.isEmpty ? doc.name : doc.holder).font(.title3.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                Text(doc.country.isEmpty ? doc.kind.name : doc.kind.name + "، " + doc.country).font(.subheadline).foregroundStyle(.secondary)
+                Text(doc.nation != nil ? doc.formal : doc.country.isEmpty ? doc.kind.name : doc.kind.name + "، " + doc.country).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }

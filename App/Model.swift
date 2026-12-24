@@ -106,6 +106,7 @@ struct Doc: Codable, Identifiable, Hashable {
     var start: Date?                // للحجز: وقت الدخول. ولتذكرة القطار: وقت الانطلاق
     var place: String?              // عنوان الفندق
     var looks: [Look]?              // ضبط كل صفحة. موجود: الأصل محفوظ بجانب الملف
+    var known: Int?                 // بأي نسخة من المعرفة راجعنا بلدها ونوعها. فارغ: لم نراجعها
     var made: Int?                  // بأي نسخة من الضبط صُنع الملف. فارغ: لم تُضبط الوثيقة بعد
 
     /// أقرب رحلة لم تنته في هذه التذكرة، أو آخرها
@@ -116,9 +117,9 @@ struct Doc: Codable, Identifiable, Hashable {
     var name: String {
         if !title.isEmpty { return title }
         if kind == .ticket, let f = flights?.first, !f.from.isEmpty, !f.to.isEmpty { return "من " + f.fromCity + " إلى " + f.toCity }
-        return kind.name
+        return formal
     }
-    var rgb: [Double] { tint ?? kind.rgb }
+    var rgb: [Double] { tint ?? tone }
 
     var daysLeft: Int? {
         guard let e = expiry else { return nil }

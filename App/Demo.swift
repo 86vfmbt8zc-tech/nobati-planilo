@@ -55,6 +55,29 @@ enum Demo {
             if args.contains("-read") { Router.shared.target = .file(u) }
         }
         guard !empty else { return }
+        if args.contains("-nations") {
+            func card(_ l: [String]) -> Data {
+                Paper.pdf([UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 757)).image { c in
+                    UIColor(red: 0.93, green: 0.92, blue: 0.95, alpha: 1).setFill()
+                    c.fill(CGRect(x: 0, y: 0, width: 1200, height: 757))
+                    for (i, t) in l.enumerated() { (t as NSString).draw(at: CGPoint(x: 90, y: 70 + CGFloat(i) * 105), withAttributes: [.font: UIFont.systemFont(ofSize: 54, weight: .medium), .foregroundColor: UIColor.black]) }
+                }])
+            }
+            let later = Calendar.current.date(byAdding: .day, value: 1400, to: Date())!
+            v.put(Doc(kind: .license, holder: "أمين الظاهري", number: "00/000000", expiry: later), pdf: card(["PATENTE DI GUIDA", "REPUBBLICA ITALIANA", "SPECIMEN"]), cover: nil)
+            v.put(Doc(kind: .identity, holder: "أمين الظاهري", number: "00000000"), pdf: card(["الجمهورية التونسية", "بطاقة التعريف الوطنية", "نموذج"]), cover: nil)
+            v.put(Doc(kind: .identity, holder: "أمين الظاهري", number: "000000000", expiry: later), pdf: card(["الجمهورية الجزائرية الديمقراطية الشعبية", "بطاقة التعريف الوطنية", "نموذج"]), cover: nil)
+            v.put(Doc(kind: .identity, holder: "أمين الظاهري", number: "CA00000AA", expiry: later), pdf: card(["REPUBBLICA ITALIANA", "CARTA DI IDENTITA", "SPECIMEN"]), cover: nil)
+            v.put(Doc(kind: .residence, holder: "أمين الظاهري", number: "I0000000", expiry: later), pdf: card(["PERMESSO DI SOGGIORNO", "REPUBBLICA ITALIANA", "SPECIMEN"]), cover: nil)
+            v.put(Doc(kind: .passport, holder: "أمين الظاهري", number: "X000000", country: "تونس", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
+            if args.contains("-more") {
+                v.put(Doc(kind: .residence, holder: "ليلى المثالية", country: "إيطاليا", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
+                v.put(Doc(kind: .license, holder: "ليلى المثالية", country: "ألمانيا", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
+                v.put(Doc(kind: .passport, holder: "ليلى المثالية", country: "الجزائر", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
+                v.put(Doc(kind: .car, country: "إيطاليا", expiry: Calendar.current.date(byAdding: .day, value: 40, to: Date())!, sensitive: false), pdf: card(["SPECIMEN"]), cover: nil)
+            }
+            return
+        }
         func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: Date())! }
         let me = "أمين الظاهري"
         v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(1500), contactName: "القنصلية التونسية", contactPhone: "+39000000000", codes: nil), pdf: args.contains("-photo") ? Paper.pdf([Sheet(image: photo(), mm: Straighten.passport)]) : Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)

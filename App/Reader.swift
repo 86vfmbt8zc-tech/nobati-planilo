@@ -198,9 +198,7 @@ struct MRZ: Equatable {
         return p.count > 1 ? p[1] + " " + family : family
     }
 
-    var countryName: String {
-        ["TUN": "تونس", "DZA": "الجزائر", "MAR": "المغرب", "LBY": "ليبيا", "EGY": "مصر", "ITA": "إيطاليا", "FRA": "فرنسا", "D": "ألمانيا", "DEU": "ألمانيا", "AUT": "النمسا", "CHE": "سويسرا", "TUR": "تركيا"][country] ?? ""
-    }
+    var countryName: String { Nation.named(country)?.name ?? "" }
 }
 
 extension Paper {

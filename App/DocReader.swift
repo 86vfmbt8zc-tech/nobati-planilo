@@ -20,10 +20,10 @@ enum DocReader {
     static func read(_ images: [UIImage], hint: DocKind?, text: [String] = []) async -> Reading {
         var l: [Page] = []
         for im in images.prefix(3) { l.append(await look(im)) }
-        return await grasp(l, hint: hint, text: text)
+        return await grasp(l, hint: hint, text: text, photo: images.first)
     }
 
-    static func grasp(_ pages: [Page], hint: DocKind?, text: [String] = []) async -> Reading {
+    static func grasp(_ pages: [Page], hint: DocKind?, text: [String] = [], photo: UIImage? = nil) async -> Reading {
         var out = Reading()
         var all = pages.flatMap(\.lines)
         for c in pages.flatMap(\.codes) where !out.codes.contains(c) { out.codes.append(c) }
@@ -41,6 +41,11 @@ enum DocReader {
         let r = parse(all, hint: hint)
         out.kind = r.kind; out.holder = r.holder; out.number = r.number; out.expiry = r.expiry; out.country = r.country; out.title = r.title
         await Smart.fill(all, hint, &out)
+        // من أي بلد: من النص، ثم بعين ذكاء أبل إذا لم يكفِ
+        if let k = hint ?? out.kind, Nation.kinds.contains(k) || out.title == "البطاقة الصحية" {
+            if out.country.isEmpty { out.country = Origin.nation(all)?.name ?? "" }
+            if out.country.isEmpty, let p = photo { out.country = await Smart.see(p, all).nation?.name ?? "" }
+        }
         return out
     }
 
@@ -159,7 +164,7 @@ enum CodeArt {
         var l = [String]()
         if !d.holder.isEmpty { l.append("Name: " + d.holder) }
         if !d.number.isEmpty { l.append((d.kind == .passport ? "Passport No: " : "Document No: ") + d.number) }
-        if !d.country.isEmpty { l.append("Issued by: " + (d.country.contains("تونس") ? "Tunisia" : d.country)) }
+        if !d.country.isEmpty { l.append("Issued by: " + (Nation.named(d.country)?.en ?? d.country)) }
         if let e = d.expiry {
             let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: e)
             l.append(String(format: "Expires: %04d-%02d-%02d", locale: Locale(identifier: "en_US_POSIX"), c.year!, c.month!, c.day!))

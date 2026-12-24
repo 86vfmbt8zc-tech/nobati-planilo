@@ -422,6 +422,64 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(s.trip?.to, "تونس")
         XCTAssertEqual(t.name, "من بولونيا إلى تونس")
     }
+    // MARK: من أي بلد
+
+    /// نصوص مخترعة على شكل ما تكتبه كل دولة، وفيها أخطاء الكاميرا
+    func testKnowsTheCountry() {
+        XCTAssertEqual(Nation.all.count, 69)
+        func who(_ l: [String]) -> String { (Origin.nation(l)?.id ?? "-") + " " + (Origin.kind(l)?.rawValue ?? "-") }
+        XCTAssertEqual(who(["PATENTE DI GUIDA   REPUBBLICA ITALIANA", "1. ROSSI", "2. MARIO", "3. 01/02/90 TUNISIA (TN)", "4c. MIT-UCO"]), "IT license")
+        XCTAssertEqual(who(["REPUBBLICA", "ITALIANA", "PERMESSO DI SOGGIORN0", "CITTADINANZA  TUNISIA", "NATO A  GAFSA TUN"]), "IT residence")
+        XCTAssertEqual(who(["REPUBBLICA ITALIANA", "MINISTERO DELL'INTERNO", "CARTA DI IDENTITÀ / IDENTITY CARD", "COMUNE DI ROMA"]), "IT identity")
+        XCTAssertEqual(who(["الجمهورية التونسية", "بطاقة التعريف الوطنية", "01234567", "المثالي   اللقب"]), "TN identity")
+        XCTAssertEqual(who(["بطاقة التعريف الوطنية", "01234567", "المثالي   اللقب", "الاسم   أحمد"]), "TN identity")
+        XCTAssertEqual(who(["الجمهورية الجزائرية الديمقراطية الشعبية", "بطاقة التعريف الوطنية", "رقم التعريف الوطني", "109900112233445566", "اللقب   المثالي"]), "DZ identity")
+        XCTAssertEqual(who(["الجمهوربة الجزائربة", "الديمقراطية الشعبية", "رخصة السياقة"]), "DZ license")
+        XCTAssertEqual(who(["RÉPUBLIQUE FRANÇAISE", "TITRE DE SÉJOUR", "NATIONALITÉ TUNISIENNE"]), "FR residence")
+        XCTAssertEqual(who(["FÜHRERSCHEIN", "BUNDESREPUBLIK DEUTSCHLAND"]), "DE license")
+        // مكان الولادة ليس بلد الإصدار، ورخصة فرنسية اللغة قد تكون من بلاد كثيرة
+        XCTAssertEqual(who(["NATO A TUNISI", "TUNISIA"]), "- -")
+        XCTAssertEqual(who(["PERMIS DE CONDUIRE", "1. MARTIN"]), "- license")
+        // سطور الجواز فوق كل شيء
+        XCTAssertEqual(who(["P<UTOSPECIMEN<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "X000000<<0UTO7408122F3204159<<<<<<<<<<<<<<00"]), "- passport")
+    }
+    func testNamesOfCountries() {
+        for (k, id) in [("تونس", "TN"), ("TUN", "TN"), ("Tunisia", "TN"), ("D", "DE"), ("إيطاليا", "IT"), ("ايطاليا", "IT"), ("Italia", "IT"), ("ITA", "IT"), ("الجزائر", "DZ"), ("Algérie", "DZ")] { XCTAssertEqual(Nation.named(k)?.id, id, k) }
+        XCTAssertNil(Nation.named(""))
+        XCTAssertNil(Nation.named("UTO"))
+        XCTAssertEqual(Doc(kind: .license, country: "إيطاليا").name, "رخصة سياقة إيطالية")
+        XCTAssertEqual(Doc(kind: .identity, country: "تونس").name, "بطاقة تعريف تونسية")
+        XCTAssertEqual(Doc(kind: .identity, country: "إيطاليا").name, "بطاقة هوية إيطالية")
+        XCTAssertEqual(Doc(kind: .passport, country: "الجزائر").name, "جواز سفر جزائري")
+        XCTAssertEqual(Doc(kind: .license).name, "رخصة سياقة")
+        XCTAssertEqual(Doc(kind: .contract, country: "إيطاليا").name, "عقد")
+        XCTAssertEqual(Doc(kind: .license, title: "رخصتي", country: "إيطاليا").name, "رخصتي")
+        XCTAssertEqual(Doc(kind: .passport).bundledCover, "TunisiaPassport")
+        XCTAssertNil(Doc(kind: .passport, country: "إيطاليا").bundledCover)
+        for n in Nation.all { XCTAssertNotNil(UIImage(named: n.flag), n.id); XCTAssertNotNil(UIImage(named: n.map), n.id) }
+    }
+    /// البطاقات المحفوظة من قبل تُعرف من نصها، وما اخترته أنت يبقى
+    func testOldCardsGetTheirCountry() async throws {
+        func paper(_ l: [String]) -> Data {
+            UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 600, height: 380)).pdfData { c in
+                c.beginPage()
+                for (i, t) in l.enumerated() { (t as NSString).draw(at: CGPoint(x: 40, y: 30 + CGFloat(i) * 46), withAttributes: [.font: UIFont.systemFont(ofSize: 24)]) }
+            }
+        }
+        let v = vault(), patente = paper(["PATENTE DI GUIDA", "REPUBBLICA ITALIANA", "1. ROSSI", "2. MARIO"])
+        v.put(Doc(kind: .identity, title: "", holder: "أ"), pdf: patente, cover: nil)                      // حُفظت بنوع خطأ
+        v.put(Doc(kind: .residence, country: "ITA"), pdf: paper(["PERMESSO DI SOGGIORNO", "REPUBBLICA ITALIANA"]), cover: nil)
+        v.put(Doc(kind: .license, title: "رخصتي", country: "فرنسا", known: Origin.version), pdf: patente, cover: nil)
+        v.put(Doc(kind: .contract), pdf: patente, cover: nil)
+        await v.readTexts()
+        await v.recognize()
+        XCTAssertEqual(Set(v.docs.map(\.name)), ["رخصة سياقة إيطالية", "بطاقة إقامة إيطالية", "رخصتي", "عقد"])
+        XCTAssertEqual(v.docs.first { $0.title == "رخصتي" }?.country, "فرنسا")
+        XCTAssertEqual(v.docs.filter { $0.known == Origin.version }.count, 3)
+        let same = v.docs
+        await v.recognize()
+        XCTAssertEqual(v.docs, same)
+    }
     /// فهرس حُفظ بالنسخة السابقة يُقرأ كما هو
     func testReadsOldIndex() throws {
         let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","kind":"passport","title":"","holder":"أ","number":"1","country":"","sensitive":true,"hasCover":false,"pages":1,"added":0}]"#

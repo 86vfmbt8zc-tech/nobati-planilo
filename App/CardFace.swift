@@ -3,11 +3,7 @@ import SwiftUI
 extension Doc {
     var color: Color { Color(red: rgb[0], green: rgb[1], blue: rgb[2]) }
     /// غلاف الجواز التونسي المرفق مع التطبيق، ما لم تضع صورة غلافك
-    var bundledCover: String? { kind == .passport && isTunisian ? "TunisiaPassport" : nil }
-    private var isTunisian: Bool {
-        let c = country.trimmingCharacters(in: .whitespaces).lowercased()
-        return c.isEmpty || c.contains("تونس") || c.hasPrefix("tun")
-    }
+    var bundledCover: String? { kind == .passport && (country.trimmingCharacters(in: .whitespaces).isEmpty || Nation.named(country)?.id == "TN" || country.contains("تونس")) ? "TunisiaPassport" : nil }
 }
 
 /// زخرفة الوثائق: خطوط متداخلة مثل التي تُطبع على أوراق الهوية
@@ -42,6 +38,7 @@ struct CardFace: View {
     static let corner: CGFloat = 13
     let doc: Doc
     var cover: UIImage?
+    var twin = false        // مثلها وثيقة أخرى لشخص آخر، فنكتب اسم صاحبها فوق
 
     var body: some View {
         Color.clear
@@ -68,6 +65,8 @@ struct CardFace: View {
             TicketFace(doc: doc)
         } else if let n = doc.bundledCover {
             Image(n).resizable().scaledToFill().modifier(Shine(kind: .cover))
+        } else if let n = doc.nation {
+            NationFace(doc: doc, nation: n, twin: twin)
         } else {
             ZStack {
                 doc.color
@@ -76,7 +75,10 @@ struct CardFace: View {
                 Glow()
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
-                        Text(doc.name).font(.kufi(21)).lineLimit(1)
+                        VStack(alignment: .leading, spacing: -1) {
+                            Text(doc.name).font(.kufi(21)).lineLimit(1)
+                            if twin { Text(doc.holder).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.gilt).lineLimit(1) }
+                        }
                         Spacer(minLength: 8)
                         if doc.validity?.warn == true { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16)).foregroundStyle(amber) }
                         Image(systemName: doc.kind.icon).font(.system(size: 19, weight: .medium)).opacity(0.85)
@@ -113,6 +115,84 @@ struct CardFace: View {
                 .padding(.top, 14)
                 .offset(x: 34)
         }
+    }
+}
+
+/// علم البلد في دائرة بحافة ذهبية
+struct FlagBadge: View {
+    let nation: Nation
+    var size: CGFloat = 30
+    var body: some View {
+        Image(nation.flag).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+            .overlay { Circle().strokeBorder(Ink.gilt, lineWidth: size > 28 ? 1.4 : 1) }
+            .accessibilityHidden(true)
+    }
+}
+
+/// غلاف وثيقة عرفنا بلدها: علمها واسمها كاملًا في الشريط الظاهر من الكومة، وخريطتها بحرير علمها تحته.
+/// رسم من خزنة، وليس تقليدًا لشكل البطاقة الأصلية
+private struct NationFace: View {
+    let doc: Doc
+    let nation: Nation
+    let twin: Bool
+    private let amber = Color(red: 1, green: 0.80, blue: 0.45)
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                doc.color
+                LinearGradient(colors: [.white.opacity(0.14), .clear, .black.opacity(0.20)], startPoint: .top, endPoint: .bottom)
+                Guilloche(color: .white.opacity(0.09), petals: 11)
+                RadialGradient(colors: [.white.opacity(0.14), .clear], center: UnitPoint(x: 0.26, y: 0.62), startRadius: 0, endRadius: h * 0.62)
+                Glow()
+                // رمز النوع في وسط الختم
+                Image(systemName: doc.kind.icon).resizable().scaledToFit().foregroundStyle(.white.opacity(0.10))
+                    .frame(width: h * 0.34, height: h * 0.34)
+                    .padding(.leading, w * 0.13).padding(.bottom, h * 0.02)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                Image(nation.map).resizable().scaledToFit().frame(width: h * 0.76, height: h * 0.76)
+                    .shadow(color: .black.opacity(0.42), radius: 7, y: 5)
+                    .padding(.trailing, w * 0.025).padding(.bottom, h * 0.005)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                words
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 11) {
+                VStack(alignment: .leading, spacing: -1) {
+                    Text(doc.name).font(.kufi(20.5)).lineLimit(1).minimumScaleFactor(0.7)
+                    Group {
+                        if twin { Text(doc.holder).font(.system(size: 11, weight: .semibold)) }
+                        else if nation.arabic { Text(nation.state).font(.system(size: 11, weight: .semibold)) }
+                        else { Text(nation.state).font(.system(size: 9, weight: .bold)).tracking(0.9).padding(.top, 1) }
+                    }
+                    .foregroundStyle(Ink.gilt).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 6)
+                if doc.validity?.warn == true { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16)).foregroundStyle(amber) }
+                Image(systemName: doc.kind.icon).font(.system(size: 17, weight: .medium)).opacity(0.85)
+                FlagBadge(nation: nation).shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+            }
+            .frame(height: 55)
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom, spacing: 7) {
+                VStack(alignment: .leading, spacing: 3) {
+                    if !doc.holder.isEmpty { Text(doc.holder).font(.subheadline.weight(.medium)).lineLimit(1) }
+                    if let v = doc.validity { Text(v.text).font(.footnote).foregroundStyle(v.warn ? amber : .white.opacity(0.80)) }
+                }
+                if doc.sensitive { Image(systemName: "lock.fill").font(.caption).opacity(0.7).padding(.bottom, 2) }
+                Spacer(minLength: 0)
+            }
+            .shadow(color: .black.opacity(0.35), radius: 3)
+            .padding(.bottom, 15)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
     }
 }
 

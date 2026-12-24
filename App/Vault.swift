@@ -57,8 +57,45 @@ final class Vault: ObservableObject {
         if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }
         adoptDropped()
         publish()
-        if !quiet { Task { if !Demo.on { await upgrade() }; await readTexts() } }
+        if !quiet { Task { if !Demo.on { await upgrade() }; await readTexts(); await recognize() } }
     }
+
+    private var seeing = false
+    private var tried: Set<UUID> = []
+
+    /// من أي بلد كل بطاقة، وما هي بالضبط. من نصها المحفوظ أولًا، ثم من صورتها.
+    /// مرة واحدة لكل وثيقة، وما اخترته أنت بيدك لا نلمسه
+    func recognize() async {
+        guard loaded, !seeing else { return }
+        seeing = true
+        defer { seeing = false }
+        while let d = docs.first(where: { ($0.known ?? 0) < Origin.version && !tried.contains($0.id) && [.passport, .identity, .residence, .license, .car, .other, .insurance].contains($0.kind) }) {
+            tried.insert(d.id)
+            let u = url(d), lines = (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") }
+            // ورقة طويلة تذكر «بطاقة الهوية» في وسطها ليست بطاقة هوية
+            guard Nation.kinds.contains(d.kind) || (d.pages <= 2 && lines.count < 60) else { continue }
+            let (o, done) = await Task.detached(priority: .utility) { () -> (Doc, Bool) in
+                let quick = Origin.settle(d, lines)
+                if quick.nation != nil || !Nation.kinds.contains(quick.kind) { return (quick, quick.nation != nil) }
+                let ims = Paper.images(u, limit: 2, side: 2600)
+                let all = lines + ims.flatMap { DocReader.words($0) }
+                let again = Origin.settle(d, all)
+                guard again.nation == nil, let im = ims.first else { return (again, again.nation != nil) }
+                let s = await Smart.see(im, all)
+                return (Origin.settle(d, all, nation: s.nation, kind: s.kind), s.nation != nil || Smart.state == .no)
+            }.value
+            // ربما عدّلتها أنت في هذه الأثناء
+            guard var now = docs.first(where: { $0.id == d.id }), now.kind == d.kind, now.country == d.country, now.title == d.title, now.known == d.known else { continue }
+            let was = now
+            now.kind = o.kind
+            now.country = o.country
+            now.title = o.title
+            if done { now.known = Origin.version }
+            if now != was { put(now, pdf: nil, cover: nil) }
+        }
+    }
+    /// وثيقتان بالاسم نفسه: يُكتب على كل غلاف اسم صاحبه
+    func twin(_ d: Doc) -> Bool { !d.holder.isEmpty && docs.contains { $0.id != d.id && $0.name == d.name && $0.holder != d.holder } }
 
     /// وثائق أضفتها قبل الضبط، أو ضُبطت بنسخة أقدم منه: تُضبط وحدها، والأصل يبقى. ما أرجعته أنت إلى الأصل لا نلمسه
     func upgrade() async {
@@ -119,7 +156,7 @@ final class Vault: ObservableObject {
             try d.write(to: index, options: [.atomic, .completeFileProtection])
         } catch { problem = "تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف." }
         publish()
-        if !quiet { Task { await readTexts() }; AutoCopy.shared.changed() }
+        if !quiet { Task { await readTexts(); await recognize() }; AutoCopy.shared.changed() }
         guard !quiet, !Demo.on else { return }
         reindex()
     }

@@ -29,6 +29,7 @@ struct EditDoc: View {
     @State private var reading = false
     @State private var unread = false
     @State private var ready = false
+    @State private var chosen = false           // اخترت النوع أو الدولة بيدك
     @State private var flights: [Flight] = []
 
     var body: some View {
@@ -36,7 +37,7 @@ struct EditDoc: View {
             Form {
                 if chooseKind || !isNew {
                     Section {
-                        Picker("النوع", selection: $doc.kind) {
+                        Picker("النوع", selection: Binding(get: { doc.kind }, set: { doc.kind = $0; chosen = true })) {
                             ForEach(DocKind.allCases) { k in Label(k.name, systemImage: k.icon).tag(k) }
                         }
                         .onChange(of: doc.kind) { _, k in
@@ -48,10 +49,10 @@ struct EditDoc: View {
                 pagesSection
                 if doc.kind == .ticket { FlightsEditor(flights: $flights) }
                 Section {
-                    TextField(doc.kind.name, text: $doc.title)
+                    TextField(doc.formal, text: $doc.title)
                     TextField("الاسم الكامل", text: $doc.holder).textContentType(.name)
                     TextField(doc.kind == .ticket || doc.kind == .hotel ? "رقم الحجز" : "الرقم", text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
-                    if [.passport, .residence, .identity, .license].contains(doc.kind) { TextField("الدولة", text: $doc.country) }
+                    if Nation.kinds.contains(doc.kind) { nationPicker }
                     if doc.kind != .ticket { Toggle(doc.kind == .hotel ? "له تاريخ مغادرة" : "لها تاريخ انتهاء", isOn: $hasExpiry.animation()) }
                     if hasExpiry, doc.kind != .ticket {
                         DatePicker("تنتهي في", selection: $expiry, displayedComponents: .date)
@@ -104,6 +105,18 @@ struct EditDoc: View {
             if free { Curtain.guards.remove("edit") } else { Curtain.guards.insert("edit") }
         }
         .onDisappear { Curtain.guards.remove("edit") }
+    }
+
+    private var nationPicker: some View {
+        Picker("الدولة", selection: Binding(get: { Nation.named(doc.country)?.name ?? doc.country }, set: { doc.country = $0; chosen = true })) {
+            Text("غير محددة").tag("")
+            if !doc.country.isEmpty, Nation.named(doc.country) == nil { Text(doc.country).tag(doc.country) }
+            ForEach(Nation.all) { n in
+                HStack(spacing: 12) { FlagBadge(nation: n, size: 26); Text(n.name) }.tag(n.name)
+            }
+        }
+        .pickerStyle(.navigationLink)
+        .accessibilityIdentifier("nation")
     }
 
     /// تذكرة كتبتها بيدك: يكفي المطاران والتاريخ
@@ -321,6 +334,8 @@ struct EditDoc: View {
             pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { dayText($0, f.start?.tz) + "، " + clock($0, f.start?.tz).time } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // ما عرفناه أو اخترته أنت لا يُراجَع بعد الآن
+        if chosen || !doc.country.isEmpty { doc.known = Origin.version }
         if pdf != nil {
             doc.looks = looks.allSatisfy { $0 == .raw } ? nil : looks
             doc.made = Develop.version

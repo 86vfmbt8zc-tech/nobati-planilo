@@ -420,7 +420,7 @@ private struct CardButton: View {
     let action: () -> Void
     @State private var cover: UIImage?
     var body: some View {
-        Button(action: action) { CardFace(doc: doc, cover: cover) }
+        Button(action: action) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) }
             .buttonStyle(Press())
             .accessibilityIdentifier("card-" + doc.kind.rawValue)
             .task(id: doc) { cover = vault.cover(doc) }

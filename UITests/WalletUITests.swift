@@ -716,6 +716,58 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.buttons["راسلني"].exists)
     }
 
+    /// بطاقات محفوظة بلا بلد: تعرفها خزنة وحدها، ويظهر العلم والاسم في الكومة وعلى الغلاف قبل فتحه
+    func test1Nations() {
+        open("-nations", "-dark")
+        XCTAssertTrue(app.buttons["card-license"].waitForExistence(timeout: 20))
+        let names = ["رخصة سياقة إيطالية", "بطاقة تعريف تونسية", "بطاقة تعريف جزائرية", "بطاقة هوية إيطالية", "بطاقة إقامة إيطالية"]
+        for n in names { XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.waitForExistence(timeout: 60), n) }
+        sleep(2)
+        shot("120-nations")
+        let pick = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", names[0])).firstMatch
+        pick.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(any("open-mark").waitForExistence(timeout: 10))
+        sleep(2)
+        shot("121-nation-cover")
+        unlock()
+        XCTAssertTrue(any("page").waitForExistence(timeout: 15))
+        sleep(2)
+        shot("122-nation-open")
+    }
+    func test1NationsMore() {
+        open("-nations", "-more")
+        XCTAssertTrue(app.buttons["card-car"].waitForExistence(timeout: 20))
+        sleep(12)
+        shot("123-nations-light")
+        app.swipeUp()
+        sleep(1)
+        shot("124-nations-light-low")
+    }
+    /// تغيير البلد باليد
+    func test1NationPick() {
+        open("-nations")
+        let c = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "رخصة سياقة إيطالية")).firstMatch
+        XCTAssertTrue(c.waitForExistence(timeout: 60))
+        c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        unlock()
+        XCTAssertTrue(any("page").waitForExistence(timeout: 15))
+        app.buttons["خيارات"].firstMatch.tap()
+        app.buttons["تعديل"].firstMatch.tap()
+        let row = app.buttons["nation"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        sleep(1)
+        shot("125-nation-edit")
+        row.tap()
+        sleep(2)
+        shot("126-nation-list")
+        app.staticTexts["فرنسا"].firstMatch.tap()
+        sleep(1)
+        app.buttons["حفظ"].firstMatch.tap()
+        sleep(3)
+        shot("127-nation-changed")
+        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", "رخصة سياقة فرنسية")).firstMatch.exists)
+    }
+
     /// نسخة معدّلة: شاشة التحذير وحدها، بلا وثائق
     func test3Tamper() {
         open("-tamper")

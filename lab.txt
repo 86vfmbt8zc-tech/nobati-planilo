@@ -1,6 +1,5 @@
-KhaznaTests/KhaznaTests/testBackupPasswordDigits
-KhaznaTests/KhaznaTests/testBackupRoundTrip
-KhaznaTests/KhaznaTests/testAutoCopy
-KhaznaUITests/WalletUITests/test1Hand
-KhaznaUITests/WalletUITests/test3Copy
-KhaznaUITests/WalletUITests/test3Maker
+KhaznaTests/KhaznaTests
+KhaznaTests/ReadingTests
+KhaznaUITests/WalletUITests/test1Nations
+KhaznaUITests/WalletUITests/test1NationsMore
+KhaznaUITests/WalletUITests/test1NationPick

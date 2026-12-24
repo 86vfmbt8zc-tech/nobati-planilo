@@ -67,10 +67,13 @@ extension DocReader {
             r.holder = [first, family].map { $0.trimmingCharacters(in: .whitespaces).capitalized }.filter { !$0.isEmpty }.joined(separator: " ")
         }
         if k == .identity {                             // بطاقة التعريف التونسية: الاسم واللقب بجانب كلمتيهما، ولا تاريخ انتهاء فيها
+            // الجزائرية تحمل الكلمات نفسها، ويفرّق بينهما اسم الدولة وطول الرقم
             if tunisian(lines) {
-                r.country = "تونس"
+                let n = Origin.nation(lines)
+                r.country = n?.name ?? "تونس"
                 r.holder = [value("الاسم", lines), value("اللقب", lines)].filter { !$0.isEmpty }.joined(separator: " ")
-                r.number = text.firstMatch(of: #/\b\d{8}\b/#).map { String($0.0) } ?? ""
+                r.number = (n?.id == "DZ" ? text.firstMatch(of: #/\b\d{18}\b/#) ?? text.firstMatch(of: #/\b\d{9}\b/#) : text.firstMatch(of: #/\b\d{8}\b/#)).map { String($0.0) } ?? ""
+                if n?.id == "DZ" { r.expiry = expiry(lines) }
                 return r
             }
         }
