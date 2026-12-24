@@ -1,45 +1,71 @@
 name: Khazna diag
+
+# تجارب مختارة بسرعة: الأسماء في lab.txt
 on:
   push:
     branches: [khazna-diag]
+
 permissions:
   contents: write
+
 concurrency:
   group: khazna-diag
   cancel-in-progress: true
+
 jobs:
-  diag:
-    runs-on: xcode-27
-    timeout-minutes: 25
+  lab:
+    runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Layered icon
         run: |
+          # أداة المشروع قد لا تعرف نوع ملف الأيقونة الجديدة
           sed -i '' -E '/AppIcon\.icon/s/lastKnownFileType = [^;]+;/lastKnownFileType = folder.iconcomposer.icon;/' Khazna.xcodeproj/project.pbxproj
-          grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj | tee /tmp/kz-pbx.txt
-      - name: Icon
+          grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj
+      - name: Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=NO ARCHS=arm64 -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep --line-buffered -E "error:|BUILD"
+      - name: Boot simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Icon pictures
         continue-on-error: true
         run: |
           T="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
-          for r in Default Dark ClearLight ClearDark TintedDark; do "$T" Resources/AppIcon.icon --export-image --output-file /tmp/kz-icon-$r.png --platform iOS --rendition $r --width 512 --height 512 --scale 1 2>&1 | tail -3; done
+          ls "$T"
+          for r in Default Dark ClearLight ClearDark TintedDark; do
+            "$T" Resources/AppIcon.icon --export-image --output-file /tmp/kz-icon-$r.png --platform iOS --rendition $r --width 512 --height 512 --scale 1 || true
+          done
           mkdir -p /tmp/plain && cp -R Resources/AppIcon.icon /tmp/plain/ && sed -i '' 's/"glass": true/"glass": false/' /tmp/plain/AppIcon.icon/icon.json
           "$T" /tmp/plain/AppIcon.icon --export-image --output-file /tmp/kz-icon-Plain.png --platform iOS --rendition Default --width 512 --height 512 --scale 1 || true
-      - name: Build
+      - name: Test and record
         run: |
-          (xcodebuild -version; sysctl -n hw.ncpu hw.memsize; xcodebuild -showsdks | grep -i ios) > /tmp/kz-env.txt
-          xcodebuild -project Khazna.xcodeproj -scheme Khazna -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -showBuildTimingSummary build > /tmp/kz-build.txt 2>&1 &
-          P=$!
-          for i in $(seq 1 60); do
-            sleep 10; kill -0 $P 2>/dev/null || break
-            if [ $((i % 6)) = 0 ]; then echo "== $((i*10))s"; tail -n 2 /tmp/kz-build.txt | cut -c1-200; ps axo pcpu,etime,command -r | head -7 | cut -c1-230; fi
-          done > /tmp/kz-watch.txt
-          kill $P 2>/dev/null || true
-          grep -E "error:|warning: .*App/|BUILD" /tmp/kz-build.txt | sort -u | head -60 > /tmp/kz-errors.txt || true
-      - name: Publish
+          xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/kz.mp4 &
+          REC=$!
+          sleep 3
+          set +e
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" $(sed 's/^/-only-testing:/' lab.txt | tr '\n' ' ') test-without-building > /tmp/kz-test.log 2>&1
+          CODE=$?
+          sleep 2; kill -INT $REC; sleep 4
+          grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 60
+          xcrun simctl spawn "$UDID" log show --style compact --last 25m --predicate '(process CONTAINS "KhaznaWidget") OR ((process == "chronod" OR process == "liveactivitiesd" OR process == "SpringBoard" OR process == "runningboardd") AND eventMessage CONTAINS[c] "khazna" AND (eventMessage CONTAINS[c] "error" OR eventMessage CONTAINS[c] "fail" OR eventMessage CONTAINS[c] "activity" OR eventMessage CONTAINS[c] "terminat"))' 2>/dev/null | cut -c1-420 | awk '!seen[substr($0,25,180)]++' | tail -n 900 > /tmp/kz-widget.txt || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*hazna*.ips 2>/dev/null | head -4); do echo "== $f" >> /tmp/kz-crash.txt; head -c 9000 "$f" >> /tmp/kz-crash.txt; done
+          exit $CODE
+      - name: Publish pictures
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "khazna-diag-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz-*.txt 2>/dev/null) --title diag --notes diag --prerelease --target khazna-diag
+        run: |
+          (grep -E "error:" /tmp/kz-build.log | sort -u | head -60; echo ----; tail -n 25 /tmp/kz-build.log | cut -c1-300; echo ----; grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 80) > /tmp/kz-log.txt || true
+          gh release create "khazna-diag-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz-*.txt /tmp/kz.mp4 2>/dev/null) --title "khazna-diag-${{ github.run_number }}" --notes "تجربة" --prerelease --target khazna-diag
