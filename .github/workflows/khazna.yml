@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   sim:
-    runs-on: xcode-27
+    runs-on: macos-latest     # محاكي iOS 27 ثقيل على هذا الجهاز؛ النسخة نفسها تُبنى بأدوات 27
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
