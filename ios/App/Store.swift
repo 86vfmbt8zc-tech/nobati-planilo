@@ -1,5 +1,6 @@
 import ActivityKit
 import AppIntents
+import CoreLocation
 import BackgroundTasks
 import CryptoKit
 import Foundation
@@ -74,6 +75,7 @@ final class Store: ObservableObject {
         #if DEBUG
         if Store.demo { if days.isEmpty { await startDemo() }; return }
         if let c = Store.doneDemo { startDoneDemo(c); return }
+        if Store.motion { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await startMotionDemo() } }; return }
         if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
         loading = true
@@ -677,6 +679,45 @@ final class Store: ObservableObject {
         default: days = [plan(0, [ended]), plan(1, two)]
         }
         startActivityIfNeeded(skipAlert: true)
+    }
+
+    // تجربة فتح الجزيرة وانغلاقها: كل حالة تُعاد وحدها وتُصوَّر، وأوقاتها تُكتب في السجل
+    static let motion = ProcessInfo.processInfo.arguments.contains("-islandMotion")
+    private static let keepAwake = CLLocationManager()
+    func startMotionDemo() async {
+        let ud = UserDefaults.standard
+        startDoneDemo("working")
+        Self.keepAwake.allowsBackgroundLocationUpdates = true
+        Self.keepAwake.pausesLocationUpdatesAutomatically = false
+        Self.keepAwake.startUpdatingLocation()
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("away.log")
+        var out = ""
+        func log(_ s: String) {
+            out += String(format: "%.2f ", Date().timeIntervalSince1970) + s + "\n"
+            try? out.write(to: url, atomically: true, encoding: .utf8)
+        }
+        func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+        func plain() async { if let t = islandShift { await push(shiftState(t), stale: nil) } }
+        func alarm(_ text: String) async {
+            guard let t = islandShift else { return }
+            var st = shiftState(t)
+            st.shiftText = t.text; st.timeText = text; st.phase = "alert"; st.style = 2
+            st.noteUntil = Date().addingTimeInterval(60)
+            await push(st, stale: st.noteUntil, sound: sound(text))
+        }
+        await wait(45)
+        for gap in [9.0, 0.5, 2, 4, 5, 6, 7, 8, 12] {
+            log("ALERT then plain after \(gap)")
+            await alarm("اخرج الآن، الطريق 8 دقائق مشيًا")
+            await wait(gap)
+            log("  plain")
+            await plain()
+            await wait(12)
+        }
+        log("ALERT twice, 1 s apart"); await alarm("أولى"); await wait(1); await alarm("ثانية"); await wait(14); await plain(); await wait(6)
+        log("ALERT with nothing after"); await alarm("وحدها"); await wait(20); await plain(); await wait(5)
+        log("DONE")
+        ud.set(true, forKey: "motionDone")
     }
 
     static let demo = ProcessInfo.processInfo.arguments.contains("-islandDemo")
