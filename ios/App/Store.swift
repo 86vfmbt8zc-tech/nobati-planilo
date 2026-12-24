@@ -520,17 +520,54 @@ final class Store: ObservableObject {
         return marks.filter { $0 > soon }.min()
     }
 
+    // تنبيه الجزيرة يفتحها نحو خمس ثوانٍ. أي تحديث في هذه المدة يقطع الحركة: تنغلق فارغة ثم تنفتح من جديد.
+    // لذلك ينتظر كل تحديث حتى تنغلق، ولا يبقى من المنتظر إلا الأخير
+    private var openUntil = Date.distantPast
+    private var held: (state: MiqatAttributes.ContentState, stale: Date?)?
+
+    private func holdForLater(_ state: MiqatAttributes.ContentState, _ stale: Date?) {
+        let first = held == nil
+        held = (state, stale)
+        guard first else { return }
+        Task {
+            await waitUntilClosed()
+            guard let h = held else { return }
+            held = nil
+            await push(h.state, stale: h.stale)
+        }
+    }
+
+    private func waitUntilClosed() async {
+        while true {
+            let left = openUntil.timeIntervalSinceNow
+            if left <= 0 { return }
+            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
+        }
+    }
+
+    // المحتوى يصل قبل التنبيه بلحظة، فتنفتح الجزيرة على الرسالة نفسها لا على ما كان قبلها
+    private func open(_ a: Activity<MiqatAttributes>, _ content: ActivityContent<MiqatAttributes.ContentState>, _ cfg: AlertConfiguration) async {
+        await waitUntilClosed()
+        openUntil = Date().addingTimeInterval(7)
+        held = nil
+        await a.update(content)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        await a.update(content, alertConfiguration: cfg)
+    }
+
     // نحدّث الجزيرة الموجودة. جزيرة جديدة ما تنفتح كان والتطبيق قدّامك (النظام يمنعها من الخلفية)،
     // فما نقفلوش القديمة أبدا قبل ما الجديدة تنجح
     @discardableResult
     private func push(_ state: MiqatAttributes.ContentState, stale: Date?, sound cfg: AlertConfiguration? = nil) async -> Bool {
+        if cfg == nil, liveActivity != nil, Date() < openUntil { holdForLater(state, stale); return true }
         let content = ActivityContent(state: state, staleDate: stale)
         let ud = UserDefaults.standard
         let age = Date().timeIntervalSince1970 - ud.double(forKey: "islandBorn")
-        let front = UIApplication.shared.applicationState != .background
-        // النظام يقفل الجزيرة بعد ٨ ساعات: نجدّدوها كي تفتح التطبيق
-        if let a = liveActivity, !(front && age > 1800 && cfg == nil) {
-            await a.update(content, alertConfiguration: cfg)
+        let phase = UIApplication.shared.applicationState
+        let front = phase != .background
+        // النظام يقفل الجزيرة بعد ٨ ساعات: نجدّدوها كي تفتح التطبيق، موش وانت خارج منه
+        if let a = liveActivity, !(phase == .active && age > 1800 && cfg == nil) {
+            if let cfg { await open(a, content, cfg) } else { await a.update(content) }
             return true
         }
         let old = Activity<MiqatAttributes>.activities
@@ -540,7 +577,7 @@ final class Store: ObservableObject {
             return true
         }
         if let a = liveActivity {
-            await a.update(content, alertConfiguration: cfg)
+            if let cfg { await open(a, content, cfg) } else { await a.update(content) }
             return true
         }
         return false
@@ -573,7 +610,7 @@ final class Store: ObservableObject {
 
     // نبضة: كي تبدأ النوبة تتحوّل الجزيرة لحالة الشغل، وكل ٥ دقايق يتجدّد المبلغ، وكي تكمل تظهر «ربحت»
     func heartbeat() async {
-        guard let a = liveActivity else { return }
+        guard let a = liveActivity, Date() >= openUntil else { return }
         var s = a.content.state
         let now = Date()
         if s.phase == "alert", s.shiftText == nil || now < (s.noteUntil ?? .distantFuture) { return }
@@ -706,7 +743,7 @@ final class Store: ObservableObject {
             await push(st, stale: st.noteUntil, sound: sound(text))
         }
         await wait(45)
-        for gap in [9.0, 0.5, 2, 4, 5, 6, 7, 8, 12] {
+        for gap in [9.0, 0.5, 2, 5] {
             log("ALERT then plain after \(gap)")
             await alarm("اخرج الآن، الطريق 8 دقائق مشيًا")
             await wait(gap)

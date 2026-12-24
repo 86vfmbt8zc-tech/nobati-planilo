@@ -92,7 +92,7 @@ final class TabsUITests: XCTestCase {
 		app.launch()
 		sleep(6)
 		XCUIDevice.shared.press(.home)
-		sleep(270)
+		sleep(200)
 	}
 
 	func test7Done() throws {
