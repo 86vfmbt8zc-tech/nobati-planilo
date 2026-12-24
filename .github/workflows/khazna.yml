@@ -26,6 +26,11 @@ jobs:
           grep -n "AppIcon.icon" Khazna.xcodeproj/project.pbxproj
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=NO ARCHS=arm64 -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep -E "error:|warning: .*(App|Shared|Widget)/|BUILD" | tail -n 60
       - name: Boot simulator
         run: |
           xcodebuild -version
@@ -35,11 +40,6 @@ jobs:
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep -E "error:|warning: .*(App|Shared|Widget)/|BUILD" | tail -n 60
       - name: Test and record
         run: |
           xcrun simctl io "$UDID" recordVideo --codec=h264 /tmp/kz.mp4 &
