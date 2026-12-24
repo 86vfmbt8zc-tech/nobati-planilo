@@ -39,29 +39,12 @@ try {
   await page.getByPlaceholder(/password/i).pressSequentially(PLANILO_PASS.trim(), { delay: 60 });
   await page.getByRole("button", { name: /login/i }).click();
   await page.locator('input[type="password"]').waitFor({ state: "hidden", timeout: 25000 });
-  step = "menu";
-  const seen = new Set();
-  const queue = [];
-  const add = (p) => { for (const l of p.links) {
-    const u = l.href.split("#")[0];
-    if (l.tag !== "A" || !u.startsWith("https://app.planilo.it/") || seen.has(u) || AVOID.test(u + " " + l.text)) continue;
-    if (WANT.test(l.text) || WANT.test(decodeURIComponent(u))) { seen.add(u); queue.push({ u, t: l.text }); }
-  } };
-  add(await snap("after-login"));
-  await page.goto(HOME, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
-  add(await snap("area-utente"));
-  step = "pages";
-  for (let i = 0; i < queue.length && i < 25; i++) {
-    const { u, t } = queue[i];
-    if (/\.(pdf|zip|jpe?g|png)(\?|$)|download|scarica/i.test(u)) {
-      if (out.files.length >= 6) continue;
-      const r = await ctx.request.get(u, { timeout: 60000 }).catch(() => null);
-      if (r?.ok()) { const b = await r.body(); if (b.length < 5e6) out.files.push({ u, t, type: r.headers()["content-type"], data: b.toString("base64") }); }
-      continue;
-    }
-    try { await page.goto(u, { waitUntil: "domcontentloaded", timeout: 45000 }); add(await snap(t || u)); }
-    catch (e) { out.notes.push(`${u}: ${e.message.split("\n")[0]}`); }
-  }
+  step = "folder";
+  await page.goto(HOME + "/gestione-risorse-umane/documenti", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.waitForTimeout(3000);
+  await page.getByText(/^\s*salari e tasse\s*$/i).first().click();
+  await snap("salari");
+  out.html = await page.evaluate(() => document.querySelector("main, .content, #content, .page-content")?.outerHTML?.slice(0, 200000) || document.body.outerHTML.slice(0, 200000));
   step = "done";
 } catch (e) {
   out.notes.push(`${step}: ${e.message.split("\n")[0]}`);
