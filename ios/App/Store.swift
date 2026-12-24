@@ -1,64 +1,18 @@
 import ActivityKit
+import AppIntents
 import BackgroundTasks
 import CryptoKit
 import Foundation
 import SwiftUI
 import UserNotifications
+import WidgetKit
 #if canImport(AlarmKit)
 import AlarmKit
 #endif
 
-// شكل النوبات بعد فك التشفير (data/shifts.enc)، وهي نفسها النسخة المحفوظة في الهاتف
-struct RemoteDay: Codable {
-    var date: String            // 2026-12-20
-    var off: Bool?
-    var times: [[String]]?      // [["17:00","22:15"]]
-    var guestsMorning: Int?
-    var guestsEvening: Int?
-}
-struct RemoteFile: Codable {
-    var updated: String?
-    var days: [RemoteDay]
-}
-
-struct Interval: Hashable {
-    var start: Date
-    var end: Date
-    var text: String
-    var hours: Double { end.timeIntervalSince(start) / 3600 }
-}
-
-struct DayPlan: Identifiable {
-    var id: String { raw.date + "-\(date.timeIntervalSince1970)" }
-    var raw: RemoteDay
-    var date: Date
-    var intervals: [Interval]
-    var isOff: Bool { raw.off ?? false }
-    var isRest: Bool { intervals.isEmpty }
-}
-
-let rome: Calendar = {
-    var c = Calendar(identifier: .gregorian)
-    c.timeZone = TimeZone(identifier: "Europe/Rome")!
-    return c
-}()
-
 struct TeamPerson: Codable { var name: String; var times: [[String]]; var mine: Bool? }
 struct TeamDay: Codable { var date: String; var people: [TeamPerson] }
 struct TeamPayload: Codable { var days: [TeamDay] }
-
-// غلاف الملفات المشفّرة (النوبات والفريق): data = base64( iv 12 ++ النص المشفّر ++ tag 16 )
-struct SealedFile: Codable {
-    var v: Int
-    var updated: String?
-    var data: String
-
-    func open(_ passphrase: String) -> Data? {
-        let key = SymmetricKey(data: SHA256.hash(data: Data(passphrase.utf8)))
-        guard let raw = Data(base64Encoded: data), let box = try? AES.GCM.SealedBox(combined: raw) else { return nil }
-        return try? AES.GCM.open(box, using: key)
-    }
-}
 
 struct BotStatus: Codable {
     var ok: Bool
@@ -70,11 +24,7 @@ struct BotStatus: Codable {
 final class Store: ObservableObject {
     static let shared = Store()
     static let refreshID = "com.dh4hr1.miqat.refresh"
-    static let statusURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/status.json"
     static let secretsPage = "https://github.com/86vfmbt8zc-tech/nobati-planilo/settings/secrets/actions"
-    // صافي الساعة بعد الضرائب حسب كشوف الراتب (تقدير ثابت، من غير إعداد)
-    let netPerHour: Double = 7.8
-    static let dataURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/shifts.enc"
 
     @Published var days: [DayPlan] = []
     @Published var updated: String = ""
@@ -86,9 +36,12 @@ final class Store: ObservableObject {
     @Published var shiftsState = ""    // "" جاهز، "nokey" ما فما مفتاح، "badkey" مفتاح غلط
     @AppStorage("teamKey") var teamKey: String = ""
     private var passphrase: String { teamKey.trimmingCharacters(in: .whitespacesAndNewlines) }
-    static let teamURL = "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/main/data/team.enc"
 
-    @AppStorage("hoursBalance") var hoursBalance: Double = -7.84
+    @AppStorage("hoursBalance") var hoursBalance: Double = 0
+    @AppStorage("wakeOn") var wakeOn: Bool = true
+    @AppStorage("wakeMinutes") var wakeMinutes: Int = 55       // قبل نوبة الصباح
+    @AppStorage("nightOn") var nightOn: Bool = true
+    @Published var slips: [Payslip] = []
     @AppStorage("simpleMinutes") var simpleMinutes: Int = 60
     @AppStorage("strongMinutes") var strongMinutes: Int = 30
     @AppStorage("remindersOn") var remindersOn: Bool = true
@@ -99,7 +52,7 @@ final class Store: ObservableObject {
         #if DEBUG
         if Store.demo { return hours > 0 ? 51 : 0 }
         #endif
-        return Int((hours * netPerHour).rounded())
+        return Pay.net(hours)
     }
 
     // النظام يقدر يشغّل التطبيق في الخلفية (خروج من البيت، دخول للشغل) قبل أي تحميل
@@ -107,7 +60,13 @@ final class Store: ObservableObject {
         guard days.isEmpty, let d = UserDefaults.standard.data(forKey: "cachedShifts"),
               let file = try? JSONDecoder().decode(RemoteFile.self, from: d) else { return }
         updated = file.updated ?? ""
-        days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
+        days = file.days.compactMap(DayPlan.init(remote:)).sorted { $0.date < $1.date }
+        if team.isEmpty, let t = UserDefaults.standard.data(forKey: "cachedTeam") {
+            team = (try? JSONDecoder().decode(TeamPayload.self, from: t))?.days ?? []
+        }
+        if slips.isEmpty, let p = UserDefaults.standard.data(forKey: "cachedPay") {
+            slips = (try? JSONDecoder().decode(PayFile.self, from: p))?.slips ?? []
+        }
     }
 
     // MARK: التحميل
@@ -126,11 +85,11 @@ final class Store: ObservableObject {
             status = ""
         } else {
             data = UserDefaults.standard.data(forKey: "cachedShifts")
-            status = data == nil ? "ما فيش بيانات بعد" : "بدون إنترنت، آخر نسخة محفوظة"
+            status = data == nil ? "لا توجد بيانات بعد" : "بدون إنترنت، آخر نسخة محفوظة"
         }
         if let d = data, let file = try? JSONDecoder().decode(RemoteFile.self, from: d) {
             updated = file.updated ?? ""
-            days = file.days.compactMap(Store.plan).sorted { $0.date < $1.date }
+            days = file.days.compactMap(DayPlan.init(remote:)).sorted { $0.date < $1.date }
             await announceChanges()
         }
         // الجزيرة أولا: ما تستنّاش بقية التحميل
@@ -139,19 +98,14 @@ final class Store: ObservableObject {
         startActivityIfNeeded()
         await checkBot()
         await loadTeam()
+        await loadPay()
+        if let c = Commute.shared.work ?? Commute.shared.home { await Weather.refresh(near: c) }
         await schedule()
+        await PhoneCalendar.sync(days)
+        KeyBox.save(passphrase)
+        WidgetCenter.shared.reloadAllTimelines()
         startActivityIfNeeded()
         scheduleBackgroundRefresh()
-    }
-
-    private func download(_ address: String) async -> SealedFile? {
-        guard let url = URL(string: address + "?t=\(Int(Date().timeIntervalSince1970))") else { return nil }
-        var req = URLRequest(url: url)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.timeoutInterval = 15
-        guard let (d, resp) = try? await URLSession.shared.data(for: req),
-              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? JSONDecoder().decode(SealedFile.self, from: d)
     }
 
     // نوباتك: مشفّرة بنفس مفتاح الفريق. ترجع nil إذا ما تنجّمش تتقرا، والتطبيق يكمّل بآخر نسخة محفوظة
@@ -161,7 +115,7 @@ final class Store: ObservableObject {
         #endif
         let key = passphrase
         if key.isEmpty { shiftsState = "nokey"; return nil }
-        guard let file = await download(Store.dataURL) else {
+        guard let file = await SealedFile.download(Repo.shifts) else {
             if shiftsState == "nokey" { shiftsState = "" }
             return nil
         }
@@ -179,11 +133,31 @@ final class Store: ObservableObject {
         #endif
         let key = passphrase
         if key.isEmpty { teamState = "nokey"; return }
-        guard let file = await download(Store.teamURL) else { teamState = "empty"; return }
+        guard let file = await SealedFile.download(Repo.team) else { teamState = "empty"; return }
         guard let plain = file.open(key),
               let payload = try? JSONDecoder().decode(TeamPayload.self, from: plain) else { teamState = "badkey"; return }
         team = payload.days
         teamState = ""
+        UserDefaults.standard.set(plain, forKey: "cachedTeam")
+    }
+
+    // كشوف الراتب: يقرؤها البوت من بلانيلو كل شهر
+    private func loadPay() async {
+        #if DEBUG
+        if Store.sample {
+            slips = Payslip.samples()
+            hoursBalance = slips.last?.balance ?? 0
+            Stays.shared.load(sample: days.flatMap(\.intervals).filter { $0.end < Date() }.map {
+                Stay(start: $0.start, end: $0.end, came: $0.start.addingTimeInterval(-600), left: $0.end.addingTimeInterval(540))
+            })
+            return
+        }
+        #endif
+        guard !passphrase.isEmpty, let plain = await SealedFile.download(Repo.pay)?.open(passphrase),
+              let file = try? JSONDecoder().decode(PayFile.self, from: plain) else { return }
+        slips = file.slips
+        UserDefaults.standard.set(plain, forKey: "cachedPay")
+        if let b = slips.last(where: { $0.balance != nil })?.balance { hoursBalance = b }
     }
 
     var updatedAt: Date? {
@@ -195,22 +169,22 @@ final class Store: ObservableObject {
     // هل البوت دخل Planilo؟ وإلا نبّه أمين
     func checkBot() async {
         var problem: String? = nil
-        if let url = URL(string: Store.statusURL + "?t=\(Int(Date().timeIntervalSince1970))") {
+        if let url = URL(string: Repo.status + "?t=\(Int(Date().timeIntervalSince1970))") {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalCacheData
             req.timeoutInterval = 15
             if let d = try? await URLSession.shared.data(for: req).0,
                let st = try? JSONDecoder().decode(BotStatus.self, from: d), !st.ok {
                 switch st.reason ?? "" {
-                case "login", "session": problem = "Planilo طلب كلمة السر. حدّثها"
-                case "secrets": problem = "ناقص سر في GitHub. حدّثه"
+                case "login", "session": problem = "بلانيلو يطلب كلمة السر. حدّثها"
+                case "secrets": problem = "إعدادات البوت ناقصة. حدّثها"
                 default: problem = "البوت فشل اليوم. افتح التطبيق وتأكد"
                 }
             }
         }
         if problem == nil, !updated.isEmpty {
             if let t = updatedAt, Date().timeIntervalSince(t) > 30 * 3600 {
-                problem = "النوبات ما تحدّثتش من أكثر من يوم"
+                problem = "لم تُحدَّث النوبات منذ أكثر من يوم"
             }
         }
         alert = problem
@@ -229,28 +203,6 @@ final class Store: ObservableObject {
         let req = BGAppRefreshTaskRequest(identifier: Store.refreshID)
         req.earliestBeginDate = Date().addingTimeInterval(2 * 3600)
         try? BGTaskScheduler.shared.submit(req)
-    }
-
-    static func plan(_ r: RemoteDay) -> DayPlan? {
-        let f = DateFormatter()
-        f.calendar = rome
-        f.timeZone = rome.timeZone
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        guard let day = f.date(from: r.date) else { return nil }
-        var list: [Interval] = []
-        for t in r.times ?? [] where t.count == 2 {
-            guard let s = Store.time(t[0], on: day), var e = Store.time(t[1], on: day) else { continue }
-            if e <= s { e = rome.date(byAdding: .day, value: 1, to: e)! }
-            list.append(Interval(start: s, end: e, text: twelveHour(t[0]) + " - " + twelveHour(t[1])))
-        }
-        return DayPlan(raw: r, date: day, intervals: list)
-    }
-
-    static func time(_ hhmm: String, on day: Date) -> Date? {
-        let p = hhmm.split(separator: ":")
-        guard p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
-        return rome.date(bySettingHour: h, minute: m, second: 0, of: day)
     }
 
     // MARK: عرض
@@ -293,6 +245,21 @@ final class Store: ObservableObject {
         var body: String
         var start: Date
         var strong = true
+        var stop = "تمام"
+    }
+
+    /// منبّه الاستيقاظ لأول نوبة في اليوم إذا كانت صباحًا: قبلها بالمدة التي تختارها،
+    /// وأبكر من ذلك إذا كان الطريق أطول (مدينة أخرى أو ثلج)
+    func wakeTime(for iv: Interval, plan: Commute.Plan?) -> Date? {
+        guard wakeOn, rome.component(.hour, from: iv.start) < 12,
+              !days.contains(where: { $0.intervals.contains { rome.isDate($0.start, inSameDayAs: iv.start) && $0.start < iv.start } }) else { return nil }
+        let usual = iv.start.addingTimeInterval(-Double(wakeMinutes) * 60)
+        return plan.map { min(usual, $0.leave.addingTimeInterval(-25 * 60)) } ?? usual
+    }
+
+    private func wakeReminder(_ i: Int, _ iv: Interval, _ plan: Commute.Plan?) -> Reminder? {
+        guard let t = wakeTime(for: iv, plan: plan), t > Date() else { return nil }
+        return Reminder(id: "w\(i)", date: t, title: "صباح الخير، نوبتك " + ltr(clockText(iv.start)), body: iv.text, start: iv.start, stop: "استيقظت")
     }
 
     // تنبيهات النوبات القادمة. تُحسب كلها قبل أن نلمس التنبيهات المجدولة
@@ -302,6 +269,7 @@ final class Store: ObservableObject {
         let now = Date()
         guard cm.configured else {
             for (i, iv) in upcoming.prefix(12).enumerated() {
+                if iv.start > now, let w = wakeReminder(i, iv, nil) { list.append(w) }
                 let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
                 if simple > now, !ActivityAuthorizationInfo().areActivitiesEnabled {
                     list.append(Reminder(id: "s\(i)", date: simple, title: "نوبتك بعد " + loc(duration(simpleMinutes)), body: iv.text, start: iv.start, strong: false))
@@ -313,7 +281,7 @@ final class Store: ObservableObject {
             }
             return list
         }
-        // وضع الطريق: تنبيه التحضير ثم الانطلاق، محسوبين لتصل قبل النوبة بخمس دقائق
+        // وضع الطريق: تنبيه التحضير ثم الانطلاق، محسوبان لتصل قبل النوبة بالقدر المعتاد
         if !fresh { await cm.refreshNextLeave() }
         let first = nextStart?.start
         var lastEnd = Date.distantPast
@@ -326,6 +294,7 @@ final class Store: ObservableObject {
             var plan = known
             if plan == nil { plan = await cm.plan(for: iv.start) }
             guard let p = plan else { continue }
+            if let w = wakeReminder(i, iv, p) { list.append(w) }
             if p.prep > now {
                 let t = p.fromHome ? "حضّر ملابسك، تخرج بعد " + minutesText(p.prepMinutes)
                                    : "استعد، تنطلق إلى العمل بعد " + minutesText(p.prepMinutes)
@@ -333,6 +302,7 @@ final class Store: ObservableObject {
             }
             if p.leave > now {
                 let t = (p.fromHome ? "اخرج الآن، الطريق " : "انطلق الآن، الطريق ") + minutesText(p.minutes) + " " + p.by.how
+                    + (p.sky.map { "، " + $0.name } ?? "")
                 list.append(Reminder(id: "l\(i)", date: p.leave, title: t, body: iv.text, start: iv.start))
             } else if !p.fromHome, UserDefaults.standard.double(forKey: "lateFor") != iv.start.timeIntervalSince1970 {
                 // أنت بعيد ووقت الانطلاق فات: تنبيه واحد فورًا
@@ -370,6 +340,7 @@ final class Store: ObservableObject {
             center.removeAllPendingNotificationRequests()
             await cancelAlarms()
             await Commute.shared.refreshNextLeave()
+            await scheduleNights(center)
             return
         }
         await requestPermissions()
@@ -380,9 +351,56 @@ final class Store: ObservableObject {
             if r.id == "now" { UserDefaults.standard.set(r.start.timeIntervalSince1970, forKey: "lateFor") }
             // بدون عنوانَي البيت والعمل يذكر التنبيه وقت النوبة نفسه
             let title = r.id.hasPrefix("x") ? r.title + " • " + ltr(r.body) : r.title
-            let alarm = r.strong ? await scheduleAlarm(at: r.date, text: r.body, title: title) : false
+            let alarm = r.strong ? await scheduleAlarm(at: r.date, text: r.body, title: title, stop: r.stop) : false
             if !alarm { await add(center, id: r.id, at: r.date, title: r.title, body: ltr(r.body), strong: r.strong) }
         }
+        await scheduleNights(center)
+    }
+
+    // MARK: ملخص الليلة
+
+    /// كل ليلة إشعار واحد: متى تبدأ غدًا، ومتى تستيقظ وتخرج، ومع من تعمل
+    private func scheduleNights(_ center: UNUserNotificationCenter) async {
+        guard nightOn else { return }
+        let today = rome.startOfDay(for: Date())
+        for i in 0..<6 {
+            let day = rome.date(byAdding: .day, value: i, to: today)!
+            let next = rome.date(byAdding: .day, value: 1, to: day)!
+            guard let tomorrow = days.first(where: { rome.isDate($0.date, inSameDayAs: next) }) else { continue }
+            let nine = rome.date(bySettingHour: 21, minute: 0, second: 0, of: day)!
+            let end = days.first { rome.isDate($0.date, inSameDayAs: day) }?.intervals.map(\.end).max()
+            let at = max(nine, end?.addingTimeInterval(15 * 60) ?? nine)
+            guard at > Date() else { continue }
+            let (title, body) = await night(tomorrow)
+            await add(center, id: "n\(i)", at: at, title: title, body: body, strong: false)
+        }
+    }
+
+    func night(_ d: DayPlan) async -> (String, String) {
+        let shifts = d.intervals.sorted { $0.start < $1.start }
+        guard let first = shifts.first else { return ("غدًا راحة", "لا نوبات غدًا. نم مرتاحًا.") }
+        let plan = await Commute.shared.plan(for: first.start)
+        var parts: [String] = []
+        if let w = wakeTime(for: first, plan: plan) { parts.append("استيقظ " + ltr(clockText(w))) }
+        if let p = plan { parts.append("اخرج " + ltr(clockText(p.leave)) + (p.sky.map { " (" + $0.name + ")" } ?? "")) }
+        if let m = mates(d.date, from: first.start, to: shifts.last!.end) { parts.append("معك " + m) }
+        return ("غدًا " + shifts.map { ltr($0.text) }.joined(separator: " و "), parts.joined(separator: "، "))
+    }
+
+    /// أسماء من يعمل معك بين وقتين، ثلاثة على الأكثر
+    func mates(_ day: Date, from: Date, to: Date, limit: Int = 3) -> String? {
+        guard let t = team.first(where: { parseDay($0.date).map { rome.isDate($0, inSameDayAs: day) } ?? false }) else { return nil }
+        let names = t.people.filter { p in
+            !(p.mine ?? false) && p.times.contains { r in
+                guard r.count == 2, let s = DayPlan.time(r[0], on: day), var e = DayPlan.time(r[1], on: day) else { return false }
+                if e <= s { e = e.addingTimeInterval(86400) }
+                return s < to && e > from
+            }
+        }.map { arabicName($0.name.split(separator: " ").first.map(String.init) ?? $0.name) }
+        guard !names.isEmpty else { return nil }
+        let more = names.count - limit
+        let rest = more <= 0 ? "" : more == 1 ? " وزميل آخر" : " و" + loc("\(more)") + " آخرون"
+        return names.prefix(limit).joined(separator: "، ") + rest
     }
 
     func duration(_ minutes: Int) -> String {
@@ -408,7 +426,7 @@ final class Store: ObservableObject {
     }
 
     // تنبيه قوي (يظهر في الجزيرة) على iOS 26
-    private func scheduleAlarm(at date: Date, text: String, title custom: String? = nil) async -> Bool {
+    private func scheduleAlarm(at date: Date, text: String, title custom: String? = nil, stop: String = "تمام") async -> Bool {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             let mgr = AlarmManager.shared
@@ -416,10 +434,10 @@ final class Store: ObservableObject {
             let title = custom ?? ("نوبتك بعد " + loc(duration(strongMinutes)) + " • " + ltr(text))
             let alert = AlarmPresentation.Alert(
                 title: LocalizedStringResource(stringLiteral: title),
-                stopButton: AlarmButton(text: "تمام", textColor: .white, systemImageName: "checkmark")
+                stopButton: AlarmButton(text: LocalizedStringResource(stringLiteral: stop), textColor: .white, systemImageName: "checkmark")
             )
             let attrs = AlarmAttributes<MiqatAlarmData>(presentation: AlarmPresentation(alert: alert), tintColor: .green)
-            let cfg = AlarmManager.AlarmConfiguration.alarm(schedule: .fixed(date), attributes: attrs)
+            let cfg = AlarmManager.AlarmConfiguration.alarm(schedule: .fixed(date), attributes: attrs, stopIntent: AwakeIntent())
             return (try? await mgr.schedule(id: UUID(), configuration: cfg)) != nil
         }
         #endif
@@ -441,14 +459,14 @@ final class Store: ObservableObject {
         let c = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
         content.title = "تجربة ميقات"
-        content.body = "هكا يوصلك التذكير قبل النوبة"
+        content.body = "هكذا يصلك التذكير قبل النوبة"
         content.sound = .default
         content.interruptionLevel = .timeSensitive
         let t = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
         if !ActivityAuthorizationInfo().areActivitiesEnabled {
             try? await c.add(UNNotificationRequest(identifier: "test", content: content, trigger: t))
         } else {
-            Task { try? await Task.sleep(nanoseconds: 4_000_000_000); await announce("تجربة: هكا يوصلك التنبيه في الجزيرة") }
+            Task { try? await Task.sleep(nanoseconds: 4_000_000_000); await announce("تجربة: هكذا يصلك التنبيه في الجزيرة") }
         }
         _ = await scheduleAlarm(at: Date().addingTimeInterval(20), text: "تجربة")
         startActivityIfNeeded(force: true)
@@ -482,7 +500,13 @@ final class Store: ObservableObject {
         return MiqatAttributes.ContentState(
             start: t.start, end: t.end, timeText: t.text,
             earn: earn(t.hours), phase: t.start <= Date() ? "working" : "before", style: styleToday,
-            tomorrow: tomorrow, nextDay: nextDay, next: nextText, week: weekSum, asOf: Date())
+            tomorrow: tomorrow, nextDay: nextDay, next: nextText, week: weekSum, asOf: Date(), mates: matesNow(t))
+    }
+
+    // من يعمل معك في هذه اللحظة. قبل النوبة: من يبدأ معك
+    private func matesNow(_ t: Interval) -> String? {
+        let at = min(max(Date(), t.start), t.end.addingTimeInterval(-60))
+        return mates(rome.startOfDay(for: t.start), from: at, to: at.addingTimeInterval(60), limit: 2)
     }
 
     // الجزيرة تتجدّد وحدها مرة عند أقرب عتبة، حتى لو التطبيق نايم
@@ -561,6 +585,7 @@ final class Store: ObservableObject {
         s.noteUntil = nil
         s.phase = "working"
         s.asOf = now
+        s.mates = matesNow(Interval(start: s.start, end: s.end, text: s.timeText))
         await a.update(ActivityContent(state: s, staleDate: nextMark(s.start, s.end)))
     }
 
@@ -614,9 +639,9 @@ final class Store: ObservableObject {
         f.timeZone = rome.timeZone
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
-        let list = (0..<14).map { i -> RemoteDay in
+        let list = (-24..<14).map { i -> RemoteDay in
             let d = rome.date(byAdding: .day, value: i, to: rome.startOfDay(for: Date()))!
-            let times: [[String]] = i % 7 == 5 ? [] : i % 7 == 3 ? [["17:00", "22:15"]] : [["07:40", "12:10"], ["18:15", "22:15"]]
+            let times: [[String]] = (i + 28) % 7 == 5 ? [] : (i + 28) % 7 == 3 ? [["17:00", "22:15"]] : [["07:40", "12:10"], ["18:15", "22:15"]]
             return RemoteDay(date: f.string(from: d), off: times.isEmpty, times: times, guestsMorning: nil, guestsEvening: nil)
         }
         return try? JSONEncoder().encode(RemoteFile(updated: ISO8601DateFormatter().string(from: Date()), days: list))
@@ -642,7 +667,11 @@ final class Store: ObservableObject {
         }
         let ended = (now.addingTimeInterval(-7260), now.addingTimeInterval(-60), "6:45 - 8:45")
         let two = [(at(1, 6, 0), at(1, 12, 30), "6:00 - 12:30"), (at(1, 18, 45), at(1, 20, 45), "6:45 - 8:45")]
+        let f = DateFormatter()
+        f.timeZone = rome.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        team = [TeamDay(date: f.string(from: today), people: ["Anna", "Marco", "Karim"].map { TeamPerson(name: $0, times: [["00:00", "23:59"]], mine: false) })]
         switch kind {
+        case "working": days = [plan(0, [(now.addingTimeInterval(-7200), now.addingTimeInterval(9000), "7:40 - 12:10")]), plan(1, two)]
         case "rest": days = [plan(0, [ended]), plan(1, []), plan(2, [(at(2, 7, 40), at(2, 12, 10), "7:40 - 12:10")])]
         case "today": days = [plan(0, [ended, (now.addingTimeInterval(3 * 3600), now.addingTimeInterval(5 * 3600), "6:45 - 8:45")]), plan(1, two)]
         default: days = [plan(0, [ended]), plan(1, two)]
@@ -733,4 +762,16 @@ final class Store: ObservableObject {
 #if canImport(AlarmKit)
 @available(iOS 26.0, *)
 struct MiqatAlarmData: AlarmMetadata {}
+
+/// إيقاف المنبّه يوقظ التطبيق في الخلفية، فيراقب خروجك من البيت من تلك اللحظة
+@available(iOS 26.0, *)
+struct AwakeIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource { "بدأ اليوم" }
+    static var isDiscoverable: Bool { false }
+
+    func perform() async throws -> some IntentResult {
+        await Commute.shared.awake()
+        return .result()
+    }
+}
 #endif

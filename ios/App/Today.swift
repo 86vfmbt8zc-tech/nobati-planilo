@@ -230,19 +230,24 @@ private struct DayDetail: View {
             result = "ستتأخر " + minutesText(max(1, -margin))
         }
         return HStack(spacing: 12) {
-            badge(t.by.icon, late ? .orange : .green)
+            badge(t.by.icon, late ? .red : .green)
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.fromHome ? "اخرج من البيت" : "انطلق من موقعك الحالي").font(.headline)
                 Text(road + "، " + result)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let sky = t.sky {
+                    Label(sky.text, systemImage: sky.icon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.cyan)
+                }
             }
             Spacer(minLength: 8)
             if late {
                 Text("الآن")
                     .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.red)
             } else {
                 bigTime(clockText(t.leave))
             }
@@ -290,7 +295,7 @@ private struct DayDetail: View {
         VStack(spacing: 8) {
             Image(systemName: "moon.zzz.fill")
                 .font(.system(size: 44))
-                .foregroundStyle(.indigo)
+                .foregroundStyle(Palette.evening)
                 .padding(.bottom, 4)
             Text("راحة").font(.system(size: 40, weight: .bold))
             if isToday, let n = store.nextShift {
@@ -497,7 +502,7 @@ private struct WeekSummary: View {
                         Text("رصيد الساعات")
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 13)
-                        Text(ltr(String(format: "%.2f", store.hoursBalance)) + " ساعة")
+                        Text(ltr(String(format: "%.1f", store.hoursBalance)) + " ساعة")
                             .font(.subheadline)
                             .foregroundStyle(store.hoursBalance < 0 ? Color.red : Color.secondary)
                             .gridColumnAlignment(.trailing)
@@ -548,11 +553,11 @@ struct AlertBanner: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.orange)
+                .tint(.red)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }

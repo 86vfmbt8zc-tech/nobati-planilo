@@ -18,6 +18,7 @@ struct MiqatAttributes: ActivityAttributes {
         var shiftText: String? = nil   // وقت الرسائل (الطريق، تنبيه): أوقات النوبة الحقيقية باش الجزيرة ترجع ليها
         var noteUntil: Date? = nil     // بعد هذا الوقت الرسالة تنتهي وتظهر النوبة
         var asOf: Date? = nil          // آخر تجديد (يخلي كل تجديد مختلف)
+        var mates: String? = nil       // من يعمل معك الآن
     }
     var name: String
 }

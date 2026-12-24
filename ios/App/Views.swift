@@ -2,11 +2,7 @@ import SwiftUI
 
 // الأسلوب: «خطّ اليوم». كل شيء في التطبيق يُقرأ على محور وقت واحد، من الصباح (يسار) إلى الليل (يمين):
 // قوس اليوم في الصفحة الأولى، وخطوط الزملاء في صفحة الفريق.
-// الألوان لها معنى ثابت: البرتقالي للصباح، والنيلي للمساء، والأخضر لك أنت ولأرباحك.
-
-let dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
-let shortDayNames = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"]
-let monthNames = ["يناير", "فبراير", "مارس", "أبريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+// الألوان لها معنى ثابت: الرملي للصباح، والأزرق الهادئ للمساء، والأخضر لك أنت ولأرباحك.
 
 // MARK: الجذر
 
@@ -14,6 +10,7 @@ struct RootView: View {
     var body: some View {
         TabView {
             TodayView().tabItem { Label("اليوم", systemImage: "house.fill") }
+            MonthView().tabItem { Label("الشهر", systemImage: "calendar") }
             TeamView().tabItem { Label("الفريق", systemImage: "person.3.fill") }
             SettingsView().tabItem { Label("الإعدادات", systemImage: "gearshape.fill") }
         }
@@ -68,7 +65,7 @@ enum Period {
 
     var name: String { self == .morning ? "الصباح" : "المساء" }
     var icon: String { self == .morning ? "sun.max.fill" : "moon.fill" }
-    var color: Color { self == .morning ? .orange : .indigo }
+    var color: Color { self == .morning ? Palette.morning : Palette.evening }
 
     init(startHour: Double) { self = startHour < 14 ? .morning : .evening }
 }
@@ -87,70 +84,6 @@ extension DayPlan {
 /// الساعة من بداية اليوم (تتعدى 24 إذا النوبة تكمل بعد منتصف الليل)
 func dayHour(_ d: Date, in day: Date) -> Double {
     d.timeIntervalSince(rome.startOfDay(for: day)) / 3600
-}
-
-/// 14:30 -> 2:30
-func clockText(_ d: Date) -> String {
-    let h = rome.component(.hour, from: d), m = rome.component(.minute, from: d)
-    return twelveHour(String(format: "%02d:%02d", h, m))
-}
-
-/// 6.5 أو 2 (والفاصلة العربية إذا الهاتف على الأرقام الشرقية)
-func hoursText(_ h: Double) -> String {
-    let r = (h * 10).rounded() / 10
-    let s = r == r.rounded() ? String(Int(r)) : String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), r)
-    let t = loc(s)
-    return phoneArabicDigits() ? t.replacingOccurrences(of: ".", with: "٫") : t
-}
-
-// 8.2 أو ٨٫٢ حسب إعداد الهاتف
-func euros(_ v: Double) -> String {
-    let t = loc(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), v))
-    return phoneArabicDigits() ? t.replacingOccurrences(of: ".", with: "٫") : t
-}
-
-/// 6 س 40 د
-func spanText(_ seconds: TimeInterval) -> String {
-    let m = max(1, Int((seconds / 60).rounded(.up)))
-    let h = m / 60, r = m % 60
-    if h == 0 { return loc("\(r)") + " دقيقة" }
-    if r == 0 { return loc("\(h)") + " س" }
-    return loc("\(h)") + " س " + loc("\(r)") + " د"
-}
-
-/// 650 مترًا، 3.4 كم، 52 كم
-func distanceText(_ meters: Double) -> String {
-    if meters < 950 {
-        let m = max(50, Int((meters / 50).rounded()) * 50)
-        return loc("\(m)") + (m % 100 == 0 ? " متر" : " مترًا")
-    }
-    return meters < 9950 ? hoursText(meters / 1000) + " كم" : loc("\(Int((meters / 1000).rounded()))") + " كم"
-}
-
-/// 8 دقائق، 55 دقيقة، 1 س 10 د
-func minutesText(_ m: Int) -> String {
-    switch m {
-    case ..<1: return "أقل من دقيقة"
-    case 1: return "دقيقة"
-    case 2: return "دقيقتين"
-    case 3...10: return loc("\(m)") + " دقائق"
-    default: return spanText(Double(m) * 60)
-    }
-}
-
-func parseDay(_ s: String) -> Date? {
-    let f = DateFormatter()
-    f.dateFormat = "yyyy-MM-dd"
-    f.locale = Locale(identifier: "en_US_POSIX")
-    f.timeZone = rome.timeZone
-    return f.date(from: s)
-}
-
-/// اليوم، غدًا، أو اسم اليوم
-func relativeDayName(_ d: Date) -> String {
-    if rome.isDateInToday(d) { return "اليوم" }
-    if rome.isDateInTomorrow(d) { return "غدًا" }
-    return dayNames[rome.component(.weekday, from: d) - 1]
 }
 
 /// اليوم، الثلاثاء 22 ديسمبر

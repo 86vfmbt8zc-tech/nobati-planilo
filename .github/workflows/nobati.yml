@@ -26,6 +26,7 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y -qq poppler-utils   # يقرا نص كشف الراتب
       - run: node scripts/fetch.mjs
         env:
           PLANILO_USER: ${{ secrets.AMINE_DHAHRI }}

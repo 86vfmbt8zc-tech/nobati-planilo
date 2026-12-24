@@ -62,6 +62,10 @@ final class TabsUITests: XCTestCase {
 			let chip = app.buttons["day-2"]
 			if chip.waitForExistence(timeout: 3) { chip.tap() } else { print("MISSING day-2") }
 			shot("3-other-day")
+			bar.buttons["الشهر"].tap()
+			shot("8-month")
+			scroll(0.75, 0.25)
+			shot("9-month-more")
 			bar.buttons["الفريق"].tap()
 			shot("4-team")
 			if mode == "dark" {
@@ -73,6 +77,10 @@ final class TabsUITests: XCTestCase {
 				shot("7-settings-more")
 			}
 			app.terminate()
+			app.launchArguments = ["-widgetLab", "-" + mode]
+			app.launch()
+			shot("widgets")
+			app.terminate()
 		}
 	}
 
@@ -80,7 +88,7 @@ final class TabsUITests: XCTestCase {
 	func test7Done() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 		let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-		for (i, c) in [("two", "ar_TN"), ("rest", "ar_TN"), ("today", "ar_TN"), ("two", "ar_SA")].enumerated() {
+		for (i, c) in [("two", "ar_TN"), ("rest", "ar_TN"), ("today", "ar_TN"), ("two", "ar_SA"), ("working", "ar_TN")].enumerated() {
 			let app = XCUIApplication()
 			app.launchArguments = ["-islandDone", c.0, "-AppleLocale", c.1]
 			app.launch()
@@ -104,7 +112,7 @@ final class TabsUITests: XCTestCase {
 		let row = app.staticTexts["انطلق من موقعك الحالي"]
 		let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "انطلق من موقعك الحالي")).firstMatch.waitForExistence(timeout: 20)
 		print("AWAYROW \(found) \(row.exists)")
-		sleep(75)
+		sleep(110)
 		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-away-1-today.png"))
 		let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
 		low.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))

@@ -1,6 +1,13 @@
 include:
   - project.yml
 targets:
+  # ملف الأداة يدخل نسخة التصوير فقط، لنرى أشكالها بلا شاشة رئيسية
+  Miqat:
+    sources:
+      - path: Widget/ShiftWidget.swift
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WIDGETLAB
   MiqatUITests:
     type: bundle.ui-testing
     platform: iOS
