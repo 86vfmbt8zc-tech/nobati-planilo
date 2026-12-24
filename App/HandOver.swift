@@ -53,7 +53,10 @@ final class HandOver: ObservableObject {
         Curtain.guards.insert("hand")
         let w = UIWindow(windowScene: scene)
         w.windowLevel = .alert                  // فوق كل شاشات خزنة، وتحت ستارتها
-        w.rootViewController = UIHostingController(rootView: HandView(hand: self))
+        // الصفحة المكبّرة تملأ الشاشة كلها، ونحن نحسب مكان الساعة والخط السفلي بأنفسنا
+        let host = UIHostingController(rootView: HandView(hand: self, edge: scene.windows.first?.safeAreaInsets ?? .zero))
+        host.safeAreaRegions = []
+        w.rootViewController = host
         w.accessibilityViewIsModal = true
         if Demo.dark { w.overrideUserInterfaceStyle = .dark }
         w.alpha = 0
@@ -87,6 +90,7 @@ final class HandOver: ObservableObject {
 
 private struct HandView: View {
     @ObservedObject var hand: HandOver
+    let edge: UIEdgeInsets
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var page = 0
     @State private var turned = false
@@ -102,7 +106,7 @@ private struct HandView: View {
             if hand.pages.isEmpty { shut } else { paper.ignoresSafeArea() }
             VStack(spacing: 0) {
                 if hand.pages.count > 1 {
-                    Text(digits(page + 1) + " من " + digits(hand.pages.count)).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, 10)
+                    Text(digits(page + 1) + " من " + digits(hand.pages.count)).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, edge.top + 10)
                 }
                 Spacer()
                 controls
@@ -121,7 +125,7 @@ private struct HandView: View {
     private var paper: some View {
         TabView(selection: $page) {
             ForEach(hand.pages.indices, id: \.self) { i in
-                ZoomPage(image: hand.pages[i], turned: turned).tag(i)
+                ZoomPage(image: hand.pages[i], turned: turned, edge: edge).tag(i)
                     .accessibilityElement().accessibilityLabel("صورة الوثيقة").accessibilityIdentifier("hand-page")
             }
         }
@@ -150,7 +154,7 @@ private struct HandView: View {
             }
         }
         .font(.footnote).multilineTextAlignment(.center)
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10)
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, max(edge.bottom, 12) + 8)
         .frame(maxWidth: .infinity)
     }
 
@@ -191,7 +195,8 @@ private struct HandView: View {
 private struct ZoomPage: UIViewRepresentable {
     let image: UIImage
     let turned: Bool
-    func makeUIView(context: Context) -> Board { Board() }
+    let edge: UIEdgeInsets
+    func makeUIView(context: Context) -> Board { Board(edge) }
     func updateUIView(_ v: Board, context: Context) { v.set(image, turned) }
 
     final class Board: UIScrollView, UIScrollViewDelegate {
@@ -200,9 +205,11 @@ private struct ZoomPage: UIViewRepresentable {
         private var side = false
         private var fitted = CGSize.zero
         /// ما تحت الساعة وفوق الأزرار، والصفحة المكبّرة تمر تحتهما
-        private let above: CGFloat = 76, below: CGFloat = 158
+        private let above: CGFloat, below: CGFloat
 
-        init() {
+        init(_ edge: UIEdgeInsets) {
+            above = edge.top + 24
+            below = edge.bottom + 124
             super.init(frame: .zero)
             delegate = self
             maximumZoomScale = 5

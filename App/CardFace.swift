@@ -129,7 +129,7 @@ struct PassportLeaf: View {
             EllipticalGradient(stops: [.init(color: Ink.paper, location: 0.35), .init(color: Ink.paper.opacity(0), location: 1)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.46)
             VStack(spacing: 0) {
                 Text("الجواز الإلكتروني").font(.kufi(33, relativeTo: .title))
-                Text("E-PASSPORT").font(.system(size: 21, weight: .semibold)).tracking(7).offset(x: -3).padding(.top, 2)
+                Text("E-PASSPORT").font(.system(size: 21, weight: .semibold)).tracking(7).offset(x: 3.5).padding(.top, 2)
                 Rectangle().fill(color.opacity(0.5)).frame(width: 54, height: 1).padding(.vertical, 13)
                 Text("نسخة رقمية من الجواز الأصلي").font(.system(size: 13, weight: .medium))
                 Text("Digital copy of the original").font(.system(size: 12)).opacity(0.75).padding(.top, 2)
