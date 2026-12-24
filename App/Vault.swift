@@ -87,17 +87,25 @@ final class Vault: ObservableObject {
         while let d = docs.first(where: { waiting($0) && !tried.contains($0.id) }) {
             tried.insert(d.id)
             guard short(d) else { continue }
-            let u = url(d), l = lines(d)
+            let u = url(d), l = lines(d), first = origin(d)
             let (o, done) = await Task.detached(priority: .utility) { () -> (Doc, Bool) in
                 let quick = Origin.settle(d, l)
                 if (quick.nation != nil && Origin.enough(quick, l)) || !Nation.kinds.contains(quick.kind) { return (quick, quick.nation != nil) }
                 let ims = Paper.images(u, limit: 2, side: 2600)
                 let all = l + ims.flatMap { DocReader.words($0) }
                 let again = Origin.settle(d, all)
-                guard Origin.nation(all) == nil, let im = ims.first else { return (again, again.nation != nil) }
-                let s = await Smart.soon(im, all)
-                let o = Origin.settle(d, all, nation: s.nation, kind: s.kind)
-                return (o, s.nation != nil || Smart.state == .no || (Smart.state == .on && o.nation != nil))
+                if again.nation != nil, Origin.enough(again, all) { return (again, true) }
+                // الصورة كما التقطتها أنت: الضبط قد يُبهت الكتابة الوردية الفاتحة
+                let before = first.map { Paper.images($0, limit: 2, side: 2600) } ?? ims
+                var more = all
+                for im in before {
+                    more += DocReader.harder(im) { Origin.enough(Origin.settle(d, all + $0), all + $0) }
+                    let o = Origin.settle(d, more)
+                    if o.nation != nil, Origin.enough(o, more) { return (o, true) }
+                }
+                guard let im = before.first ?? ims.first else { return (again, true) }
+                let s = await Smart.soon(im, more)
+                return (Origin.settle(d, more, nation: s.nation, kind: s.kind), s.nation != nil || Smart.state != .loading)
             }.value
             adopt(o, over: d, done: done)
         }

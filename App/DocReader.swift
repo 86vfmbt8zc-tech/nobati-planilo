@@ -51,6 +51,29 @@ enum DocReader {
 
     /// نص صورة واحدة بكل اللغات المتاحة
     static func words(_ im: UIImage) -> [String] { im.cgImage.map { rows(seen($0)) } ?? [] }
+    /// قراءة ثانية لصورة لم نجد فيها ما نبحث عنه: الأخضر وحده يُظهر الحبر الوردي، ثم نصفًا نصفًا مكبّرًا، ثم مقلوبة.
+    /// تقف عند أول قراءة تكفي
+    static func harder(_ im: UIImage, enough: ([String]) -> Bool) -> [String] {
+        guard let cg = Paper.shrink(im, to: 2600).cgImage else { return [] }
+        let base = CIImage(cgImage: cg), ctx = CIContext(), g = CIVector(x: 0, y: 1, z: 0, w: 0)
+        let ink = base.applyingFilter("CIColorMatrix", parameters: ["inputRVector": g, "inputGVector": g, "inputBVector": g])
+            .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.7, kCIInputSaturationKey: 0])
+        let w = base.extent.width, h = base.extent.height
+        func half(_ c: CIImage, _ y: CGFloat) -> CIImage {
+            c.cropped(to: CGRect(x: 0, y: y, width: w, height: h * 0.55)).transformed(by: CGAffineTransform(translationX: 0, y: -y))
+                .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: 1.8])
+        }
+        var got: [String] = []
+        func read(_ c: CIImage) -> Bool {
+            autoreleasepool { if let o = ctx.createCGImage(c, from: c.extent.integral) { got += rows(seen(o)) } }
+            return enough(got)
+        }
+        if read(ink) { return got }
+        for c in [half(ink, h * 0.45), half(base, h * 0.45), half(ink, 0)] where read(c) { return got }
+        for o in [CGImagePropertyOrientation.left, .right, .down] where read(ink.oriented(o)) { return got }
+        return got
+    }
+
     /// كل كلمة ومكانها في الصورة
     static func boxes(_ im: UIImage) async -> [(String, CGRect)] {
         guard let cg = Paper.shrink(im, to: 2600).cgImage else { return [] }

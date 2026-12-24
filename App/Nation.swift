@@ -51,7 +51,7 @@ struct Nation: Decodable, Identifiable, Hashable {
 /// يعرف البلد والنوع من نص الوثيقة نفسها
 enum Origin {
     /// زِدها حين تتحسّن المعرفة، فتُراجع الوثائق من جديد
-    static let version = 2
+    static let version = 3
     /// اخترت البلد بيدك: لا نراجعه أبدًا
     static let hand = 1000
 
@@ -104,6 +104,22 @@ enum Origin {
         return top.0
     }
 
+    /// اسم الدولة لم يُقرأ، لكن شكل الرقم أو كلمة واحدة تدل على بلدها
+    static func clue(_ d: Doc, _ lines: [String]) -> Nation? {
+        let all = lines + [d.number], t = all.joined(separator: "\n").uppercased()
+        func word(_ w: String) -> Bool { all.contains { Find.has($0, w) } }
+        switch d.kind {
+        case .license:
+            // الرخص الإيطالية: رقمها يبدأ بـU1، ومصدرها MIT-UCO أو MC ورمز المحافظة
+            if word("patente") || word("italiana") || t.contains(#/\bU[1IL][0-9A-Z]{7}[A-Z]\b/#) || t.contains(#/\bMIT\s?-?\s?UCO\b/#) || t.contains(#/\bM(?:C|CTC)\s?-\s?[A-Z]{2}\b/#) { return Nation.named("إيطاليا") }
+            if t.contains(#/\b\d{2}\s?\/\s?\d{6}\b/#) { return Nation.named("تونس") }
+        case .identity:
+            if t.contains(#/\bC[A-Z]\d{5}[A-Z]{2}\b/#) { return Nation.named("إيطاليا") }
+        default: break
+        }
+        return nil
+    }
+
     private static let titles: [(DocKind, [Line])] = ([
         (.license, ["patente di guida", "permis de conduire", "driving licence", "driver license", "fuhrerschein", "fuhrerausweis", "permiso de conduccion", "carta de conducao", "rijbewijs", "رخصة السياقة", "رخصة سياقة", "رخصة القيادة"]),
         (.residence, ["permesso di soggiorno", "titre de sejour", "carte de sejour", "aufenthaltstitel", "residence permit", "permiso de residencia", "بطاقة الإقامة", "بطاقة إقامة"]),
@@ -126,13 +142,13 @@ enum Origin {
         let card: Set<DocKind> = [.identity, .residence, .license]
         if health(lines) { if o.title.isEmpty, o.kind != .passport { o.title = "البطاقة الصحية" } }
         else if let k = kind(lines) ?? saw, k != o.kind, card.union([.other]).contains(o.kind), card.union([.passport, .car]).contains(k) { o.kind = k }
-        if let n = nation(lines) ?? seen { o.country = n.name }
+        if let n = nation(lines) ?? clue(o, lines) ?? seen { o.country = n.name }
         else if let n = Nation.named(o.country) { o.country = n.name }      // TUN تصير تونس
         return o
     }
     /// يكفيه نصه، أو بلده مكتوب من قبل. وكانت النسخ السابقة تكتب «تونس» على كل بطاقة تعريف عربية، فلا نصدّقها وحدها
     static func enough(_ o: Doc, _ lines: [String]) -> Bool {
-        nation(lines) != nil || (o.nation != nil && !(o.kind == .identity && o.nation?.id == "TN" && o.known == nil))
+        nation(lines) != nil || clue(o, lines) != nil || (o.nation != nil && !(o.kind == .identity && o.nation?.id == "TN" && o.known == nil))
     }
 }
 

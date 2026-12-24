@@ -21,7 +21,7 @@ struct DocDetail: View {
     private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
-    @AppStorage(MarkStyle.store) private var mark = MarkStyle.touch
+    @AppStorage(MarkStyle.store) private var mark = MarkStyle.finger
     @AppStorage(MarkStyle.alone) private var alone = false      // تُفتح وحدها بعد البصمة، بلا سحب
     @State private var step = Step.shut
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
@@ -44,6 +44,8 @@ struct DocDetail: View {
     @State private var deleting = false
     @State private var stuck = false        // لا رمز دخول في الهاتف، فلا وضع تسليم
     @State private var settled = false      // انتهت حركة الغلاف
+    @State private var shown = false        // المعلومات تحت الصفحة تظهر بعد أن يستقر الغلاف
+    @State private var past = false         // سحبت ما يكفي لفتحها
     @State private var under = false        // الصفحة مرّت تحت الشريط العلوي
     @State private var photo = false        // الصفحات صور، لا ملف فيه نص حقيقي
     @State private var raw: Data?           // الصفحات قبل الضبط، لشاشة الضبط
@@ -73,8 +75,8 @@ struct DocDetail: View {
                 Color.clear.frame(height: bar + (isOpen && leaf ? pageHeight : 0))
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -3 } action: { under = $0 }
                 ZStack(alignment: .top) {
-                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) { sheet.accessibilityHidden(!isOpen) }
-                    Flip(angle: angle + Double(min(pull, 120)) * 0.09, staysOpen: leaf) {
+                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) { sheet.modifier(PageShade(angle: angle)).accessibilityHidden(!isOpen) }
+                    Flip(angle: angle + (step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0), staysOpen: leaf) {
                         CardFace(doc: doc, cover: cover, twin: vault.twin(doc))
                     } back: {
                         insideCover
@@ -150,6 +152,7 @@ struct DocDetail: View {
 
     private func leave() {
         settled = false
+        shown = false
         zoomed = false
         withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) {
             up = false
@@ -164,18 +167,33 @@ struct DocDetail: View {
 
     // MARK: الفتح
 
+    /// كم ينقلب الغلاف مع الإصبع: يتبعها في أول السحب، ثم يثقل كلما اقترب من آخره
+    private static func follow(_ d: CGFloat) -> Double { 104 * (1 - exp(-Double(max(0, d)) / 150)) }
+    /// بعد نجاح البصمة يصير الغلاف في يدك
+    private var held: Bool { step == .ready && !calm }
+
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { v in
                 guard waiting, up else { return }
                 pull = max(0, -v.translation.height)
                 fall = max(0, v.translation.height)
+                guard held else { return }
+                angle = Self.follow(pull)
+                if (pull > 70) != past { past.toggle(); if past { tap(.light) } }
             }
             .onEnded { v in
                 guard waiting, up else { return }
+                past = false
                 if v.translation.height > 90 || v.predictedEndTranslation.height > 260 { leave(); return }
                 let go = -v.translation.height > 70 || -v.predictedEndTranslation.height > 170
-                withAnimation(.spring(duration: 0.35)) { pull = 0; fall = 0 }
+                // يُكمل من حيث تركته إصبعك وبسرعتها، ولا يرجع إلى أوله
+                if go, held {
+                    let turn = max(0, -v.velocity.height) * (104 - angle) / 150
+                    Task { tap(); await reveal(push: min(5, turn / max(30, 180 - angle))) }
+                    return
+                }
+                withAnimation(.spring(duration: 0.45, bounce: 0.18)) { pull = 0; fall = 0; if held { angle = 0 } }
                 if go { Task { await act(on: step) } }
             }
     }
@@ -221,18 +239,28 @@ struct DocDetail: View {
         }
     }
 
-    private func reveal() async {
+    /// push: سرعة الإصبع لحظة تركته، بالنسبة إلى ما بقي من الدورة
+    private func reveal(push: Double = 0) async {
         let u = vault.url(doc)
         // الصفحة تأخذ مكانها تحت الغلاف قبل أن ينقلب، فلا تتقطع الحركة
         if step == .done { try? await Task.sleep(for: .milliseconds(60)) }
         guard !Task.isCancelled, up, step == .done || step == .ready else { return }
-        withAnimation(calm ? .easeOut(duration: 0.25) : .smooth(duration: 0.85).speed(1 / Demo.pace)) {
+        // نابض ثقيل بلا ارتداد: يبدأ بسرعة إصبعك ويهدأ وحده
+        withAnimation(calm ? .easeOut(duration: 0.25) : .interpolatingSpring(mass: 1, stiffness: 58, damping: 15.2, initialVelocity: push).speed(1 / Demo.pace)) {
             angle = 180
+            pull = 0
+            fall = 0
             step = .open
             opened = true
         }
-        tap(.soft)
-        try? await Task.sleep(for: .seconds(0.9 * Demo.pace))
+        // المعلومات تنتظر حتى يعبر الغلاف، فلا تزاحمه
+        try? await Task.sleep(for: .seconds((calm ? 0 : 0.42) * Demo.pace))
+        guard isOpen else { return }
+        withAnimation(.smooth(duration: 0.45).speed(1 / Demo.pace)) { shown = true }
+        try? await Task.sleep(for: .seconds(0.16 * Demo.pace))
+        guard isOpen else { return }
+        tap(.soft)                                          // لحظة يستقر الغلاف
+        try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         settled = isOpen
         if isTicket { pages = await Task.detached(priority: .userInitiated) { Paper.images(u, limit: 30) }.value }
         if start > 0, !word.isEmpty, !isTicket, page == start - 1 { let (w, i) = (word, page); marks = await Task.detached(priority: .userInitiated) { await Paper.find(w, in: u, page: i) }.value }
@@ -348,23 +376,24 @@ struct DocDetail: View {
     }
 
     @ViewBuilder private var below: some View {
-        if isOpen {
+        if isOpen, !shown { EmptyView() } else if isOpen {
             VStack(spacing: 18) {
                 if isTicket { InkPicker(ink: $ink).padding(.top, -6) }
                 if pages.count > 1, !isTicket {
                     Text(digits(page + 1) + " من " + digits(max(doc.pages, pages.count))).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                     if doc.pages > pages.count { Text("بقية الصفحات في المعاينة.").font(.footnote).foregroundStyle(.secondary) }
                 }
+                if asks { origin }
                 more
                 fields
                 actions
             }
             .padding(.horizontal, 16)
             .padding(.top, 18)
-            .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 14) {
-                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 70), reach: 54)
+                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 104)
                 Text(step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
                     .font(.body).foregroundStyle(.secondary)
                     .contentTransition(.opacity)
@@ -373,8 +402,8 @@ struct DocDetail: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.top, 44)
-            .offset(y: -min(pull, 120) * 0.35)
+            .padding(.top, 30)
+            .offset(y: -min(pull, 120) * 0.2)
             .opacity(up ? 1 : 0)
             .contentShape(Rectangle())
             .onTapGesture { if waiting { Task { await act(on: step) } } }
@@ -382,6 +411,39 @@ struct DocDetail: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("open-mark")
         }
+    }
+
+    /// لم نعرف من أي بلد هي: نسألك مرة واحدة، بلمسة علم
+    private var asks: Bool { Nation.kinds.contains(doc.kind) && doc.kind != .passport && doc.nation == nil }
+    private var origin: some View {
+        let mine = vault.docs.compactMap(\.nation) + ["إيطاليا", "تونس", "الجزائر"].compactMap(Nation.named)
+        let near = mine.enumerated().filter { i, n in mine.firstIndex { $0.id == n.id } == i }.map(\.element).prefix(3)
+        func choice(_ t: String, _ badge: some View) -> some View {
+            VStack(spacing: 7) { badge.frame(width: 44, height: 44); Text(t).font(.footnote).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8) }
+                .frame(maxWidth: .infinity).contentShape(Rectangle())
+        }
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("من أي دولة \(doc.kind.short)؟").fontWeight(.semibold)
+            HStack(spacing: 8) {
+                ForEach(near) { n in
+                    Button { belongs(n) } label: { choice(n.name, FlagBadge(nation: n, size: 44)) }.buttonStyle(.plain).accessibilityIdentifier("from-" + n.id)
+                }
+                Menu {
+                    ForEach(Nation.all) { n in Button(n.name) { belongs(n) } }
+                } label: { choice("دولة أخرى", Image(systemName: "ellipsis").foregroundStyle(Color.accentColor).frame(width: 44, height: 44).background(Color.accentColor.opacity(0.14), in: Circle())) }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
+        .transition(.opacity)
+    }
+    private func belongs(_ n: Nation) {
+        var d = doc
+        d.country = n.name
+        d.known = Origin.hand
+        haptic(.success)
+        withAnimation(.smooth(duration: 0.35)) { _ = vault.put(d, pdf: nil, cover: nil) }
     }
 
     /// باب إلى وضع السفر أو ملف التجديد
@@ -557,5 +619,25 @@ private struct PullToClose: ViewModifier {
                 if on, v.translation.height > 220, v.startLocation.y < 420 { close() }
             })
         }
+    }
+}
+
+/// ظل الغلاف على الصفحة وهو يرتفع عنها، والصفحة تتقدم قليلًا كلما انكشفت
+private struct PageShade: ViewModifier, Animatable {
+    var angle: Double
+    var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+    func body(content: Content) -> some View {
+        let k = max(0, 1 - max(0, angle) / 150)
+        content
+            .overlay {
+                if k > 0 {
+                    LinearGradient(colors: [.black.opacity(0.55 * k), .black.opacity(0.22 * k)], startPoint: .top, endPoint: .bottom)
+                        .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous)).allowsHitTesting(false)
+                }
+            }
+            .scaleEffect(1 - 0.03 * k, anchor: .top)
     }
 }

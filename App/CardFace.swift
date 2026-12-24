@@ -237,11 +237,15 @@ struct Flip<Front: View, Back: View>: View, Animatable {
     var body: some View {
         ZStack {
             front.opacity(angle < 90 ? 1 : 0)
-            back.scaleEffect(y: -1).opacity(angle < 90 ? 0 : 1)
+            // مرسوم قبل أن يظهر، فلا تتعثر الحركة في منتصفها
+            back.scaleEffect(y: -1).opacity(angle < 90 ? 0.001 : 1)
         }
+        // ضوء يمر على الغلاف وهو يدور: يلمع قبل أن يقف، ويظلم وراءه
         .overlay {
+            let t = min(max(angle, 0), 180) * .pi / 180, lit = max(0, sin(t * 1.6)) * (angle < 90 ? 0.30 : 0), dim = angle < 90 ? 0.20 * sin(t) : 0.34 * sin(t)
             RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous)
-                .fill(.black.opacity(0.32 * sin(min(max(angle, 0), 180) * .pi / 180)))
+                .fill(LinearGradient(colors: [.black.opacity(dim), .white.opacity(lit), .black.opacity(dim * 0.6)], startPoint: .top, endPoint: .bottom))
+                .opacity(angle > 0.5 ? 1 : 0)
         }
         .rotation3DEffect(.degrees(angle), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.45)
         .opacity(staysOpen ? 1 : 1 - max(0, min(1, (angle - 100) / 70)))

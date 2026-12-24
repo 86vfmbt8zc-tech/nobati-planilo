@@ -526,6 +526,28 @@ final class KhaznaTests: XCTestCase {
             for (i, t) in l.enumerated() { (t as NSString).draw(at: CGPoint(x: 40, y: 30 + CGFloat(i) * 46), withAttributes: [.font: UIFont.systemFont(ofSize: 24)]) }
         }
     }
+    /// رخصة لم يُقرأ فيها اسم الدولة: رقمها أو جهة إصدارها تكفي. الأرقام مخترعة
+    func testLicenseClues() {
+        func from(_ l: [String], _ n: String = "", _ k: DocKind = .license) -> String? { Origin.settle(Doc(kind: k, number: n), l).nation?.id }
+        XCTAssertEqual(from(["1. ROSSI", "4c. MIT-UCO"]), "IT")
+        XCTAssertEqual(from(["1. ROSSI"], "U1X00X000X"), "IT")
+        XCTAssertEqual(from(["PATENTE DI GUlDA"]), "IT")
+        XCTAssertEqual(from(["رخصة سياقة", "00/000000"]), "TN")
+        XCTAssertNil(from(["1. ROSSI", "4a. 10/12/2020", "3. 01/01/90 TUNISI"]))
+        XCTAssertEqual(from(["1. ROSSI"], "CA00000AA", .identity), "IT")
+        XCTAssertEqual(from(["RÉPUBLIQUE FRANÇAISE", "PERMIS DE CONDUIRE"], "00/000000"), "FR")
+    }
+    /// كتابة وردية باهتة على ورق وردي، لا تُقرأ إلا بعد إظهار حبرها
+    func testReadsPalePink() async throws {
+        let im = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 757)).image { c in
+            UIColor(red: 0.97, green: 0.88, blue: 0.92, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 1200, height: 757))
+            for (i, t) in ["PATENTE DI GUIDA", "REPUBBLICA ITALIANA", "SPECIMEN"].enumerated() {
+                (t as NSString).draw(at: CGPoint(x: 150, y: 60 + CGFloat(i) * 70), withAttributes: [.font: UIFont.systemFont(ofSize: 30, weight: .medium), .foregroundColor: UIColor(red: 0.95, green: 0.74, blue: 0.83, alpha: 1)])
+            }
+        }
+        let l = DocReader.harder(im) { Origin.nation($0) != nil }
+        XCTAssertEqual(Origin.nation(l)?.id, "IT", l.joined(separator: " | "))
+    }
     /// فهرس حُفظ بالنسخة السابقة يُقرأ كما هو
     func testReadsOldIndex() throws {
         let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","kind":"passport","title":"","holder":"أ","number":"1","country":"","sensitive":true,"hasCover":false,"pages":1,"added":0}]"#

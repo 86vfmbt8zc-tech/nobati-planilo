@@ -66,6 +66,11 @@ enum Demo {
                 }])
             }
             let later = Calendar.current.date(byAdding: .day, value: 1400, to: Date())!
+            if args.contains("-blank") {                    // وثيقة لا يظهر بلدها
+                v.put(Doc(kind: .residence, holder: "أمين الظاهري", country: "إيطاليا", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
+                v.put(Doc(kind: .license, holder: "أمين الظاهري", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
+                return
+            }
             v.put(Doc(kind: .license, holder: "أمين الظاهري", number: "00/000000", expiry: later), pdf: card(["PATENTE DI GUIDA", "REPUBBLICA ITALIANA", "SPECIMEN"]), cover: nil)
             v.put(Doc(kind: .identity, holder: "أمين الظاهري", number: "00000000"), pdf: card(["الجمهورية التونسية", "بطاقة التعريف الوطنية", "نموذج"]), cover: nil)
             v.put(Doc(kind: .identity, holder: "أمين الظاهري", number: "000000000", expiry: later), pdf: card(["الجمهورية الجزائرية الديمقراطية الشعبية", "بطاقة التعريف الوطنية", "نموذج"]), cover: nil)

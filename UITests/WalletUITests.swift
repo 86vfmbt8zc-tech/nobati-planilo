@@ -716,21 +716,50 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.buttons["راسلني"].exists)
     }
 
-    /// اللمسة تصعد وتترك أثرًا، ولا خط فوق البطاقة
-    func test1Touch() {
-        open("-nations", "-moving", "-dark")
-        let card = app.buttons["card-license"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 180))
+    /// الحركات بعد البصمة، ثم الغلاف يتبع الإصبع ويُكمل من حيث تركته
+    func test1Swipe() {
+        open("-few", "-moving", "-dark")
+        let card = app.buttons["card-passport"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
         sleep(2)
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         sleep(5)
-        for i in 0..<10 { shot("13\(i)-touch"); usleep(90_000) }
+        for i in 0..<6 { shot("13\(i)-finger"); usleep(120_000) }
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
+        // سحبة قصيرة لا تكفي: يرجع الغلاف
+        a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), withVelocity: .slow, thenHoldForDuration: 0.6)
+        sleep(1)
+        XCTAssertTrue(any("open-mark").exists)
+        a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58)), withVelocity: .slow, thenHoldForDuration: 0.8)
+        XCTAssertTrue(any("page").waitForExistence(timeout: 8))
+        sleep(2)
+        shot("137-opened")
+        XCTAssertTrue(any("door-hand").exists)
         app.terminate()
-        open("-few")
+        open("-few", "-dark")
         settings()
         reach(any("open-way"))
         sleep(1)
         shot("140-marks")
+    }
+    /// وثيقة لم نعرف بلدها: سؤال بالأعلام، ولمسة واحدة تغيّر الغلاف
+    func test1AskCountry() {
+        open("-nations", "-blank")
+        let card = app.buttons["card-license"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
+        sleep(2)
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        unlock()
+        XCTAssertTrue(app.buttons["from-IT"].waitForExistence(timeout: 15))
+        sleep(1)
+        shot("141-ask")
+        app.buttons["from-IT"].tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["from-IT"].exists)
+        shot("142-answered")
+        pullDown()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "رخصة سياقة إيطالية")).firstMatch.waitForExistence(timeout: 8))
+        shot("143-flag")
     }
 
     /// بطاقات محفوظة بلا بلد: تعرفها خزنة وحدها، ويظهر العلم والاسم في الكومة وعلى الغلاف قبل فتحه
