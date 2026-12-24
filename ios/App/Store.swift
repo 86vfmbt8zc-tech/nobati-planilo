@@ -523,6 +523,7 @@ final class Store: ObservableObject {
     // تنبيه الجزيرة يفتحها نحو خمس ثوانٍ. أي تحديث في هذه المدة يقطع الحركة: تنغلق فارغة ثم تنفتح من جديد.
     // لذلك ينتظر كل تحديث حتى تنغلق، ولا يبقى من المنتظر إلا الأخير
     private var openUntil = Date.distantPast
+    private var lastUpdate = Date.distantPast
     private var held: (state: MiqatAttributes.ContentState, stale: Date?)?
 
     private func holdForLater(_ state: MiqatAttributes.ContentState, _ stale: Date?) {
@@ -545,14 +546,20 @@ final class Store: ObservableObject {
         }
     }
 
-    // المحتوى يصل قبل التنبيه بلحظة، فتنفتح الجزيرة على الرسالة نفسها لا على ما كان قبلها
+    // تحديث قبل التنبيه بلحظة يفتح الجزيرة فارغة، لأن محتواها الكبير لم يُحمَّل بعد: ثلاث ثوانٍ من الهدوء تكفي
     private func open(_ a: Activity<MiqatAttributes>, _ content: ActivityContent<MiqatAttributes.ContentState>, _ cfg: AlertConfiguration) async {
         await waitUntilClosed()
-        openUntil = Date().addingTimeInterval(7)
+        let quiet = max(0, 3 - Date().timeIntervalSince(lastUpdate))
+        openUntil = Date().addingTimeInterval(quiet + 7)
         held = nil
-        await a.update(content)
-        try? await Task.sleep(nanoseconds: 500_000_000)
+        if quiet > 0 { try? await Task.sleep(nanoseconds: UInt64(quiet * 1_000_000_000)) }
         await a.update(content, alertConfiguration: cfg)
+        lastUpdate = Date()
+    }
+
+    private func change(_ a: Activity<MiqatAttributes>, _ content: ActivityContent<MiqatAttributes.ContentState>) async {
+        lastUpdate = Date()
+        await a.update(content)
     }
 
     // نحدّث الجزيرة الموجودة. جزيرة جديدة ما تنفتح كان والتطبيق قدّامك (النظام يمنعها من الخلفية)،
@@ -567,17 +574,18 @@ final class Store: ObservableObject {
         let front = phase != .background
         // النظام يقفل الجزيرة بعد ٨ ساعات: نجدّدوها كي تفتح التطبيق، موش وانت خارج منه
         if let a = liveActivity, !(phase == .active && age > 1800 && cfg == nil) {
-            if let cfg { await open(a, content, cfg) } else { await a.update(content) }
+            if let cfg { await open(a, content, cfg) } else { await change(a, content) }
             return true
         }
         let old = Activity<MiqatAttributes>.activities
         if front, (try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)) != nil {
             ud.set(Date().timeIntervalSince1970, forKey: "islandBorn")
+            lastUpdate = Date()
             for x in old { await x.end(nil, dismissalPolicy: .immediate) }
             return true
         }
         if let a = liveActivity {
-            if let cfg { await open(a, content, cfg) } else { await a.update(content) }
+            if let cfg { await open(a, content, cfg) } else { await change(a, content) }
             return true
         }
         return false
@@ -625,7 +633,7 @@ final class Store: ObservableObject {
         s.phase = "working"
         s.asOf = now
         s.mates = matesNow(Interval(start: s.start, end: s.end, text: s.timeText))
-        await a.update(ActivityContent(state: s, staleDate: nextMark(s.start, s.end)))
+        await change(a, ActivityContent(state: s, staleDate: nextMark(s.start, s.end)))
     }
 
     private func notifyNow(_ text: String) async {
@@ -743,14 +751,9 @@ final class Store: ObservableObject {
             await push(st, stale: st.noteUntil, sound: sound(text))
         }
         await wait(45)
-        for gap in [9.0, 0.5, 2, 5] {
-            log("ALERT then plain after \(gap)")
-            await alarm("اخرج الآن، الطريق 8 دقائق مشيًا")
-            await wait(gap)
-            log("  plain")
-            await plain()
-            await wait(12)
-        }
+        log("ALERT after a quiet minute"); await alarm("اخرج الآن، الطريق 8 دقائق مشيًا"); await wait(9); await plain(); await wait(14)
+        log("PLAIN, then ALERT 0.3 s later"); await plain(); await wait(0.3); await alarm("تحديث قبله بلحظة"); await wait(9); await plain(); await wait(14)
+        log("ALERT, then PLAIN 0.5 s later"); await alarm("تحديث بعده بلحظة"); await wait(0.5); await plain(); await wait(22)
         log("ALERT twice, 1 s apart"); await alarm("أولى"); await wait(1); await alarm("ثانية"); await wait(14); await plain(); await wait(6)
         log("ALERT with nothing after"); await alarm("وحدها"); await wait(20); await plain(); await wait(5)
         log("DONE")
