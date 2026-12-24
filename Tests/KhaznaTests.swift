@@ -480,6 +480,52 @@ final class KhaznaTests: XCTestCase {
         await v.recognize()
         XCTAssertEqual(v.docs, same)
     }
+    /// سطر واحد فيه خانات كثيرة: الاسم واللقب فقط. الأسماء مخترعة
+    func testNameFromCrowdedRow() {
+        let head = ["الجمهورية الجزائرية الديمقراطية الشعبية", "بطاقة التعريف الوطنية"]
+        for row in ["اللقب مثالي الإسم ليلى مكان الميلاد وهران", "مكان الميلاد وهران   الإسم ليلى   اللقب مثالي", "مثالي اللقب ليلى الإسم"] {
+            let r = DocReader.parse(head + [row], hint: .identity)
+            XCTAssertEqual(r.holder, "ليلى مثالي", row)
+            XCTAssertEqual(r.country, "الجزائر", row)
+        }
+        XCTAssertEqual(DocReader.parse(["بطاقة التعريف الوطنية", "01234567", "اللقب القاسم", "الاسم سعيد", "تاريخ الولادة 10 فيفري 1990"], hint: .identity).holder, "سعيد القاسم")
+        // ما حفظته نسخة سابقة
+        XCTAssertEqual(DocReader.tidy("اللقب مثالي ليلى مكان الميلاد وهران مثالي الإسم ليلى مكان الميلاد وهران"), "ليلى مثالي")
+        XCTAssertEqual(DocReader.tidy("ليلى مثالي"), "ليلى مثالي")
+        XCTAssertEqual(DocReader.tidy("MARIO ROSSI"), "MARIO ROSSI")
+    }
+    /// بطاقة جزائرية سمّتها النسخة السابقة تونسية، واسم الدولة لم يُقرأ فيها
+    func testOldAlgerianCard() async throws {
+        XCTAssertEqual(Origin.nation(["بطاقة التعريف الوطنية", "اللقب مثالي", "مكان الميلاد وهران"])?.id, "DZ")
+        XCTAssertEqual(Origin.nation(["بطاقة التعريف الوطنية", "01234567", "اللقب مثالي", "تاريخ الولادة"])?.id, "TN")
+        let v = vault()
+        v.put(Doc(kind: .identity, holder: "اللقب مثالي ليلى مكان الميلاد وهران مثالي الإسم ليلى مكان الميلاد وهران", country: "تونس"),
+              pdf: Paper.pdf([UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 757)).image { c in
+                  UIColor.white.setFill(); c.fill(CGRect(x: 0, y: 0, width: 1200, height: 757))
+                  for (i, t) in ["الجمهورية الجزائرية الديمقراطية الشعبية", "بطاقة التعريف الوطنية", "اللقب مثالي", "مكان الميلاد وهران"].enumerated() {
+                      (t as NSString).draw(at: CGPoint(x: 90, y: 60 + CGFloat(i) * 120), withAttributes: [.font: UIFont.systemFont(ofSize: 52)])
+                  }
+              }]), cover: nil)
+        await v.readTexts()
+        await v.recognize()
+        XCTAssertEqual(v.docs.first?.name, "بطاقة تعريف جزائرية")
+        XCTAssertEqual(v.docs.first?.holder, "ليلى مثالي")
+        // ما يكفيه نصه يظهر في الجولة السريعة، وما اخترته بيدك يبقى
+        v.put(Doc(kind: .residence), pdf: page(["PERMESSO DI SOGGIORNO", "REPUBBLICA ITALIANA"]), cover: nil)
+        await v.readTexts()
+        await v.recognize(deep: false)
+        XCTAssertEqual(v.docs.first { $0.kind == .residence }?.name, "بطاقة إقامة إيطالية")
+        v.put(Doc(kind: .license, country: "فرنسا", known: Origin.hand), pdf: page(["PATENTE DI GUIDA", "REPUBBLICA ITALIANA"]), cover: nil)
+        await v.readTexts()
+        await v.recognize()
+        XCTAssertEqual(v.docs.first { $0.kind == .license }?.country, "فرنسا")
+    }
+    private func page(_ l: [String]) -> Data {
+        UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 600, height: 380)).pdfData { c in
+            c.beginPage()
+            for (i, t) in l.enumerated() { (t as NSString).draw(at: CGPoint(x: 40, y: 30 + CGFloat(i) * 46), withAttributes: [.font: UIFont.systemFont(ofSize: 24)]) }
+        }
+    }
     /// فهرس حُفظ بالنسخة السابقة يُقرأ كما هو
     func testReadsOldIndex() throws {
         let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","kind":"passport","title":"","holder":"أ","number":"1","country":"","sensitive":true,"hasCover":false,"pages":1,"added":0}]"#

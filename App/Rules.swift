@@ -99,15 +99,32 @@ extension DocReader {
         guard lines.contains(where: { $0.contains(eight) }) else { return false }
         return any("اللقب") || any("الاسم")
     }
-    /// ما كُتب بجانب الكلمة. أجزاء السطر عندنا من اليسار، والعربية تُقرأ من اليمين
+    /// كلمات تسبق خانة في البطاقات العربية، فلا تكون جزءًا من اسم أحد
+    private static let slots = Set(["اللقب", "الاسم", "اسم", "مكان", "مكانها", "تاريخ", "الميلاد", "الولادة", "الجنس", "الجنسية", "الرقم", "رقم", "الإصدار", "الصدور", "الانتهاء", "الصلاحية", "السلطة", "العنوان", "المهنة", "زمرة"].map(Find.fold))
+    private static func slot(_ s: String) -> Bool { slots.contains(Find.fold(s)) }
+    /// ما كُتب بجانب الكلمة، إلى أن تبدأ خانة أخرى في السطر نفسه. أجزاء السطر عندنا من اليسار، والعربية تُقرأ من اليمين
     private static func value(_ w: String, _ lines: [String]) -> String {
-        func clean(_ s: String) -> String { String(s.map { $0.isLetter || $0 == "-" ? $0 : " " }).split(separator: " ").filter { !Find.near(String($0), w) && Find.arabic(String($0)) > 1 }.joined(separator: " ") }
-        guard let i = lines.firstIndex(where: { Find.has($0, w) }) else { return "" }
-        let here = lines[i].components(separatedBy: "   ").reversed().map(clean).filter { !$0.isEmpty }.joined(separator: " ")
-        if !here.isEmpty { return here }
+        func split(_ s: String) -> [String] { String(s.map { $0.isLetter || $0 == "-" ? $0 : " " }).split(separator: " ").map(String.init).filter { Find.arabic($0) > 1 } }
+        func same(_ s: String) -> Bool { Find.fold(s) == Find.fold(w) }
+        let rows = lines.map { $0.components(separatedBy: "   ").reversed().flatMap(split) }
+        // الكلمة كما هي أولًا، ثم بخطأ في حرف: «القاسم» اسم وليس «الاسم»
+        guard let i = rows.firstIndex(where: { $0.contains(where: same) }) ?? rows.firstIndex(where: { $0.contains { Find.near($0, w) } }) else { return "" }
+        let row = rows[i], at = row.firstIndex(where: same) ?? row.firstIndex { Find.near($0, w) } ?? 0
+        let after = row[(at + 1)...].prefix { !slot($0) }, before = row[..<at].reversed().prefix { !slot($0) }.reversed()
+        // القيم قبل كلماتها في هذا السطر كله
+        let flipped = !slot(row[0]) && slot(row[row.count - 1])
+        let here = after.isEmpty || (flipped && !before.isEmpty) ? Array(before) : Array(after)
+        if !here.isEmpty { return here.joined(separator: " ") }
         // القيمة في السطر التالي إذا لم يكن سطر كلمة أخرى
-        guard i + 1 < lines.count, !["اللقب", "الاسم", "الولادة", "مكانها"].contains(where: { Find.has(lines[i + 1], $0) }) else { return "" }
-        return clean(lines[i + 1])
+        guard i + 1 < rows.count, !rows[i + 1].contains(where: slot) else { return "" }
+        return rows[i + 1].joined(separator: " ")
+    }
+    /// اسم حُفظ بنسخة سابقة ومعه خانات من البطاقة: نأخذ منه الاسم واللقب فقط
+    static func tidy(_ h: String) -> String {
+        guard h.split(separator: " ").contains(where: { ["اللقب", "الاسم", "الميلاد", "الولادة"].map(Find.fold).contains(Find.fold(String($0))) }) else { return h }
+        let first = value("الاسم", [h]).split(separator: " "), family = value("اللقب", [h]).split(separator: " ")
+        let name = (first + family.filter { !first.contains($0) }).joined(separator: " ")
+        return name.isEmpty ? h : name
     }
 
     /// أوراق معروفة بعنوانها، والأنواع العامة لا تكفي لتسميتها

@@ -335,7 +335,7 @@ struct EditDoc: View {
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
         // ما عرفناه أو اخترته أنت لا يُراجَع بعد الآن
-        if chosen || !doc.country.isEmpty { doc.known = Origin.version }
+        if chosen { doc.known = Origin.hand } else if !doc.country.isEmpty, doc.known != Origin.hand { doc.known = Origin.version }
         if pdf != nil {
             doc.looks = looks.allSatisfy { $0 == .raw } ? nil : looks
             doc.made = Develop.version

@@ -39,6 +39,17 @@ enum Smart {
         #endif
     }
 
+    /// ‎see بمهلة: إن طال التفكير في بطاقة ننتقل إلى التي بعدها
+    static func soon(_ im: UIImage, _ lines: [String], seconds: Double = 25) async -> (kind: DocKind?, nation: Nation?) {
+        await withTaskGroup(of: (kind: DocKind?, nation: Nation?).self) { g in
+            g.addTask { await see(im, lines) }
+            g.addTask { try? await Task.sleep(for: .seconds(seconds)); return (nil, nil) }
+            let first = await g.next() ?? (nil, nil)
+            g.cancelAll()
+            return first
+        }
+    }
+
     /// ينظر إلى صورة الوثيقة نفسها: علمها وشكلها وكتابتها. في iOS 27 وما بعده، وداخل الهاتف.
     /// قبله يقرأ النص فقط، ولا نقبل منه إلا دليلًا مكتوبًا فيه
     static func see(_ im: UIImage, _ lines: [String]) async -> (kind: DocKind?, nation: Nation?) {

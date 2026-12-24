@@ -50,8 +50,10 @@ struct Nation: Decodable, Identifiable, Hashable {
 
 /// يعرف البلد والنوع من نص الوثيقة نفسها
 enum Origin {
-    /// زِدها حين تتحسّن المعرفة، فتُراجع الوثائق التي لم نعرف بلدها
-    static let version = 1
+    /// زِدها حين تتحسّن المعرفة، فتُراجع الوثائق من جديد
+    static let version = 2
+    /// اخترت البلد بيدك: لا نراجعه أبدًا
+    static let hand = 1000
 
     /// سطر مقسّم إلى كلمات موحّدة الحروف
     typealias Line = [[Character]]
@@ -90,9 +92,12 @@ enum Origin {
             if k.maybe.contains(where: { says(lines, $0) }) { s += 1 }
             if s > 0 { score.append((k.nation, s)) }
         }
-        // بطاقة تونسية قديمة لم تُقرأ إلا كلماتها ورقمها
-        if DocReader.tunisian(raw), let t = Nation.named("تونس") {
-            if let i = score.firstIndex(where: { $0.0 == t }) { score[i].1 += 3 } else { score.append((t, 3)) }
+        // لم يُقرأ اسم الدولة، فنفرّق بالكلمات: التونسية «الولادة» وثمانية أرقام، والجزائرية «الميلاد» ورقم من ثمانية عشر
+        if DocReader.tunisian(raw) {
+            let far = raw.contains { $0.contains(#/\b\d{18}\b/#) || Find.has($0, "الميلاد") }
+            if let t = Nation.named(far ? "الجزائر" : "تونس") {
+                if let i = score.firstIndex(where: { $0.0 == t }) { score[i].1 += 3 } else { score.append((t, 3)) }
+            }
         }
         let best = score.sorted { $0.1 > $1.1 }
         guard let top = best.first, top.1 >= 3, best.count == 1 || top.1 > best[1].1 else { return nil }
@@ -117,12 +122,17 @@ enum Origin {
     /// ما نعرفه من النص عن وثيقة محفوظة. لا يغيّر اسمًا كتبته أنت
     static func settle(_ d: Doc, _ lines: [String], nation seen: Nation? = nil, kind saw: DocKind? = nil) -> Doc {
         var o = d
+        o.holder = DocReader.tidy(d.holder)
         let card: Set<DocKind> = [.identity, .residence, .license]
         if health(lines) { if o.title.isEmpty, o.kind != .passport { o.title = "البطاقة الصحية" } }
         else if let k = kind(lines) ?? saw, k != o.kind, card.union([.other]).contains(o.kind), card.union([.passport, .car]).contains(k) { o.kind = k }
         if let n = nation(lines) ?? seen { o.country = n.name }
         else if let n = Nation.named(o.country) { o.country = n.name }      // TUN تصير تونس
         return o
+    }
+    /// يكفيه نصه، أو بلده مكتوب من قبل. وكانت النسخ السابقة تكتب «تونس» على كل بطاقة تعريف عربية، فلا نصدّقها وحدها
+    static func enough(_ o: Doc, _ lines: [String]) -> Bool {
+        nation(lines) != nil || (o.nation != nil && !(o.kind == .identity && o.nation?.id == "TN" && o.known == nil))
     }
 }
 

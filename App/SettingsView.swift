@@ -78,6 +78,8 @@ struct SettingsView: View {
                 }
                 Section {
                     NavigationLink { MakerView() } label: { MakerRow() }.accessibilityIdentifier("maker-row")
+                } footer: {
+                    Text("خزنة، الإصدار " + ltr(digits(MakerView.version))).frame(maxWidth: .infinity).padding(.top, 6).accessibilityIdentifier("version")
                 }
             }
             .task {

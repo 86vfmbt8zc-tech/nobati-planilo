@@ -11,7 +11,7 @@ struct MakerView: View {
         Way(id: "راسلني", icon: "envelope", link: "mailto:contact@dhahriholdings.com")
     ]
     private let night = Color(red: 0.03, green: 0.05, blue: 0.20)
-    private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     var body: some View {
         ScrollView {
@@ -33,7 +33,7 @@ struct MakerView: View {
                     }
                 }
                 .panel()
-                Text("خزنة، الإصدار " + ltr(digits(version))).font(.footnote).foregroundStyle(.secondary)
+                Text("خزنة، الإصدار " + ltr(digits(Self.version))).font(.footnote).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 20).padding(.vertical, 16)
         }

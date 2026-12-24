@@ -57,7 +57,7 @@ final class Vault: ObservableObject {
         if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }
         adoptDropped()
         publish()
-        if !quiet { Task { if !Demo.on { await upgrade() }; await readTexts(); await recognize() } }
+        if !quiet { Task { await recognize(deep: false); if !Demo.on { await upgrade() }; await readTexts(); await recognize() } }
     }
 
     private var seeing = false
@@ -65,34 +65,53 @@ final class Vault: ObservableObject {
 
     /// من أي بلد كل بطاقة، وما هي بالضبط. من نصها المحفوظ أولًا، ثم من صورتها.
     /// مرة واحدة لكل وثيقة، وما اخترته أنت بيدك لا نلمسه
-    func recognize() async {
+    /// deep: يقرأ الصورة من جديد وينظر إليها إن لم يكفِ النص المحفوظ
+    func recognize(deep: Bool = true) async {
         guard loaded, !seeing else { return }
         seeing = true
         defer { seeing = false }
-        while let d = docs.first(where: { ($0.known ?? 0) < Origin.version && !tried.contains($0.id) && [.passport, .identity, .residence, .license, .car, .other, .insurance].contains($0.kind) }) {
-            tried.insert(d.id)
-            let u = url(d), lines = (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") }
-            // ورقة طويلة تذكر «بطاقة الهوية» في وسطها ليست بطاقة هوية
-            guard Nation.kinds.contains(d.kind) || (d.pages <= 2 && lines.count < 60) else { continue }
-            let (o, done) = await Task.detached(priority: .utility) { () -> (Doc, Bool) in
-                let quick = Origin.settle(d, lines)
-                if quick.nation != nil || !Nation.kinds.contains(quick.kind) { return (quick, quick.nation != nil) }
-                let ims = Paper.images(u, limit: 2, side: 2600)
-                let all = lines + ims.flatMap { DocReader.words($0) }
-                let again = Origin.settle(d, all)
-                guard again.nation == nil, let im = ims.first else { return (again, again.nation != nil) }
-                let s = await Smart.see(im, all)
-                return (Origin.settle(d, all, nation: s.nation, kind: s.kind), s.nation != nil || Smart.state == .no)
+        func waiting(_ d: Doc) -> Bool { (d.known ?? 0) < Origin.version && [.passport, .identity, .residence, .license, .car, .other, .insurance].contains(d.kind) }
+        func lines(_ d: Doc) -> [String] { (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") } }
+        // ورقة طويلة تذكر «بطاقة الهوية» في وسطها ليست بطاقة هوية
+        func short(_ d: Doc) -> Bool { Nation.kinds.contains(d.kind) || (d.pages <= 2 && lines(d).count < 60) }
+        // أولًا ما يكفيه نصه، فتظهر أغلفتها في لحظة ولا تنتظر واحدة صعبة
+        for d in docs where waiting(d) && text[d.id] != nil && short(d) {
+            let l = lines(d)
+            let o = await Task.detached(priority: .userInitiated) { () -> Doc? in
+                let o = Origin.settle(d, l)
+                return o.nation != nil && Origin.enough(o, l) ? o : nil
             }.value
-            // ربما عدّلتها أنت في هذه الأثناء
-            guard var now = docs.first(where: { $0.id == d.id }), now.kind == d.kind, now.country == d.country, now.title == d.title, now.known == d.known else { continue }
-            let was = now
-            now.kind = o.kind
-            now.country = o.country
-            now.title = o.title
-            if done { now.known = Origin.version }
-            if now != was { put(now, pdf: nil, cover: nil) }
+            if let o { adopt(o, over: d, done: true) }
         }
+        guard deep else { return }
+        while let d = docs.first(where: { waiting($0) && !tried.contains($0.id) }) {
+            tried.insert(d.id)
+            guard short(d) else { continue }
+            let u = url(d), l = lines(d)
+            let (o, done) = await Task.detached(priority: .utility) { () -> (Doc, Bool) in
+                let quick = Origin.settle(d, l)
+                if (quick.nation != nil && Origin.enough(quick, l)) || !Nation.kinds.contains(quick.kind) { return (quick, quick.nation != nil) }
+                let ims = Paper.images(u, limit: 2, side: 2600)
+                let all = l + ims.flatMap { DocReader.words($0) }
+                let again = Origin.settle(d, all)
+                guard Origin.nation(all) == nil, let im = ims.first else { return (again, again.nation != nil) }
+                let s = await Smart.soon(im, all)
+                let o = Origin.settle(d, all, nation: s.nation, kind: s.kind)
+                return (o, s.nation != nil || Smart.state == .no || (Smart.state == .on && o.nation != nil))
+            }.value
+            adopt(o, over: d, done: done)
+        }
+    }
+    private func adopt(_ o: Doc, over d: Doc, done: Bool) {
+        // ربما عدّلتها أنت في هذه الأثناء
+        guard var now = docs.first(where: { $0.id == d.id }), now.kind == d.kind, now.country == d.country, now.title == d.title, now.holder == d.holder, now.known == d.known else { return }
+        let was = now
+        now.kind = o.kind
+        now.country = o.country
+        now.title = o.title
+        now.holder = o.holder
+        if done { now.known = Origin.version }
+        if now != was { put(now, pdf: nil, cover: nil) }
     }
     /// وثيقتان بالاسم نفسه: يُكتب على كل غلاف اسم صاحبه
     func twin(_ d: Doc) -> Bool { !d.holder.isEmpty && docs.contains { $0.id != d.id && $0.name == d.name && $0.holder != d.holder } }

@@ -1,3 +1,4 @@
-KhaznaUITests/WalletUITests/test1Touch
-KhaznaUITests/WalletUITests/test1Bottom
-KhaznaUITests/WalletUITests/test1Wallet
+KhaznaTests/KhaznaTests
+KhaznaUITests/WalletUITests/test1Nations
+KhaznaUITests/WalletUITests/test1NationPick
+KhaznaUITests/WalletUITests/test3Maker
