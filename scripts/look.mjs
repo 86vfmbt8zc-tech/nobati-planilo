@@ -45,31 +45,44 @@ try {
     text: r.innerText.trim().replace(/\s+/g, " "), links: [...r.querySelectorAll("a")].map((a) => ({ cls: a.className, href: a.getAttribute("href"), title: a.title, data: { ...a.dataset } })) })));
   const crumb = () => page.evaluate(() => document.querySelector(".planilodlist-container .breadcrumb")?.innerText.trim().replace(/\s+/g, " ") || "");
   out.tree = [];
-  async function enter(re) {
-    const before = await crumb();
-    await page.locator("a.planilodlist-changefolder").filter({ hasText: re }).last().click();
-    await page.waitForFunction((b) => { const c = document.querySelector(".planilodlist-container .breadcrumb")?.innerText.trim().replace(/\s+/g, " "); return c !== undefined && c !== b; }, before, { timeout: 20000 });
+  const isDir = (r) => r.links.some((l) => /planilodlist-changefolder/.test(l.cls));
+  async function open(text) {
+    const old = await page.evaluate(() => document.querySelector(".planilodlist-container").innerText);
+    await page.locator("a.planilodlist-changefolder").filter({ hasText: text }).first().dblclick();
+    await page.waitForFunction((o) => { const c = document.querySelector(".planilodlist-container"); return c && c.innerText !== o; }, old, { timeout: 20000 });
     await page.waitForTimeout(1500);
     const r = await rows();
     out.tree.push({ crumb: await crumb(), rows: r });
     return r;
   }
-  out.net = [];
-  page.on("console", (m) => out.net.push("console " + m.text().slice(0, 300)));
-  page.on("pageerror", (e) => out.net.push("pageerror " + String(e).slice(0, 300)));
-  page.on("response", async (r) => { if (["xhr", "fetch"].includes(r.request().resourceType())) out.net.push(`${r.request().method()} ${r.url()} ${r.status()} REQ ${(r.request().postData() || "").slice(0, 300)} RES ${(await r.text().catch(() => "")).slice(0, 4000)}`); });
-  const srcs = await page.evaluate(() => [...document.scripts].map((x) => x.src || "inline:" + x.textContent));
-  for (const u of srcs) {
-    const code = u.startsWith("inline:") ? u : /planilo/.test(u) ? await (await ctx.request.get(u)).text().catch(() => "") : "";
-    for (const m of code.matchAll(/planilodlist-(changefolder|downloadfolder|download|open|file)/g))
-      out.net.push(`${u.slice(0, 120)} @${m.index}: ${code.slice(Math.max(0, m.index - 500), m.index + 1200)}`);
+  async function reset() {
+    await page.goto(HOME + "/gestione-risorse-umane/documenti", { waitUntil: "networkidle", timeout: 60000 });
   }
-  const a = page.locator("a.planilodlist-changefolder").filter({ hasText: /salari e tasse/i });
-  out.net.push("events " + await a.last().evaluate((el) => { const j = window.jQuery; const f = (n) => j?._data?.(n, "events"); const o = {}; for (let n = el; n; n = n.parentElement || (n === document ? null : document)) { const e = f(n); if (e) o[(n.id || n.nodeName) + "." + (n.className || "")] = Object.entries(e).map(([k, v]) => k + ":" + v.map((x) => x.selector || "-").join(",")); if (n === document) break; } return JSON.stringify(o); }));
-  await a.last().dblclick();
-  await page.waitForTimeout(6000);
-  await snap("after-dblclick");
-  out.tree.push({ crumb: await crumb(), rows: await rows() });
+  async function take(row) {
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => /\/ajax\/document$/.test(r.url()), { timeout: 30000 }),
+      page.locator(`a.planilodlist-download[data-id="${row.links.find((l) => /planilodlist-download\b/.test(l.cls)).data.id}"]`).first().click(),
+    ]);
+    const j = await res.json();
+    const { blob_content, ...rest } = j;
+    out.files.push({ t: row.text, meta: rest, data: blob_content || "" });
+    await page.waitForTimeout(800);
+  }
+  await open(/salari e tasse/i);
+  let list = await open(/buste paga/i);
+  for (let d = 0; d < 2; d++) {
+    const years = list.filter((r) => isDir(r) && /20\d\d/.test(r.text)).map((r) => r.text).sort();
+    if (!years.length) break;
+    list = await open(years.at(-1));
+  }
+  await snap("payslips");
+  step = "files";
+  const files = list.filter((r) => !isDir(r) && r.links.some((l) => /planilodlist-download\b/.test(l.cls)));
+  for (const f of files.length > 5 ? [files[0], files[1], ...files.slice(-3)] : files) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
+  step = "ccnl";
+  await reset();
+  await open(/salari e tasse/i);
+  await open(/contratto collettivo/i);
   step = "done";
 } catch (e) {
   out.notes.push(`${step}: ${e.message.split("\n")[0]}`);
