@@ -716,6 +716,23 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.buttons["راسلني"].exists)
     }
 
+    /// اللمسة تصعد وتترك أثرًا، ولا خط فوق البطاقة
+    func test1Touch() {
+        open("-nations", "-moving", "-dark")
+        let card = app.buttons["card-license"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 180))
+        sleep(2)
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        sleep(5)
+        for i in 0..<10 { shot("13\(i)-touch"); usleep(90_000) }
+        app.terminate()
+        open("-few")
+        settings()
+        reach(any("open-way"))
+        sleep(1)
+        shot("140-marks")
+    }
+
     /// بطاقات محفوظة بلا بلد: تعرفها خزنة وحدها، ويظهر العلم والاسم في الكومة وعلى الغلاف قبل فتحه
     func test1Nations() {
         open("-nations", "-dark")

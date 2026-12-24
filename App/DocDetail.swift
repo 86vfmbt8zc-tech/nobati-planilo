@@ -256,7 +256,7 @@ struct DocDetail: View {
 
     // MARK: الأجزاء
 
-    /// لا زر إغلاق: تسحب البطاقة إلى الأسفل فترجع إلى مكانها. والخط الصغير يدل على ذلك
+    /// لا زر إغلاق ولا خط: تسحب البطاقة إلى الأسفل فترجع إلى مكانها
     private var topBar: some View {
         HStack {
             Spacer()
@@ -273,9 +273,8 @@ struct DocDetail: View {
         .padding(.horizontal, 16)
         .frame(height: bar - 4)
         .overlay {
-            Capsule().fill(.tertiary).frame(width: 38, height: 5)
-                .frame(width: 130, height: bar - 4).contentShape(Rectangle())
-                .onTapGesture(perform: leave)
+            // لا يُرى، وبه يغلقها من يسمع الشاشة ولا يراها
+            Color.clear.frame(width: 130, height: bar - 4).allowsHitTesting(false)
                 .accessibilityElement().accessibilityLabel("إغلاق").accessibilityAddTraits(.isButton).accessibilityIdentifier("grabber")
                 .accessibilityAction { leave() }
         }
@@ -364,7 +363,7 @@ struct DocDetail: View {
             .transition(.asymmetric(insertion: .opacity, removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 14) {
-                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 70))
+                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 70), reach: 54)
                 Text(step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
                     .font(.body).foregroundStyle(.secondary)
                     .contentTransition(.opacity)

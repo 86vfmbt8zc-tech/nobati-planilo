@@ -16,7 +16,7 @@ enum MarkStyle: Int, CaseIterable, Identifiable {
         case .faceRing: return "وجه في دائرة"
         case .lock: return "قفل"
         case .arrows: return "سهمان"
-        case .touch: return "إصبع يسحب"
+        case .touch: return "لمسة"
         case .card: return "بطاقة هوية"
         case .key: return "مفتاح"
         case .shield: return "درع"
@@ -28,7 +28,7 @@ enum MarkStyle: Int, CaseIterable, Identifiable {
         case .face, .faceRing: return "faceid"
         case .lock: return "lock.fill"
         case .arrows: return "chevron.up"
-        case .touch: return "hand.draw.fill"
+        case .touch: return "circle.fill"
         case .card: return "person.text.rectangle.fill"
         case .key: return "key.fill"
         case .shield: return "lock.shield.fill"
@@ -43,6 +43,7 @@ struct OpenMark: View {
     var style: MarkStyle
     var face: Face
     var lift: CGFloat           // من صفر إلى واحد مع سحب الإصبع
+    var reach: CGFloat = 30     // كم تصعد اللمسة
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var shake = 0
 
@@ -77,7 +78,9 @@ struct OpenMark: View {
             if calm || Demo.on { chevrons(lit: 2) } else {
                 PhaseAnimator([0, 1, 2]) { chevrons(lit: $0) } animation: { _ in .easeInOut(duration: 0.45) }
             }
-        case .face, .faceRing, .touch, .key, .shield, .book:
+        case .touch:
+            TouchDot(reach: reach, still: calm || Demo.still).offset(y: -6 * lift)
+        case .face, .faceRing, .key, .shield, .book:
             // ترتفع قليلًا وتعود، تدلّك على السحب
             let hand = Image(systemName: style.swipe.symbol).font(.system(size: 46, weight: .regular)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.accentColor).offset(y: -6 * lift)
             if calm || Demo.on { hand } else {
@@ -102,6 +105,50 @@ struct OpenMark: View {
             .background(color.opacity(0.10), in: Circle())
             .overlay { Circle().strokeBorder(color, lineWidth: 3.4) }
             .scaleEffect(1 + 0.08 * lift)
+    }
+}
+
+/// لمسة كما تظهر على شاشة الآيفون: تنزل، تصعد وتترك أثرًا، ثم ترتفع عن الشاشة
+private struct TouchDot: View {
+    var reach: CGFloat
+    var still: Bool
+    private struct Beat { var head: CGFloat = 0; var tail: CGFloat = 0; var press: CGFloat = 1.5; var ink: Double = 0 }
+    private let size: CGFloat = 36, low: CGFloat = 16
+
+    var body: some View {
+        if still { dot(Beat(head: 1, tail: 0, press: 1, ink: 1)) } else {
+            KeyframeAnimator(initialValue: Beat(), repeating: true) { dot($0) } keyframes: { _ in
+                KeyframeTrack(\.ink) {
+                    LinearKeyframe(1, duration: 0.2, timingCurve: .easeOut)
+                    LinearKeyframe(1, duration: 0.85)
+                    LinearKeyframe(0, duration: 0.25, timingCurve: .easeIn)
+                    LinearKeyframe(0, duration: 0.6)
+                }
+                KeyframeTrack(\.press) {
+                    LinearKeyframe(1, duration: 0.2, timingCurve: .easeOut)
+                    LinearKeyframe(1, duration: 0.85)
+                    LinearKeyframe(1.3, duration: 0.25, timingCurve: .easeIn)
+                }
+                KeyframeTrack(\.head) {
+                    LinearKeyframe(0, duration: 0.25)
+                    LinearKeyframe(1, duration: 0.6, timingCurve: .easeInOut)
+                }
+                KeyframeTrack(\.tail) {
+                    LinearKeyframe(0, duration: 0.5)
+                    LinearKeyframe(1, duration: 0.6, timingCurve: .easeInOut)
+                }
+            }
+        }
+    }
+
+    private func dot(_ b: Beat) -> some View {
+        ZStack {
+            Capsule().fill(LinearGradient(colors: [Color.accentColor.opacity(0.4), Color.accentColor.opacity(0)], startPoint: .top, endPoint: .bottom))
+                .frame(width: size, height: size + reach * max(0, b.head - b.tail)).offset(y: low - reach * (b.head + b.tail) / 2)
+            Circle().fill(Color.accentColor.opacity(0.34)).overlay { Circle().strokeBorder(Color.accentColor, lineWidth: 2) }
+                .frame(width: size, height: size).scaleEffect(b.press).offset(y: low - reach * b.head)
+        }
+        .opacity(b.ink)
     }
 }
 

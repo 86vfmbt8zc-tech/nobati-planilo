@@ -5,6 +5,8 @@ import UIKit
 enum Demo {
     #if DEBUG && targetEnvironment(simulator)
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
+    /// العلامات ساكنة في التجارب، إلا حين نصوّر حركتها
+    static let still = on && !ProcessInfo.processInfo.arguments.contains("-moving")
     /// تبطيء الحركة عند التصوير، لأن المحاكي يفوّت لقطات
     static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
@@ -177,6 +179,7 @@ enum Demo {
     }
     #else
     static let on = false
+    static let still = false
     static let pace = 1.0
     static let dark = false
     static var stranger = false
