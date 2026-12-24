@@ -76,7 +76,7 @@ struct ShiftProvider: AppIntentTimelineProvider {
 // MARK: الشكل
 
 private let morning = Color.orange, evening = Color.indigo, money = Color(red: 0.19, green: 0.72, blue: 0.36)
-private func tint(_ s: Interval) -> Color { rome.component(.hour, from: s.start) < 14 ? morning : evening }
+private func shiftColor(_ s: Interval) -> Color { rome.component(.hour, from: s.start) < 14 ? morning : evening }
 private func name(_ s: Interval) -> String { rome.component(.hour, from: s.start) < 14 ? "الصباح" : "المساء" }
 private func when(_ d: Date, _ now: Date) -> String {
     if rome.isDate(d, inSameDayAs: now) { return "اليوم" }
@@ -98,7 +98,7 @@ private struct DayTrack: View {
             let y = size.height / 2 - 4
             ctx.fill(Path(roundedRect: CGRect(x: 0, y: y, width: size.width, height: 8), cornerRadius: 4), with: .color(.gray.opacity(0.25)))
             for s in shifts {
-                ctx.fill(Path(roundedRect: CGRect(x: x(s.start), y: y, width: max(8, x(s.end) - x(s.start)), height: 8), cornerRadius: 4), with: .color(tint(s)))
+                ctx.fill(Path(roundedRect: CGRect(x: x(s.start), y: y, width: max(8, x(s.end) - x(s.start)), height: 8), cornerRadius: 4), with: .color(shiftColor(s)))
             }
             if rome.isDate(now, inSameDayAs: shifts[0].start) {
                 ctx.fill(Path(ellipseIn: CGRect(x: x(now) - 6, y: y - 2, width: 12, height: 12)), with: .color(.white))
@@ -122,7 +122,7 @@ private struct Main: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(working ? "تنتهي نوبتك" : when(shift.start, now) + "، " + name(shift))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(working ? money : tint(shift))
+                .foregroundStyle(working ? money : shiftColor(shift))
             Text(ltr(clockText(working ? shift.end : shift.start)))
                 .font(.system(size: 42, weight: .bold, design: .rounded))
                 .monospacedDigit()
@@ -193,7 +193,7 @@ struct ShiftWidgetView: View {
                     Divider()
                     VStack(alignment: .leading, spacing: 4) {
                         Text("بعدها").font(.footnote).foregroundStyle(.secondary)
-                        Text(when(t.start, now) + "، " + name(t)).font(.headline).foregroundStyle(tint(t))
+                        Text(when(t.start, now) + "، " + name(t)).font(.headline).foregroundStyle(shiftColor(t))
                         Text(ltr(t.text)).font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
                         Text(hoursText(t.hours) + " ساعة").font(.footnote).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
