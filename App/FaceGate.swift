@@ -8,6 +8,9 @@ enum FaceGate {
     /// نافذة النظام تجعل التطبيق غير نشط لحظة، فلا نعدّ ذلك خروجًا منه
     private(set) static var busy = false
 
+    /// في الهاتف رمز دخول، فيمكن أن نطلب بصمتك للرجوع
+    static var ready: Bool { Demo.on || LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
+
     static func ask(_ reason: String) async -> Answer {
         busy = true
         defer { busy = false }

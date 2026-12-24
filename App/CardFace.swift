@@ -14,10 +14,12 @@ extension Doc {
 struct Guilloche: View {
     var color: Color
     var petals = 9.0
+    var middle = UnitPoint(x: 0.22, y: 0.95)
+    var size = 0.62
     var body: some View {
         Canvas { g, s in
-            let r = max(s.width, s.height) * 0.62
-            let c = CGPoint(x: s.width * 0.22, y: s.height * 0.95)
+            let r = max(s.width, s.height) * size
+            let c = CGPoint(x: s.width * middle.x, y: s.height * middle.y)
             for i in 0..<14 {
                 let ph = Double(i) / 14 * 2 * .pi
                 var p = Path()
@@ -111,6 +113,32 @@ struct CardFace: View {
                 .padding(.top, 14)
                 .offset(x: 34)
         }
+    }
+}
+
+/// ظهر غلاف الجواز المفتوح: نقشة خزنة، واسم النسخة بلغتين.
+/// رسم داخل التطبيق فقط. لا يمس صورة الجواز، ولا يدخل في أي ملف
+struct PassportLeaf: View {
+    let color: Color
+    var body: some View {
+        ZStack {
+            Ink.paper
+            color.opacity(0.12)
+            Guilloche(color: color.opacity(0.30), petals: 12, middle: .center, size: 0.52)
+            // هالة هادئة، فتُقرأ الكلمات فوق النقشة
+            EllipticalGradient(stops: [.init(color: Ink.paper, location: 0.35), .init(color: Ink.paper.opacity(0), location: 1)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.46)
+            VStack(spacing: 0) {
+                Text("الجواز الإلكتروني").font(.kufi(33, relativeTo: .title))
+                Text("E-PASSPORT").font(.system(size: 21, weight: .semibold)).tracking(7).padding(.top, 2)
+                Rectangle().fill(color.opacity(0.5)).frame(width: 54, height: 1).padding(.vertical, 13)
+                Text("نسخة رقمية من الجواز الأصلي").font(.system(size: 13, weight: .medium))
+                Text("Digital copy of the original").font(.system(size: 12)).opacity(0.75).padding(.top, 2)
+            }
+            .foregroundStyle(color)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("leaf")
     }
 }
 

@@ -9,17 +9,21 @@ struct WalletView: View {
     @EnvironmentObject private var vault: Vault
     @EnvironmentObject private var router: Router
     @ObservedObject private var inbox = Inbox.shared
+    @ObservedObject private var copy = AutoCopy.shared
+    @ObservedObject private var hand = HandOver.shared
     @Environment(\.scenePhase) private var phase
 
     private struct Shown: Equatable { var id: UUID; var from: CGRect; var page = 0; var word = ""; var token = UUID() }
     private enum Sheet: Identifiable {
-        case add(DocKind?), edit(Doc), file(URL), settings, search, bundle, trip(UUID), mail, link(URL)
+        case add(DocKind?), edit(Doc), file(URL), settings, restore, copy, search, bundle, trip(UUID), mail, link(URL)
         var id: String {
             switch self {
             case .add: return "add"
             case .edit(let d): return d.id.uuidString
             case .file(let u): return u.path
             case .settings: return "settings"
+            case .restore: return "restore"
+            case .copy: return "copy"
             case .search: return "search"
             case .bundle: return "bundle"
             case .trip(let i): return "trip" + i.uuidString
@@ -78,6 +82,8 @@ struct WalletView: View {
             case .mail: AddView(path: [.mail])
             case .link: AddView(path: [.link])
             case .settings: SettingsView()
+            case .restore: SettingsView(restore: true)
+            case .copy: NavigationStack { AutoCopyView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { sheet = nil } } } }
             case .search: SearchView { d, page, word in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d, page: page, word: word) } }
             case .bundle: OneFile()
             case .trip(let i): TripView(id: i)
@@ -85,6 +91,7 @@ struct WalletView: View {
         }
         .onChange(of: router.target, initial: true) { _, _ in follow() }
         .onChange(of: vault.loaded) { _, _ in follow() }
+        .onChange(of: hand.on) { _, on in if !on { follow() } }
         .onChange(of: phase) { _, p in guardScreen(p) }
         .task(id: phase) { if phase == .active { await inbox.scan(force: false) } }
         .alert("خزنة", isPresented: Binding(get: { vault.problem != nil }, set: { if !$0 { vault.problem = nil } })) {
@@ -145,6 +152,10 @@ struct WalletView: View {
                 }
                 if let u = AlertBar.urgent(vault.docs) {
                     AlertBar(doc: u) { jump(u) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
+                }
+                if copy.plan?.trouble != nil {
+                    NoticeBar(icon: "externaldrive.badge.exclamationmark", title: "النسخ التلقائي توقّف", line: "المس لإصلاحه", tint: NoticeBar.amber) { sheet = .copy }
+                        .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
               }
               .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
@@ -287,6 +298,7 @@ struct WalletView: View {
                 Button { sheet = .add(.passport) } label: { Text("أضف الجواز").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
                     .glassyMain()
                 Button("وثيقة أخرى") { sheet = .add(nil) }.frame(minHeight: 44)
+                Button("استرجع من نسخة احتياطية") { sheet = .restore }.frame(minHeight: 44)
             }
             .padding(.horizontal, 16).padding(.bottom, 12)
         }
@@ -315,7 +327,8 @@ struct WalletView: View {
     }
 
     private func follow() {
-        guard vault.loaded, let t = router.target else { return }
+        // في وضع التسليم لا يفتح تنبيه ولا اختصار وثيقة أخرى. ينتظر حتى تخرج أنت
+        guard vault.loaded, !hand.on, let t = router.target else { return }
         router.target = nil
         switch t {
         case .passport:
@@ -359,17 +372,32 @@ struct AlertBar: View {
         return "تنتهي صلاحيتها بعد " + spanText(days: n)
     }
     private var tint: Color {
-        expired ? Color(red: 0.62, green: 0.14, blue: 0.12) : Color(red: 0.76, green: 0.43, blue: 0.07)
+        expired ? Color(red: 0.62, green: 0.14, blue: 0.12) : NoticeBar.amber
     }
+
+    var body: some View {
+        NoticeBar(icon: expired ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill", title: doc.name, line: line, tint: tint, action: action)
+            .accessibilityIdentifier("alert-bar")
+    }
+}
+
+/// شريط واحد لكل ما ينتظر منك شيئًا
+struct NoticeBar: View {
+    static let amber = Color(red: 0.76, green: 0.43, blue: 0.07)
+    let icon: String
+    let title: String
+    let line: String
+    let tint: Color
+    let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 13) {
-                Image(systemName: expired ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                Image(systemName: icon)
                     .font(.system(size: 18, weight: .semibold)).frame(width: 42, height: 42)
                     .background(.white.opacity(0.18), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(doc.name).font(.headline).lineLimit(1)
+                    Text(title).font(.headline).lineLimit(1)
                     Text(line).font(.subheadline).opacity(0.92).lineLimit(1)
                 }
                 Spacer(minLength: 6)
@@ -381,8 +409,7 @@ struct AlertBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("alert-bar")
-        .accessibilityLabel(doc.name + "، " + line)
+        .accessibilityLabel(title + "، " + line)
     }
 }
 

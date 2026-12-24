@@ -5,6 +5,7 @@ enum MarkStyle: Int, CaseIterable, Identifiable {
     case face = 1, faceRing, lock, arrows, touch, card, key, shield, book
     var id: Int { rawValue }
     static let store = "mark"
+    static let alone = "alone"      // تُفتح الوثيقة وحدها بعد البصمة
     /// العلامة الآن تدعوك إلى السحب بعد نجاح البصمة، فلا معنى لوجه فيها
     static let choices: [MarkStyle] = [.touch, .arrows, .card, .book, .key, .lock, .shield]
     var swipe: MarkStyle { Self.choices.contains(self) ? self : .touch }

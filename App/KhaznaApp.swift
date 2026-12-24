@@ -45,6 +45,7 @@ private struct Root: View {
                 TamperBlock()
             } else {
                 WalletView()
+                    .onAppear { HandOver.shared.resume() }
                     .onOpenURL(perform: open)
                     .onContinueUserActivity(CSSearchableItemActionType) { a in
                         if let s = a.userInfo?[CSSearchableItemActivityIdentifier] as? String, let id = UUID(uuidString: s) { router.target = .doc(id) }
@@ -56,7 +57,7 @@ private struct Root: View {
             if p == .active { tamper = Integrity.check() }
             guard tamper == nil else { return }
             if p == .active, !Demo.on { vault.load() }
-            if p == .active { FlightDay.shared.appear() } else if p == .background { FlightDay.shared.vanish(); FlightDay.shared.schedule() }
+            if p == .active { FlightDay.shared.appear(); AutoCopy.shared.appear() } else if p == .background { FlightDay.shared.vanish(); FlightDay.shared.schedule(); AutoCopy.shared.vanish() }
         }
     }
 }

@@ -62,6 +62,20 @@ enum Native {
         }
     }
 
+    /// مجلد تختاره أنت، ويبقى معنا إذن الكتابة فيه
+    static func folder() async -> URL? {
+        if let u = Demo.folder { return u }
+        guard let top else { return nil }
+        return await withCheckedContinuation { c in
+            let d = FileDelegate { c.resume(returning: $0) }
+            let vc = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+            vc.delegate = d
+            vc.presentationController?.delegate = d
+            keep = d
+            top.present(vc, animated: true)
+        }
+    }
+
     /// محتوى ملف، من تطبيقنا أو من تطبيق آخر، مع انتظاره إذا كان في السحابة
     static func load(_ u: URL) async -> (Data, String)? {
         let open = u.startAccessingSecurityScopedResource()

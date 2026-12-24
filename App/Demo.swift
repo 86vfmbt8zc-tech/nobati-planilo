@@ -12,6 +12,14 @@ enum Demo {
     /// أول بصمة لا تنجح، لتصوير العلامة الحمراء
     static var stranger = ProcessInfo.processInfo.arguments.contains("-stranger")
     static let wire: (() async throws -> Wire)? = on ? { DemoMail() } : nil
+    /// مجلد النسخ التلقائي في التجارب، بدل شاشة الملفات
+    static let folder: URL? = on ? {
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("نسخ خزنة", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }() : nil
+    /// كأن التطبيق أُغلق والهاتف في وضع التسليم
+    static let handed = on && ProcessInfo.processInfo.arguments.contains("-handed")
     /// ميل ثابت للتصوير، لأن المحاكي لا يميل: ‎-tilt=0.3,-0.1
     static let tilt: CGVector? = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-tilt=") }.map { a in
         let v = a.dropFirst(6).split(separator: ",").compactMap { Double($0) }
@@ -151,6 +159,8 @@ enum Demo {
     static var stranger = false
     static let query = ""
     static let wire: (() async throws -> Wire)? = nil
+    static let folder: URL? = nil
+    static let handed = false
     static let portrait: UIImage? = nil
     static let live: Live? = nil
     static let tilt: CGVector? = nil

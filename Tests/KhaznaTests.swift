@@ -650,6 +650,77 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: index), Data("x".utf8))
     }
 
+    /// ملف حذفته بنفسك من تطبيق الملفات لا يوقف النسخة، والمفتاح المحفوظ يفتحها كلمة السر نفسها
+    func testBackupSkipsMissingFile() async throws {
+        let v = vault()
+        v.put(Doc(kind: .passport, holder: "أمين"), pdf: Paper.pdf([image()]), cover: nil)
+        v.put(Doc(kind: .car, sensitive: false), pdf: Paper.pdf([image()]), cover: nil)
+        try FileManager.default.removeItem(at: v.url(v.docs.first { $0.kind == .car }!))
+        let lock = try XCTUnwrap(Backup.Lock(text: Backup.Lock(password: "كلمة سر").text))
+        let file = try await v.makeBackup(lock: lock)
+        XCTAssertEqual(try Backup.open(file, password: "كلمة سر").docs.count, 2)
+        let w = vault("b")
+        let n = try await w.restore(file, password: "كلمة سر")
+        XCTAssertEqual(n, 1)
+        XCTAssertEqual(w.docs.map(\.kind), [.passport])
+        XCTAssertNil(Backup.Lock(text: "قصير"))
+    }
+
+    /// آخر ثلاث نسخ مما كتبناه، ونسخة وجدناها من تثبيت سابق لا تُمس
+    func testCopiesKeepThreeAndSpareOthers() throws {
+        let fm = FileManager.default, f = dir.appendingPathComponent("سحابة", isDirectory: true)
+        try fm.createDirectory(at: f, withIntermediateDirectories: true)
+        func day(_ n: Int) -> Date { Date(timeIntervalSince1970: 1_800_000_000 + Double(n) * 86400) }
+        func names() throws -> Set<String> { Set(try fm.contentsOfDirectory(atPath: f.path)) }
+        let old = "نسخة خزنة " + dateText(day(0)) + ".khazna"
+        try Data("قديمة".utf8).write(to: f.appendingPathComponent(old))
+        var made = try AutoCopy.place(Data("أ".utf8), in: f, day: day(0), made: [])
+        XCTAssertEqual(made.count, 1)
+        XCTAssertNotEqual(made[0], old)
+        // اليوم نفسه: الملف نفسه يُستبدل
+        made = try AutoCopy.place(Data("ب".utf8), in: f, day: day(0), made: made)
+        XCTAssertEqual(made.count, 1)
+        XCTAssertEqual(try Data(contentsOf: f.appendingPathComponent(made[0])), Data("ب".utf8))
+        let first = made[0]
+        for i in 1...3 { made = try AutoCopy.place(Data("ج".utf8), in: f, day: day(i), made: made) }
+        XCTAssertEqual(made.count, 3)
+        XCTAssertFalse(made.contains(first))
+        XCTAssertEqual(try names(), Set(made + [old]))
+        XCTAssertEqual(try Data(contentsOf: f.appendingPathComponent(old)), Data("قديمة".utf8))
+        XCTAssertThrowsError(try AutoCopy.place(Data("د".utf8), in: dir.appendingPathComponent("لا وجود له"), day: day(9), made: []))
+    }
+
+    /// من أول نسخة إلى الاسترجاع، ثم مجلد يختفي فنقول ذلك
+    func testAutoCopy() async throws {
+        Keys.fake = [:]
+        let c = AutoCopy(), fm = FileManager.default, f = dir.appendingPathComponent("نسخي", isDirectory: true)
+        defer { c.stop(); Keys.fake = nil }
+        try fm.createDirectory(at: f, withIntermediateDirectories: true)
+        let v = vault()
+        v.put(Doc(kind: .passport, holder: "أمين", number: "NUMBER-X123456"), pdf: Paper.pdf([image()]), cover: nil)
+        let own = await c.start(password: "سر طويل", in: v.filesDir, v)
+        XCTAssertEqual(own, AutoCopy.Failure.own.errorDescription)
+        XCTAssertNil(c.plan)
+        XCTAssertEqual(Keys.fake?.count, 0)
+        let why = await c.start(password: "سر طويل", in: f, v)
+        XCTAssertNil(why)
+        let p = try XCTUnwrap(c.plan)
+        XCTAssertEqual([p.made.count, p.count], [1, 1])
+        XCTAssertFalse(p.due)
+        let file = try Data(contentsOf: f.appendingPathComponent(p.made[0]))
+        XCTAssertNil(file.range(of: Data("NUMBER-X123456".utf8)))
+        let w = vault("b")
+        let n = try await w.restore(file, password: "سر طويل")
+        XCTAssertEqual(n, 1)
+        // خزنة فارغة لا تكتب فوق نسختك
+        await c.again(vault("c"))
+        XCTAssertEqual(try Data(contentsOf: f.appendingPathComponent(p.made[0])), file)
+        try fm.removeItem(at: f)
+        await c.again(v)
+        XCTAssertNotNil(c.plan?.trouble)
+        XCTAssertEqual(c.plan?.due, true)
+    }
+
     func testBackupRoundTrip() async throws {
         let v = vault()
         v.put(Doc(kind: .passport, holder: "أمين", number: "NUMBER-X123456"), pdf: Paper.pdf([image()]), cover: image(.systemGreen))

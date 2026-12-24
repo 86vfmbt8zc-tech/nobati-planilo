@@ -20,7 +20,23 @@ struct Backup: Codable {
 
     private static let magic = Data("KHZ1".utf8)
 
-    private static func key(_ password: String, salt: Data) -> SymmetricKey {
+    /// المفتاح المشتق من كلمة السر. النسخ التلقائي يحفظه هو في سلسلة المفاتيح، لا كلمة السر نفسها
+    struct Lock: Equatable, Sendable {
+        let salt: Data, key: Data
+        init(password: String, salt: Data = Data((0..<16).map { _ in UInt8.random(in: 0...255) })) {
+            self.salt = salt
+            key = Backup.derive(password, salt: salt)
+        }
+        /// كما تُحفظ في سلسلة المفاتيح
+        var text: String { (salt + key).base64EncodedString() }
+        init?(text: String) {
+            guard let d = Data(base64Encoded: text), d.count == 48 else { return nil }
+            salt = Data(d.prefix(16))
+            key = Data(d.suffix(32))
+        }
+    }
+
+    private static func derive(_ password: String, salt: Data) -> Data {
         var out = [UInt8](repeating: 0, count: 32)
         let pw = Array(password.precomposedStringWithCanonicalMapping.utf8)
         _ = salt.withUnsafeBytes { s in
@@ -32,15 +48,14 @@ struct Backup: Codable {
                 }
             }
         }
-        return SymmetricKey(data: out)
+        return Data(out)
     }
 
-    static func seal(_ b: Backup, password: String) throws -> Data {
+    static func seal(_ b: Backup, lock: Lock) throws -> Data {
         let e = PropertyListEncoder()
         e.outputFormat = .binary
-        let salt = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
-        let box = try AES.GCM.seal(e.encode(b), using: key(password, salt: salt), authenticating: magic)
-        return magic + salt + box.combined!
+        let box = try AES.GCM.seal(e.encode(b), using: SymmetricKey(data: lock.key), authenticating: magic)
+        return magic + lock.salt + box.combined!
     }
 
     static func open(_ d: Data, password: String) throws -> Backup {
@@ -48,7 +63,7 @@ struct Backup: Codable {
         guard d.count > 48, d.prefix(4) == magic else { throw Failure.notOurs }
         let salt = Data(d[4..<20])
         guard let box = try? AES.GCM.SealedBox(combined: Data(d[20...])),
-              let plain = try? AES.GCM.open(box, using: key(password, salt: salt), authenticating: magic) else { throw Failure.wrongPassword }
+              let plain = try? AES.GCM.open(box, using: SymmetricKey(data: derive(password, salt: salt)), authenticating: magic) else { throw Failure.wrongPassword }
         return try PropertyListDecoder().decode(Backup.self, from: plain)
     }
 }

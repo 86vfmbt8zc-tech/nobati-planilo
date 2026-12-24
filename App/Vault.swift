@@ -119,7 +119,7 @@ final class Vault: ObservableObject {
             try d.write(to: index, options: [.atomic, .completeFileProtection])
         } catch { problem = "تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف." }
         publish()
-        if !quiet { Task { await readTexts() } }
+        if !quiet { Task { await readTexts() }; AutoCopy.shared.changed() }
         guard !quiet, !Demo.on else { return }
         reindex()
     }
@@ -261,14 +261,23 @@ final class Vault: ObservableObject {
     // MARK: النسخة الاحتياطية
 
     func makeBackup(password: String) async throws -> Data {
-        var files: [String: Data] = [:]
-        for d in docs {
-            files[d.id.uuidString] = try Data(contentsOf: url(d))
-            if d.hasCover, let c = try? Data(contentsOf: coverURL(d)) { files[d.id.uuidString + ".cover"] = c }
-            if d.looks != nil, let o = try? Data(contentsOf: originURL(d)) { files[d.id.uuidString + ".origin"] = o }
+        try await makeBackup(lock: Task.detached(priority: .userInitiated) { Backup.Lock(password: password) }.value)
+    }
+    /// ملف حذفته بنفسك من تطبيق الملفات لا يوقف النسخة، وتبقى بيانات وثيقته فيها
+    func makeBackup(lock: Backup.Lock) async throws -> Data {
+        let want = docs.filter(fileExists).map { d in
+            (id: d.id.uuidString, file: url(d), cover: d.hasCover ? coverURL(d) : nil, origin: d.looks == nil ? nil : originURL(d))
         }
-        let b = Backup(docs: docs, files: files, manual: manual)
-        return try await Task.detached(priority: .userInitiated) { try Backup.seal(b, password: password) }.value
+        let all = docs, order = manual
+        return try await Task.detached(priority: .userInitiated) {
+            var files: [String: Data] = [:]
+            for w in want {
+                files[w.id] = try Data(contentsOf: w.file)
+                if let c = w.cover, let d = try? Data(contentsOf: c) { files[w.id + ".cover"] = d }
+                if let o = w.origin, let d = try? Data(contentsOf: o) { files[w.id + ".origin"] = d }
+            }
+            return try Backup.seal(Backup(docs: all, files: files, manual: order), lock: lock)
+        }.value
     }
 
     /// يضيف ما في النسخة إلى الموجود. الوثيقة نفسها لا تتكرر

@@ -22,6 +22,7 @@ struct DocDetail: View {
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
     @AppStorage(MarkStyle.store) private var mark = MarkStyle.touch
+    @AppStorage(MarkStyle.alone) private var alone = false      // تُفتح وحدها بعد البصمة، بلا سحب
     @State private var step = Step.shut
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var extra: Extra?
@@ -41,6 +42,7 @@ struct DocDetail: View {
     @State private var portrait: UIImage?
     @State private var copied = false
     @State private var deleting = false
+    @State private var stuck = false        // لا رمز دخول في الهاتف، فلا وضع تسليم
     @State private var settled = false      // انتهت حركة الغلاف
     @State private var under = false        // الصفحة مرّت تحت الشريط العلوي
     @State private var photo = false        // الصفحات صور، لا ملف فيه نص حقيقي
@@ -125,6 +127,7 @@ struct DocDetail: View {
             }
         }
         .onChange(of: vault.edits[doc.id]) { _, _ in Task { await reload() } }
+        .alert("وضع التسليم", isPresented: $stuck) { Button("حسنًا") {} } message: { Text("فعّل رمز الدخول في هاتفك أولًا، فبه أو ببصمة وجهك تخرج من هذا الوضع.") }
         .modifier(FullBright(on: zoomed))
         .modifier(BoardingAdder(shown: $boarding, id: doc.id))
         .confirmationDialog("تُحذف «\(doc.name)» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", isPresented: $deleting, titleVisibility: .visible) {
@@ -193,8 +196,8 @@ struct DocDetail: View {
             await load()
             _ = await seen
             guard !Task.isCancelled, up, step == .done else { return }
-            // من البحث: تريد صفحة بعينها، فتُفتح عليها مباشرة
-            if start > 0 { await reveal(); return }
+            // اخترت الفتح المباشر، أو جئت من البحث تريد صفحة بعينها
+            if alone || start > 0 { await reveal(); return }
             withAnimation(.smooth(duration: 0.3)) { step = .ready }
         case .cancelled:
             withAnimation(.smooth(duration: 0.3)) { step = .shut }
@@ -302,9 +305,11 @@ struct DocDetail: View {
 
     private var insideCover: some View {
         ZStack {
-            Ink.paper
-            doc.color.opacity(0.14)
-            Guilloche(color: doc.color.opacity(0.28), petals: 11)
+            if doc.kind == .passport { PassportLeaf(color: doc.color) } else {
+                Ink.paper
+                doc.color.opacity(0.14)
+                Guilloche(color: doc.color.opacity(0.28), petals: 11)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
     }
@@ -381,12 +386,18 @@ struct DocDetail: View {
 
     /// باب إلى وضع السفر أو ملف التجديد
     @ViewBuilder private var more: some View {
-        if isTicket { door("وثائق الرحلة", "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), .trip) }
-        if isTicket { let n = Packing.count(doc); door("قائمة السفر", "checklist", n.ready == n.all ? "جاهزة" : digits(n.ready) + " من " + digits(n.all), .bag) }
-        if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door("ملف التجديد", "checklist", digits(n.0) + " من " + digits(n.1), .renewal) }
+        if isTicket { door("وثائق الرحلة", "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
+        if isTicket { let n = Packing.count(doc); door("قائمة السفر", "checklist", n.ready == n.all ? "جاهزة" : digits(n.ready) + " من " + digits(n.all), "bag") { extra = .bag } }
+        if !isTicket, !pages.isEmpty { door("وضع التسليم", "lock.iphone", "هذه الوثيقة فقط", "hand") { handOver() } }
+        if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door("ملف التجديد", "checklist", digits(n.0) + " من " + digits(n.1), "renewal") { extra = .renewal } }
     }
-    private func door(_ t: String, _ icon: String, _ note: String, _ e: Extra) -> some View {
-        Button { extra = e } label: {
+    /// تعطي هاتفك لموظف الاستقبال: لا يرى غير هذه الوثيقة
+    private func handOver() {
+        tap()
+        if !HandOver.shared.start(pages, file: vault.url(doc)) { stuck = true }
+    }
+    private func door(_ t: String, _ icon: String, _ note: String, _ id: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
             HStack(spacing: 13) {
                 Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 26)
                 Text(t).fontWeight(.medium)
@@ -399,7 +410,7 @@ struct DocDetail: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("door-" + e.rawValue)
+        .accessibilityIdentifier("door-" + id)
     }
 
     private var rows: [(String, String, Bool)] {

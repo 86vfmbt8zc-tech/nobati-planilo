@@ -600,6 +600,121 @@ final class WalletUITests: XCTestCase {
         shot("96-widget-lock")
     }
 
+    private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+    private func settings() {
+        XCTAssertTrue(app.buttons["المزيد"].waitForExistence(timeout: 20))
+        sleep(1)
+        app.buttons["المزيد"].tap()
+        app.buttons["الإعدادات"].tap()
+        sleep(2)
+    }
+    /// ينزل في القائمة حتى يظهر الصف كاملًا
+    private func reach(_ e: XCUIElement) {
+        for _ in 0..<14 where !(e.exists && e.isHittable && e.frame.maxY < app.frame.maxY - 60) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(e.isHittable)
+    }
+
+    /// وضع التسليم: الوثيقة وحدها، ثم الخروج من التطبيق يخفيها، والرجوع بضغطة طويلة وبصمة
+    func test1Hand() {
+        open("-few")
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(1)
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        unlock()
+        XCTAssertTrue(any("page").waitForExistence(timeout: 15))
+        sleep(3)
+        shot("106-e-passport")
+        reach(any("door-hand"))
+        shot("107-hand-door")
+        any("door-hand").tap()
+        XCTAssertTrue(any("hand-page").waitForExistence(timeout: 8))
+        sleep(2)
+        shot("108-hand")
+        app.buttons["تدوير"].tap()
+        sleep(1)
+        shot("109-hand-turned")
+        any("hand-page").doubleTap()
+        sleep(1)
+        shot("110-hand-zoom")
+        any("hand-exit").tap()                  // لمسة عابرة لا تُخرج أحدًا
+        sleep(2)
+        XCTAssertTrue(any("hand-page").exists)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(any("hand-shut").waitForExistence(timeout: 8))
+        XCTAssertFalse(any("hand-page").exists)
+        XCTAssertFalse(pass.exists && pass.isHittable)
+        sleep(1)
+        shot("111-hand-shut")
+        any("hand-exit").press(forDuration: 1.4)
+        sleep(3)
+        XCTAssertFalse(any("hand-exit").exists)
+        XCTAssertTrue(pass.isHittable)
+        shot("112-hand-back")
+    }
+
+    /// أُغلق التطبيق وهو في يد غيرك: يفتح مقفلًا، والاختصار لا يتجاوز القفل
+    func test1Handed() {
+        open("-few", "-handed")
+        XCTAssertTrue(any("hand-shut").waitForExistence(timeout: 20))
+        sleep(1)
+        app.open(URL(string: "khazna://passport")!)
+        sleep(3)
+        XCTAssertTrue(any("hand-shut").exists)
+        XCTAssertFalse(any("open-mark").exists)
+        any("hand-exit").press(forDuration: 1.4)
+        XCTAssertTrue(any("open-mark").waitForExistence(timeout: 10))       // خرجت أنت، فيكمل ما طلبته
+    }
+
+    /// تُفتح وحدها بعد البصمة، بلا سحب
+    func test1Alone() {
+        open("-few", "-dark", "-alone", "YES")
+        let pass = app.buttons["card-passport"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 20))
+        sleep(1)
+        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.buttons["معاينة"].waitForExistence(timeout: 15))
+        sleep(2)
+        shot("113-alone")
+    }
+
+    /// النسخ التلقائي: كلمتا سر، ثم مجلد، ثم نسخة وصلت
+    func test3Copy() {
+        open("-few")
+        settings()
+        shot("114-settings-top")
+        reach(any("auto-copy"))
+        shot("115-settings-copy")
+        any("auto-copy").tap()
+        XCTAssertTrue(any("copy-password").waitForExistence(timeout: 6))
+        sleep(1)
+        shot("116-copy-setup")
+        any("copy-password").tap()
+        any("copy-password").typeText("secret77")
+        any("copy-again").tap()
+        any("copy-again").typeText("secret77\n")
+        sleep(1)
+        any("copy-start").tap()
+        XCTAssertTrue(any("copy-state").waitForExistence(timeout: 20))
+        sleep(2)
+        XCTAssertTrue(any("copy-state").label.contains("محفوظة"))
+        shot("117-copy-on")
+    }
+
+    /// المطوّر: صفّه في آخر الإعدادات، ثم بطاقته
+    func test3Maker() {
+        open("-few")
+        settings()
+        reach(any("maker-row"))
+        shot("118-maker-row")
+        any("maker-row").tap()
+        XCTAssertTrue(any("maker").waitForExistence(timeout: 6))
+        sleep(2)
+        shot("119-maker")
+    }
+
     /// نسخة معدّلة: شاشة التحذير وحدها، بلا وثائق
     func test3Tamper() {
         open("-tamper")

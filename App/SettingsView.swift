@@ -11,7 +11,11 @@ struct SettingsView: View {
     @State private var password = ""
     @State private var busy = false
     @State private var note: String?
+    @AppStorage(MarkStyle.alone) private var alone = false
     @ObservedObject private var inbox = Inbox.shared
+    @ObservedObject private var copy = AutoCopy.shared
+    @State private var began = false
+    var restore = false         // من الشاشة الفارغة: يبدأ باختيار النسخة
 
     /// حال ذكاء أبل في هذا الهاتف
     private var smart: (String, String) {
@@ -33,7 +37,16 @@ struct SettingsView: View {
                 } header: { Text("الجواز بنقرتين على ظهر الهاتف") } footer: {
                     Text("«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة.")
                 }
-                Section { MarkPicker() } header: { Text("علامة الفتح") }
+                Section {
+                    Picker("بعد بصمة الوجه", selection: $alone) { Text("اسحب للأعلى").tag(false); Text("تُفتح وحدها").tag(true) }.pickerStyle(.segmented).accessibilityIdentifier("open-way")
+                    if !alone { MarkPicker() }
+                } header: { Text("بعد بصمة الوجه") }
+                Section {
+                    step(1, "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «الوصول الموجه»، وشغّله.")
+                    step(2, "بعد التسليم اضغط الزر الجانبي ثلاث مرات. لا يخرج أحد من خزنة حتى تنهيه أنت.")
+                } header: { Text("وضع التسليم") } footer: {
+                    Text("تجده داخل كل وثيقة مفتوحة. وحده يقفل خزنة على وثيقة واحدة، لكن من يمسك الهاتف يستطيع الرجوع إلى الشاشة الرئيسية. هاتان الخطوتان تمنعان ذلك أيضًا.")
+                }
                 Section { Toggle("لمعة تتحرك مع الهاتف", isOn: $shine) } header: { Text("شكل الوثائق") } footer: { Text("رسم من خزنة يظهر داخل التطبيق فقط، ولا يدخل في الملفات التي ترسلها.") }
                 Section {
                     WidgetShelf(data: Summary.make(vault.docs)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -43,18 +56,35 @@ struct SettingsView: View {
                         .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
                 }
                 Section {
+                    NavigationLink { AutoCopyView() } label: {
+                        HStack {
+                            Label("النسخ التلقائي", systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            Text(copy.plan == nil ? "متوقف" : copy.plan?.trouble == nil ? "يعمل" : "توقّف").foregroundStyle(copy.plan?.trouble == nil ? Color.secondary : .orange)
+                        }
+                    }
+                    .accessibilityIdentifier("auto-copy")
                     Button { password = ""; exporting = true } label: { Label("احفظ نسخة احتياطية", systemImage: "arrow.up.doc") }.disabled(vault.docs.isEmpty)
                     Button { Task { await pick() } } label: { Label("استرجع من نسخة", systemImage: "arrow.down.doc") }
                 } header: { Text("النسخة الاحتياطية") } footer: {
-                    Text("ملف واحد مشفّر بكلمة سر تختارها. احفظه حيث تريد، ولا تنسَ كلمة السر: بدونها لا يفتحه أحد. حذف التطبيق يحذف الوثائق المقفلة معه.")
+                    Text("ملف واحد مشفّر بكلمة سر تختارها، ولا يفتحه أحد بدونها. حذف خزنة يحذف وثائقك معها، فشغّل النسخ التلقائي.")
                 }
                 Section {
                     HStack { Label("القارئ", systemImage: "text.viewfinder"); Spacer(); Text(smart.0).foregroundStyle(.secondary) }
                     if let u = inbox.user { HStack { Label(u, systemImage: "envelope").lineLimit(1); Spacer(); Button("افصل", role: .destructive) { inbox.unlink() }.buttonStyle(.borderless) } }
                 } header: { Text("القراءة") } footer: { Text(smart.1) }
                 Section {
-                    Label("لا حساب ولا خادم وسيط. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت. الإنترنت فقط لما تطلبه: رابط تفتحه، بريدك إذا ربطته، ولوحة المطار يوم رحلتك.", systemImage: "lock.shield").foregroundStyle(.secondary)
+                    Label("لا حساب ولا خادم وسيط. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت، أو شغّلت النسخ التلقائي فتخرج مشفّرة إلى مجلدك. الإنترنت فقط لما تطلبه: رابط تفتحه، بريدك إذا ربطته، ولوحة المطار يوم رحلتك.", systemImage: "lock.shield").foregroundStyle(.secondary)
                 }
+                Section {
+                    NavigationLink { MakerView() } label: { MakerRow() }.accessibilityIdentifier("maker-row")
+                }
+            }
+            .task {
+                guard restore, !began else { return }
+                began = true
+                try? await Task.sleep(for: .seconds(0.7))       // حتى تستقر الشاشة، ثم تظهر الملفات فوقها
+                await pick()
             }
             .navigationTitle("الإعدادات")
             .navigationBarTitleDisplayMode(.inline)
@@ -67,7 +97,7 @@ struct SettingsView: View {
             }
             .alert("كلمة سر النسخة", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
                 SecureField("كلمة السر", text: $password)
-                Button("استرجاع") { if let d = restoring { Task { await restore(d) } } }
+                Button("استرجاع") { if let d = restoring { Task { await bring(d) } } }
                 Button("إلغاء", role: .cancel) {}
             }
             .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
@@ -101,7 +131,7 @@ struct SettingsView: View {
         password = ""
     }
 
-    private func restore(_ d: Data) async {
+    private func bring(_ d: Data) async {
         busy = true
         defer { busy = false }
         do {

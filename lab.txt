@@ -1,4 +1,10 @@
-KhaznaUITests/WalletUITests/test3Look
-KhaznaUITests/WalletUITests/test1Wallet
-KhaznaUITests/WalletUITests/test3Stranger
-KhaznaUITests/WalletUITests/test3Settings
+KhaznaTests/KhaznaTests/testBackupSkipsMissingFile
+KhaznaTests/KhaznaTests/testCopiesKeepThreeAndSpareOthers
+KhaznaTests/KhaznaTests/testAutoCopy
+KhaznaTests/KhaznaTests/testBackupRoundTrip
+KhaznaUITests/WalletUITests/test1Hand
+KhaznaUITests/WalletUITests/test1Handed
+KhaznaUITests/WalletUITests/test1Alone
+KhaznaUITests/WalletUITests/test3Copy
+KhaznaUITests/WalletUITests/test3Maker
+KhaznaUITests/WalletUITests/test2Empty
