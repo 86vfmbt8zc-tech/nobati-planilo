@@ -101,8 +101,9 @@ private struct DayTrack: View {
                 ctx.fill(Path(roundedRect: CGRect(x: x(s.start), y: y, width: max(8, x(s.end) - x(s.start)), height: 8), cornerRadius: 4), with: .color(shiftColor(s)))
             }
             if rome.isDate(now, inSameDayAs: shifts[0].start) {
-                ctx.fill(Path(ellipseIn: CGRect(x: x(now) - 6, y: y - 2, width: 12, height: 12)), with: .color(.white))
-                ctx.stroke(Path(ellipseIn: CGRect(x: x(now) - 6, y: y - 2, width: 12, height: 12)), with: .color(.gray.opacity(0.5)), lineWidth: 1)
+                let dot = Path(ellipseIn: CGRect(x: min(max(x(now), 7), size.width - 7) - 6, y: y - 2, width: 12, height: 12))
+                ctx.fill(dot, with: .color(.white))
+                ctx.stroke(dot, with: .color(.gray.opacity(0.5)), lineWidth: 1)
             }
         }
         .frame(height: 14)

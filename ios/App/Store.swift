@@ -302,7 +302,7 @@ final class Store: ObservableObject {
             }
             if p.leave > now {
                 let t = (p.fromHome ? "اخرج الآن، الطريق " : "انطلق الآن، الطريق ") + minutesText(p.minutes) + " " + p.by.how
-                    + (p.sky.map { " و" + $0.name } ?? "")
+                    + (p.sky.map { "، " + $0.name } ?? "")
                 list.append(Reminder(id: "l\(i)", date: p.leave, title: t, body: iv.text, start: iv.start))
             } else if !p.fromHome, UserDefaults.standard.double(forKey: "lateFor") != iv.start.timeIntervalSince1970 {
                 // أنت بعيد ووقت الانطلاق فات: تنبيه واحد فورًا
@@ -666,7 +666,11 @@ final class Store: ObservableObject {
         }
         let ended = (now.addingTimeInterval(-7260), now.addingTimeInterval(-60), "6:45 - 8:45")
         let two = [(at(1, 6, 0), at(1, 12, 30), "6:00 - 12:30"), (at(1, 18, 45), at(1, 20, 45), "6:45 - 8:45")]
+        let f = DateFormatter()
+        f.timeZone = rome.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        team = [TeamDay(date: f.string(from: today), people: ["Anna", "Marco", "Karim"].map { TeamPerson(name: $0, times: [["00:00", "23:59"]], mine: false) })]
         switch kind {
+        case "working": days = [plan(0, [(now.addingTimeInterval(-7200), now.addingTimeInterval(9000), "7:40 - 12:10")]), plan(1, two)]
         case "rest": days = [plan(0, [ended]), plan(1, []), plan(2, [(at(2, 7, 40), at(2, 12, 10), "7:40 - 12:10")])]
         case "today": days = [plan(0, [ended, (now.addingTimeInterval(3 * 3600), now.addingTimeInterval(5 * 3600), "6:45 - 8:45")]), plan(1, two)]
         default: days = [plan(0, [ended]), plan(1, two)]

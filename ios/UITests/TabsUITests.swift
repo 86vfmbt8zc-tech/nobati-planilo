@@ -88,7 +88,7 @@ final class TabsUITests: XCTestCase {
 	func test7Done() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 		let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-		for (i, c) in [("two", "ar_TN"), ("rest", "ar_TN"), ("today", "ar_TN"), ("two", "ar_SA")].enumerated() {
+		for (i, c) in [("two", "ar_TN"), ("rest", "ar_TN"), ("today", "ar_TN"), ("two", "ar_SA"), ("working", "ar_TN")].enumerated() {
 			let app = XCUIApplication()
 			app.launchArguments = ["-islandDone", c.0, "-AppleLocale", c.1]
 			app.launch()

@@ -811,6 +811,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         await check(); await log("WIFI hotel, connected")
         // نهاية النوبة: ينقطع ويفي الفندق وتبتعد
         settle = 3
+        shift(200)                                   // النوبة التالية بعيدة، كما بين الصباح والمساء
         let end = Date().addingTimeInterval(-60)
         let done = Interval(start: end.addingTimeInterval(-4 * 3600), end: end, text: "")
         Stays.shared.came(done.start.addingTimeInterval(-480), for: done)

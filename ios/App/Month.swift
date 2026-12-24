@@ -285,6 +285,15 @@ private struct MonthTotals: View {
     }
 }
 
+private func daysText(_ n: Int) -> String {
+    switch n {
+    case 1: return "يوم"
+    case 2: return "يومان"
+    case 3...10: return loc("\(n)") + " أيام"
+    default: return loc("\(n)") + " يومًا"
+    }
+}
+
 // MARK: كشف الراتب
 
 private struct SlipCard: View {
@@ -308,7 +317,7 @@ private struct SlipCard: View {
                     row("رصيد الساعات", b == 0 ? "متعادل" : (b < 0 ? "عليك " : "لك ") + hoursText(abs(b)) + " ساعة", b < 0 ? .red : .green)
                 }
                 Divider().padding(.leading, 14)
-                row("إجازات باقية", hoursText(slip.leaveHours) + " ساعة، نحو " + loc("\(Int((slip.leaveHours / Payslip.contractDay).rounded(.down)))") + " يوم", .primary)
+                row("إجازات باقية", hoursText(slip.leaveHours) + " ساعة، نحو " + daysText(Int((slip.leaveHours / Payslip.contractDay).rounded(.down))), .primary)
                 if let h = slip.holiday {
                     Divider().padding(.leading, 14)
                     row("زيادة العطل قبل الضرائب", loc("\(Int(h.amount.rounded()))") + " يورو", .primary)
