@@ -399,7 +399,8 @@ final class Store: ObservableObject {
         }.map { arabicName($0.name.split(separator: " ").first.map(String.init) ?? $0.name) }
         guard !names.isEmpty else { return nil }
         let more = names.count - limit
-        return names.prefix(limit).joined(separator: "، ") + (more > 0 ? " و" + loc("\(more)") + " غيرهم" : "")
+        let rest = more <= 0 ? "" : more == 1 ? " وزميل آخر" : " و" + loc("\(more)") + " آخرون"
+        return names.prefix(limit).joined(separator: "، ") + rest
     }
 
     func duration(_ minutes: Int) -> String {
