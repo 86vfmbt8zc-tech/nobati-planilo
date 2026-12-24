@@ -62,8 +62,19 @@ struct Backup: Codable {
         let d = Data(d)
         guard d.count > 48, d.prefix(4) == magic else { throw Failure.notOurs }
         let salt = Data(d[4..<20])
-        guard let box = try? AES.GCM.SealedBox(combined: Data(d[20...])),
-              let plain = try? AES.GCM.open(box, using: SymmetricKey(data: derive(password, salt: salt)), authenticating: magic) else { throw Failure.wrongPassword }
-        return try PropertyListDecoder().decode(Backup.self, from: plain)
+        guard let box = try? AES.GCM.SealedBox(combined: Data(d[20...])) else { throw Failure.wrongPassword }
+        for p in spellings(password) {
+            if let plain = try? AES.GCM.open(box, using: SymmetricKey(data: derive(p, salt: salt)), authenticating: magic) {
+                return try PropertyListDecoder().decode(Backup.self, from: plain)
+            }
+        }
+        throw Failure.wrongPassword
+    }
+
+    /// لوحة المفاتيح تكتب 123 أو ١٢٣ حسب إعداد الهاتف. الكلمة نفسها بأي شكل للأرقام
+    private static func spellings(_ s: String) -> [String] {
+        let west = String(s.map { c in c.isASCII ? c : c.wholeNumberValue.flatMap { (0...9).contains($0) ? Character(String($0)) : nil } ?? c })
+        let east = String(west.map { c in c.isASCII ? c.wholeNumberValue.map { Character(UnicodeScalar(0x0660 + UInt32($0))!) } ?? c : c })
+        return [s] + [west, east].filter { $0 != s }
     }
 }

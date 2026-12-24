@@ -665,6 +665,13 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(w.docs.map(\.kind), [.passport])
         XCTAssertNil(Backup.Lock(text: "قصير"))
     }
+    /// كلمة سر بأرقام عربية تُفتح بها وبالأرقام الأخرى
+    func testBackupPasswordDigits() throws {
+        let b = Backup(docs: [], files: [:], manual: false)
+        let east = try Backup.seal(b, lock: Backup.Lock(password: "سر٢٠٢٦")), west = try Backup.seal(b, lock: Backup.Lock(password: "سر2026"))
+        for p in ["سر٢٠٢٦", "سر2026"] { for d in [east, west] { XCTAssertNoThrow(try Backup.open(d, password: p)) } }
+        XCTAssertThrowsError(try Backup.open(east, password: "سر٢٠٢٧"))
+    }
 
     /// آخر ثلاث نسخ مما كتبناه، ونسخة وجدناها من تثبيت سابق لا تُمس
     func testCopiesKeepThreeAndSpareOthers() throws {

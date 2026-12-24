@@ -99,9 +99,15 @@ private struct HandView: View {
     var body: some View {
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
-            if hand.pages.isEmpty { shut } else { paper }
+            if hand.pages.isEmpty { shut } else { paper.ignoresSafeArea() }
+            VStack(spacing: 0) {
+                if hand.pages.count > 1 {
+                    Text(digits(page + 1) + " من " + digits(hand.pages.count)).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, 10)
+                }
+                Spacer()
+                controls
+            }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { controls }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all)
@@ -120,11 +126,6 @@ private struct HandView: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .overlay(alignment: .top) {
-            if hand.pages.count > 1 {
-                Text(digits(page + 1) + " من " + digits(hand.pages.count)).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, 10)
-            }
-        }
     }
     private var shut: some View {
         VStack(spacing: 14) {
@@ -198,6 +199,8 @@ private struct ZoomPage: UIViewRepresentable {
         private var source: UIImage?
         private var side = false
         private var fitted = CGSize.zero
+        /// ما تحت الساعة وفوق الأزرار، والصفحة المكبّرة تمر تحتهما
+        private let above: CGFloat = 76, below: CGFloat = 158
 
         init() {
             super.init(frame: .zero)
@@ -226,16 +229,17 @@ private struct ZoomPage: UIViewRepresentable {
         }
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard let s = pic.image?.size, s.width > 0, bounds.width > 40, bounds.height > 60 else { return }
+            guard let s = pic.image?.size, s.width > 0, bounds.width > 40, bounds.height > 300 else { return }
             if fitted != bounds.size {
                 fitted = bounds.size
                 zoomScale = 1
-                let k = min((bounds.width - 32) / s.width, (bounds.height - 60) / s.height)
+                let k = min((bounds.width - 32) / s.width, (bounds.height - above - below) / s.height)
                 pic.frame = CGRect(x: 0, y: 0, width: s.width * k, height: s.height * k)
                 contentSize = pic.frame.size
             }
             // في الوسط ما دامت أصغر من الشاشة
-            contentInset = UIEdgeInsets(top: max(0, (bounds.height - pic.frame.height) / 2), left: max(0, (bounds.width - pic.frame.width) / 2), bottom: 0, right: 0)
+            let room = bounds.height - above - below
+            contentInset = UIEdgeInsets(top: above + max(0, (room - pic.frame.height) / 2), left: max(0, (bounds.width - pic.frame.width) / 2), bottom: below, right: 0)
         }
         func viewForZooming(in s: UIScrollView) -> UIView? { pic }
         func scrollViewDidZoom(_ s: UIScrollView) { setNeedsLayout() }

@@ -10,6 +10,7 @@ struct MakerView: View {
         Way(id: "إنستغرام", icon: "camera", link: "https://www.instagram.com/dh4hr1/"),
         Way(id: "راسلني", icon: "envelope", link: "mailto:contact@dhahriholdings.com")
     ]
+    private let night = Color(red: 0.03, green: 0.05, blue: 0.20)
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     var body: some View {
@@ -41,20 +42,21 @@ struct MakerView: View {
     }
 
     private var card: some View {
-        Color.clear.aspectRatio(0.86, contentMode: .fit).frame(maxWidth: 340)
+        Color.clear.aspectRatio(0.76, contentMode: .fit).frame(maxWidth: 340)
             .overlay {
                 ZStack(alignment: .bottom) {
                     LinearGradient(colors: [Color(red: 0.13, green: 0.20, blue: 0.62), Ink.royal, Color(red: 0.03, green: 0.05, blue: 0.22)], startPoint: .top, endPoint: .bottom)
-                    Guilloche(color: Ink.gilt.opacity(0.16), petals: 12, middle: UnitPoint(x: 0.5, y: 0.42), size: 0.56)
-                    Image("Amine").resizable().scaledToFit()
-                    LinearGradient(colors: [.clear, Color(red: 0.03, green: 0.05, blue: 0.20).opacity(0.94)], startPoint: UnitPoint(x: 0.5, y: 0.56), endPoint: UnitPoint(x: 0.5, y: 0.90))
+                    Guilloche(color: Ink.gilt.opacity(0.16), petals: 12, middle: UnitPoint(x: 0.5, y: 0.36), size: 0.56)
+                    // فوق الاسم، فلا يغطي وجهه
+                    Image("Amine").resizable().scaledToFit().padding(.bottom, 82)
+                    LinearGradient(stops: [.init(color: night.opacity(0), location: 0.60), .init(color: night.opacity(0.80), location: 0.72), .init(color: night, location: 0.81)], startPoint: .top, endPoint: .bottom)
                     Glow(lines: false)
                     VStack(spacing: 5) {
                         Text("أمين الظاهري").font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
                         Text("مهندس برمجيات").font(.headline).foregroundStyle(.white)
                         Text("المؤسّس والمدير التنفيذي، الظاهري هولدينغز").font(.footnote).foregroundStyle(.white.opacity(0.78))
                     }
-                    .multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 22)
+                    .multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 20)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))

@@ -610,7 +610,7 @@ final class WalletUITests: XCTestCase {
     }
     /// ينزل في القائمة حتى يظهر الصف كاملًا
     private func reach(_ e: XCUIElement) {
-        for _ in 0..<14 where !(e.exists && e.isHittable && e.frame.maxY < app.frame.maxY - 60) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<14 where !(e.exists && e.isHittable && e.frame.maxY < app.frame.maxY - 30) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(e.isHittable)
     }
 
@@ -692,9 +692,9 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("116-copy-setup")
         any("copy-password").tap()
-        any("copy-password").typeText("secret77")
+        any("copy-password").typeText("77777777")
         any("copy-again").tap()
-        any("copy-again").typeText("secret77\n")
+        any("copy-again").typeText("77777777\n")
         sleep(1)
         any("copy-start").tap()
         XCTAssertTrue(any("copy-state").waitForExistence(timeout: 20))
@@ -713,6 +713,7 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(any("maker").waitForExistence(timeout: 6))
         sleep(2)
         shot("119-maker")
+        XCTAssertTrue(app.buttons["راسلني"].exists)
     }
 
     /// نسخة معدّلة: شاشة التحذير وحدها، بلا وثائق
