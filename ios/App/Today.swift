@@ -230,7 +230,7 @@ private struct DayDetail: View {
             result = "ستتأخر " + minutesText(max(1, -margin))
         }
         return HStack(spacing: 12) {
-            badge(t.by.icon, late ? .orange : .green)
+            badge(t.by.icon, late ? .red : .green)
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.fromHome ? "اخرج من البيت" : "انطلق من موقعك الحالي").font(.headline)
                 Text(road + "، " + result)
@@ -247,7 +247,7 @@ private struct DayDetail: View {
             if late {
                 Text("الآن")
                     .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.red)
             } else {
                 bigTime(clockText(t.leave))
             }
@@ -295,7 +295,7 @@ private struct DayDetail: View {
         VStack(spacing: 8) {
             Image(systemName: "moon.zzz.fill")
                 .font(.system(size: 44))
-                .foregroundStyle(.indigo)
+                .foregroundStyle(Palette.evening)
                 .padding(.bottom, 4)
             Text("راحة").font(.system(size: 40, weight: .bold))
             if isToday, let n = store.nextShift {
@@ -553,11 +553,11 @@ struct AlertBanner: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.orange)
+                .tint(.red)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }

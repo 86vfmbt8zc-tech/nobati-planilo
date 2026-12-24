@@ -11,9 +11,9 @@ struct MiqatWidgetBundle: WidgetBundle {
 }
 
 private let accent = Color(red: 0.19, green: 0.82, blue: 0.40)
-private let warn = Color.orange
+private let warn = Palette.caution
 private func alertColor(_ s: MiqatAttributes.ContentState) -> Color {
-    switch s.style { case 1: return Color(red: 1.0, green: 0.27, blue: 0.23); case 2: return Color(red: 0.19, green: 0.82, blue: 0.40); case 3: return Color(red: 1.0, green: 0.80, blue: 0.0); case 4: return accent; default: return .orange }
+    switch s.style { case 1: return Color(red: 1.0, green: 0.27, blue: 0.23); case 2: return Color(red: 0.19, green: 0.82, blue: 0.40); case 3: return Color(red: 1.0, green: 0.80, blue: 0.0); case 4: return accent; default: return Palette.caution }
 }
 private func alertIcon(_ s: MiqatAttributes.ContentState) -> String {
     switch s.style { case 0: return "exclamationmark.triangle.fill"; case 4: return "checkmark.circle.fill"; default: return "figure.walk" }

@@ -35,11 +35,11 @@ struct SettingsView: View {
     private var wake: some View {
         Section {
             Toggle(isOn: $store.wakeOn) {
-                SettingLabel("منبّه الاستيقاظ", "sunrise.fill", .orange)
+                SettingLabel("منبّه الاستيقاظ", "sunrise.fill", Palette.sand)
             }
             if store.wakeOn {
                 Stepper(value: $store.wakeMinutes, in: 30...150, step: 5) {
-                    SettingLabel("قبل النوبة بـ " + minutesText(store.wakeMinutes), "timer", .orange)
+                    SettingLabel("قبل النوبة بـ " + minutesText(store.wakeMinutes), "timer", Palette.sand)
                 }
             }
         } header: {
@@ -56,7 +56,7 @@ struct SettingsView: View {
     private var extras: some View {
         Section {
             Toggle(isOn: $store.nightOn) {
-                SettingLabel("ملخص الغد كل ليلة", "moon.stars.fill", .indigo)
+                SettingLabel("ملخص الغد كل ليلة", "moon.stars.fill", Palette.slate)
             }
             Toggle(isOn: $calendar) {
                 SettingLabel("نوباتك في روزنامة الآيفون", "calendar", .red)
@@ -85,14 +85,14 @@ struct SettingsView: View {
                     Text("ساعة").tag(60)
                     Text(loc("45") + " دقيقة").tag(45)
                 } label: {
-                    SettingLabel("التذكير الأول", "bell", .orange)
+                    SettingLabel("التذكير الأول", "bell", Palette.sand)
                 }
                 Picker(selection: $store.strongMinutes) {
                     Text("ساعة").tag(60)
                     Text("نصف ساعة").tag(30)
                     Text(loc("15") + " دقيقة").tag(15)
                 } label: {
-                    SettingLabel("التنبيه القوي", "alarm.fill", .orange)
+                    SettingLabel("التنبيه القوي", "alarm.fill", Palette.sand)
                 }
                 Button {
                     Task {
@@ -153,15 +153,15 @@ struct SettingsView: View {
                 Text("بالسيارة").tag(Travel.car)
                 Text("بالنقل العام").tag(Travel.transit)
             } label: {
-                SettingLabel("إذا كنت بعيدًا", "car.fill", .indigo)
+                SettingLabel("إذا كنت بعيدًا", "car.fill", Palette.slate)
             }
             if commute.auth != .authorizedAlways {
                 Button {
                     commute.requestAlways()
                 } label: {
-                    SettingLabel("اسمح بالموقع «دائمًا»", "location.fill", .orange)
+                    SettingLabel("اسمح بالموقع «دائمًا»", "location.fill", Palette.sand)
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(.red)
             }
         } header: {
             Text("الطريق إلى العمل")
@@ -224,7 +224,7 @@ struct SettingsView: View {
     private var team: some View {
         Section {
             HStack {
-                SettingLabel("مفتاح الفريق", "key.fill", .indigo)
+                SettingLabel("مفتاح الفريق", "key.fill", Palette.slate)
                 SecureField("الصق المفتاح", text: $store.teamKey)
                     .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.never)

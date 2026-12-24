@@ -2,7 +2,7 @@ import SwiftUI
 
 // الأسلوب: «خطّ اليوم». كل شيء في التطبيق يُقرأ على محور وقت واحد، من الصباح (يسار) إلى الليل (يمين):
 // قوس اليوم في الصفحة الأولى، وخطوط الزملاء في صفحة الفريق.
-// الألوان لها معنى ثابت: البرتقالي للصباح، والنيلي للمساء، والأخضر لك أنت ولأرباحك.
+// الألوان لها معنى ثابت: الرملي للصباح، والأزرق الهادئ للمساء، والأخضر لك أنت ولأرباحك.
 
 // MARK: الجذر
 
@@ -65,7 +65,7 @@ enum Period {
 
     var name: String { self == .morning ? "الصباح" : "المساء" }
     var icon: String { self == .morning ? "sun.max.fill" : "moon.fill" }
-    var color: Color { self == .morning ? .orange : .indigo }
+    var color: Color { self == .morning ? Palette.morning : Palette.evening }
 
     init(startHour: Double) { self = startHour < 14 ? .morning : .evening }
 }

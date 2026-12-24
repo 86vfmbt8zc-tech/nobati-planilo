@@ -75,7 +75,7 @@ struct ShiftProvider: AppIntentTimelineProvider {
 
 // MARK: الشكل
 
-private let morning = Color.orange, evening = Color.indigo, money = Color(red: 0.19, green: 0.72, blue: 0.36)
+private let morning = Palette.morning, evening = Palette.evening, money = Color(red: 0.19, green: 0.72, blue: 0.36)
 private func shiftColor(_ s: Interval) -> Color { rome.component(.hour, from: s.start) < 14 ? morning : evening }
 private func name(_ s: Interval) -> String { rome.component(.hour, from: s.start) < 14 ? "الصباح" : "المساء" }
 private func when(_ d: Date, _ now: Date) -> String {
