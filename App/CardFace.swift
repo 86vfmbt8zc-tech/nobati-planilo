@@ -148,8 +148,8 @@ private struct NationFace: View {
                 Glow()
                 // رمز النوع في وسط الختم
                 Image(systemName: doc.kind.icon).resizable().scaledToFit().foregroundStyle(.white.opacity(0.10))
-                    .frame(width: h * 0.34, height: h * 0.34)
-                    .padding(.leading, w * 0.13).padding(.bottom, h * 0.02)
+                    .frame(width: h * 0.30, height: h * 0.30)
+                    .padding(.leading, w * 0.295 - h * 0.15).padding(.bottom, h * 0.114)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 Image(nation.map).resizable().scaledToFit().frame(width: h * 0.76, height: h * 0.76)
                     .shadow(color: .black.opacity(0.42), radius: 7, y: 5)
