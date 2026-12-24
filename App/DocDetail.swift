@@ -273,8 +273,9 @@ struct DocDetail: View {
         .padding(.horizontal, 16)
         .frame(height: bar - 4)
         .overlay {
-            // لا يُرى، وبه يغلقها من يسمع الشاشة ولا يراها
-            Color.clear.frame(width: 130, height: bar - 4).allowsHitTesting(false)
+            // لا يُرى: تسحب منه إلى الأسفل فتُغلق، وبه يغلقها من يسمع الشاشة ولا يراها
+            Rectangle().fill(.primary.opacity(0.001)).frame(width: 130, height: bar - 4)
+                .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 60 { leave() } }, including: isOpen ? .all : .none)
                 .accessibilityElement().accessibilityLabel("إغلاق").accessibilityAddTraits(.isButton).accessibilityIdentifier("grabber")
                 .accessibilityAction { leave() }
         }

@@ -64,7 +64,7 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["grabber"].waitForExistence(timeout: 5))
         sleep(1)
         shot("38-bottom-open")
-        pullDown()
+        pullDown(from: 0.1, to: 0.4)                    // من فوق البطاقة، حيث كان الخط
         XCTAssertFalse(detail)
         XCTAssertGreaterThan(trip.frame.minY, pass.frame.maxY)
         // ترتيب الوثائق لا يمس التذكرة

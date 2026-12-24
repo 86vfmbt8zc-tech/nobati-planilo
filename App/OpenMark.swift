@@ -122,7 +122,7 @@ private struct TouchDot: View {
                     LinearKeyframe(1, duration: 0.2, timingCurve: .easeOut)
                     LinearKeyframe(1, duration: 0.85)
                     LinearKeyframe(0, duration: 0.25, timingCurve: .easeIn)
-                    LinearKeyframe(0, duration: 0.6)
+                    LinearKeyframe(0, duration: 0.45)
                 }
                 KeyframeTrack(\.press) {
                     LinearKeyframe(1, duration: 0.2, timingCurve: .easeOut)
@@ -143,7 +143,7 @@ private struct TouchDot: View {
 
     private func dot(_ b: Beat) -> some View {
         ZStack {
-            Capsule().fill(LinearGradient(colors: [Color.accentColor.opacity(0.4), Color.accentColor.opacity(0)], startPoint: .top, endPoint: .bottom))
+            Capsule().fill(LinearGradient(colors: [Color.accentColor.opacity(0.6), Color.accentColor.opacity(0)], startPoint: .top, endPoint: .bottom))
                 .frame(width: size, height: size + reach * max(0, b.head - b.tail)).offset(y: low - reach * (b.head + b.tail) / 2)
             Circle().fill(Color.accentColor.opacity(0.34)).overlay { Circle().strokeBorder(Color.accentColor, lineWidth: 2) }
                 .frame(width: size, height: size).scaleEffect(b.press).offset(y: low - reach * b.head)
