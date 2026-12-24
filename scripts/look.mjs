@@ -54,28 +54,17 @@ try {
     out.tree.push({ crumb: await crumb(), rows: r });
     return r;
   }
-  let list = await enter(/salari e tasse/i);
-  // ندخلو في مجلد آخر عام لو فمّا مجلدات أعوام
-  for (let depth = 0; depth < 3; depth++) {
-    const years = list.filter((r) => /changefolder/.test(JSON.stringify(r.links)) && /20\d\d/.test(r.text)).map((r) => r.text).sort();
-    if (!years.length) break;
-    list = await enter(new RegExp(years.at(-1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  }
-  await snap("files");
+  out.net = [];
+  page.on("console", (m) => out.net.push("console " + m.text().slice(0, 300)));
+  page.on("pageerror", (e) => out.net.push("pageerror " + String(e).slice(0, 300)));
+  page.on("response", async (r) => { if (["xhr", "fetch"].includes(r.request().resourceType())) out.net.push(`${r.request().method()} ${r.url()} ${r.status()} REQ ${(r.request().postData() || "").slice(0, 300)} RES ${(await r.text().catch(() => "")).slice(0, 4000)}`); });
+  const a = page.locator("a.planilodlist-changefolder").filter({ hasText: /salari e tasse/i });
+  out.notes.push("count " + await a.count());
+  await a.last().click();
+  await page.waitForTimeout(9000);
+  await snap("after-click");
+  out.tree.push({ crumb: await crumb(), rows: await rows() });
   out.html = await page.evaluate(() => document.querySelector("#docf-container").outerHTML.slice(0, 200000));
-  step = "files";
-  const idx = list.map((r, i) => i).filter((i) => !/changefolder/.test(JSON.stringify(list[i].links)));
-  const pick = [...new Set([...idx.slice(0, 2), ...idx.slice(-3)])];
-  for (const i of pick) {
-    try {
-      const tr = page.locator(".planilodlist-container tbody tr").nth(i);
-      const dl = tr.locator("a[class*=download], a[title*=carica]");
-      const target = (await dl.count()) ? dl.first() : tr.locator("a").first();
-      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), target.click()]);
-      const b = readFileSync(await d.path());
-      out.files.push({ t: list[i].text, name: d.suggestedFilename(), data: b.toString("base64") });
-    } catch (e) { out.notes.push(`file ${i}: ${e.message.split("\n")[0]}`); }
-  }
   step = "done";
 } catch (e) {
   out.notes.push(`${step}: ${e.message.split("\n")[0]}`);
