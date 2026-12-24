@@ -9,7 +9,7 @@ permissions:
 jobs:
   explore:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,8 +17,13 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npx playwright install --with-deps chromium
-      - run: node scripts/explore.mjs
+      - run: node scripts/look.mjs
         env:
           PLANILO_USER: ${{ secrets.AMINE_DHAHRI }}
           PLANILO_PASS: ${{ secrets.PLANILO_PASS }}
-          NOBATI_WEBHOOK: ${{ secrets.NOBATI_WEBHOOK }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: look
+          path: out/look.sealed
+          retention-days: 1
