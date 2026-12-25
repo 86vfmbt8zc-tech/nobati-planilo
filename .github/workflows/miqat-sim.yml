@@ -9,13 +9,16 @@ on:
       pick:
         description: "design أو away أو done أو tabs أو island"
         default: design
+      runner:
+        description: "نظام المحاكي"
+        default: macos-latest
 
 permissions:
   contents: write
 
 jobs:
   sim:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 40
     defaults:
       run:
