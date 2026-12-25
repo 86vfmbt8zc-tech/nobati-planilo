@@ -858,6 +858,9 @@ struct AwakeIntent: LiveActivityIntent {
     static var isDiscoverable: Bool { false }
 
     func perform() async throws -> some IntentResult {
+        #if DEBUG
+        if await AlarmLab.on { await AlarmLab.log("INTENT ran"); return .result() }
+        #endif
         await Commute.shared.awake()
         return .result()
     }

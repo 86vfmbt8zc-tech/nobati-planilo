@@ -26,6 +26,7 @@ jobs:
       - run: xcodegen generate --spec project-ui.yml
       - name: Boot simulator
         run: |
+          ls /Applications | grep -i xcode; xcrun simctl list runtimes
           xcrun simctl list devices available | grep iPhone | head -5
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')

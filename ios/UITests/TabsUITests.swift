@@ -113,37 +113,26 @@ final class TabsUITests: XCTestCase {
 		}
 		sleep(4)
 		XCUIDevice.shared.press(.home)
-		let stop = board.buttons.matching(NSPredicate(format: "label CONTAINS %@", "تمام")).firstMatch
-		var rang = false
-		for _ in 0..<300 where !rang { usleep(500_000); rang = FileManager.default.fileExists(atPath: "/tmp/alarm-ringing") }
-		sleep(4)
-		print("RANG", rang, "BUTTON", stop.exists)
-		shot("01-ringing")
-		at(0.5, 0.085).press(forDuration: 0.02, thenDragTo: at(0.5, 0.0), withVelocity: .fast, thenHoldForDuration: 0)
-		sleep(2)
-		print("AFTER UP", stop.exists)
-		shot("02-swiped-up")
-		if stop.exists {
-			at(0.1, 0.07).press(forDuration: 0.02, thenDragTo: at(0.9, 0.07), withVelocity: .fast, thenHoldForDuration: 0)
-			sleep(2)
-			print("AFTER SIDE", stop.exists)
-			shot("03-swiped-side")
-		}
-		sleep(4)
-		shot("04-left")
-		at(0.5, 0.035).press(forDuration: 1.2)
-		sleep(1)
-		shot("05-long-press")
-		at(0.5, 0.7).tap()
-		sleep(2)
-		at(0.74, 0.035).press(forDuration: 1.2)
-		sleep(1)
-		shot("06-long-press-circle")
-		XCUIDevice.shared.press(.home)
-		for i in 0..<34 {
+		func drag(_ a: XCUICoordinate, _ b: XCUICoordinate) { a.press(forDuration: 0.02, thenDragTo: b, withVelocity: .fast, thenHoldForDuration: 0) }
+		for n in ["up", "right", "left", "tap", "button"] {
+			for _ in 0..<300 where !FileManager.default.fileExists(atPath: "/tmp/alarm-ring-" + n) { usleep(500_000) }
+			shot(n + "-1-ringing")
+			switch n {
+			case "up": drag(at(0.5, 0.085), at(0.5, 0.0))
+			case "right": drag(at(0.1, 0.07), at(0.95, 0.07))
+			case "left": drag(at(0.75, 0.07), at(0.05, 0.07))
+			case "tap": at(0.4, 0.07).tap()
+			default: at(0.862, 0.064).tap()
+			}
+			try? "1".write(toFile: "/tmp/alarm-did-" + n, atomically: true, encoding: .utf8)
+			sleep(3)
+			if n == "tap" { shot(n + "-2-app"); XCUIDevice.shared.press(.home); sleep(2) }
 			sleep(4)
-			shot(String(format: "1%02d", i) + "-" + String(Int(Date().timeIntervalSince1970)))
+			shot(n + "-3-left")
+			sleep(11)
+			shot(n + "-4-after-stop")
 		}
+		sleep(12)
 	}
 
 	func test7Done() throws {

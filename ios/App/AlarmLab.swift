@@ -12,7 +12,7 @@ enum AlarmLab {
     private static let keepAwake = CLLocationManager()
     private static var out = ""
 
-    private static func log(_ s: String) {
+    static func log(_ s: String) {
         let mine = Activity<MiqatAttributes>.activities.map { "\($0.activityState)" }.joined(separator: ",")
         let ring = Activity<AlarmAttributes<MiqatAlarmData>>.activities.map { "\($0.activityState)" }.joined(separator: ",")
         let list = ((try? AlarmManager.shared.alarms) ?? []).map { "\($0.id.uuidString.prefix(4)):\($0.state)" }.joined(separator: ",")
@@ -34,6 +34,9 @@ enum AlarmLab {
         ((try? AlarmManager.shared.alarms) ?? []).first { $0.id == id }.map { "\($0.state)" } ?? "gone"
     }
 
+    private static func mark(_ n: String) { try? "1".write(toFile: "/tmp/alarm-" + n, atomically: true, encoding: .utf8) }
+    private static func marked(_ n: String) -> Bool { FileManager.default.fileExists(atPath: "/tmp/alarm-" + n) }
+
     static func run() async {
         Store.shared.startDoneDemo("working")
         keepAwake.allowsBackgroundLocationUpdates = true
@@ -41,41 +44,23 @@ enum AlarmLab {
         keepAwake.startUpdatingLocation()
         let auth = try? await AlarmManager.shared.requestAuthorization()
         log("auth \(auth.map { "\($0)" } ?? "failed")")
-        let id = UUID()
-        await ring(id, in: 60)
-        log("scheduled in 60 s")
-        for _ in 0..<150 where state(id) != "alerting" { await wait(1) }
-        log("RINGING")
-        try? "1".write(toFile: "/tmp/alarm-ringing", atomically: true, encoding: .utf8)
-        for _ in 0..<80 where state(id) == "alerting" { await wait(0.5) }
-        log("alarm no longer alerting")
-        await wait(45)
-        log("TRY 1 stop + cancel same id")
-        do { try AlarmManager.shared.stop(id: id) } catch { log("  stop: \(error)") }
-        do { try AlarmManager.shared.cancel(id: id) } catch { log("  cancel: \(error)") }
-        await wait(15)
-        log("TRY 2 end alarm activities")
-        for a in Activity<AlarmAttributes<MiqatAlarmData>>.activities { await a.end(nil, dismissalPolicy: .immediate) }
-        await wait(15)
-        log("TRY 3 same id tomorrow, then cancel")
-        await ring(id, in: 86400)
-        await wait(2)
-        try? AlarmManager.shared.cancel(id: id)
-        await wait(15)
-        log("TRY 4 countdown, then cancel")
-        let c = UUID()
-        do { _ = try await AlarmManager.shared.schedule(id: c, configuration: .timer(duration: 60, attributes: attrs(countdown: true))) } catch { log("  timer: \(error)") }
-        await wait(6)
-        try? AlarmManager.shared.cancel(id: c)
-        await wait(15)
-        log("TRY 5 a second alarm, stopped by the app after 2 s")
-        let d = UUID()
-        await ring(d, in: 6)
-        for _ in 0..<40 where state(d) != "alerting" { await wait(0.5) }
-        log("  second one: \(state(d))")
-        await wait(2)
-        do { try AlarmManager.shared.stop(id: d) } catch { log("  stop: \(error)") }
-        await wait(20)
+        await wait(50)
+        // كل حالة: يرنّ المنبّه، تُنفّذ التجربة حركة واحدة، ننظر ماذا بقي، ثم نوقفه من التطبيق
+        for n in ["up", "right", "left", "tap", "button"] {
+            let id = UUID()
+            await ring(id, in: 8)
+            for _ in 0..<60 where state(id) != "alerting" { await wait(0.5) }
+            log("\(n): RINGING")
+            await wait(3)
+            mark("ring-" + n)
+            for _ in 0..<60 where !marked("did-" + n) { await wait(0.5) }
+            log("\(n): gesture done, \(state(id))")
+            await wait(14)
+            log("\(n): 14 s later, \(state(id))")
+            do { try AlarmManager.shared.stop(id: id) } catch { log("\(n):   stop: \(error)") }
+            await wait(12)
+            log("\(n): 12 s after stop, \(state(id))")
+        }
         log("DONE")
     }
 }
