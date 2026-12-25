@@ -50,7 +50,7 @@ struct MiqatApp: App {
                     Task { await store.heartbeat() }
                 }
                 .onChange(of: phase) { p in
-                    if p == .active { Task { await store.refresh() } }
+                    if p == .active { store.stopRungAlarm(); Task { await store.refresh() } }
                 }
         }
     }

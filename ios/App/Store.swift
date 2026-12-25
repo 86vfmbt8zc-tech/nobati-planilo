@@ -75,6 +75,7 @@ final class Store: ObservableObject {
         #if DEBUG
         if Store.demo { if days.isEmpty { await startDemo() }; return }
         if let c = Store.doneDemo { startDoneDemo(c); return }
+        if #available(iOS 26.0, *), AlarmLab.on { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await AlarmLab.run() } }; return }
         if Store.motion { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await startMotionDemo() } }; return }
         if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
@@ -203,7 +204,9 @@ final class Store: ObservableObject {
     // تحديث تلقائي في الخلفية: البوت يخدم كل ساعتين، والنظام هو اللي يختار اللحظة بالضبط
     func scheduleBackgroundRefresh() {
         let req = BGAppRefreshTaskRequest(identifier: Store.refreshID)
-        req.earliestBeginDate = Date().addingTimeInterval(2 * 3600)
+        // قرب التنبيه نطلب إيقاظ التطبيق، ليفتح الجزيرة بنفسه في الموعد
+        let soon = due.map { $0.date.addingTimeInterval(-40 * 60) }.filter { $0 > Date() }.min() ?? .distantFuture
+        req.earliestBeginDate = min(Date().addingTimeInterval(2 * 3600), soon)
         try? BGTaskScheduler.shared.submit(req)
     }
 
@@ -240,7 +243,7 @@ final class Store: ObservableObject {
             .requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
     }
 
-    struct Reminder {
+    struct Reminder: Codable {
         var id: String
         var date: Date
         var title: String
@@ -248,6 +251,7 @@ final class Store: ObservableObject {
         var start: Date
         var strong = true
         var stop = "تمام"
+        var kind = 3            // لون الجزيرة: 1 أحمر 2 أخضر 3 أصفر
     }
 
     /// منبّه الاستيقاظ لأول نوبة في اليوم إذا كانت صباحًا: قبلها بالمدة التي تختارها،
@@ -305,12 +309,12 @@ final class Store: ObservableObject {
             if p.leave > now {
                 let t = (p.fromHome ? "اخرج الآن، الطريق " : "انطلق الآن، الطريق ") + minutesText(p.minutes) + " " + p.by.how
                     + (p.sky.map { "، " + $0.name } ?? "")
-                list.append(Reminder(id: "l\(i)", date: p.leave, title: t, body: iv.text, start: iv.start))
+                list.append(Reminder(id: "l\(i)", date: p.leave, title: t, body: iv.text, start: iv.start, kind: 2))
             } else if !p.fromHome, UserDefaults.standard.double(forKey: "lateFor") != iv.start.timeIntervalSince1970 {
                 // أنت بعيد ووقت الانطلاق فات: تنبيه واحد فورًا
                 let margin = Int((iv.start.timeIntervalSince(now) - p.seconds) / 60)
                 let t = "انطلق الآن، " + (margin > 0 ? "تصل قبل النوبة بـ " + minutesText(margin) : "ستتأخر " + minutesText(max(1, -margin)))
-                list.append(Reminder(id: "now", date: now.addingTimeInterval(4), title: t, body: iv.text, start: iv.start))
+                list.append(Reminder(id: "now", date: now.addingTimeInterval(6), title: t, body: iv.text, start: iv.start, kind: margin > 0 ? 2 : 1))
             }
         }
         return list
@@ -340,6 +344,7 @@ final class Store: ObservableObject {
         let center = UNUserNotificationCenter.current()
         guard remindersOn else {
             center.removeAllPendingNotificationRequests()
+            due = []
             await cancelAlarms()
             await Commute.shared.refreshNextLeave()
             await scheduleNights(center)
@@ -351,12 +356,46 @@ final class Store: ObservableObject {
         await cancelAlarms()
         for r in list {
             if r.id == "now" { UserDefaults.standard.set(r.start.timeIntervalSince1970, forKey: "lateFor") }
-            // بدون عنوانَي البيت والعمل يذكر التنبيه وقت النوبة نفسه
-            let title = r.id.hasPrefix("x") ? r.title + " • " + ltr(r.body) : r.title
-            let alarm = r.strong ? await scheduleAlarm(at: r.date, text: r.body, title: title, stop: r.stop) : false
+            // منبّه النظام للاستيقاظ فقط، والهاتف مقفل. إذا رنّ والهاتف في يدك وسحبته من الجزيرة ترك النظام مكانه
+            // شكلًا أسود فارغًا لا يزول، لذلك بقية التنبيهات تفتحها جزيرة ميقات نفسها، والإشعار احتياط
+            let alarm = r.id.hasPrefix("w") ? await scheduleAlarm(at: r.date, text: r.body, title: r.title, stop: r.stop) : false
             if !alarm { await add(center, id: r.id, at: r.date, title: r.title, body: ltr(r.body), strong: r.strong) }
         }
+        due = list.filter { $0.strong && !$0.id.hasPrefix("w") }
+        waitForDue()
         await scheduleNights(center)
+    }
+
+    // MARK: التنبيه من الجزيرة
+
+    /// تنبيهات تنتظر وقتها. تُحفظ لأن النظام قد يعيد تشغيل التطبيق في الخلفية قبل موعدها
+    private var due: [Reminder] {
+        get { UserDefaults.standard.data(forKey: "due").flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) } ?? [] }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "due") }
+    }
+    private var waiting: Task<Void, Never>?
+
+    /// ما دام التطبيق مستيقظًا يفتح الجزيرة في الموعد ويلغي إشعاره. وإن كان نائمًا يصلك الإشعار وحده
+    func waitForDue() {
+        waiting?.cancel()
+        guard let r = due.filter({ $0.date.timeIntervalSinceNow > 1 }).min(by: { $0.date < $1.date }) else { return }
+        waiting = Task {
+            while r.date.timeIntervalSinceNow > 1 {
+                try? await Task.sleep(nanoseconds: UInt64(max(0, min(20, r.date.timeIntervalSinceNow - 1)) * 1_000_000_000))
+                if Task.isCancelled { return }
+            }
+            await open(r)
+            waitForDue()
+        }
+    }
+
+    private func open(_ r: Reminder) async {
+        // نام التطبيق وفات الموعد: الإشعار وصل. ولا جزيرة في الخلفية: نتركه يصل
+        guard r.date.timeIntervalSinceNow > 0, ActivityAuthorizationInfo().areActivitiesEnabled,
+              liveActivity != nil || UIApplication.shared.applicationState == .active else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [r.id])
+        Task { await announce(r.title, kind: r.kind) }
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
     }
 
     // MARK: ملخص الليلة
@@ -420,20 +459,19 @@ final class Store: ObservableObject {
         content.sound = strong ? .default : .default
         content.interruptionLevel = strong ? .timeSensitive : .active
         let soon = date.timeIntervalSinceNow
-        let comps = rome.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let comps = rome.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         let trigger: UNNotificationTrigger = soon < 90
             ? UNTimeIntervalNotificationTrigger(timeInterval: max(1, soon), repeats: false)
             : UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
         try? await c.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 
-    // تنبيه قوي (يظهر في الجزيرة) على iOS 26
-    private func scheduleAlarm(at date: Date, text: String, title custom: String? = nil, stop: String = "تمام") async -> Bool {
+    // منبّه الاستيقاظ: يرنّ حتى توقفه، ولو كان الهاتف صامتًا (iOS 26)
+    private func scheduleAlarm(at date: Date, text: String, title: String, stop: String) async -> Bool {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             let mgr = AlarmManager.shared
             guard let state = try? await mgr.requestAuthorization(), state == .authorized else { return false }
-            let title = custom ?? ("نوبتك بعد " + loc(duration(strongMinutes)) + " • " + ltr(text))
             let alert = AlarmPresentation.Alert(
                 title: LocalizedStringResource(stringLiteral: title),
                 stopButton: AlarmButton(text: LocalizedStringResource(stringLiteral: stop), textColor: .white, systemImageName: "checkmark")
@@ -455,23 +493,21 @@ final class Store: ObservableObject {
         #endif
     }
 
-    // تجربة فورية: إشعار بعد 5 ثواني وتنبيه قوي بعد 20 ثانية وجزيرة
+    /// منبّه سُحب من الجزيرة يبقى يرنّ عند النظام ويترك مكانه شكلًا فارغًا، ولا يزيله إلا إيقافه.
+    /// يُستدعى حين نعرف أنك مستيقظ: فتحت التطبيق، أو خرجت من البيت، أو وصلت
+    func stopRungAlarm() {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            for a in (try? AlarmManager.shared.alarms) ?? [] where a.state == .alerting { try? AlarmManager.shared.stop(id: a.id) }
+        }
+        #endif
+    }
+
+    // تجربة فورية: تنفتح الجزيرة كما تنفتح وقت التنبيه
     func testNow() async {
         await requestPermissions()
-        let c = UNUserNotificationCenter.current()
-        let content = UNMutableNotificationContent()
-        content.title = "تجربة ميقات"
-        content.body = "هكذا يصلك التذكير قبل النوبة"
-        content.sound = .default
-        content.interruptionLevel = .timeSensitive
-        let t = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
-        if !ActivityAuthorizationInfo().areActivitiesEnabled {
-            try? await c.add(UNNotificationRequest(identifier: "test", content: content, trigger: t))
-        } else {
-            Task { try? await Task.sleep(nanoseconds: 4_000_000_000); await announce("تجربة: هكذا يصلك التنبيه في الجزيرة") }
-        }
-        _ = await scheduleAlarm(at: Date().addingTimeInterval(20), text: "تجربة")
-        startActivityIfNeeded(force: true)
+        if ActivityAuthorizationInfo().areActivitiesEnabled { startActivityIfNeeded(force: true) }
+        Task { try? await Task.sleep(nanoseconds: 6_000_000_000); await announce("هكذا يصلك التنبيه", kind: 3) }
     }
 
     // MARK: الجزيرة
@@ -857,6 +893,9 @@ struct AwakeIntent: LiveActivityIntent {
     static var isDiscoverable: Bool { false }
 
     func perform() async throws -> some IntentResult {
+        #if DEBUG
+        if await AlarmLab.on { await AlarmLab.log("INTENT ran"); return .result() }
+        #endif
         await Commute.shared.awake()
         return .result()
     }

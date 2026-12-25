@@ -9,13 +9,16 @@ on:
       pick:
         description: "design أو away أو done أو tabs أو island"
         default: design
+      runner:
+        description: "نظام المحاكي"
+        default: macos-latest
 
 permissions:
   contents: write
 
 jobs:
   sim:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 40
     defaults:
       run:
@@ -26,6 +29,7 @@ jobs:
       - run: xcodegen generate --spec project-ui.yml
       - name: Boot simulator
         run: |
+          ls /Applications | grep -i xcode; xcrun simctl list runtimes
           xcrun simctl list devices available | grep iPhone | head -5
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
@@ -49,6 +53,7 @@ jobs:
             away) PICK="-only-testing:MiqatUITests/TabsUITests/test6Away" ;;
             done) PICK="-only-testing:MiqatUITests/TabsUITests/test7Done" ;;
             motion) PICK="-only-testing:MiqatUITests/TabsUITests/test8Motion" ;;
+            alarm) PICK="-only-testing:MiqatUITests/TabsUITests/test9Alarm" ;;
             island) PICK="-only-testing:MiqatUITests/TabsUITests/test3Island" ;;
             tabs) PICK="-skip-testing:MiqatUITests/TabsUITests/test3Island -skip-testing:MiqatUITests/TabsUITests/test5Design" ;;
             *) PICK="-only-testing:MiqatUITests/TabsUITests/test6Away -only-testing:MiqatUITests/TabsUITests/test7Done" ;;
