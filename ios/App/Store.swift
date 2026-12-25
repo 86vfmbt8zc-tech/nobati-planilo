@@ -531,6 +531,8 @@ final class Store: ObservableObject {
         held = (state, stale)
         guard first else { return }
         Task {
+            let bg = UIApplication.shared.beginBackgroundTask(withName: "miqat.held")
+            defer { UIApplication.shared.endBackgroundTask(bg) }
             await waitUntilClosed()
             guard let h = held else { return }
             held = nil
@@ -541,13 +543,16 @@ final class Store: ObservableObject {
     private func waitUntilClosed() async {
         while true {
             let left = openUntil.timeIntervalSinceNow
-            if left <= 0 { return }
+            if left <= 0 || Task.isCancelled { return }
             try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
         }
     }
 
     // تحديث قبل التنبيه بلحظة يفتح الجزيرة فارغة، لأن محتواها الكبير لم يُحمَّل بعد: ثلاث ثوانٍ من الهدوء تكفي
     private func open(_ a: Activity<MiqatAttributes>, _ content: ActivityContent<MiqatAttributes.ContentState>, _ cfg: AlertConfiguration) async {
+        // الانتظار ثوانٍ قليلة، ولا يجوز أن ينام التطبيق خلالها فيضيع التنبيه
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "miqat.alert")
+        defer { UIApplication.shared.endBackgroundTask(bg) }
         await waitUntilClosed()
         let quiet = max(0, 3 - Date().timeIntervalSince(lastUpdate))
         openUntil = Date().addingTimeInterval(quiet + 7)
