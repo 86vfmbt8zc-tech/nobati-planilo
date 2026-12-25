@@ -416,6 +416,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func userLeftHome() {
         Store.shared.ensureDays()
+        Store.shared.stopRungAlarm()
         spot = nil
         awaySince = nil
         guard configured, mode != .walking, let n = Store.shared.nextShift,
@@ -447,6 +448,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        Store.shared.waitForDue()
     }
 
     // قبل النوبة بساعة أو أثناءها: نبقى مستيقظين حتى تنتهي وتخرج
@@ -572,6 +574,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             return
         }
         guard arrivedFor != n.start else { return }
+        Store.shared.stopRungAlarm()
         // لم تخرج بعد النوبة السابقة، أو سجّلنا دخولك قبل أن يعيد النظام تشغيل التطبيق
         let known = spot == .work || Stays.shared.stay(for: n)?.came != nil
         onTheWay = false

@@ -95,52 +95,63 @@ final class TabsUITests: XCTestCase {
 		sleep(195)
 	}
 
-	// منبّه يرنّ والهاتف مفتوح، ثم يُسحب من الجزيرة بدل زر الإيقاف
+	// التنبيه في موعده والتطبيق مستيقظ ثم نائم، ثم منبّه الاستيقاظ مسحوبًا من الجزيرة: لا يبقى أي شكل فارغ
 	func test9Alarm() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-		let app = XCUIApplication()
-		app.launchArguments = ["-alarmLab"]
 		func shot(_ name: String) {
 			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-alarm-" + name + ".png"))
 		}
 		func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { board.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+		func drag(_ a: XCUICoordinate, _ b: XCUICoordinate) { a.press(forDuration: 0.02, thenDragTo: b, withVelocity: .fast, thenHoldForDuration: 0) }
+		func allow() {
+			for _ in 0..<3 {
+				let a = board.alerts.firstMatch
+				guard a.waitForExistence(timeout: 6) else { return }
+				print("ALERT", a.label)
+				let yes = a.buttons["Allow"]
+				if yes.exists { yes.tap() } else { a.buttons.element(boundBy: a.buttons.count - 1).tap() }
+			}
+		}
+		for (kind, move) in [("awake", "up"), ("awake", "right"), ("asleep", "none")] {
+			try? FileManager.default.removeItem(atPath: "/tmp/alarm-at-" + kind)
+			let app = XCUIApplication()
+			app.launchArguments = ["-alarmLab", kind]
+			app.launch()
+			allow()
+			XCUIDevice.shared.press(.home)
+			var when = 0.0
+			for _ in 0..<100 where when == 0 { usleep(500_000); when = Double((try? String(contentsOfFile: "/tmp/alarm-at-" + kind, encoding: .utf8)) ?? "") ?? 0 }
+			while Date().timeIntervalSince1970 < when - 3 { usleep(300_000) }
+			let name = kind + "-" + move
+			shot(name + "-0-before")
+			for i in 1...3 { sleep(2); shot(name + "-\(i)") }
+			if move == "up" { drag(at(0.5, 0.085), at(0.5, 0.0)) }
+			if move == "right" { drag(at(0.1, 0.07), at(0.95, 0.07)) }
+			sleep(3)
+			shot(name + "-4-swiped")
+			sleep(12)
+			shot(name + "-5-later")
+			app.terminate()
+			sleep(2)
+		}
+		let app = XCUIApplication()
+		app.launchArguments = ["-alarmLab", "wake"]
 		app.launch()
-		let alert = board.alerts.firstMatch
-		if alert.waitForExistence(timeout: 20) {
-			print("ALERT", alert.label, alert.buttons.allElementsBoundByIndex.map { $0.label })
-			shot("00-permission")
-			alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
-		}
-		sleep(4)
+		allow()
 		XCUIDevice.shared.press(.home)
-		func until(_ n: String) { for _ in 0..<300 where !FileManager.default.fileExists(atPath: "/tmp/alarm-" + n) { usleep(400_000) } }
-		for n in ["tomorrow", "countcancel", "countstop", "update", "ringstop"] {
-			until("ring-" + n)
-			at(0.1, 0.07).press(forDuration: 0.02, thenDragTo: at(0.95, 0.07), withVelocity: .fast, thenHoldForDuration: 0)
-			try? "1".write(toFile: "/tmp/alarm-did-" + n, atomically: true, encoding: .utf8)
-			sleep(6)
-			shot(n + "-1-closed")
-			until("tried-" + n)
-			sleep(1)
-			shot(n + "-2-tried")
-			sleep(6)
-			shot(n + "-3-later")
-		}
-		until("lock")
-		XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
-		until("ring-locked")
-		shot("locked-1-ringing")
-		print("LOCKED", board.buttons.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" })
-		at(0.12, 0.865).press(forDuration: 0.1, thenDragTo: at(0.95, 0.865), withVelocity: .default, thenHoldForDuration: 0.1)
+		for _ in 0..<250 where !FileManager.default.fileExists(atPath: "/tmp/alarm-ring-wake") { usleep(400_000) }
+		sleep(3)
+		shot("wake-0-ringing")
+		drag(at(0.5, 0.085), at(0.5, 0.0))
+		sleep(6)
+		shot("wake-1-swiped")
+		app.activate()
 		sleep(4)
-		shot("locked-2-stopped")
-		XCUIDevice.shared.press(.home)
-		sleep(2)
 		XCUIDevice.shared.press(.home)
 		sleep(6)
-		shot("locked-3-home")
-		sleep(12)
-		shot("locked-4-later")
+		shot("wake-2-opened-app")
+		sleep(10)
+		shot("wake-3-later")
 	}
 
 	func test7Done() throws {
