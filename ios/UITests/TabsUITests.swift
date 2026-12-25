@@ -95,6 +95,56 @@ final class TabsUITests: XCTestCase {
 		sleep(195)
 	}
 
+	// منبّه يرنّ والهاتف مفتوح، ثم يُسحب من الجزيرة بدل زر الإيقاف
+	func test9Alarm() throws {
+		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		let app = XCUIApplication()
+		app.launchArguments = ["-alarmLab"]
+		func shot(_ name: String) {
+			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-alarm-" + name + ".png"))
+		}
+		func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { board.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+		app.launch()
+		let alert = board.alerts.firstMatch
+		if alert.waitForExistence(timeout: 20) {
+			print("ALERT", alert.label, alert.buttons.allElementsBoundByIndex.map { $0.label })
+			shot("00-permission")
+			alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+		}
+		sleep(4)
+		XCUIDevice.shared.press(.home)
+		let stop = board.buttons.matching(NSPredicate(format: "label CONTAINS %@", "تمام")).firstMatch
+		let rang = stop.waitForExistence(timeout: 150)
+		print("RANG", rang)
+		shot("01-ringing")
+		if !rang { print(board.debugDescription) }
+		at(0.5, 0.085).press(forDuration: 0.02, thenDragTo: at(0.5, 0.0), withVelocity: .fast, thenHoldForDuration: 0)
+		sleep(2)
+		print("AFTER UP", stop.exists)
+		shot("02-swiped-up")
+		if stop.exists {
+			at(0.1, 0.07).press(forDuration: 0.02, thenDragTo: at(0.9, 0.07), withVelocity: .fast, thenHoldForDuration: 0)
+			sleep(2)
+			print("AFTER SIDE", stop.exists)
+			shot("03-swiped-side")
+		}
+		sleep(4)
+		shot("04-left")
+		at(0.5, 0.035).press(forDuration: 1.2)
+		sleep(1)
+		shot("05-long-press")
+		at(0.5, 0.7).tap()
+		sleep(2)
+		at(0.74, 0.035).press(forDuration: 1.2)
+		sleep(1)
+		shot("06-long-press-circle")
+		XCUIDevice.shared.press(.home)
+		for i in 0..<34 {
+			sleep(4)
+			shot(String(format: "1%02d", i) + "-" + String(Int(Date().timeIntervalSince1970)))
+		}
+	}
+
 	func test7Done() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 		let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")

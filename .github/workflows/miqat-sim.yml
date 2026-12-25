@@ -49,6 +49,7 @@ jobs:
             away) PICK="-only-testing:MiqatUITests/TabsUITests/test6Away" ;;
             done) PICK="-only-testing:MiqatUITests/TabsUITests/test7Done" ;;
             motion) PICK="-only-testing:MiqatUITests/TabsUITests/test8Motion" ;;
+            alarm) PICK="-only-testing:MiqatUITests/TabsUITests/test9Alarm" ;;
             island) PICK="-only-testing:MiqatUITests/TabsUITests/test3Island" ;;
             tabs) PICK="-skip-testing:MiqatUITests/TabsUITests/test3Island -skip-testing:MiqatUITests/TabsUITests/test5Design" ;;
             *) PICK="-only-testing:MiqatUITests/TabsUITests/test6Away -only-testing:MiqatUITests/TabsUITests/test7Done" ;;

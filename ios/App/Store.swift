@@ -75,6 +75,7 @@ final class Store: ObservableObject {
         #if DEBUG
         if Store.demo { if days.isEmpty { await startDemo() }; return }
         if let c = Store.doneDemo { startDoneDemo(c); return }
+        if #available(iOS 26.0, *), AlarmLab.on { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await AlarmLab.run() } }; return }
         if Store.motion { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await startMotionDemo() } }; return }
         if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
