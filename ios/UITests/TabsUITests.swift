@@ -113,26 +113,35 @@ final class TabsUITests: XCTestCase {
 		}
 		sleep(4)
 		XCUIDevice.shared.press(.home)
-		func drag(_ a: XCUICoordinate, _ b: XCUICoordinate) { a.press(forDuration: 0.02, thenDragTo: b, withVelocity: .fast, thenHoldForDuration: 0) }
-		for n in ["up", "right", "left", "tap", "button"] {
-			for _ in 0..<300 where !FileManager.default.fileExists(atPath: "/tmp/alarm-ring-" + n) { usleep(500_000) }
-			shot(n + "-1-ringing")
-			switch n {
-			case "up": drag(at(0.5, 0.085), at(0.5, 0.0))
-			case "right": drag(at(0.1, 0.07), at(0.95, 0.07))
-			case "left": drag(at(0.75, 0.07), at(0.05, 0.07))
-			case "tap": at(0.4, 0.07).tap()
-			default: at(0.862, 0.064).tap()
-			}
+		func until(_ n: String) { for _ in 0..<300 where !FileManager.default.fileExists(atPath: "/tmp/alarm-" + n) { usleep(400_000) } }
+		for n in ["tomorrow", "countcancel", "countstop", "update", "ringstop"] {
+			until("ring-" + n)
+			at(0.862, 0.064).tap()
 			try? "1".write(toFile: "/tmp/alarm-did-" + n, atomically: true, encoding: .utf8)
-			sleep(3)
-			if n == "tap" { shot(n + "-2-app"); XCUIDevice.shared.press(.home); sleep(2) }
-			sleep(4)
-			shot(n + "-3-left")
-			sleep(11)
-			shot(n + "-4-after-stop")
+			sleep(6)
+			shot(n + "-1-closed")
+			until("tried-" + n)
+			sleep(1)
+			shot(n + "-2-tried")
+			sleep(6)
+			shot(n + "-3-later")
 		}
+		until("lock")
+		XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+		until("ring-locked")
+		shot("locked-1-ringing")
+		print("LOCKED", board.buttons.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" })
+		let stop = board.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS[c] %@", "تمام", "stop")).firstMatch
+		if stop.exists { stop.tap() } else { at(0.5, 0.85).tap() }
+		sleep(4)
+		shot("locked-2-stopped")
+		XCUIDevice.shared.press(.home)
+		sleep(2)
+		at(0.5, 0.99).press(forDuration: 0.05, thenDragTo: at(0.5, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+		sleep(6)
+		shot("locked-3-home")
 		sleep(12)
+		shot("locked-4-later")
 	}
 
 	func test7Done() throws {
