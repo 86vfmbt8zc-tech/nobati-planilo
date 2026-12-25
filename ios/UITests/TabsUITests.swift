@@ -114,10 +114,11 @@ final class TabsUITests: XCTestCase {
 		sleep(4)
 		XCUIDevice.shared.press(.home)
 		let stop = board.buttons.matching(NSPredicate(format: "label CONTAINS %@", "تمام")).firstMatch
-		let rang = stop.waitForExistence(timeout: 150)
-		print("RANG", rang)
+		var rang = false
+		for _ in 0..<300 where !rang { usleep(500_000); rang = FileManager.default.fileExists(atPath: "/tmp/alarm-ringing") }
+		sleep(4)
+		print("RANG", rang, "BUTTON", stop.exists)
 		shot("01-ringing")
-		if !rang { print(board.debugDescription) }
 		at(0.5, 0.085).press(forDuration: 0.02, thenDragTo: at(0.5, 0.0), withVelocity: .fast, thenHoldForDuration: 0)
 		sleep(2)
 		print("AFTER UP", stop.exists)

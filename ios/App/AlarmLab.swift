@@ -46,9 +46,10 @@ enum AlarmLab {
         log("scheduled in 60 s")
         for _ in 0..<150 where state(id) != "alerting" { await wait(1) }
         log("RINGING")
-        for _ in 0..<60 where state(id) == "alerting" { await wait(0.5) }
+        try? "1".write(toFile: "/tmp/alarm-ringing", atomically: true, encoding: .utf8)
+        for _ in 0..<80 where state(id) == "alerting" { await wait(0.5) }
         log("alarm no longer alerting")
-        await wait(35)
+        await wait(45)
         log("TRY 1 stop + cancel same id")
         do { try AlarmManager.shared.stop(id: id) } catch { log("  stop: \(error)") }
         do { try AlarmManager.shared.cancel(id: id) } catch { log("  cancel: \(error)") }
