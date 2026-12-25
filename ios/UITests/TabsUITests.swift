@@ -92,17 +92,7 @@ final class TabsUITests: XCTestCase {
 		app.launch()
 		sleep(6)
 		XCUIDevice.shared.press(.home)
-		// الفيديو يضيّع ثواني تحت الضغط، والصور الموقّتة لا
-		try? FileManager.default.createDirectory(atPath: "/tmp/frames", withIntermediateDirectories: true)
-		let end = Date().addingTimeInterval(190)
-		sleep(35)
-		while Date() < end {
-			let at = Date().timeIntervalSince1970
-			let img = XCUIScreen.main.screenshot().image
-			let r = UIGraphicsImageRenderer(size: CGSize(width: 402, height: 170))
-			let top = r.image { _ in img.draw(in: CGRect(x: 0, y: 0, width: 402, height: 402 * img.size.height / img.size.width)) }
-			try? top.jpegData(compressionQuality: 0.6)?.write(to: URL(fileURLWithPath: String(format: "/tmp/frames/%.2f.jpg", at)))
-		}
+		sleep(195)
 	}
 
 	func test7Done() throws {

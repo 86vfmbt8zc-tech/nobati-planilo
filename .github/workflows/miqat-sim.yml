@@ -64,7 +64,6 @@ jobs:
           APPDATA=$(xcrun simctl get_app_container "$UDID" com.dh4hr1.miqat data)
           cp "$APPDATA/Documents/liquid.log" /tmp/liquid.log 2>/dev/null || echo "no liquid.log" > /tmp/liquid.log
           cp "$APPDATA/Documents/away.log" /tmp/isl-away.log 2>/dev/null || true
-          [ -d /tmp/frames ] && tar -czf /tmp/isl-frames.tgz -C /tmp frames
           ls -la /tmp/miqat-sim.mp4 /tmp/liquid.log
           grep -E "TABBUTTONS|MISSING|error:" /tmp/sim-xcode.log | head -20
       - name: Publish
@@ -74,4 +73,4 @@ jobs:
         run: |
           TAG="miqat-sim-${{ github.run_number }}"
           cat /tmp/sim-build.log /tmp/sim-xcode.log > /tmp/sim-xcode.txt || true
-          gh release create "$TAG" $(ls /tmp/miqat-sim.mp4 /tmp/liquid.log /tmp/isl-*.png /tmp/isl-away.log /tmp/isl-frames.tgz 2>/dev/null) /tmp/sim-xcode.txt --title "sim $TAG" --notes "فيديو المحاكي" --prerelease
+          gh release create "$TAG" $(ls /tmp/miqat-sim.mp4 /tmp/liquid.log /tmp/isl-*.png /tmp/isl-away.log 2>/dev/null) /tmp/sim-xcode.txt --title "sim $TAG" --notes "فيديو المحاكي" --prerelease

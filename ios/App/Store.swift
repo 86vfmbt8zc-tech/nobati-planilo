@@ -738,7 +738,8 @@ final class Store: ObservableObject {
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("away.log")
         var out = ""
         func log(_ s: String) {
-            out += String(format: "%.2f ", Date().timeIntervalSince1970) + s + "\n"
+            let n = Activity<MiqatAttributes>.activities.map { "\($0.activityState)" }.joined(separator: ",")
+            out += String(format: "%.2f ", Date().timeIntervalSince1970) + s + " [\(n)]\n"
             try? out.write(to: url, atomically: true, encoding: .utf8)
         }
         func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
