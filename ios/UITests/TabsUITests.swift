@@ -116,7 +116,7 @@ final class TabsUITests: XCTestCase {
 		func until(_ n: String) { for _ in 0..<300 where !FileManager.default.fileExists(atPath: "/tmp/alarm-" + n) { usleep(400_000) } }
 		for n in ["tomorrow", "countcancel", "countstop", "update", "ringstop"] {
 			until("ring-" + n)
-			at(0.862, 0.064).tap()
+			at(0.1, 0.07).press(forDuration: 0.02, thenDragTo: at(0.95, 0.07), withVelocity: .fast, thenHoldForDuration: 0)
 			try? "1".write(toFile: "/tmp/alarm-did-" + n, atomically: true, encoding: .utf8)
 			sleep(6)
 			shot(n + "-1-closed")
@@ -131,13 +131,12 @@ final class TabsUITests: XCTestCase {
 		until("ring-locked")
 		shot("locked-1-ringing")
 		print("LOCKED", board.buttons.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" })
-		let stop = board.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS[c] %@", "تمام", "stop")).firstMatch
-		if stop.exists { stop.tap() } else { at(0.5, 0.85).tap() }
+		at(0.12, 0.865).press(forDuration: 0.1, thenDragTo: at(0.95, 0.865), withVelocity: .default, thenHoldForDuration: 0.1)
 		sleep(4)
 		shot("locked-2-stopped")
 		XCUIDevice.shared.press(.home)
 		sleep(2)
-		at(0.5, 0.99).press(forDuration: 0.05, thenDragTo: at(0.5, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+		XCUIDevice.shared.press(.home)
 		sleep(6)
 		shot("locked-3-home")
 		sleep(12)
