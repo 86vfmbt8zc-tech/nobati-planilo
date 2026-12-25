@@ -751,11 +751,11 @@ final class Store: ObservableObject {
             await push(st, stale: st.noteUntil, sound: sound(text))
         }
         await wait(45)
-        log("ALERT after a quiet minute"); await alarm("اخرج الآن، الطريق 8 دقائق مشيًا"); await wait(9); await plain(); await wait(14)
-        log("PLAIN, then ALERT 0.3 s later"); await plain(); await wait(0.3); await alarm("تحديث قبله بلحظة"); await wait(9); await plain(); await wait(14)
-        log("ALERT, then PLAIN 0.5 s later"); await alarm("تحديث بعده بلحظة"); await wait(0.5); await plain(); await wait(22)
-        log("ALERT twice, 1 s apart"); await alarm("أولى"); await wait(1); await alarm("ثانية"); await wait(14); await plain(); await wait(6)
-        log("ALERT with nothing after"); await alarm("وحدها"); await wait(20); await plain(); await wait(5)
+        for round in 1...2 {
+            log("\(round) PLAIN, then ALERT 0.3 s later"); await plain(); await wait(0.3); await alarm("تحديث قبله بلحظة"); await wait(9); await plain(); await wait(8)
+            log("\(round) ALERT, then PLAIN 0.5 s later"); await alarm("تحديث بعده بلحظة"); await wait(0.5); await plain(); await wait(16)
+            log("\(round) ALERT twice, 1 s apart"); await alarm("أولى"); await wait(1); await alarm("ثانية"); await wait(9); await plain(); await wait(8)
+        }
         log("DONE")
         ud.set(true, forKey: "motionDone")
     }
