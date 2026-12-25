@@ -1,5 +1,6 @@
 import ActivityKit
 import AppIntents
+import CoreLocation
 import BackgroundTasks
 import CryptoKit
 import Foundation
@@ -74,6 +75,7 @@ final class Store: ObservableObject {
         #if DEBUG
         if Store.demo { if days.isEmpty { await startDemo() }; return }
         if let c = Store.doneDemo { startDoneDemo(c); return }
+        if Store.motion { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await startMotionDemo() } }; return }
         if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
         loading = true
@@ -518,27 +520,77 @@ final class Store: ObservableObject {
         return marks.filter { $0 > soon }.min()
     }
 
+    // تنبيه الجزيرة يفتحها نحو خمس ثوانٍ. أي تحديث في هذه المدة يقطع الحركة: تنغلق فارغة ثم تنفتح من جديد.
+    // لذلك ينتظر كل تحديث حتى تنغلق، ولا يبقى من المنتظر إلا الأخير
+    private var openUntil = Date.distantPast
+    private var lastUpdate = Date.distantPast
+    private var held: (state: MiqatAttributes.ContentState, stale: Date?)?
+
+    private func holdForLater(_ state: MiqatAttributes.ContentState, _ stale: Date?) {
+        let first = held == nil
+        held = (state, stale)
+        guard first else { return }
+        Task {
+            let bg = UIApplication.shared.beginBackgroundTask(withName: "miqat.held")
+            defer { UIApplication.shared.endBackgroundTask(bg) }
+            await waitUntilClosed()
+            guard let h = held else { return }
+            held = nil
+            await push(h.state, stale: h.stale)
+        }
+    }
+
+    private func waitUntilClosed() async {
+        while true {
+            let left = openUntil.timeIntervalSinceNow
+            if left <= 0 || Task.isCancelled { return }
+            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
+        }
+    }
+
+    // تحديث قبل التنبيه بلحظة يفتح الجزيرة فارغة، لأن محتواها الكبير لم يُحمَّل بعد: ثلاث ثوانٍ من الهدوء تكفي
+    private func open(_ a: Activity<MiqatAttributes>, _ content: ActivityContent<MiqatAttributes.ContentState>, _ cfg: AlertConfiguration) async {
+        // الانتظار ثوانٍ قليلة، ولا يجوز أن ينام التطبيق خلالها فيضيع التنبيه
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "miqat.alert")
+        defer { UIApplication.shared.endBackgroundTask(bg) }
+        await waitUntilClosed()
+        let quiet = max(0, 3 - Date().timeIntervalSince(lastUpdate))
+        openUntil = Date().addingTimeInterval(quiet + 7)
+        held = nil
+        if quiet > 0 { try? await Task.sleep(nanoseconds: UInt64(quiet * 1_000_000_000)) }
+        await a.update(content, alertConfiguration: cfg)
+        lastUpdate = Date()
+    }
+
+    private func change(_ a: Activity<MiqatAttributes>, _ content: ActivityContent<MiqatAttributes.ContentState>) async {
+        lastUpdate = Date()
+        await a.update(content)
+    }
+
     // نحدّث الجزيرة الموجودة. جزيرة جديدة ما تنفتح كان والتطبيق قدّامك (النظام يمنعها من الخلفية)،
     // فما نقفلوش القديمة أبدا قبل ما الجديدة تنجح
     @discardableResult
     private func push(_ state: MiqatAttributes.ContentState, stale: Date?, sound cfg: AlertConfiguration? = nil) async -> Bool {
+        if cfg == nil, liveActivity != nil, Date() < openUntil { holdForLater(state, stale); return true }
         let content = ActivityContent(state: state, staleDate: stale)
         let ud = UserDefaults.standard
         let age = Date().timeIntervalSince1970 - ud.double(forKey: "islandBorn")
-        let front = UIApplication.shared.applicationState != .background
-        // النظام يقفل الجزيرة بعد ٨ ساعات: نجدّدوها كي تفتح التطبيق
-        if let a = liveActivity, !(front && age > 1800 && cfg == nil) {
-            await a.update(content, alertConfiguration: cfg)
+        let phase = UIApplication.shared.applicationState
+        let front = phase != .background
+        // النظام يقفل الجزيرة بعد ٨ ساعات: نجدّدوها كي تفتح التطبيق، موش وانت خارج منه
+        if let a = liveActivity, !(phase == .active && age > 1800 && cfg == nil) {
+            if let cfg { await open(a, content, cfg) } else { await change(a, content) }
             return true
         }
         let old = Activity<MiqatAttributes>.activities
         if front, (try? Activity.request(attributes: MiqatAttributes(name: "ميقات"), content: content)) != nil {
             ud.set(Date().timeIntervalSince1970, forKey: "islandBorn")
+            lastUpdate = Date()
             for x in old { await x.end(nil, dismissalPolicy: .immediate) }
             return true
         }
         if let a = liveActivity {
-            await a.update(content, alertConfiguration: cfg)
+            if let cfg { await open(a, content, cfg) } else { await change(a, content) }
             return true
         }
         return false
@@ -571,7 +623,7 @@ final class Store: ObservableObject {
 
     // نبضة: كي تبدأ النوبة تتحوّل الجزيرة لحالة الشغل، وكل ٥ دقايق يتجدّد المبلغ، وكي تكمل تظهر «ربحت»
     func heartbeat() async {
-        guard let a = liveActivity else { return }
+        guard let a = liveActivity, Date() >= openUntil else { return }
         var s = a.content.state
         let now = Date()
         if s.phase == "alert", s.shiftText == nil || now < (s.noteUntil ?? .distantFuture) { return }
@@ -586,7 +638,7 @@ final class Store: ObservableObject {
         s.phase = "working"
         s.asOf = now
         s.mates = matesNow(Interval(start: s.start, end: s.end, text: s.timeText))
-        await a.update(ActivityContent(state: s, staleDate: nextMark(s.start, s.end)))
+        await change(a, ActivityContent(state: s, staleDate: nextMark(s.start, s.end)))
     }
 
     private func notifyNow(_ text: String) async {
@@ -677,6 +729,41 @@ final class Store: ObservableObject {
         default: days = [plan(0, [ended]), plan(1, two)]
         }
         startActivityIfNeeded(skipAlert: true)
+    }
+
+    // تجربة فتح الجزيرة وانغلاقها: كل حالة تُعاد وحدها وتُصوَّر، وأوقاتها تُكتب في السجل
+    static let motion = ProcessInfo.processInfo.arguments.contains("-islandMotion")
+    private static let keepAwake = CLLocationManager()
+    func startMotionDemo() async {
+        let ud = UserDefaults.standard
+        startDoneDemo("working")
+        Self.keepAwake.allowsBackgroundLocationUpdates = true
+        Self.keepAwake.pausesLocationUpdatesAutomatically = false
+        Self.keepAwake.startUpdatingLocation()
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("away.log")
+        var out = ""
+        func log(_ s: String) {
+            let n = Activity<MiqatAttributes>.activities.map { "\($0.activityState)" }.joined(separator: ",")
+            out += String(format: "%.2f ", Date().timeIntervalSince1970) + s + " [\(n)]\n"
+            try? out.write(to: url, atomically: true, encoding: .utf8)
+        }
+        func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+        func plain() async { if let t = islandShift { await push(shiftState(t), stale: nil) } }
+        func alarm(_ text: String) async {
+            guard let t = islandShift else { return }
+            var st = shiftState(t)
+            st.shiftText = t.text; st.timeText = text; st.phase = "alert"; st.style = 2
+            st.noteUntil = Date().addingTimeInterval(60)
+            await push(st, stale: st.noteUntil, sound: sound(text))
+        }
+        await wait(45)
+        for round in 1...2 {
+            log("\(round) PLAIN, then ALERT 0.3 s later"); await plain(); await wait(0.3); await alarm("تحديث قبله بلحظة"); await wait(9); await plain(); await wait(8)
+            log("\(round) ALERT, then PLAIN 0.5 s later"); await alarm("تحديث بعده بلحظة"); await wait(0.5); await plain(); await wait(16)
+            log("\(round) ALERT twice, 1 s apart"); await alarm("أولى"); await wait(1); await alarm("ثانية"); await wait(9); await plain(); await wait(8)
+        }
+        log("DONE")
+        ud.set(true, forKey: "motionDone")
     }
 
     static let demo = ProcessInfo.processInfo.arguments.contains("-islandDemo")

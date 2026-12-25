@@ -85,6 +85,16 @@ final class TabsUITests: XCTestCase {
 	}
 
 	// الجزيرة بعد نهاية النوبة، فوق تطبيق داكن: لا شيء مقصوص ولا خط حولها
+	// كيف تنفتح الجزيرة وتنغلق عند كل تنبيه
+	func test8Motion() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["-islandMotion"]
+		app.launch()
+		sleep(6)
+		XCUIDevice.shared.press(.home)
+		sleep(195)
+	}
+
 	func test7Done() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 		let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
