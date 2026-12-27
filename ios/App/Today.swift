@@ -225,7 +225,7 @@ private struct DayDetail: View {
                     .foregroundStyle(.green)
             } else {
                 let left = spanText(iv.start.timeIntervalSince(now))
-                Text(tr("تبدأ بعد \(left)", "Starts in \(left)", "Beginnt in \(left)", "Inizia tra \(left)"))
+                Text(tr("تبدأ بعد \(left)", "Starts in \(left)", "In \(left)", "Inizia tra \(left)"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

@@ -101,7 +101,7 @@ private func earnLine(_ s: MiqatAttributes.ContentState) -> String {
     // نكتبو وقت الحساب: المبلغ يبقى صحيح حتى لو تأخر التجديد
     case "working":
         let all = digits("\(s.earn)", arab: s.arab) + " €", at = clock(s)
-        return say(s, "ربحت حتى \(at) من \(all)", "Earned by \(at) of \(all)", "Bis \(at) von \(all)", "Alle \(at) su \(all)")
+        return say(s, "ربحت حتى \(at) من \(all)", "Earned by \(at) of \(all)", "Stand \(at), von \(all)", "Alle \(at), su \(all)")
     default: return say(s, "ستربح بعد الضرائب", "You'll earn, after tax", "Verdienst netto", "Guadagno netto")
     }
 }
@@ -150,7 +150,7 @@ private struct DoneInfo: View {
             HStack(spacing: 8) {
                 if laterToday { row(today, state.next) } else { tomorrow }
                 Spacer(minLength: 6)
-                label(say(state, "الأسبوع", "Week", "Woche", "Settimana"))
+                label(say(state, "الأسبوع", "Week", "Woche", "Sett."))
                 Text(digits("\(state.week)", arab: state.arab) + " €")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(accent)
@@ -179,7 +179,8 @@ private struct DoneInfo: View {
 
     @ViewBuilder private func row(_ day: String, _ times: String) -> some View {
         label(day)
-        Times(text: times, arab: state.arab, and: say(state, "و", "and", "und", "e"))
+        Times(text: times, arab: state.arab, and: say(state, "و", "·", "·", "·"))
+            .layoutPriority(1)
             .font(.system(size: 14, weight: .bold, design: .rounded))
             .foregroundStyle(.white)
     }

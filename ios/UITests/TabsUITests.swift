@@ -222,9 +222,15 @@ final class TabsUITests: XCTestCase {
 		shot("switch-6-back-to-arabic")
 		XCTAssertTrue(app.tabBars.firstMatch.buttons["الإعدادات"].exists)
 		app.terminate()
+	}
 
+	// الجزيرة بكل لغة: بعد النوبة وأثناءها، ثم تنبيه حقيقي من زر التجربة
+	func testLanguageIsland() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-		for (i, c) in [("two", "de"), ("working", "de"), ("working", "en"), ("rest", "it")].enumerated() {
+		func shot(_ name: String) {
+			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-lang-island-" + name + ".png"))
+		}
+		for (i, c) in [("two", "de"), ("two", "it"), ("two", "en"), ("two", "ar"), ("working", "de"), ("working", "it"), ("working", "ar")].enumerated() {
 			let app = XCUIApplication()
 			app.launchArguments = ["-islandDone", c.0, "-lang", c.1]
 			app.launch()
@@ -232,9 +238,25 @@ final class TabsUITests: XCTestCase {
 			XCUIDevice.shared.press(.home)
 			sleep(i == 0 ? 60 : 12)
 			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
-			shot("island-\(i)-" + c.0 + "-" + c.1)
+			sleep(1)
+			shot("\(i)-" + c.0 + "-" + c.1)
 			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
 			sleep(2)
+		}
+		for (l, button) in [("de", "Jetzt ausprobieren"), ("en", "Try the alert now"), ("it", "Prova l'avviso")] {
+			let app = XCUIApplication()
+			app.launchArguments = ["-islandDone", "working", "-lang", l]
+			app.launch()
+			XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
+			app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+			let b = app.buttons[button].firstMatch
+			XCTAssertTrue(b.waitForExistence(timeout: 5))
+			b.tap()
+			let allow = board.alerts.buttons["Allow"]
+			if allow.waitForExistence(timeout: 4) { allow.tap() }
+			XCUIDevice.shared.press(.home)
+			for i in 0..<6 { sleep(1); shot("alert-" + l + "-\(i)") }
+			sleep(12)
 		}
 	}
 
