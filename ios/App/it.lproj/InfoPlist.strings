@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "Miqat";
+"NSAlarmKitUsageDescription" = "L'app ti sveglia prima del turno del mattino e ti dice quando uscire per il lavoro.";
+"NSCalendarsFullAccessUsageDescription" = "L'app scrive i tuoi turni in un calendario a parte, chiamato ميقات, e non modifica gli altri appuntamenti.";
+"NSLocationWhenInUseUsageDescription" = "L'app usa la tua posizione per calcolare quando partire per il lavoro.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "L'app calcola quando partire da dove ti trovi anche se è chiusa, ti segue nel tragitto verso il lavoro e aggiorna il guadagno nella Dynamic Island durante il turno.";

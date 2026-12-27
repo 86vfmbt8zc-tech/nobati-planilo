@@ -7,12 +7,14 @@ import SwiftUI
 // MARK: الجذر
 
 struct RootView: View {
+    @Binding var tab: Int
+
     var body: some View {
-        TabView {
-            TodayView().tabItem { Label("اليوم", systemImage: "house.fill") }
-            MonthView().tabItem { Label("الشهر", systemImage: "calendar") }
-            TeamView().tabItem { Label("الفريق", systemImage: "person.3.fill") }
-            SettingsView().tabItem { Label("الإعدادات", systemImage: "gearshape.fill") }
+        TabView(selection: $tab) {
+            TodayView().tabItem { Label(todayWord.firstUp, systemImage: "house.fill") }.tag(0)
+            MonthView().tabItem { Label(tr("الشهر", "Month", "Monat", "Mese"), systemImage: "calendar") }.tag(1)
+            TeamView().tabItem { Label(tr("الفريق", "Team", "Team", "Team"), systemImage: "person.3.fill") }.tag(2)
+            SettingsView().tabItem { Label(tr("الإعدادات", "Settings", "Einstellungen", "Impostazioni"), systemImage: "gearshape.fill") }.tag(3)
         }
         .tint(.green)
         // التنقل بين التبويبات عادي بلا انتقال «القطرة» (بطلب أمين). الكود باقٍ في LiquidTransition.swift للتجربة فقط
@@ -63,7 +65,14 @@ struct LabRootView: View {
 enum Period {
     case morning, evening
 
-    var name: String { self == .morning ? "الصباح" : "المساء" }
+    var name: String {
+        self == .morning ? tr("الصباح", "Morning", "Frühschicht", "Mattina") : tr("المساء", "Evening", "Spätschicht", "Sera")
+    }
+    /// النوبة كاملة وسط الجملة: «نوبة الصباح»
+    var shift: String {
+        self == .morning ? tr("نوبة الصباح", "morning shift", "Frühschicht", "turno del mattino")
+                         : tr("نوبة المساء", "evening shift", "Spätschicht", "turno serale")
+    }
     var icon: String { self == .morning ? "sun.max.fill" : "moon.fill" }
     var color: Color { self == .morning ? Palette.morning : Palette.evening }
 
@@ -88,10 +97,8 @@ func dayHour(_ d: Date, in day: Date) -> Double {
 
 /// اليوم، الثلاثاء 22 ديسمبر
 func fullDateLine(_ d: Date) -> String {
-    let wd = dayNames[rome.component(.weekday, from: d) - 1]
-    let date = loc("\(rome.component(.day, from: d))") + " " + monthNames[rome.component(.month, from: d) - 1]
-    let rel = relativeDayName(d)
-    return (rel == wd ? wd : rel + "، " + wd) + " " + date
+    let wd = dayNames[rome.component(.weekday, from: d) - 1], rel = relativeDayName(d)
+    return ((rel == wd ? wd : rel + comma + wd) + tr(" ", " ", ", ", " ") + dayMonth(d)).firstUp
 }
 
 // MARK: قطع مشتركة
@@ -155,7 +162,7 @@ struct DayStrip: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(dayNames[wd] + " " + loc("\(rome.component(.day, from: d.date))") + (d.isRest ? "، راحة" : ""))
+        .accessibilityLabel(dayNames[wd] + " " + loc("\(rome.component(.day, from: d.date))") + (d.isRest ? comma + restWord : ""))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -179,8 +186,9 @@ func teamLabel(_ full: String) -> String {
     return (female ? "👩 " : "👨 ") + arabicName(first)
 }
 
-/// يكتب الاسم اللاتيني بحروف عربية (قاموس للأسماء الشائعة، وإلا تحويل حرف بحرف)
+/// في الواجهة العربية يكتب الاسم اللاتيني بحروف عربية (قاموس للأسماء الشائعة، وإلا تحويل حرف بحرف)
 func arabicName(_ name: String) -> String {
+    guard Lang.now == .ar else { return name }
     let known: [String: String] = [
         "luca": "لوكا", "nicola": "نيكولا", "mustafa": "مصطفى", "andrea": "أندريا", "elia": "إيليا",
         "mattia": "ماتيا", "joshua": "جوشوا", "hamza": "حمزة", "talha": "طلحة", "zakaria": "زكريا",

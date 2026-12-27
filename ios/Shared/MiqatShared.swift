@@ -19,6 +19,7 @@ struct MiqatAttributes: ActivityAttributes {
         var noteUntil: Date? = nil     // بعد هذا الوقت الرسالة تنتهي وتظهر النوبة
         var asOf: Date? = nil          // آخر تجديد (يخلي كل تجديد مختلف)
         var mates: String? = nil       // من يعمل معك الآن
+        var lang: String? = Lang.now.rawValue   // لغة التطبيق وقت الإرسال
     }
     var name: String
 }
@@ -32,8 +33,9 @@ enum MiqatColor {
 
 // أرقام حسب إعداد الهاتف (غربية أو عربية شرقية) وتبقى من اليسار لليمين
 func loc(_ s: String) -> String {
+    guard Lang.now == .ar else { return s }
     let f = NumberFormatter()
-    f.locale = Locale.current
+    f.locale = Lang.phone
     f.numberStyle = .none
     var out = ""
     for ch in s {
@@ -56,8 +58,9 @@ func twelveHour(_ hhmm: String) -> String {
 
 // هل الهاتف مضبوط على الأرقام العربية الشرقية؟ (يُحسب في التطبيق ويُرسل للجزيرة)
 func phoneArabicDigits() -> Bool {
+    guard Lang.now == .ar else { return false }
     let f = NumberFormatter()
-    f.locale = Locale.current
+    f.locale = Lang.phone
     f.numberStyle = .none
     return (f.string(from: NSNumber(value: 1)) ?? "1") != "1"
 }

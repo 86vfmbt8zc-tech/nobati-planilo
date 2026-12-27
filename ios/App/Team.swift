@@ -35,14 +35,14 @@ struct TeamView: View {
                         }
                         .padding(.horizontal, 16)
                     } else {
-                        ContentUnavailableView("لا توجد بيانات للفريق بعد", systemImage: "person.3")
+                        ContentUnavailableView(tr("لا توجد بيانات للفريق بعد", "No team data yet", "Noch keine Teamdaten", "Ancora nessun dato del team"), systemImage: "person.3")
                             .padding(.top, 60)
                     }
                 }
                 .padding(.bottom, 28)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("الفريق")
+            .navigationTitle(tr("الفريق", "Team", "Team", "Team"))
         }
     }
 
@@ -116,14 +116,14 @@ struct TeamBoard: View {
         let lo = min(6, (all.map { $0.start }.min() ?? 6).rounded(.down))
         let hi = max(22, (all.map { $0.end }.max() ?? 22).rounded(.up))
         let nowHour: Double? = rome.isDateInToday(date) ? dayHour(now, in: date) : nil
-        let rows = (me.isEmpty ? [] : [Row(id: 0, name: "أنت", me: true, bars: me)]) + others
+        let rows = (me.isEmpty ? [] : [Row(id: 0, name: tr("أنت", "You", "Du", "Tu"), me: true, bars: me)]) + others
 
         VStack(alignment: .leading, spacing: 12) {
             Text(summary(me, others))
                 .font(.headline)
                 .padding(.horizontal, 4)
             if rows.isEmpty {
-                Text("لا أحد في الجدول هذا اليوم")
+                Text(tr("لا أحد في الجدول هذا اليوم", "Nobody is scheduled this day", "An diesem Tag ist niemand eingeteilt", "Nessuno in orario questo giorno"))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
             } else {
@@ -145,7 +145,7 @@ struct TeamBoard: View {
                                     .frame(height: 42)
                             }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(row.name + "، " + row.bars.map { $0.label }.joined(separator: " و "))
+                            .accessibilityLabel(row.name + comma + row.bars.map { $0.label }.joined(separator: andWord))
                         }
                     }
                     .padding(.horizontal, 12)
@@ -153,8 +153,8 @@ struct TeamBoard: View {
                 }
                 if !me.isEmpty {
                     HStack(spacing: 16) {
-                        legend(.green, "وقت مشترك معك")
-                        legend(TeamTrack.idle, "وقت آخر")
+                        legend(.green, tr("وقت مشترك معك", "Together with you", "Gemeinsam mit dir", "Insieme a te"))
+                        legend(TeamTrack.idle, tr("وقت آخر", "Other time", "Andere Zeit", "Altro orario"))
                     }
                     .padding(.horizontal, 4)
                 }
@@ -170,16 +170,19 @@ struct TeamBoard: View {
     }
 
     private func summary(_ me: [TeamBar], _ others: [Row]) -> String {
-        if me.isEmpty { return "أنت في راحة · في العمل: " + loc("\(others.count)") }
+        if me.isEmpty {
+            let n = loc("\(others.count)")
+            return tr("أنت في راحة · في العمل: \(n)", "You're off · At work: \(n)", "Du hast frei · In der Arbeit: \(n)", "Sei di riposo · Al lavoro: \(n)")
+        }
         func with(_ p: Period) -> Int? {
             let mineP = me.filter { Period(startHour: $0.start) == p }
             guard !mineP.isEmpty else { return nil }
             return others.filter { o in o.bars.contains { b in mineP.contains { b.overlap($0) > 0 } } }.count
         }
         var parts: [String] = []
-        if let n = with(.morning) { parts.append("في الصباح: " + loc("\(n)")) }
-        if let n = with(.evening) { parts.append("في المساء: " + loc("\(n)")) }
-        return "معك " + parts.joined(separator: " · ")
+        if let n = with(.morning) { parts.append(tr("في الصباح: \(loc("\(n)"))", "\(n) in the morning", "\(n) am Morgen", "\(n) al mattino")) }
+        if let n = with(.evening) { parts.append(tr("في المساء: \(loc("\(n)"))", "\(n) in the evening", "\(n) am Abend", "\(n) la sera")) }
+        return tr("معك ", "With you: ", "Mit dir: ", "Con te: ") + parts.joined(separator: " · ")
     }
 }
 
@@ -200,8 +203,8 @@ private struct TeamAxis: View {
             var h = (lo / 3).rounded(.up) * 3
             while h <= hi {
                 let n = Int(h) % 12 == 0 ? 12 : Int(h) % 12
-                let mark = h == 6 ? " ص" : (h == 18 ? " م" : "")
-                let label = Text("\u{2067}" + loc("\(n)") + mark + "\u{2069}")
+                let mark = h == 6 ? tr(" ص", " am", "", "") : h == 18 ? tr(" م", " pm", "", "") : ""
+                let label = Text((Lang.now.rtl ? "\u{2067}" : "\u{2066}") + loc("\(n)") + mark + "\u{2069}")
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundColor(Color(.secondaryLabel))
                 ctx.draw(label, at: CGPoint(x: trackX(h, lo, hi, size.width), y: size.height / 2))
@@ -283,16 +286,16 @@ struct TeamKeyCard: View {
     let bad: Bool
     let title: String
 
-    init(bad: Bool, title: String = "أدخل مفتاح الفريق لعرض زملائك") {
+    init(bad: Bool, title: String = tr("أدخل مفتاح الفريق لعرض زملائك", "Enter the team key to see your colleagues", "Team-Schlüssel eingeben, um deine Kollegen zu sehen", "Inserisci la chiave del team per vedere i colleghi")) {
         self.bad = bad
         self.title = title
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(bad ? "المفتاح غير صحيح، حاول مرة أخرى" : title, systemImage: "key.fill")
+            Label(bad ? tr("المفتاح غير صحيح، حاول مرة أخرى", "Wrong key, try again", "Falscher Schlüssel, versuch es nochmal", "Chiave errata, riprova") : title, systemImage: "key.fill")
                 .font(.headline)
-            TextField("الصق المفتاح هنا", text: $text)
+            TextField(tr("الصق المفتاح هنا", "Paste the key here", "Schlüssel hier einfügen", "Incolla qui la chiave"), text: $text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .padding(12)
@@ -301,7 +304,7 @@ struct TeamKeyCard: View {
                 store.teamKey = text
                 Task { await store.refresh() }
             } label: {
-                Text("حفظ").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                Text(tr("حفظ", "Save", "Speichern", "Salva")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
             .tint(.green)

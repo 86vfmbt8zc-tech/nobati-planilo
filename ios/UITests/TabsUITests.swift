@@ -154,6 +154,112 @@ final class TabsUITests: XCTestCase {
 		shot("wake-3-later")
 	}
 
+	// كل صفحة بكل لغة، ثم تبديل اللغة من الإعدادات والتطبيق مفتوح، ثم الجزيرة
+	func testLanguages() throws {
+		func shot(_ name: String) {
+			sleep(2)
+			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-lang-" + name + ".png"))
+		}
+		func scroll(_ app: XCUIApplication, _ from: CGFloat, _ to: CGFloat) {
+			app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+				.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+		}
+		for l in ["de", "en", "it"] {
+			let app = XCUIApplication()
+			app.launchArguments = ["-shots", l == "en" ? "-light" : "-dark", "-lang", l]
+			app.launch()
+			let bar = app.tabBars.firstMatch
+			XCTAssertTrue(bar.waitForExistence(timeout: 30))
+			sleep(6)
+			func tab(_ i: Int) { bar.buttons.element(boundBy: i).tap() }
+			print("TABS", l, bar.buttons.allElementsBoundByIndex.map { $0.label })
+			shot(l + "-1-today")
+			scroll(app, 0.75, 0.3)
+			shot(l + "-2-today-more")
+			tab(1)
+			shot(l + "-3-month")
+			scroll(app, 0.75, 0.2)
+			shot(l + "-4-month-more")
+			tab(2)
+			shot(l + "-5-team")
+			tab(3)
+			shot(l + "-6-settings")
+			scroll(app, 0.8, 0.2)
+			shot(l + "-7-settings-more")
+			scroll(app, 0.8, 0.2)
+			shot(l + "-8-settings-end")
+			app.terminate()
+			app.launchArguments = ["-widgetLab", "-dark", "-lang", l]
+			app.launch()
+			shot(l + "-9-widgets")
+			app.terminate()
+		}
+		let app = XCUIApplication()
+		app.launchArguments = ["-shots", "-dark"]
+		app.launch()
+		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
+		sleep(4)
+		shot("switch-0-arabic")
+		app.tabBars.firstMatch.buttons["الإعدادات"].tap()
+		shot("switch-1-settings")
+		app.descendants(matching: .any).matching(identifier: "language").firstMatch.tap()
+		shot("switch-2-menu")
+		app.buttons["الألمانية"].firstMatch.tap()
+		sleep(2)
+		shot("switch-3-german")
+		XCTAssertTrue(app.tabBars.firstMatch.buttons["Einstellungen"].exists)
+		app.tabBars.firstMatch.buttons["Heute"].tap()
+		shot("switch-4-today")
+		app.terminate()
+		app.launch()
+		sleep(5)
+		shot("switch-5-relaunched")
+		XCTAssertTrue(app.tabBars.firstMatch.buttons["Heute"].exists)
+		app.tabBars.firstMatch.buttons["Einstellungen"].tap()
+		app.descendants(matching: .any).matching(identifier: "language").firstMatch.tap()
+		app.buttons["العربية"].firstMatch.tap()
+		sleep(2)
+		shot("switch-6-back-to-arabic")
+		XCTAssertTrue(app.tabBars.firstMatch.buttons["الإعدادات"].exists)
+		app.terminate()
+	}
+
+	// الجزيرة بكل لغة: بعد النوبة وأثناءها، ثم تنبيه حقيقي من زر التجربة
+	func testLanguageIsland() throws {
+		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		func shot(_ name: String) {
+			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-lang-island-" + name + ".png"))
+		}
+		for (i, c) in [("two", "en"), ("two", "de"), ("two", "it"), ("two", "ar"), ("rest", "ar"), ("today", "de")].enumerated() {
+			let app = XCUIApplication()
+			app.launchArguments = ["-islandDone", c.0, "-lang", c.1]
+			app.launch()
+			sleep(6)
+			XCUIDevice.shared.press(.home)
+			sleep(i == 0 ? 60 : 12)
+			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
+			sleep(2)
+			shot("\(i)-" + c.0 + "-" + c.1)
+			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+			sleep(2)
+		}
+		for (l, button) in [("ar", "جرّب التنبيه الآن")] {
+			let app = XCUIApplication()
+			app.launchArguments = ["-islandDone", "working", "-lang", l]
+			app.launch()
+			XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
+			app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+			let b = app.buttons[button].firstMatch
+			XCTAssertTrue(b.waitForExistence(timeout: 5))
+			b.tap()
+			let allow = board.alerts.buttons["Allow"]
+			if allow.waitForExistence(timeout: 4) { allow.tap() }
+			XCUIDevice.shared.press(.home)
+			for i in 0..<6 { sleep(1); shot("alert-" + l + "-\(i)") }
+			sleep(12)
+		}
+	}
+
 	func test7Done() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 		let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")

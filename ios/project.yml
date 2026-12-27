@@ -26,7 +26,7 @@ targets:
       properties:
         CFBundleDisplayName: ميقات
         CFBundleDevelopmentRegion: ar
-        CFBundleLocalizations: [ar]
+        CFBundleLocalizations: [ar, en, de, it]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
@@ -55,7 +55,7 @@ targets:
       properties:
         CFBundleDisplayName: ميقات
         CFBundleDevelopmentRegion: ar
-        CFBundleLocalizations: [ar]
+        CFBundleLocalizations: [ar, en, de, it]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

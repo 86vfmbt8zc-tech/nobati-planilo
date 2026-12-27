@@ -41,26 +41,27 @@ struct SealedFile: Codable {
     }
 }
 
-// مفتاح الفريق في سلسلة المفاتيح، حتى تقرأه الأداة. إذا لم يسمح التوقيع بالمشاركة يُلصق في إعدادات الأداة
+// ما تحتاجه الأداة من التطبيق: مفتاح الفريق واللغة، في سلسلة المفاتيح.
+// إذا لم يسمح التوقيع بالمشاركة يُلصق المفتاح في إعدادات الأداة، وتأخذ اللغة من الجزيرة
 enum KeyBox {
-    private static let item: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "miqat.teamKey",
-        kSecAttrAccount as String: "team"
-    ]
+    enum Slot: String { case key = "miqat.teamKey", lang = "miqat.lang" }
 
-    static func save(_ key: String) {
-        guard key != read() else { return }
-        SecItemDelete(item as CFDictionary)
-        guard !key.isEmpty else { return }
-        var new = item
-        new[kSecValueData as String] = Data(key.utf8)
+    private static func item(_ slot: Slot) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: slot.rawValue, kSecAttrAccount as String: "team"]
+    }
+
+    static func save(_ value: String, _ slot: Slot = .key) {
+        guard value != read(slot) else { return }
+        SecItemDelete(item(slot) as CFDictionary)
+        guard !value.isEmpty else { return }
+        var new = item(slot)
+        new[kSecValueData as String] = Data(value.utf8)
         new[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         SecItemAdd(new as CFDictionary, nil)
     }
 
-    static func read() -> String? {
-        var ask = item
+    static func read(_ slot: Slot = .key) -> String? {
+        var ask = item(slot)
         ask[kSecReturnData as String] = true
         var out: CFTypeRef?
         guard SecItemCopyMatching(ask as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }

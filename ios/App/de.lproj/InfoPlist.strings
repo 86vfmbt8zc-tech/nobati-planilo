@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "Miqat";
+"NSAlarmKitUsageDescription" = "Die App weckt dich vor der Frühschicht und sagt dir, wann du zur Arbeit losmusst.";
+"NSCalendarsFullAccessUsageDescription" = "Die App schreibt deine Schichten in einen eigenen Kalender namens ميقات und ändert deine anderen Termine nicht.";
+"NSLocationWhenInUseUsageDescription" = "Die App braucht deinen Standort, um zu berechnen, wann du zur Arbeit losmusst.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Die App berechnet auch im geschlossenen Zustand, wann du von deinem Standort losmusst, begleitet dich auf dem Weg zur Arbeit und aktualisiert während der Schicht deinen Verdienst in der Dynamic Island.";
