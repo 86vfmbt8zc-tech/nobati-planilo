@@ -30,11 +30,18 @@ enum Language {
     private static func apply() {
         let l = Lang.now
         let ud = UserDefaults.standard
+        #if DEBUG
+        if ud.volatileDomain(forName: UserDefaults.argumentDomain)["lang"] != nil { return bars(l) }     // لغة التصوير لا تُحفظ
+        #endif
         let phone = (ud.persistentDomain(forName: UserDefaults.globalDomain)?[system] as? [String])?.first ?? ""
         // لغة الهاتف نفسها: نترك النظام على حاله
         if phone.hasPrefix(l.rawValue) { ud.removeObject(forKey: system) } else { ud.set([l.rawValue], forKey: system) }
         KeyBox.save(l.rawValue, .lang)
-        // الأشرطة يرسمها النظام: اتجاهها يتبدّل فورًا بلا إعادة تشغيل
+        bars(l)
+    }
+
+    /// الأشرطة يرسمها النظام: اتجاهها يتبدّل فورًا بلا إعادة تشغيل
+    private static func bars(_ l: Lang) {
         let way: UISemanticContentAttribute = l.rtl ? .forceRightToLeft : .forceLeftToRight
         UIView.appearance().semanticContentAttribute = way
         UINavigationBar.appearance().semanticContentAttribute = way

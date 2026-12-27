@@ -112,10 +112,10 @@ struct SettingsView: View {
                 }
                 Picker(selection: $store.strongMinutes) {
                     Text(tr("ساعة", "1 hour", "1 Stunde", "1 ora")).tag(60)
-                    Text(tr("نصف ساعة", "30 min", "30 Min.", "30 min")).tag(30)
+                    Text(tr("نصف ساعة", "30 min", "30 min", "30 min")).tag(30)
                     Text(spanText(15 * 60)).tag(15)
                 } label: {
-                    SettingLabel(tr("التنبيه القوي", "Main alert", "Hauptwarnung", "Avviso principale"), "alarm.fill", Palette.sand)
+                    SettingLabel(tr("التنبيه القوي", "Main alert", "Haupterinnerung", "Avviso principale"), "alarm.fill", Palette.sand)
                 }
                 Button {
                     Task {

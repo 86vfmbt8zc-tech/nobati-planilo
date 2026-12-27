@@ -114,16 +114,16 @@ func hoursText(_ h: Double) -> String {
 }
 /// 6.5 ساعة
 func hoursLabel(_ h: Double) -> String {
-    hoursText(h) + (Lang.now == .it && h == 1 ? " ora" : hoursUnit)
+    hoursText(h) + (Lang.now == .it && h == 1 ? "\u{00A0}ora" : hoursUnit)
 }
-var hoursUnit: String { tr(" ساعة", " h", " Std.", " ore") }
+var hoursUnit: String { tr(" ساعة", "\u{00A0}h", "\u{00A0}Std.", "\u{00A0}ore") }
 
 // 8.2 أو ٨٫٢ حسب إعداد الهاتف
 func euros(_ v: Double) -> String {
     decimal(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), v))
 }
 /// بعد الرقم: «يورو» بالعربية، والرمز في غيرها
-var euroMark: String { tr(" يورو", " €", " €", " €") }
+var euroMark: String { tr(" يورو", "\u{00A0}€", "\u{00A0}€", "\u{00A0}€") }
 func euroText(_ v: Int) -> String { loc("\(v)") + euroMark }
 func approx(_ s: String) -> String { tr("نحو \(s)", "about \(s)", "ca. \(s)", "circa \(s)") }
 
@@ -131,10 +131,10 @@ func approx(_ s: String) -> String { tr("نحو \(s)", "about \(s)", "ca. \(s)",
 func spanText(_ seconds: TimeInterval) -> String {
     let m = max(1, Int((seconds / 60).rounded(.up)))
     let h = m / 60, r = m % 60
-    let hours = loc("\(h)") + tr(" س", " h", " Std.", " h")
-    if h == 0 { return loc("\(r)") + tr(" دقيقة", " min", " Min.", " min") }
+    let hours = loc("\(h)") + tr(" س", "\u{00A0}h", "\u{00A0}h", "\u{00A0}h")
+    if h == 0 { return loc("\(r)") + tr(" دقيقة", "\u{00A0}min", "\u{00A0}min", "\u{00A0}min") }
     if r == 0 { return hours }
-    return hours + " " + loc("\(r)") + tr(" د", " min", " Min.", " min")
+    return hours + tr(" ", "\u{00A0}", "\u{00A0}", "\u{00A0}") + loc("\(r)") + tr(" د", "\u{00A0}min", "\u{00A0}min", "\u{00A0}min")
 }
 
 /// 650 مترًا، 3.4 كم، 52 كم
@@ -149,7 +149,7 @@ func distanceText(_ meters: Double) -> String {
 /// 8 دقائق، 55 دقيقة، 1 س 10 د
 func minutesText(_ m: Int) -> String {
     guard Lang.now == .ar else {
-        return m < 1 ? tr("", "less than 1 min", "weniger als 1 Min.", "meno di 1 min") : spanText(Double(m) * 60)
+        return m < 1 ? tr("", "less than 1\u{00A0}min", "weniger als 1\u{00A0}min", "meno di 1\u{00A0}min") : spanText(Double(m) * 60)
     }
     switch m {
     case ..<1: return "أقل من دقيقة"

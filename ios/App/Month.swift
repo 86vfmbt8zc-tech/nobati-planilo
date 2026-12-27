@@ -246,7 +246,7 @@ private struct MonthTotals: View {
                 Text(tr("حصيلة الشهر", "Month summary", "Monatsübersicht", "Riepilogo del mese")).font(.title3.weight(.bold)).padding(.horizontal, 4)
                 Panel {
                     if planned > 0 {
-                        row(tr("في الجدول", "Scheduled", "Laut Plan", "Da orario"), hoursLabel(done), done < planned ? tr("من ", "of ", "von ", "su ") + hoursLabel(planned) : nil)
+                        row(tr("في الجدول", "Scheduled", "Laut Plan", "Previste"), hoursLabel(done), done < planned ? tr("من ", "of ", "von ", "su ") + hoursLabel(planned) : nil)
                     }
                     if !recorded.isEmpty {
                         Divider().padding(.leading, 14)
