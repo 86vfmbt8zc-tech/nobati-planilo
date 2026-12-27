@@ -25,7 +25,7 @@ struct TodayView: View {
                         AlertBanner(text: a).padding(.horizontal, 16)
                     }
                     if !store.shiftsState.isEmpty {
-                        TeamKeyCard(bad: store.shiftsState == "badkey", title: "أدخل مفتاح الفريق لعرض نوباتك")
+                        TeamKeyCard(bad: store.shiftsState == "badkey", title: tr("أدخل مفتاح الفريق لعرض نوباتك", "Enter the team key to see your shifts", "Team-Schlüssel eingeben, um deine Schichten zu sehen", "Inserisci la chiave del team per vedere i tuoi turni"))
                             .padding(.horizontal, 16)
                     }
                     DayStrip(days: days, selected: plan.date) { picked = $0 }
@@ -46,13 +46,13 @@ struct TodayView: View {
                 .padding(.bottom, 28)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(relativeDayName(plan.date))
+            .navigationTitle(relativeDayName(plan.date).firstUp)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if store.loading {
                         ProgressView()
                     } else if !isToday {
-                        Button("اليوم") { picked = nil }
+                        Button(todayWord.firstUp) { picked = nil }
                     }
                 }
             }
@@ -67,14 +67,26 @@ struct TodayView: View {
     }
 
     private func dateLine(_ d: Date) -> String {
-        let wd = rome.component(.weekday, from: d) - 1
-        let day = loc("\(rome.component(.day, from: d))")
-        let month = monthNames[rome.component(.month, from: d) - 1]
+        let wd = dayNames[rome.component(.weekday, from: d) - 1]
         // العنوان الكبير يحمل اسم اليوم إذا لم يكن اليوم أو غدًا، فلا نكرره
-        if rome.isDateInToday(d) || rome.isDateInTomorrow(d) { return "\(dayNames[wd]) \(day) \(month)" }
-        return "\(day) \(month)"
+        if rome.isDateInToday(d) || rome.isDateInTomorrow(d) { return (wd + tr(" ", " ", ", ", " ") + dayMonth(d)).firstUp }
+        return dayMonth(d)
     }
 }
+
+func arriveText(_ d: Date) -> String {
+    let at = ltr(clockText(d))
+    return tr("تصل \(at)", "arrive \(at)", "Ankunft \(at)", "arrivi \(at)")
+}
+func earlyText(_ minutes: Int) -> String {
+    let m = minutesText(minutes)
+    return tr("تصل قبل النوبة بـ \(m)", "you'll be \(m) early", "du bist \(m) vor Beginn da", "arrivi \(m) prima del turno")
+}
+func lateText(_ minutes: Int) -> String {
+    let m = minutesText(minutes)
+    return tr("ستتأخر \(m)", "you'll be \(m) late", "du kommst \(m) zu spät", "farai \(m) di ritardo")
+}
+var balanceTitle: String { tr("رصيد الساعات", "Hours balance", "Stundenkonto", "Banca ore") }
 
 // MARK: تفاصيل اليوم المختار
 
@@ -133,21 +145,23 @@ private struct DayDetail: View {
             switch moment {
             case .working(let iv):
                 countdown(to: iv.end)
-                Text("حتى نهاية نوبة " + iv.period.name)
+                Text(tr("حتى نهاية \(iv.period.shift)", "until the \(iv.period.shift) ends", "bis Ende der \(iv.period.shift)", "alla fine del \(iv.period.shift)"))
             case .waiting(let iv):
                 countdown(to: iv.start)
-                Text((shifts.first?.start == iv.start ? "حتى بداية نوبة " : "راحة حتى نوبة ") + iv.period.name)
+                Text(shifts.first?.start == iv.start
+                     ? tr("حتى بداية \(iv.period.shift)", "until the \(iv.period.shift) starts", "bis Beginn der \(iv.period.shift)", "all'inizio del \(iv.period.shift)")
+                     : tr("راحة حتى \(iv.period.shift)", "break until the \(iv.period.shift)", "Pause bis zur \(iv.period.shift)", "pausa fino al \(iv.period.shift)"))
             case .finished:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 40))
                     .foregroundStyle(.green)
                     .padding(.bottom, 2)
-                Text("انتهى عمل اليوم")
+                Text(tr("انتهى عمل اليوم", "Done for today", "Feierabend für heute", "Per oggi hai finito"))
             case .planned:
                 (Text(loc("\(store.earn(plan.hours))")).font(.system(size: 46, weight: .bold, design: .rounded))
-                    + Text(" يورو").font(.title3.weight(.semibold)))
+                    + Text(euroMark).font(.title3.weight(.semibold)))
                     .foregroundStyle(.primary)
-                Text(hoursText(plan.hours) + " ساعة عمل")
+                Text(tr("\(hoursText(plan.hours)) ساعة عمل", "\(hoursLabel(plan.hours)) of work", "\(hoursLabel(plan.hours)) Arbeit", "\(hoursLabel(plan.hours)) di lavoro"))
             }
         }
         .font(.subheadline)
@@ -189,7 +203,7 @@ private struct DayDetail: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
                 bigTime(iv.text)
-                Text(hoursText(iv.hours) + " ساعة")
+                Text(hoursLabel(iv.hours))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -202,15 +216,16 @@ private struct DayDetail: View {
     @ViewBuilder private func status(_ iv: Interval) -> some View {
         if isToday {
             if iv.end <= now {
-                Label("انتهت", systemImage: "checkmark")
+                Label(tr("انتهت", "Finished", "Beendet", "Finito"), systemImage: "checkmark")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else if iv.start <= now {
-                Text("جارية الآن")
+                Text(tr("جارية الآن", "Running now", "Läuft gerade", "In corso"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.green)
             } else {
-                Text("تبدأ بعد " + spanText(iv.start.timeIntervalSince(now)))
+                let left = spanText(iv.start.timeIntervalSince(now))
+                Text(tr("تبدأ بعد \(left)", "Starts in \(left)", "Beginnt in \(left)", "Inizia tra \(left)"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -223,17 +238,18 @@ private struct DayDetail: View {
         let road = minutesText(t.minutes) + " " + t.by.how
         let result: String
         if !late {
-            result = "تصل " + ltr(clockText(t.arrive))
+            result = arriveText(t.arrive)
         } else if margin > 0 {
-            result = "تصل قبل النوبة بـ " + minutesText(margin)
+            result = earlyText(margin)
         } else {
-            result = "ستتأخر " + minutesText(max(1, -margin))
+            result = lateText(max(1, -margin))
         }
         return HStack(spacing: 12) {
             badge(t.by.icon, late ? .red : .green)
             VStack(alignment: .leading, spacing: 2) {
-                Text(t.fromHome ? "اخرج من البيت" : "انطلق من موقعك الحالي").font(.headline)
-                Text(road + "، " + result)
+                Text(t.fromHome ? tr("اخرج من البيت", "Leave home", "Von zu Hause los", "Esci di casa")
+                                : tr("انطلق من موقعك الحالي", "Set off from where you are", "Von deinem Standort los", "Parti da dove sei")).font(.headline)
+                Text(road + comma + result)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -245,7 +261,7 @@ private struct DayDetail: View {
             }
             Spacer(minLength: 8)
             if late {
-                Text("الآن")
+                Text(tr("الآن", "Now", "Jetzt", "Ora"))
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                     .foregroundStyle(.red)
             } else {
@@ -265,7 +281,8 @@ private struct DayDetail: View {
         let running = worked > 0 && soFar < Double(total)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(worked > 0 ? "ربحت اليوم" : "أجر اليوم")
+                Text(worked > 0 ? tr("ربحت اليوم", "Earned today", "Heute verdient", "Guadagnato oggi")
+                                : tr("أجر اليوم", "Day's pay", "Tagesverdienst", "Paga del giorno"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
@@ -273,11 +290,11 @@ private struct DayDetail: View {
                     Text(euros(soFar))
                         .font(.system(.title3, design: .rounded).weight(.bold))
                         .foregroundColor(.green)
-                        + Text(" من " + loc("\(total)") + " يورو")
+                        + Text(tr(" من ", " of ", " von ", " su ") + euroText(total))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 } else {
-                    Text(loc("\(total)") + " يورو")
+                    Text(euroText(total))
                         .font(.system(.title3, design: .rounded).weight(.bold))
                         .foregroundColor(worked > 0 ? .green : .primary)
                 }
@@ -297,9 +314,9 @@ private struct DayDetail: View {
                 .font(.system(size: 44))
                 .foregroundStyle(Palette.evening)
                 .padding(.bottom, 4)
-            Text("راحة").font(.system(size: 40, weight: .bold))
+            Text(restWord).font(.system(size: 40, weight: .bold))
             if isToday, let n = store.nextShift {
-                Text("نوبتك القادمة: " + relativeDayName(n.start) + " " + ltr(clockText(n.start)))
+                Text(tr("نوبتك القادمة: ", "Next shift: ", "Nächste Schicht: ", "Prossimo turno: ") + relativeDayName(n.start) + " " + ltr(clockText(n.start)))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -412,10 +429,10 @@ private struct RouteCard: View {
         let far = chosen != .walk
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("الطريق إلى العمل")
+                Text(tr("الطريق إلى العمل", "Way to work", "Arbeitsweg", "Strada per il lavoro"))
                     .font(.title3.weight(.bold))
                 Spacer()
-                Text("تبعد " + distanceText(routes.meters))
+                Text(tr("تبعد \(distanceText(routes.meters))", "\(distanceText(routes.meters)) away", "\(distanceText(routes.meters)) entfernt", "a \(distanceText(routes.meters))"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -427,7 +444,7 @@ private struct RouteCard: View {
                         if far, r.by != .walk, r.seconds != nil {
                             Button { commute.farTravel = r.by } label: { tile(r, on: r.by == chosen) }
                                 .buttonStyle(.plain)
-                                .accessibilityHint("تحسب التنبيهات بهذه الوسيلة")
+                                .accessibilityHint(tr("تحسب التنبيهات بهذه الوسيلة", "Alerts will use this option", "Erinnerungen richten sich danach", "Gli avvisi useranno questo mezzo"))
                         } else {
                             tile(r, on: r.by == chosen)
                         }
@@ -435,8 +452,12 @@ private struct RouteCard: View {
                 }
                 .padding(6)
             }
-            Text(far ? "من موقعك الحالي إذا انطلقت الآن. المظلّلة هي التي يُحسب بها التنبيه، اضغط على الأخرى لتغييرها."
-                     : "من موقعك الحالي إذا انطلقت الآن.")
+            Text(far ? tr("من موقعك الحالي إذا انطلقت الآن. المظلّلة هي التي يُحسب بها التنبيه، اضغط على الأخرى لتغييرها.",
+                          "From where you are, if you set off now. Alerts use the highlighted option. Tap the other one to switch.",
+                          "Von deinem Standort, wenn du jetzt losgehst. Erinnerungen nutzen die markierte Option. Tippe auf die andere, um zu wechseln.",
+                          "Da dove sei, se parti ora. Gli avvisi usano l'opzione evidenziata. Tocca l'altra per cambiarla.")
+                     : tr("من موقعك الحالي إذا انطلقت الآن.", "From where you are, if you set off now.",
+                          "Von deinem Standort, wenn du jetzt losgehst.", "Da dove sei, se parti ora."))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
@@ -450,7 +471,7 @@ private struct RouteCard: View {
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(height: 26)
-            Text(r.seconds.map { duration($0) } ?? "لا يوجد")
+            Text(r.seconds.map { duration($0) } ?? tr("لا يوجد", "None", "Keine", "Nessuno"))
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundStyle(r.seconds == nil ? Color.secondary : Color.primary)
             Text(r.by.how)
@@ -472,11 +493,11 @@ private struct RouteCard: View {
 
     private func arrival(_ r: Commute.Route) -> String {
         guard let t = r.arrival, let s = r.seconds, s <= 24 * 3600 else { return " " }
-        return (rome.isDateInTomorrow(t) ? "تصل غدًا " : "تصل ") + ltr(clockText(t))
+        return rome.isDateInTomorrow(t) ? tr("تصل غدًا ", "Tomorrow ", "Morgen ", "Domani ") + ltr(clockText(t)) : arriveText(t)
     }
 
     private func duration(_ s: TimeInterval) -> String {
-        s > 24 * 3600 ? "أكثر من يوم" : minutesText(max(1, Int((s / 60).rounded(.up))))
+        s > 24 * 3600 ? tr("أكثر من يوم", "Over a day", "Über 1 Tag", "Oltre 1 giorno") : minutesText(max(1, Int((s / 60).rounded(.up))))
     }
 }
 
@@ -487,26 +508,26 @@ private struct WeekSummary: View {
         let thisWeek = store.weekDays(0), nextWeek = store.weekDays(1)
         let nextHours = nextWeek.reduce(0) { $0 + $1.hours }
         VStack(alignment: .leading, spacing: 10) {
-            Text("الحصيلة")
+            Text(tr("الحصيلة", "Summary", "Übersicht", "Riepilogo"))
                 .font(.title3.weight(.bold))
                 .padding(.horizontal, 4)
             Panel {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 0) {
-                    week("هذا الأسبوع", thisWeek)
+                    week(tr("هذا الأسبوع", "This week", "Diese Woche", "Questa settimana"), thisWeek)
                     if nextHours > 0 {
                         Divider()
-                        week("الأسبوع القادم", nextWeek)
+                        week(tr("الأسبوع القادم", "Next week", "Nächste Woche", "Prossima settimana"), nextWeek)
                     }
                     Divider()
                     GridRow {
-                        Text("رصيد الساعات")
+                        Text(balanceTitle)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 13)
-                        Text(ltr(String(format: "%.1f", store.hoursBalance)) + " ساعة")
+                        Text(ltr(euros(store.hoursBalance)) + hoursUnit)
                             .font(.subheadline)
                             .foregroundStyle(store.hoursBalance < 0 ? Color.red : Color.secondary)
                             .gridColumnAlignment(.trailing)
-                        Text("نحو " + loc("\(Int(abs(store.hoursBalance) * 9.64))") + " يورو")
+                        Text(approx(euroText(Int(abs(store.hoursBalance) * 9.64))))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .gridColumnAlignment(.trailing)
@@ -514,7 +535,10 @@ private struct WeekSummary: View {
                 }
                 .padding(.horizontal, 14)
             }
-            Text("المبالغ بعد الضرائب. رصيد الساعات يجمع الساعات الزائدة لتُعوَّض لاحقًا.")
+            Text(tr("المبالغ بعد الضرائب. رصيد الساعات يجمع الساعات الزائدة لتُعوَّض لاحقًا.",
+                    "Amounts are after tax. The hours balance collects extra hours to be taken off later.",
+                    "Beträge nach Steuern. Das Stundenkonto sammelt Überstunden, die du später ausgleichst.",
+                    "Importi al netto delle tasse. La banca ore raccoglie le ore in più, da recuperare dopo."))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
@@ -528,11 +552,11 @@ private struct WeekSummary: View {
             Text(title)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 13)
-            Text(hoursText(hours) + " ساعة")
+            Text(hoursLabel(hours))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .gridColumnAlignment(.trailing)
-            Text(loc("\(money)") + " يورو")
+            Text(euroText(money))
                 .font(.system(.body, design: .rounded).weight(.semibold))
                 .gridColumnAlignment(.trailing)
         }
@@ -549,7 +573,7 @@ struct AlertBanner: View {
                 .font(.headline)
             if let url = URL(string: Store.secretsPage) {
                 Link(destination: url) {
-                    Label("افتح صفحة كلمة السر وحدّثها", systemImage: "arrow.up.forward.app")
+                    Label(tr("افتح صفحة كلمة السر وحدّثها", "Open the password page and update it", "Passwortseite öffnen und aktualisieren", "Apri la pagina della password e aggiornala"), systemImage: "arrow.up.forward.app")
                         .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)

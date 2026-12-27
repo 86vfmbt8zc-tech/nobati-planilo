@@ -11,9 +11,13 @@ struct Sky: Hashable {
         switch kind { case .snow: return "cloud.snow.fill"; case .ice: return "snowflake"; case .rain: return "cloud.rain.fill" }
     }
     var name: String {
-        switch kind { case .snow: return "ثلج يتساقط"; case .ice: return "الطريق زلق"; case .rain: return "مطر" }
+        switch kind {
+        case .snow: return tr("ثلج يتساقط", "snow", "Schneefall", "neve")
+        case .ice: return tr("الطريق زلق", "icy road", "glatte Straße", "strada ghiacciata")
+        case .rain: return tr("مطر", "rain", "Regen", "pioggia")
+        }
     }
-    var text: String { name + "، الحرارة " + ltr("\(degrees)") }
+    var text: String { name.firstUp + comma + tr("الحرارة " + ltr("\(degrees)"), "\(degrees)°", "\(degrees)°", "\(degrees)°") }
 
     /// كم يطول الطريق
     func slower(_ by: Travel) -> Double {

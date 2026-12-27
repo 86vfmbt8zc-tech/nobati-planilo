@@ -25,13 +25,13 @@ enum PhoneCalendar {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
         let today = rome.startOfDay(for: Date())
         let coming = days.filter { $0.date >= today }.flatMap { $0.intervals }
-        let signature = coming.map { "\(Int($0.start.timeIntervalSince1970))-\(Int($0.end.timeIntervalSince1970))" }.joined(separator: ",") + "@\(Int(today.timeIntervalSince1970))"
+        let signature = coming.map { "\(Int($0.start.timeIntervalSince1970))-\(Int($0.end.timeIntervalSince1970))" }.joined(separator: ",") + "@\(Int(today.timeIntervalSince1970))" + Lang.now.rawValue
         guard ud.string(forKey: "calendarSig") != signature || saved == nil, let cal = saved ?? create() else { return }
         clear(cal, from: today)
         for iv in coming {
             let e = EKEvent(eventStore: events)
             e.calendar = cal
-            e.title = "نوبة " + iv.period.name
+            e.title = iv.period.shift.firstUp
             e.startDate = iv.start
             e.endDate = iv.end
             e.timeZone = rome.timeZone

@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "ميقات";
+"NSAlarmKitUsageDescription" = "يوقظك التطبيق قبل نوبة الصباح، وينبّهك متى تخرج إلى العمل.";
+"NSCalendarsFullAccessUsageDescription" = "يكتب التطبيق نوباتك في روزنامة خاصة اسمها ميقات، ولا يغيّر مواعيدك الأخرى.";
+"NSLocationWhenInUseUsageDescription" = "يحتاج التطبيق موقعك ليحسب متى تنطلق إلى العمل.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "يحسب التطبيق وقت انطلاقك من مكانك الحالي حتى وهو مغلق، ويتابعك في الطريق إلى العمل، ويحدّث أرباحك في الجزيرة أثناء النوبة.";

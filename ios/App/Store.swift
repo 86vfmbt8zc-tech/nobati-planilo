@@ -88,7 +88,8 @@ final class Store: ObservableObject {
             status = ""
         } else {
             data = UserDefaults.standard.data(forKey: "cachedShifts")
-            status = data == nil ? "لا توجد بيانات بعد" : "بدون إنترنت، آخر نسخة محفوظة"
+            status = data == nil ? tr("لا توجد بيانات بعد", "No data yet", "Noch keine Daten", "Ancora nessun dato")
+                                 : tr("بدون إنترنت، آخر نسخة محفوظة", "Offline, last saved version", "Offline, letzte gespeicherte Version", "Offline, ultima versione salvata")
         }
         if let d = data, let file = try? JSONDecoder().decode(RemoteFile.self, from: d) {
             updated = file.updated ?? ""
@@ -106,6 +107,7 @@ final class Store: ObservableObject {
         await schedule()
         await PhoneCalendar.sync(days)
         KeyBox.save(passphrase)
+        KeyBox.save(Lang.now.rawValue, .lang)
         WidgetCenter.shared.reloadAllTimelines()
         startActivityIfNeeded()
         scheduleBackgroundRefresh()
@@ -179,15 +181,15 @@ final class Store: ObservableObject {
             if let d = try? await URLSession.shared.data(for: req).0,
                let st = try? JSONDecoder().decode(BotStatus.self, from: d), !st.ok {
                 switch st.reason ?? "" {
-                case "login", "session": problem = "بلانيلو يطلب كلمة السر. حدّثها"
-                case "secrets": problem = "إعدادات البوت ناقصة. حدّثها"
-                default: problem = "البوت فشل اليوم. افتح التطبيق وتأكد"
+                case "login", "session": problem = tr("بلانيلو يطلب كلمة السر. حدّثها", "Planilo wants the password. Update it", "Planilo verlangt das Passwort. Bitte aktualisieren", "Planilo chiede la password. Aggiornala")
+                case "secrets": problem = tr("إعدادات البوت ناقصة. حدّثها", "The bot is missing settings. Update them", "Dem Bot fehlen Einstellungen. Bitte aktualisieren", "Al bot mancano delle impostazioni. Aggiornale")
+                default: problem = tr("البوت فشل اليوم. افتح التطبيق وتأكد", "The bot failed today. Open the app and check", "Der Bot ist heute gescheitert. Öffne die App und prüfe es", "Oggi il bot non ha funzionato. Apri l'app e controlla")
                 }
             }
         }
         if problem == nil, !updated.isEmpty {
             if let t = updatedAt, Date().timeIntervalSince(t) > 30 * 3600 {
-                problem = "لم تُحدَّث النوبات منذ أكثر من يوم"
+                problem = tr("لم تُحدَّث النوبات منذ أكثر من يوم", "Shifts haven't updated for over a day", "Die Schichten wurden seit über einem Tag nicht aktualisiert", "I turni non si aggiornano da più di un giorno")
             }
         }
         alert = problem
@@ -222,8 +224,8 @@ final class Store: ObservableObject {
     func label(_ d: DayPlan) -> String? {
         let evening = d.intervals.filter { rome.component(.hour, from: $0.start) >= 14 }.count
         let morning = d.intervals.count - evening
-        if evening > 0 && morning == 0 { return "المساء" }
-        if morning > 0 && evening == 0 { return "الصباح" }
+        if evening > 0 && morning == 0 { return Period.evening.name }
+        if morning > 0 && evening == 0 { return Period.morning.name }
         return nil
     }
 
@@ -250,7 +252,7 @@ final class Store: ObservableObject {
         var body: String
         var start: Date
         var strong = true
-        var stop = "تمام"
+        var stop = tr("تمام", "OK", "OK", "OK")
         var kind = 3            // لون الجزيرة: 1 أحمر 2 أخضر 3 أصفر
     }
 
@@ -265,7 +267,8 @@ final class Store: ObservableObject {
 
     private func wakeReminder(_ i: Int, _ iv: Interval, _ plan: Commute.Plan?) -> Reminder? {
         guard let t = wakeTime(for: iv, plan: plan), t > Date() else { return nil }
-        return Reminder(id: "w\(i)", date: t, title: "صباح الخير، نوبتك " + ltr(clockText(iv.start)), body: iv.text, start: iv.start, stop: "استيقظت")
+        return Reminder(id: "w\(i)", date: t, title: tr("صباح الخير، نوبتك ", "Good morning, your shift is at ", "Guten Morgen, deine Schicht beginnt um ", "Buongiorno, il tuo turno è alle ") + ltr(clockText(iv.start)),
+                        body: iv.text, start: iv.start, stop: tr("استيقظت", "I'm up", "Bin wach", "Sono sveglio"))
     }
 
     // تنبيهات النوبات القادمة. تُحسب كلها قبل أن نلمس التنبيهات المجدولة
@@ -278,11 +281,11 @@ final class Store: ObservableObject {
                 if iv.start > now, let w = wakeReminder(i, iv, nil) { list.append(w) }
                 let simple = iv.start.addingTimeInterval(-Double(simpleMinutes) * 60)
                 if simple > now, !ActivityAuthorizationInfo().areActivitiesEnabled {
-                    list.append(Reminder(id: "s\(i)", date: simple, title: "نوبتك بعد " + loc(duration(simpleMinutes)), body: iv.text, start: iv.start, strong: false))
+                    list.append(Reminder(id: "s\(i)", date: simple, title: shiftIn(simpleMinutes), body: iv.text, start: iv.start, strong: false))
                 }
                 let strong = iv.start.addingTimeInterval(-Double(strongMinutes) * 60)
                 if strong > now {
-                    list.append(Reminder(id: "x\(i)", date: strong, title: "نوبتك بعد " + loc(duration(strongMinutes)), body: iv.text, start: iv.start))
+                    list.append(Reminder(id: "x\(i)", date: strong, title: shiftIn(strongMinutes), body: iv.text, start: iv.start))
                 }
             }
             return list
@@ -302,18 +305,20 @@ final class Store: ObservableObject {
             guard let p = plan else { continue }
             if let w = wakeReminder(i, iv, p) { list.append(w) }
             if p.prep > now {
-                let t = p.fromHome ? "حضّر ملابسك، تخرج بعد " + minutesText(p.prepMinutes)
-                                   : "استعد، تنطلق إلى العمل بعد " + minutesText(p.prepMinutes)
+                let m = minutesText(p.prepMinutes)
+                let t = p.fromHome ? tr("حضّر ملابسك، تخرج بعد \(m)", "Get dressed, you leave in \(m)", "Zieh dich an, in \(m) gehst du los", "Vestiti, esci tra \(m)")
+                                   : tr("استعد، تنطلق إلى العمل بعد \(m)", "Get ready, you set off for work in \(m)", "Mach dich fertig, in \(m) geht es zur Arbeit", "Preparati, parti per il lavoro tra \(m)")
                 list.append(Reminder(id: "p\(i)", date: p.prep, title: t, body: iv.text, start: iv.start))
             }
             if p.leave > now {
-                let t = (p.fromHome ? "اخرج الآن، الطريق " : "انطلق الآن، الطريق ") + minutesText(p.minutes) + " " + p.by.how
-                    + (p.sky.map { "، " + $0.name } ?? "")
+                let t = (p.fromHome ? tr("اخرج الآن، الطريق ", "Leave now, ", "Geh jetzt los, ", "Esci ora, ")
+                                    : tr("انطلق الآن، الطريق ", "Set off now, ", "Mach dich jetzt auf den Weg, ", "Parti ora, "))
+                    + minutesText(p.minutes) + " " + p.by.how + (p.sky.map { comma + $0.name } ?? "")
                 list.append(Reminder(id: "l\(i)", date: p.leave, title: t, body: iv.text, start: iv.start, kind: 2))
             } else if !p.fromHome, UserDefaults.standard.double(forKey: "lateFor") != iv.start.timeIntervalSince1970 {
                 // أنت بعيد ووقت الانطلاق فات: تنبيه واحد فورًا
                 let margin = Int((iv.start.timeIntervalSince(now) - p.seconds) / 60)
-                let t = "انطلق الآن، " + (margin > 0 ? "تصل قبل النوبة بـ " + minutesText(margin) : "ستتأخر " + minutesText(max(1, -margin)))
+                let t = tr("انطلق الآن، ", "Set off now, ", "Mach dich jetzt auf den Weg, ", "Parti ora, ") + (margin > 0 ? earlyText(margin) : lateText(max(1, -margin)))
                 list.append(Reminder(id: "now", date: now.addingTimeInterval(6), title: t, body: iv.text, start: iv.start, kind: margin > 0 ? 2 : 1))
             }
         }
@@ -419,13 +424,14 @@ final class Store: ObservableObject {
 
     func night(_ d: DayPlan) async -> (String, String) {
         let shifts = d.intervals.sorted { $0.start < $1.start }
-        guard let first = shifts.first else { return ("غدًا راحة", "لا نوبات غدًا. نم مرتاحًا.") }
+        guard let first = shifts.first else { return (tr("غدًا راحة", "Day off tomorrow", "Morgen frei", "Domani riposo"),
+                    tr("لا نوبات غدًا. نم مرتاحًا.", "No shifts tomorrow. Sleep well.", "Morgen keine Schicht. Schlaf gut.", "Nessun turno domani. Dormi bene.")) }
         let plan = await Commute.shared.plan(for: first.start)
         var parts: [String] = []
-        if let w = wakeTime(for: first, plan: plan) { parts.append("استيقظ " + ltr(clockText(w))) }
-        if let p = plan { parts.append("اخرج " + ltr(clockText(p.leave)) + (p.sky.map { " (" + $0.name + ")" } ?? "")) }
-        if let m = mates(d.date, from: first.start, to: shifts.last!.end) { parts.append("معك " + m) }
-        return ("غدًا " + shifts.map { ltr($0.text) }.joined(separator: " و "), parts.joined(separator: "، "))
+        if let w = wakeTime(for: first, plan: plan) { parts.append(tr("استيقظ ", "wake up at ", "aufstehen um ", "sveglia alle ") + ltr(clockText(w))) }
+        if let p = plan { parts.append(tr("اخرج ", "leave at ", "losgehen um ", "esci alle ") + ltr(clockText(p.leave)) + (p.sky.map { " (" + $0.name + ")" } ?? "")) }
+        if let m = mates(d.date, from: first.start, to: shifts.last!.end) { parts.append(tr("معك ", "with ", "mit ", "con ") + m) }
+        return (tomorrowWord.firstUp + " " + shifts.map { ltr($0.text) }.joined(separator: andWord), parts.joined(separator: comma).firstUp)
     }
 
     /// أسماء من يعمل معك بين وقتين، ثلاثة على الأكثر
@@ -440,15 +446,21 @@ final class Store: ObservableObject {
         }.map { arabicName($0.name.split(separator: " ").first.map(String.init) ?? $0.name) }
         guard !names.isEmpty else { return nil }
         let more = names.count - limit
-        let rest = more <= 0 ? "" : more == 1 ? " وزميل آخر" : " و" + loc("\(more)") + " آخرون"
-        return names.prefix(limit).joined(separator: "، ") + rest
+        let rest = more <= 0 ? "" : more == 1 ? tr(" وزميل آخر", " and 1 other", " und 1 weiteren Person", " e un altro collega")
+                                              : tr(" و\(loc("\(more)")) آخرون", " and \(more) others", " und \(more) weiteren", " e altri \(more)")
+        return names.prefix(limit).joined(separator: comma) + rest
     }
 
-    func duration(_ minutes: Int) -> String {
-        if minutes == 60 { return "ساعة" }
-        if minutes == 30 { return "نصف ساعة" }
-        if minutes % 60 == 0 { return "\(minutes / 60) ساعات" }
-        return "\(minutes) دقيقة"
+    /// نوبتك بعد نصف ساعة
+    private func shiftIn(_ minutes: Int) -> String {
+        let t: String
+        switch minutes {
+        case 30: t = tr("نصف ساعة", "half an hour", "einer halben Stunde", "mezz'ora")
+        case 60: t = tr("ساعة", "an hour", "einer Stunde", "un'ora")
+        case 120: t = tr("ساعتين", "2 hours", "2 Stunden", "2 ore")
+        default: t = tr("\(loc("\(minutes)")) دقيقة", "\(minutes) minutes", "\(minutes) Minuten", "\(minutes) minuti")
+        }
+        return tr("نوبتك بعد \(t)", "Your shift starts in \(t)", "Deine Schicht beginnt in \(t)", "Il tuo turno inizia tra \(t)")
     }
 
     private func add(_ c: UNUserNotificationCenter, id: String, at date: Date,
@@ -507,7 +519,7 @@ final class Store: ObservableObject {
     func testNow() async {
         await requestPermissions()
         if ActivityAuthorizationInfo().areActivitiesEnabled { startActivityIfNeeded(force: true) }
-        Task { try? await Task.sleep(nanoseconds: 6_000_000_000); await announce("هكذا يصلك التنبيه", kind: 3) }
+        Task { try? await Task.sleep(nanoseconds: 6_000_000_000); await announce(tr("هكذا يصلك التنبيه", "This is how an alert looks", "So sieht eine Erinnerung aus", "Così arriva un avviso"), kind: 3) }
     }
 
     // MARK: الجزيرة
@@ -532,7 +544,7 @@ final class Store: ObservableObject {
         var nextDay = "", nextText = ""
         if let n = days.flatMap({ $0.intervals }).filter({ $0.start >= t.end }).min(by: { $0.start < $1.start }) {
             nextText = n.text
-            nextDay = rome.isDate(n.start, inSameDayAs: endDay) ? "اليوم" : rome.isDate(n.start, inSameDayAs: tmr) ? "غدًا" : dayNames[rome.component(.weekday, from: n.start) - 1]
+            nextDay = relativeDayName(n.start, from: endDay)
         }
         let weekSum = weekDays(0).reduce(0) { $0 + earn($1.intervals.reduce(0) { $0 + $1.hours }) }
         return MiqatAttributes.ContentState(
@@ -679,7 +691,7 @@ final class Store: ObservableObject {
 
     private func notifyNow(_ text: String) async {
         let c = UNMutableNotificationContent()
-        c.title = "ميقات"; c.body = text; c.sound = .default
+        c.title = appName; c.body = text; c.sound = .default
         c.interruptionLevel = .timeSensitive
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
             identifier: "ann" + UUID().uuidString, content: c,
@@ -690,7 +702,7 @@ final class Store: ObservableObject {
     func askToOpenIfNoIsland() async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled, liveActivity == nil,
               UIApplication.shared.applicationState == .background else { return }
-        await notifyNow("اضغط هنا لتظهر نوبتك في الجزيرة")
+        await notifyNow(tr("اضغط هنا لتظهر نوبتك في الجزيرة", "Tap here to show your shift in the Dynamic Island", "Tippe hier, um deine Schicht in der Dynamic Island zu sehen", "Tocca qui per vedere il turno nella Dynamic Island"))
     }
 
     #if DEBUG
@@ -814,7 +826,7 @@ final class Store: ObservableObject {
     #endif
 
     private func sound(_ text: String) -> AlertConfiguration {
-        AlertConfiguration(title: "ميقات", body: LocalizedStringResource(stringLiteral: text), sound: .default)
+        AlertConfiguration(title: LocalizedStringResource(stringLiteral: appName), body: LocalizedStringResource(stringLiteral: text), sound: .default)
     }
 
     // تنبيه يفتح الجزيرة كبيرة ثم تصغر لحالها. إشعار عادي فقط إذا الجزيرة غير متاحة
@@ -854,9 +866,9 @@ final class Store: ObservableObject {
             let d = rome.date(byAdding: .day, value: i, to: start)!
             let k = String(Int(d.timeIntervalSince1970))
             guard let o = old[k], let n = byDate[k], o != n else { continue }
-            let when = i == 0 ? "اليوم" : i == 1 ? "غدًا" : dayNames[rome.component(.weekday, from: d) - 1]
-            let what = n.isEmpty ? "راحة" : ltr(n.replacingOccurrences(of: ",", with: "  "))
-            await announce("تغيّرت نوبتك \(when): \(what)")
+            let when = relativeDayName(d)
+            let what = n.isEmpty ? tr("راحة", "day off", "frei", "riposo") : ltr(n.replacingOccurrences(of: ",", with: "  "))
+            await announce(tr("تغيّرت نوبتك \(when): \(what)", "Your shift changed \(when): \(what)", "Schicht geändert, \(when): \(what)", "Turno cambiato, \(when): \(what)"))
             return
         }
     }

@@ -17,9 +17,9 @@ enum Travel: String, CaseIterable {
     }
     var how: String {
         switch self {
-        case .walk: return "مشيًا"
-        case .car: return "بالسيارة"
-        case .transit: return "بالنقل العام"
+        case .walk: return tr("مشيًا", "on foot", "zu Fuß", "a piedi")
+        case .car: return tr("بالسيارة", "by car", "mit dem Auto", "in auto")
+        case .transit: return tr("بالنقل العام", "by bus or train", "mit Bus und Bahn", "con i mezzi")
         }
     }
 }
@@ -583,7 +583,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         Stays.shared.came(Date(), for: n)
         if liveEarnings { track(n) } else { run(.idle) }
         replan()
-        if !known { await Store.shared.announce("وصلت إلى العمل", kind: 4) }
+        if !known { await Store.shared.announce(tr("وصلت إلى العمل", "You're at work", "Du bist in der Arbeit", "Sei arrivato al lavoro"), kind: 4) }
     }
 
     // أثناء النوبة وبعدها: متى خرجت فعلًا؟
@@ -706,16 +706,22 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         if t.by == .transit, onTheWay {
             // من داخل القطار لا نعرف موعد الوصول بدقة، فلا نخيفك بتأخير غير مؤكد
             kind = 2
-            text = "في الطريق إلى العمل، بقي " + loc2(max(1, Int((dist / 1000).rounded()))) + " كم"
+            let left = loc("\(max(1, Int((dist / 1000).rounded())))")
+            text = tr("في الطريق إلى العمل، بقي \(left) كم", "On the way to work, \(left) km to go",
+                      "Unterwegs zur Arbeit, noch \(left) km", "In viaggio verso il lavoro, mancano \(left) km")
         } else if kind == 1 {
-            text = "أسرع، ستتأخر " + minutesText(max(1, mins))
+            let late = minutesText(max(1, mins))
+            text = tr("أسرع، ستتأخر \(late)", "Hurry, you'll be \(late) late", "Beeil dich, du kommst \(late) zu spät", "Sbrigati, farai \(late) di ritardo")
         } else if kind == 3 {
-            text = "أسرع، الوقت ضيّق"
+            text = tr("أسرع، الوقت ضيّق", "Hurry, time is tight", "Beeil dich, die Zeit ist knapp", "Sbrigati, il tempo stringe")
         } else if !onTheWay {
             let leave = shift.start.addingTimeInterval(-Double(earlyMinutes) * 60 - t.seconds)
-            text = leave > Date() ? "انطلق إلى العمل في " + ltr(clockText(leave)) : "انطلق إلى العمل الآن"
+            let at = ltr(clockText(leave))
+            text = leave > Date() ? tr("انطلق إلى العمل في \(at)", "Set off for work at \(at)", "Um \(at) zur Arbeit aufbrechen", "Parti per il lavoro alle \(at)")
+                                  : tr("انطلق إلى العمل الآن", "Set off for work now", "Jetzt zur Arbeit aufbrechen", "Parti ora per il lavoro")
         } else {
-            text = "تمام، تصل قبل النوبة بـ " + minutesText(mins)
+            let early = minutesText(mins)
+            text = tr("تمام، تصل قبل النوبة بـ \(early)", "On time, you'll be \(early) early", "Alles gut, du bist \(early) vor Beginn da", "Perfetto, arrivi \(early) prima del turno")
         }
         // «انطلق الآن» له تنبيهه الخاص، فلا نكرّره هنا قبل أن تتحرك نحو العمل
         await Store.shared.commuteStatus(text, kind: kind, shift: shift, alert: kind != lastKind && (kind == 1 || (kind == 3 && onTheWay)))
@@ -838,5 +844,6 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     #endif
 
-    private func loc2(_ n: Int) -> String { loc("\(n)") }
+    /// تغيّرت اللغة: رسالة الطريق تُكتب من جديد عند أول موقع قادم
+    func retell() { lastCheck = .distantPast }
 }

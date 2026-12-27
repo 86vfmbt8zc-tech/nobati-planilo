@@ -35,11 +35,11 @@ struct MonthView: View {
                 .padding(.bottom, 28)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(monthNames[rome.component(.month, from: month) - 1] + " " + loc("\(rome.component(.year, from: month))"))
+            .navigationTitle(monthNames[rome.component(.month, from: month) - 1].firstUp + " " + loc("\(rome.component(.year, from: month))"))
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    arrow("chevron.backward", -1, "الشهر السابق")
-                    arrow("chevron.forward", 1, "الشهر التالي")
+                    arrow("chevron.backward", -1, tr("الشهر السابق", "Previous month", "Voriger Monat", "Mese precedente"))
+                    arrow("chevron.forward", 1, tr("الشهر التالي", "Next month", "Nächster Monat", "Mese successivo"))
                 }
             }
         }
@@ -112,7 +112,7 @@ struct MonthView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(fullDateLine(d) + (isHoliday(d) ? "، عطلة رسمية" : "") + "، " + (p.map { $0.isRest ? "راحة" : hoursText($0.hours) + " ساعة" } ?? ""))
+        .accessibilityLabel(fullDateLine(d) + (isHoliday(d) ? comma + holidayWord : "") + comma + (p.map { $0.isRest ? restWord : hoursLabel($0.hours) } ?? ""))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -155,7 +155,7 @@ private struct MonthDay: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(fullDateLine(date)).font(.title3.weight(.bold))
                 Spacer()
-                if isHoliday(date) { Text("عطلة رسمية").font(.subheadline.weight(.semibold)).foregroundStyle(.red) }
+                if isHoliday(date) { Text(holidayWord).font(.subheadline.weight(.semibold)).foregroundStyle(.red) }
             }
             .padding(.horizontal, 4)
             Panel {
@@ -165,20 +165,22 @@ private struct MonthDay: View {
                         shift(iv)
                     }
                     Divider().padding(.leading, 14)
-                    line("أجر اليوم", "نحو " + loc("\(store.earn(p.hours))") + " يورو")
+                    line(tr("أجر اليوم", "Day's pay", "Tagesverdienst", "Paga del giorno"), approx(euroText(store.earn(p.hours))))
                     if isHoliday(date), let rate = store.slips.last(where: { $0.holiday != nil })?.holiday?.rate {
                         Divider().padding(.leading, 14)
-                        line("زيادة العطلة قبل الضرائب", "نحو " + loc("\(Int((min(p.hours, Payslip.contractDay) * rate).rounded()))") + " يورو")
+                        line(tr("زيادة العطلة قبل الضرائب", "Holiday bonus before tax", "Feiertagszuschlag brutto", "Maggiorazione festiva lorda"),
+                             approx(euroText(Int((min(p.hours, Payslip.contractDay) * rate).rounded()))))
                     }
                 } else if slip == nil {
-                    Text(plan == nil ? "لا يوجد جدول لهذا اليوم" : "راحة")
+                    Text(plan == nil ? tr("لا يوجد جدول لهذا اليوم", "No schedule for this day", "Kein Plan für diesen Tag", "Nessun orario per questo giorno") : restWord)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(14)
                 }
                 if let h = slip?.hours(on: date) {
                     if plan.map({ !$0.isRest }) ?? false { Divider().padding(.leading, 14) }
-                    line("حسبه الفندق", h > 0 ? hoursText(h) + " ساعة" : "لا ساعات")
+                    line(tr("حسبه الفندق", "Counted by the hotel", "Vom Hotel gezählt", "Contato dall'hotel"),
+                         h > 0 ? hoursLabel(h) : tr("لا ساعات", "No hours", "Keine Stunden", "Nessuna ora"))
                 }
             }
         }
@@ -197,7 +199,7 @@ private struct MonthDay: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(ltr(iv.text)).font(.system(.body, design: .rounded).weight(.semibold)).monospacedDigit()
-                Text(hoursText(iv.hours) + " ساعة").font(.footnote).foregroundStyle(.secondary)
+                Text(hoursLabel(iv.hours)).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 14)
@@ -206,12 +208,10 @@ private struct MonthDay: View {
     }
 
     private func presence(_ s: Stay) -> String? {
-        switch (s.came, s.left) {
-        case let (c?, l?): return "دخلت " + ltr(clockText(c)) + "، خرجت " + ltr(clockText(l))
-        case let (c?, nil): return "دخلت " + ltr(clockText(c))
-        case let (nil, l?): return "خرجت " + ltr(clockText(l))
-        default: return nil
-        }
+        func came(_ d: Date) -> String { tr("دخلت ", "in at ", "da ab ", "entrata ") + ltr(clockText(d)) }
+        func left(_ d: Date) -> String { tr("خرجت ", "out at ", "weg um ", "uscita ") + ltr(clockText(d)) }
+        let parts = [s.came.map(came), s.left.map(left)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: comma).firstUp
     }
 
     private func line(_ title: String, _ value: String) -> some View {
@@ -243,32 +243,37 @@ private struct MonthTotals: View {
         let recorded = stays.all.filter { rome.isDate($0.start, equalTo: month, toGranularity: .month) }.compactMap(\.hours)
         if planned > 0 || slip != nil {
             VStack(alignment: .leading, spacing: 10) {
-                Text("حصيلة الشهر").font(.title3.weight(.bold)).padding(.horizontal, 4)
+                Text(tr("حصيلة الشهر", "Month summary", "Monatsübersicht", "Riepilogo del mese")).font(.title3.weight(.bold)).padding(.horizontal, 4)
                 Panel {
                     if planned > 0 {
-                        row("في الجدول", hours(done), done < planned ? "من " + hours(planned) : nil)
+                        row(tr("في الجدول", "Scheduled", "Laut Plan", "Da orario"), hoursLabel(done), done < planned ? tr("من ", "of ", "von ", "su ") + hoursLabel(planned) : nil)
                     }
                     if !recorded.isEmpty {
                         Divider().padding(.leading, 14)
-                        row("حضورك الفعلي", hours(recorded.reduce(0, +)), "في " + loc("\(recorded.count)") + " نوبة مسجّلة")
+                        let n = loc("\(recorded.count)"), one = recorded.count == 1
+                        row(tr("حضورك الفعلي", "Actually there", "Tatsächlich da", "Presenza reale"), hoursLabel(recorded.reduce(0, +)),
+                            tr("في \(n) نوبة مسجّلة", "over \(n) recorded shift\(one ? "" : "s")", "in \(n) erfassten Schicht\(one ? "" : "en")", one ? "in 1 turno registrato" : "in \(n) turni registrati"))
                     }
                     if let s = slip {
                         if planned > 0 || !recorded.isEmpty { Divider().padding(.leading, 14) }
-                        row("حسبها الفندق", hours(s.hours), "في " + loc("\(Int(s.days))") + " يوم عمل")
+                        let n = loc("\(Int(s.days))")
+                        row(tr("حسبها الفندق", "Counted by the hotel", "Vom Hotel gezählt", "Contate dall'hotel"), hoursLabel(s.hours),
+                            tr("في \(n) يوم عمل", "over \(n) working days", "an \(n) Arbeitstagen", "in \(n) giorni di lavoro"))
                     } else {
                         Divider().padding(.leading, 14)
-                        row("ربحت حتى الآن", "نحو " + loc("\(store.earn(done))") + " يورو", nil)
+                        row(tr("ربحت حتى الآن", "Earned so far", "Bisher verdient", "Guadagnato finora"), approx(euroText(store.earn(done))), nil)
                     }
                 }
                 if slip == nil {
-                    Text("المبلغ تقدير بعد الضرائب. الرقم الأكيد يظهر وحده حين يصدر كشف الراتب.")
+                    Text(tr("المبلغ تقدير بعد الضرائب. الرقم الأكيد يظهر وحده حين يصدر كشف الراتب.",
+                            "The amount is an estimate after tax. The exact figure appears by itself once the payslip is out.",
+                            "Der Betrag ist eine Schätzung nach Steuern. Die genaue Zahl erscheint von selbst, sobald die Lohnabrechnung da ist.",
+                            "L'importo è una stima al netto delle tasse. La cifra esatta appare da sola quando esce la busta paga."))
                         .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
                 }
             }
         }
     }
-
-    private func hours(_ h: Double) -> String { hoursText(h) + " ساعة" }
 
     private func row(_ title: String, _ value: String, _ note: String?) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -285,7 +290,10 @@ private struct MonthTotals: View {
     }
 }
 
+private var holidayWord: String { tr("عطلة رسمية", "Public holiday", "Feiertag", "Festivo") }
+
 private func daysText(_ n: Int) -> String {
+    guard Lang.now == .ar else { return "\(n)" + tr("", n == 1 ? " day" : " days", n == 1 ? " Tag" : " Tage", n == 1 ? " giorno" : " giorni") }
     switch n {
     case 1: return "يوم"
     case 2: return "يومان"
@@ -303,24 +311,28 @@ private struct SlipCard: View {
     var body: some View {
         let name = slip.date.map { monthNames[rome.component(.month, from: $0) - 1] } ?? ""
         VStack(alignment: .leading, spacing: 10) {
-            Text(latest ? "آخر كشف راتب، " + name : "كشف الراتب").font(.title3.weight(.bold)).padding(.horizontal, 4)
+            Text(latest ? tr("آخر كشف راتب، \(name)", "Latest payslip, \(name)", "Letzte Lohnabrechnung, \(name)", "Ultima busta paga, \(name)")
+                        : tr("كشف الراتب", "Payslip", "Lohnabrechnung", "Busta paga")).font(.title3.weight(.bold)).padding(.horizontal, 4)
             Panel {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("الصافي").foregroundStyle(.secondary)
+                    Text(tr("الصافي", "Net", "Netto", "Netto")).foregroundStyle(.secondary)
                     Spacer()
-                    (Text(loc("\(Int(slip.net.rounded()))")).font(.system(size: 34, weight: .bold, design: .rounded)) + Text(" يورو").font(.headline))
+                    (Text(loc("\(Int(slip.net.rounded()))")).font(.system(size: 34, weight: .bold, design: .rounded)) + Text(euroMark).font(.headline))
                         .foregroundStyle(.green)
                 }
                 .padding(14)
                 if let b = slip.balance {
                     Divider().padding(.leading, 14)
-                    row("رصيد الساعات", b == 0 ? "متعادل" : (b < 0 ? "عليك " : "لك ") + hoursText(abs(b)) + " ساعة", b < 0 ? .red : .green)
+                    let h = hoursLabel(abs(b))
+                    row(balanceTitle, b == 0 ? tr("متعادل", "Even", "Ausgeglichen", "In pari")
+                        : b < 0 ? tr("عليك \(h)", "You owe \(h)", "Du schuldest \(h)", "Devi \(h)") : tr("لك \(h)", "\(h) in your favour", "\(h) Guthaben", "\(h) a credito"), b < 0 ? .red : .green)
                 }
                 Divider().padding(.leading, 14)
-                row("إجازات باقية", hoursText(slip.leaveHours) + " ساعة، نحو " + daysText(Int((slip.leaveHours / Payslip.contractDay).rounded(.down))), .primary)
+                row(tr("إجازات باقية", "Leave remaining", "Resturlaub", "Ferie residue"),
+                    hoursLabel(slip.leaveHours) + comma + approx(daysText(Int((slip.leaveHours / Payslip.contractDay).rounded(.down)))), .primary)
                 if let h = slip.holiday {
                     Divider().padding(.leading, 14)
-                    row("زيادة العطل قبل الضرائب", loc("\(Int(h.amount.rounded()))") + " يورو", .primary)
+                    row(tr("زيادة العطل قبل الضرائب", "Holiday bonus before tax", "Feiertagszuschlag brutto", "Maggiorazione festiva lorda"), euroText(Int(h.amount.rounded())), .primary)
                 }
             }
         }

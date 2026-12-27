@@ -20,6 +20,7 @@ struct ShiftEntry: TimelineEntry {
     }
     let date: Date
     let content: Content
+    var lang = Lang.now
 }
 
 struct ShiftProvider: AppIntentTimelineProvider {
@@ -27,11 +28,18 @@ struct ShiftProvider: AppIntentTimelineProvider {
 
     func placeholder(in context: Context) -> ShiftEntry { Self.sample }
     func snapshot(for config: ShiftConfig, in context: Context) async -> ShiftEntry {
+        Self.readLang()
         if context.isPreview { return Self.sample }
         return await timeline(for: config, in: context).entries.first ?? Self.sample
     }
 
+    /// اللغة كما اختارها التطبيق: من سلسلة المفاتيح، وإلا فآخر لغة أرسلها إلى الجزيرة
+    private static func readLang() {
+        if let l = KeyBox.read(.lang).flatMap(Lang.init) ?? Lang.saved { Lang.now = l }
+    }
+
     func timeline(for config: ShiftConfig, in context: Context) async -> Timeline<ShiftEntry> {
+        Self.readLang()
         let now = Date()
         let typed = config.key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard let key = typed.isEmpty ? KeyBox.read() : typed, !key.isEmpty else {
@@ -77,12 +85,13 @@ struct ShiftProvider: AppIntentTimelineProvider {
 
 private let morning = Palette.morning, evening = Palette.evening, money = Color(red: 0.19, green: 0.72, blue: 0.36)
 private func shiftColor(_ s: Interval) -> Color { rome.component(.hour, from: s.start) < 14 ? morning : evening }
-private func name(_ s: Interval) -> String { rome.component(.hour, from: s.start) < 14 ? "الصباح" : "المساء" }
-private func when(_ d: Date, _ now: Date) -> String {
-    if rome.isDate(d, inSameDayAs: now) { return "اليوم" }
-    if rome.isDate(d, inSameDayAs: now.addingTimeInterval(86400)) { return "غدًا" }
-    return dayNames[rome.component(.weekday, from: d) - 1]
+private func name(_ s: Interval) -> String {
+    rome.component(.hour, from: s.start) < 14 ? tr("الصباح", "morning", "Frühschicht", "mattina") : tr("المساء", "evening", "Spätschicht", "sera")
 }
+private func when(_ d: Date, _ now: Date) -> String { relativeDayName(d, from: now).firstUp }
+/// اليوم، المساء
+private func whenShift(_ s: Interval, _ now: Date) -> String { when(s.start, now) + comma + name(s) }
+private var endsWord: String { tr("تنتهي نوبتك", "Your shift ends", "Schicht endet", "Il turno finisce") }
 private func earned(_ today: [Interval], _ now: Date) -> Double {
     today.reduce(0) { $0 + max(0, min(now, $1.end).timeIntervalSince($1.start)) / 3600 } * Pay.netPerHour
 }
@@ -121,7 +130,7 @@ private struct Main: View {
         let total = Pay.net(today.reduce(0) { $0 + $1.hours })
         let soFar = earned(today, now)
         VStack(alignment: .leading, spacing: 0) {
-            Text(working ? "تنتهي نوبتك" : when(shift.start, now) + "، " + name(shift))
+            Text(working ? endsWord : whenShift(shift, now))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(working ? money : shiftColor(shift))
             Text(ltr(clockText(working ? shift.end : shift.start)))
@@ -133,7 +142,7 @@ private struct Main: View {
             Spacer(minLength: 6)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(loc("\(soFar > 0 ? Int(soFar) : total)")).font(.system(.headline, design: .rounded).weight(.bold)).foregroundStyle(money)
-                Text(soFar > 0 ? "من " + loc("\(total)") + " يورو" : "يورو").font(.footnote).foregroundStyle(.secondary)
+                Text(soFar > 0 ? tr("من ", "of ", "von ", "su ") + euroText(total) : euroMark.trimmingCharacters(in: .whitespaces)).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .lineLimit(1)
@@ -149,14 +158,18 @@ struct ShiftWidgetView: View {
     private var family: WidgetFamily { shown ?? actual }
 
     var body: some View {
+        // الرسم قد يجري في تشغيل آخر غير الذي حسب المواعيد، فاللغة تأتي مع كل موعد
+        let _ = (Lang.now = entry.lang)
         Group {
             switch entry.content {
-            case .needsKey: message("المفتاح ناقص", "اضغط مطولًا، ثم تعديل الأداة، والصق مفتاح الفريق")
-            case .nothing: message("راحة", "لا نوبات قادمة")
+            case .needsKey: message(tr("المفتاح ناقص", "Key missing", "Schlüssel fehlt", "Manca la chiave"),
+                                    tr("اضغط مطولًا، ثم تعديل الأداة، والصق مفتاح الفريق", "Touch and hold, choose Edit Widget, then paste the team key",
+                                       "Lange drücken, „Widget bearbeiten“ wählen und den Team-Schlüssel einfügen", "Tieni premuto, scegli Modifica widget e incolla la chiave del team"))
+            case .nothing: message(restWord, tr("لا نوبات قادمة", "No shifts coming up", "Keine Schichten geplant", "Nessun turno in programma"))
             case let .shift(s, today, then): shift(s, today, then)
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, entry.lang.rtl ? .rightToLeft : .leftToRight)
         .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 
@@ -164,7 +177,7 @@ struct ShiftWidgetView: View {
         let now = entry.date, working = s.start <= now
         switch family {
         case .accessoryInline:
-            Text(working ? "تنتهي نوبتك " + loc(clockText(s.end)) : when(s.start, now) + " " + loc(clockText(s.start)))
+            Text(working ? endsWord + " " + loc(clockText(s.end)) : when(s.start, now) + " " + loc(clockText(s.start)))
         case .accessoryCircular:
             if working {
                 ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: {
@@ -180,9 +193,9 @@ struct ShiftWidgetView: View {
             }
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text(working ? "نوبتك جارية" : when(s.start, now) + "، " + name(s)).font(.headline)
+                Text(working ? tr("نوبتك جارية", "On shift", "Im Dienst", "In turno") : whenShift(s, now)).font(.headline)
                 Text(ltr(s.text)).font(.system(.body, design: .rounded).weight(.semibold))
-                Text("أجر اليوم " + loc("\(Pay.net(today.reduce(0) { $0 + $1.hours }))") + " يورو").font(.footnote).foregroundStyle(.secondary)
+                Text(tr("أجر اليوم ", "Day's pay ", "Verdienst ", "Paga ") + euroText(Pay.net(today.reduce(0) { $0 + $1.hours }))).font(.footnote).foregroundStyle(.secondary)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -193,10 +206,10 @@ struct ShiftWidgetView: View {
                 if let t = then {
                     Divider()
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("بعدها").font(.footnote).foregroundStyle(.secondary)
-                        Text(when(t.start, now) + "، " + name(t)).font(.headline).foregroundStyle(shiftColor(t))
+                        Text(tr("بعدها", "Then", "Danach", "Poi")).font(.footnote).foregroundStyle(.secondary)
+                        Text(whenShift(t, now)).font(.headline).foregroundStyle(shiftColor(t))
                         Text(ltr(t.text)).font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
-                        Text(hoursText(t.hours) + " ساعة").font(.footnote).foregroundStyle(.secondary)
+                        Text(hoursLabel(t.hours)).font(.footnote).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                     }
                     .lineLimit(1)

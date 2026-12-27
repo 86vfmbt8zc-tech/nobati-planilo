@@ -5,8 +5,11 @@ import SwiftUI
 struct MiqatApp: App {
     @ObservedObject private var store = Store.shared
     @Environment(\.scenePhase) private var phase
+    @AppStorage("lang") private var lang = Lang.ar.rawValue
+    @State private var tab = 0
 
     init() {
+        Language.start()
         // لازم يكون حاضر من أول لحظة: النظام يفتح التطبيق في الخلفية وقت تخرج من البيت أو تدخل للشغل
         Task { @MainActor in _ = Commute.shared }
         // تحديث تلقائي يومي في الخلفية بعد ما يخلّص البوت
@@ -30,17 +33,19 @@ struct MiqatApp: App {
                     } else if ProcessInfo.processInfo.arguments.contains("-widgetLab") {
                         WidgetLab()
                     } else {
-                        RootView()
+                        RootView(tab: $tab)
                     }
                 } else {
-                    RootView()
+                    RootView(tab: $tab)
                 }
                 #else
-                RootView()
+                RootView(tab: $tab)
                 #endif
             }
                 .environmentObject(store)
-                .environment(\.layoutDirection, .rightToLeft)
+                .environment(\.layoutDirection, Lang.now.rtl ? .rightToLeft : .leftToRight)
+                .environment(\.locale, Lang.now.locale)
+                .id(lang)               // تغيّرت اللغة: تُرسم الصفحات من جديد، ويبقى التبويب نفسه
                 #if DEBUG
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-dark") ? .dark
                                       : ProcessInfo.processInfo.arguments.contains("-light") ? .light : nil)
