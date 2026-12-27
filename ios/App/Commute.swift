@@ -706,7 +706,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         if t.by == .transit, onTheWay {
             // من داخل القطار لا نعرف موعد الوصول بدقة، فلا نخيفك بتأخير غير مؤكد
             kind = 2
-            let left = loc("\(max(1, Int((dist / 1000).rounded())))")
+            let left = number(max(1, Int((dist / 1000).rounded())))
             text = tr("في الطريق إلى العمل، بقي \(left) كم", "On the way to work, \(left) km to go",
                       "Unterwegs zur Arbeit, noch \(left) km", "In viaggio verso il lavoro, mancano \(left) km")
         } else if kind == 1 {
@@ -843,6 +843,8 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         userLeftHome()
     }
     #endif
+
+    private func number(_ n: Int) -> String { loc("\(n)") }
 
     /// تغيّرت اللغة: رسالة الطريق تُكتب من جديد عند أول موقع قادم
     func retell() { lastCheck = .distantPast }
