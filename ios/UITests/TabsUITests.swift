@@ -230,7 +230,7 @@ final class TabsUITests: XCTestCase {
 		func shot(_ name: String) {
 			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-lang-island-" + name + ".png"))
 		}
-		for (i, c) in [("two", "de"), ("two", "it"), ("two", "en"), ("two", "ar"), ("working", "de"), ("working", "it"), ("working", "ar")].enumerated() {
+		for (i, c) in [("two", "en"), ("two", "de"), ("two", "it"), ("two", "ar"), ("rest", "ar"), ("today", "de")].enumerated() {
 			let app = XCUIApplication()
 			app.launchArguments = ["-islandDone", c.0, "-lang", c.1]
 			app.launch()
@@ -238,12 +238,12 @@ final class TabsUITests: XCTestCase {
 			XCUIDevice.shared.press(.home)
 			sleep(i == 0 ? 60 : 12)
 			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
-			sleep(1)
+			sleep(2)
 			shot("\(i)-" + c.0 + "-" + c.1)
 			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
 			sleep(2)
 		}
-		for (l, button) in [("de", "Jetzt ausprobieren"), ("en", "Try the alert now"), ("it", "Prova l'avviso")] {
+		for (l, button) in [("ar", "جرّب التنبيه الآن")] {
 			let app = XCUIApplication()
 			app.launchArguments = ["-islandDone", "working", "-lang", l]
 			app.launch()

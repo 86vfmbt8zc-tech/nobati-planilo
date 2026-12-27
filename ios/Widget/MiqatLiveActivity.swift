@@ -126,14 +126,19 @@ private struct Bar: View {
 private struct Times: View {
     let text: String
     let arab: Bool
-    let and: String
+    let rtl: Bool
     var body: some View {
         let parts = text.components(separatedBy: " و ")
-        HStack(spacing: 5) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { i, t in
-                if i > 0 { Text(and).fontWeight(.regular).foregroundStyle(.white.opacity(0.6)) }
-                Text(ltrd(t, arab: arab)).monospacedDigit()
+        if rtl {
+            HStack(spacing: 5) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { i, t in
+                    if i > 0 { Text("و").fontWeight(.regular).foregroundStyle(.white.opacity(0.6)) }
+                    Text(ltrd(t, arab: arab)).monospacedDigit()
+                }
             }
+        } else {
+            // سطر واحد يصغر كله معًا إذا ضاق المكان، فلا تُقطع ساعة
+            Text(parts.joined(separator: "  ·  ")).monospacedDigit()
         }
     }
 }
@@ -179,14 +184,13 @@ private struct DoneInfo: View {
 
     @ViewBuilder private func row(_ day: String, _ times: String) -> some View {
         label(day)
-        Times(text: times, arab: state.arab, and: say(state, "و", "·", "·", "·"))
-            .layoutPriority(1)
+        Times(text: times, arab: state.arab, rtl: lang(state).rtl)
             .font(.system(size: 14, weight: .bold, design: .rounded))
             .foregroundStyle(.white)
     }
 
     private func label(_ t: String) -> some View {
-        Text(t.firstUp).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+        Text(t.firstUp).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).fixedSize()
     }
 }
 
