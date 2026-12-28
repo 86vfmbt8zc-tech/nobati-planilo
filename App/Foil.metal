@@ -160,11 +160,12 @@ static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * 
     float3 spot = artSpace(uv, asp);
     if (spot.z > 0.0) {
         Film f = foilArt(art, fromHeart(spot.xy), tilt.x + tilt.y * 0.7 + turn, pixel(box.zw, asp, scale), one, two);
-        c = mix(c, f.color, f.mask * spot.z);
+        float calm = 0.24 + 0.34 * exp(-d * d * 9.0);       // خفيفة كعلامة مائية، وتقوى حيث يمر الضوء وحده
+        c = mix(c, f.color, f.mask * spot.z * calm);
     }
     // الحبر يبقى حبرًا: اللمعة تمر فوق الورق، والحروف والأرقام تُقرأ من كل زاوية
     float ink = 1.0 - smoothstep(0.28, 0.66, dot(page, float3(0.299, 0.587, 0.114)));
-    c = mix(c, page, ink * 0.68);
+    c = mix(c, page, ink * 0.92);
     return half4(half3(clamp(c, 0.0, 1.0)), color.a);
 }
 

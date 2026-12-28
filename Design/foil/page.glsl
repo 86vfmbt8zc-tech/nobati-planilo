@@ -13,8 +13,9 @@ void main() {
   vec3 film = mix(vec3(0.94, 0.95, 0.95), vec3(1.0, 0.96, 0.80), sheen) + (spectrum(d * 0.9 + 0.30) - 0.5) * 0.07 * sheen;
   c = mix(c, film, sheen * 0.32 + hot * 0.30 * (0.45 + rough * 0.55));
   Film a = foilArt(f, at, tilt.x + tilt.y * 0.7 + time, px, one, two);
-  c = mix(c, a.color, a.mask * spot.z);
+  float calm = 0.24 + 0.34 * exp(-d * d * 9.0);
+  c = mix(c, a.color, a.mask * spot.z * calm);
   float ink = 1.0 - smoothstep(0.28, 0.66, dot(page, vec3(0.299, 0.587, 0.114)));
-  c = mix(c, page, ink * 0.68);
+  c = mix(c, page, ink * 0.92);
   o = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
