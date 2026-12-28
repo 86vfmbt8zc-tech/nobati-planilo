@@ -98,10 +98,10 @@ private final class Doors: UIViewController {
             self.left.transform = CGAffineTransform(translationX: -far, y: 0)
             self.right.transform = CGAffineTransform(translationX: far, y: 0)
         }
-        part.addAnimations { self.shades.forEach { $0.alpha = 1 } }
         part.addCompletion { _ in done() }
         light.startAnimation()
         part.startAnimation(afterDelay: 0.12 * pace)
+        UIView.animate(withDuration: 0.16 * pace, delay: 0.14 * pace) { self.shades.forEach { $0.alpha = 1 } }
         Task { try? await Task.sleep(for: .seconds(0.13 * pace)); tap(.soft) }
     }
 
