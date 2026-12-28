@@ -12,7 +12,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageFilter
 
 A, N = 2 * pi, 2048
-NAME, MARK = 'خـــزنــة', 'ألـفـا'      # الراية، ثم حزام التاج
+NAME, MARK = 'ألـــفـــا', 'خـزنـة'      # الراية، ثم حزام التاج
 R = random.Random(3)
 
 
