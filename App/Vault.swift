@@ -79,7 +79,7 @@ final class Vault: ObservableObject {
         for d in docs where waiting(d) && text[d.id] != nil && short(d) {
             let l = lines(d)
             let o = await Task.detached(priority: .userInitiated) { () -> Doc? in
-                let o = Origin.settle(d, l)
+                let o = Origin.settle(d, l, clues: false)
                 return o.nation != nil && Origin.enough(o, l, clues: false) ? o : nil
             }.value
             if let o { adopt(o, over: d, done: true) }
@@ -90,12 +90,12 @@ final class Vault: ObservableObject {
             guard short(d) else { continue }
             let u = url(d), l = lines(d), first = origin(d)
             let (o, done) = await Task.detached(priority: .utility) { () -> (Doc, Bool) in
-                let quick = Origin.settle(d, l)
+                let quick = Origin.settle(d, l, clues: false)
                 if (quick.nation != nil && Origin.enough(quick, l, clues: false)) || !Nation.kinds.contains(quick.kind) { return (quick, quick.nation != nil) }
                 let ims = Paper.images(u, limit: 2, side: 2600)
                 let all = l + ims.flatMap { DocReader.words($0) }
-                let again = Origin.settle(d, all)
-                if again.nation != nil, Origin.enough(again, all) { return (again, true) }
+                let again = Origin.settle(d, all, clues: !all.isEmpty)
+                if again.nation != nil, Origin.enough(again, all, clues: !all.isEmpty) { return (again, true) }
                 // الصورة كما التقطتها أنت: الضبط قد يُبهت الكتابة الوردية الفاتحة
                 let before = first.map { Paper.images($0, limit: 2, side: 2600) } ?? ims
                 var more = all

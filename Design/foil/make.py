@@ -6,13 +6,15 @@ import numpy as np
 from PIL import Image
 
 sys.dont_write_bytecode = True
-import motifs
+import motifs, scenes
 
 R = '../../Resources'; SHAPES = f'{R}/Assets.xcassets/Shapes'
 SET = '''TN crescent jasmine star8 olive|DZ crescent palm star8 olive|IT star12 laurel star5 lily|FR oak laurel star5 olive|MA seal rose star8 olive|LY crescent palm star8 olive|EG lotus palm star8 wheat|MR crescent palm star8 star5|DE oak laurel star5 linden|AT edelweiss oak star12 wheat|CH edelweiss linden star12 star5|ES sun laurel star8 olive|PT laurel star12 star5 olive|BE oak laurel star5 rose|NL tulip laurel star5 wheat|LU rose oak star5 laurel|GB rose oak star12 laurel|IE shamrock laurel star5 wheat|TR crescent tulip star8 star5|SA palm star8 star12 jasmine|AE palm star8 star12 jasmine|QA palm star8 star12 jasmine|KW palm star8 star12 jasmine|BH palm star8 star12 jasmine|OM palm rose star8 star12|JO olive star8 wheat star12|LB cedar jasmine star8 olive|PS olive star8 wheat jasmine|SY jasmine star8 olive wheat|IQ palm star8 wheat star12|YE palm star8 star12 wheat|SD palm star8 wheat star12|RO wheat oak star12 rose|AL olive laurel star12 wheat|GR laurel sun star12 olive|MT star8 laurel olive sun|PL oak wheat star12 linden|CZ linden oak star12 wheat|SK linden wheat star12 oak|HU tulip wheat star12 oak|SI linden edelweiss star5 wheat|HR laurel star12 star5 olive|RS linden oak star12 wheat|BA linden wheat star5 star12|BG rose wheat star12 sun|MD wheat oak star12 sun|UA wheat sun star12 linden|RU linden wheat star12 sun|DK wheat oak star12 rose|SE linden wheat star12 star5|NO wheat rose star12 oak|FI rose oak star12 wheat|LT oak wheat star12 linden|LV sun oak star5 wheat|EE oak wheat star12 star5|CY olive laurel star12 wheat|US star5 oak laurel wheat|CA maple laurel star5 wheat|SN star5 palm star12 sun|CI palm sun star12 star5|NG palm wheat star12 star5|PK crescent jasmine star8 wheat|BD lotus jasmine star8 wheat|IN lotus sun star12 jasmine|PH sun jasmine star5 palm|CN lotus star5 wheat star12|PE sun laurel star12 star5|BR star5 laurel palm sun|AR sun laurel star12 wheat'''
 SHORT = dict(IT='ITALIA', FR='FRANCE', DE='DEUTSCHLAND', AT='ÖSTERREICH', CH='HELVETIA', ES='ESPAÑA', PT='PORTUGAL', BE='BELGIQUE', NL='NEDERLAND', LU='LUXEMBOURG', GB='GREAT BRITAIN', IE='ÉIRE', TR='TÜRKİYE', RO='ROMÂNIA', AL='SHQIPËRIA', GR='ΕΛΛΑΔΑ', MT='MALTA', PL='POLSKA', CZ='ČESKO', SK='SLOVENSKO', HU='MAGYARORSZÁG', SI='SLOVENIJA', HR='HRVATSKA', RS='СРБИЈА', BA='BOSNA', BG='БЪЛГАРИЯ', MD='MOLDOVA', UA='УКРАЇНА', RU='РОССИЯ', DK='DANMARK', SE='SVERIGE', NO='NORGE', FI='SUOMI', LT='LIETUVA', LV='LATVIJA', EE='EESTI', CY='ΚΥΠΡΟΣ', US='UNITED STATES', CA='CANADA', SN='SÉNÉGAL', CI="CÔTE D'IVOIRE", NG='NIGERIA', BD='BANGLADESH', IN='INDIA', PH='PILIPINAS', CN='中国', PE='PERÚ', BR='BRASIL', AR='ARGENTINA')
 TONE = dict(TN=[[.86, .10, .16], [1, .78, .38]], IT=[[.02, .55, .30], [.86, .14, .20]], DZ=[[.02, .52, .30], [.85, .12, .20]])
 GOLD = [1, .78, .38]
+# منظر كل بلد ونقشة بلاطه
+LAND = '''TN tunis zellij|DZ djazair girih|IT roma marble|FR forum rays|MA riad zellij|LY dunes girih|EG pyramids scale|MR dunes zellij|DE fields weave|AT alps weave|CH alps marble|ES riad scale|PT coast scale|BE fields scale|NL fields rays|LU fields marble|GB fields marble|IE fields weave|TR domes girih|SA dunes zellij|AE dunes girih|QA coast zellij|KW coast girih|BH coast zellij|OM dunes scale|JO forum girih|LB forum zellij|PS domes zellij|SY riad girih|IQ domes zellij|YE dunes rays|SD pyramids girih|RO alps scale|AL alps rays|GR forum marble|MT coast marble|PL fields weave|CZ fields marble|SK alps weave|HU fields rays|SI alps marble|HR coast rays|RS fields scale|BA domes weave|BG alps rays|MD fields weave|UA fields rays|RU fields scale|DK fields marble|SE alps weave|NO alps scale|FI fields weave|LT fields scale|LV fields marble|EE fields rays|CY coast marble|US forum rays|CA alps weave|SN coast girih|CI coast weave|NG fields girih|PK domes zellij|BD domes scale|IN domes marble|PH coast rays|CN alps scale|PE alps girih|BR coast weave|AR alps rays'''
 
 
 def tones(code):
@@ -35,9 +37,23 @@ if __name__ == '__main__':
     for n in motifs.ALL:
         d = f'{SHAPES}/{n}.imageset'; os.makedirs(d, exist_ok=True); motifs.png(n, f'{d}/{n}.png')
         json.dump({'images': [{'filename': f'{n}.png', 'idiom': 'universal', 'scale': '1x'}], **info}, open(f'{d}/Contents.json', 'w'))
+    # المناظر والنقشات: لون واحد، والشفافية وحدها ترسم. تخفت تحت اسم صاحب الوثيقة
+    yy, xx = np.mgrid[0:scenes.H, 0:scenes.W].astype(np.float32); u, v = xx / scenes.W, yy / scenes.H
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    def sheet(folder, name, plate, k):
+        d = f'{R}/Assets.xcassets/{folder}/{name}.imageset'; os.makedirs(d, exist_ok=True)
+        json.dump({**info, 'properties': {'provides-namespace': True}}, open(f'{R}/Assets.xcassets/{folder}/Contents.json', 'w'))
+        a = np.frombuffer(plate.s.get_data(), np.uint8).reshape(scenes.H, plate.s.get_stride())[:, :scenes.W].astype(np.float32) * k
+        o = np.full((scenes.H, scenes.W, 2), 255, np.uint8); o[..., 1] = np.clip(a, 0, 255); Image.fromarray(o, 'LA').save(f'{d}/{name}.png')
+        json.dump({'images': [{'filename': f'{name}.png', 'idiom': 'universal', 'scale': '3x'}], **info}, open(f'{d}/Contents.json', 'w'))
+    for n in scenes.SCENES:
+        sheet('Scenes', n, scenes.scene(n), 1 - .52 * ss(.60, .74, u) * ss(.66, .78, v))
+        if n != 'firenze': sheet('Scenes', n + '-road', scenes.scene(n, True), 1 - .52 * ss(.60, .74, u) * ss(.66, .78, v))
+    for n in ('zellij', 'marble', 'girih', 'scale', 'weave', 'rays'): sheet('Tiles', n, scenes.tile(n), 1 - .55 * ss(.35, .95, v))
+    land = {l.split()[0]: l.split()[1:] for l in LAND.split('|')}
     sets = {l.split()[0]: l.split()[1:] for l in SET.split('|')}
     p = f'{R}/nations.json'; N = json.load(open(p))
-    assert set(sets) == {n['id'] for n in N} and all(s in motifs.ALL and len(v) == 4 for v in sets.values() for s in v)
-    for n in N: n['shapes'] = sets[n['id']]; n['short'] = SHORT.get(n['id'], n['name']); n['tones'] = tones(n['id'])
+    assert set(sets) == set(land) == {n['id'] for n in N} and all(s in motifs.ALL and len(v) == 4 for v in sets.values() for s in v)
+    for n in N: n['shapes'] = sets[n['id']]; n['short'] = SHORT.get(n['id'], n['name']); n['tones'] = tones(n['id']); n['scene'], n['tile'] = land[n['id']]
     json.dump(N, open(p, 'w'), ensure_ascii=False, separators=(',', ':'))
     for n in N: print(n['id'], n['short'], n['tones'], *n['shapes'])

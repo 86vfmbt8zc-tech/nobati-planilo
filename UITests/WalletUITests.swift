@@ -522,18 +522,15 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("65-map-turned")
         next.tap()
-        var at = CGVector.zero
         for (i, n) in ["bag", "stairs", "check", "stamp", "gate"].enumerated() {
             sleep(3)
             shot("\(66 + i)-map-\(n)")
-            // مكان الزر ثابت: نسأل عنه مرة واحدة، فالخريطة تشغل المحاكي عن الرد
-            if i == 0 { let f = app.webViews.buttons["التالي"].frame; at = CGVector(dx: f.midX, dy: f.midY) }
-            if i < 4 { app.coordinate(withNormalizedOffset: .zero).withOffset(at).tap() }
+            if i < 4 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.194, dy: 0.884)).tap() }     // مكان «التالي»: السؤال عنه يتعثر والخريطة تشغل المحاكي
         }
         // المحاكي البطيء يضيع لمسة أحيانًا
         let last = app.webViews.buttons["التالي"]
         for _ in 0..<2 where last.exists { last.tap(); sleep(4) }
-        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'البوابة'")).firstMatch.exists)
+        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'البوابة'")).firstMatch.waitForExistence(timeout: 60))
         app.buttons["تم"].firstMatch.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 10))
     }
@@ -809,6 +806,22 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(any("page").waitForExistence(timeout: 15))
         sleep(2)
         shot("122-nation-open")
+    }
+    /// غلاف مفتوح لكل وثيقة نعرف بلدها: المنظر والنقشة يتبدّلان
+    func test1Lands() {
+        open("-nations", "-tilt=0.10,-0.04")
+        XCTAssertTrue(app.buttons["card-license"].waitForExistence(timeout: 20))
+        sleep(25)
+        let all = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["card-license", "card-identity", "card-residence"]))
+        XCTAssertGreaterThan(all.count, 3)
+        for i in 0..<min(5, all.count) {
+            all.element(boundBy: i).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            XCTAssertTrue(any("open-mark").waitForExistence(timeout: 10))
+            sleep(2)
+            shot("\(160 + i)-land")
+            pullDown()
+            sleep(1)
+        }
     }
     func test1NationsMore() {
         open("-nations", "-more")

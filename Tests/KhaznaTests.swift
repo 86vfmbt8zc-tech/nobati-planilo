@@ -540,7 +540,10 @@ final class KhaznaTests: XCTestCase {
     /// رقم يشبه رقمًا تونسيًا لا يسبق قراءة الصورة
     func testClueWaitsForPicture() {
         let d = Doc(kind: .license, number: "00/000000")
-        XCTAssertFalse(Origin.enough(d, [], clues: false))
+        let o = Origin.settle(d, [], clues: false)
+        XCTAssertNil(o.nation)
+        XCTAssertFalse(Origin.enough(o, [], clues: false))
+        XCTAssertEqual(Origin.settle(d, ["SPECIMEN"]).nation?.id, "TN")
         XCTAssertTrue(Origin.enough(d, []))
         XCTAssertEqual(Origin.settle(d, ["PATENTE DI GUIDA", "REPUBBLICA ITALIANA"]).nation?.id, "IT")
     }
@@ -552,6 +555,8 @@ final class KhaznaTests: XCTestCase {
             XCTAssertEqual(n.tones.map(\.count), [3, 3], n.id)
             XCTAssertFalse(n.short.isEmpty, n.id)
             for s in n.shapes { XCTAssertNotNil(UIImage(named: "Shapes/" + s), s) }
+            XCTAssertNotNil(UIImage(named: n.pattern), n.id)
+            for k in Nation.kinds { XCTAssertNotNil(UIImage(named: n.view(k)), n.id + " " + n.view(k)) }
         }
         for n in [Nation.named("تونس"), Nation.named("إيطاليا"), nil] {
             let im = FoilArt.draw(n), cg = try XCTUnwrap(im.cgImage)

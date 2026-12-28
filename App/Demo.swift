@@ -79,6 +79,10 @@ enum Demo {
             v.put(Doc(kind: .identity, holder: "أمين الظاهري", number: "CA00000AA", expiry: later), pdf: card(["REPUBBLICA ITALIANA", "CARTA DI IDENTITA", "SPECIMEN"]), cover: nil)
             v.put(Doc(kind: .residence, holder: "أمين الظاهري", number: "I0000000", expiry: later), pdf: card(["PERMESSO DI SOGGIORNO", "REPUBBLICA ITALIANA", "SPECIMEN"]), cover: nil)
             v.put(Doc(kind: .passport, holder: "أمين الظاهري", number: "X000000", country: "تونس", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
+            if args.contains("-lands") {                    // غلاف لكل منظر
+                for c in ["مصر", "السعودية", "المغرب", "النمسا", "فرنسا", "ألمانيا", "تركيا", "البرتغال"] { v.put(Doc(kind: .identity, holder: "أمين الظاهري", country: c, expiry: later), pdf: card(["SPECIMEN"]), cover: nil) }
+                return
+            }
             if args.contains("-more") {
                 v.put(Doc(kind: .residence, holder: "ليلى المثالية", country: "إيطاليا", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)
                 v.put(Doc(kind: .license, holder: "ليلى المثالية", country: "ألمانيا", expiry: later), pdf: card(["SPECIMEN"]), cover: nil)

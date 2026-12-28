@@ -2,17 +2,55 @@
   "fill-specializations": [
     {
       "value": {
-        "automatic-gradient": "srgb:0.00000,0.00000,0.00000,1.00000"
+        "automatic-gradient": "srgb:0.07000,0.13000,0.44000,1.00000"
       }
     }
   ],
   "groups": [
     {
-      "name": "figure",
+      "name": "ribbon",
       "layers": [
         {
-          "image-name": "figure.png",
-          "name": "figure",
+          "image-name": "ribbon.png",
+          "name": "ribbon",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "eagle",
+      "layers": [
+        {
+          "image-name": "eagle.png",
+          "name": "eagle",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "seal",
+      "layers": [
+        {
+          "image-name": "seal.png",
+          "name": "seal",
           "glass": true
         }
       ],

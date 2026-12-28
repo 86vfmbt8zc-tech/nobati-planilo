@@ -19,10 +19,17 @@ struct Nation: Decodable, Identifiable, Hashable {
     let shapes: [String]        // أشكال لمعتها الأربعة: زهرتها أو شجرتها أو نقشتها
     let short: String           // اسمها بلغتها، يدور حول الختم
     let tones: [[Double]]       // لونا علمها
+    let scene: String           // منظرها على الغلاف: معالمها وأرضها
+    let tile: String            // نقشة بلاطها خلفه
 
     var she: String { he + "ة" }
     var flag: String { "Nations/flag-" + id }
     var map: String { "Nations/map-" + id }
+    var pattern: String { "Tiles/" + tile }
+    /// المنظر يتبدّل مع الوثيقة: طريق للرخصة وأوراق السيارة، ومدينة للإقامة، ومعالم البلد لغيرها
+    func view(_ k: DocKind) -> String {
+        "Scenes/" + ([.license, .car].contains(k) ? scene + "-road" : k == .residence && scene == "roma" ? "firenze" : scene)
+    }
     /// الاسم الرسمي مكتوب بالعربية
     var arabic: Bool { Find.arabic(state) > 3 }
 
@@ -139,13 +146,13 @@ enum Origin {
     static func health(_ raw: [String]) -> Bool { says(raw.map(split), key("tessera sanitaria")) }
 
     /// ما نعرفه من النص عن وثيقة محفوظة. لا يغيّر اسمًا كتبته أنت
-    static func settle(_ d: Doc, _ lines: [String], nation seen: Nation? = nil, kind saw: DocKind? = nil) -> Doc {
+    static func settle(_ d: Doc, _ lines: [String], nation seen: Nation? = nil, kind saw: DocKind? = nil, clues: Bool = true) -> Doc {
         var o = d
         o.holder = DocReader.tidy(d.holder)
         let card: Set<DocKind> = [.identity, .residence, .license]
         if health(lines) { if o.title.isEmpty, o.kind != .passport { o.title = "البطاقة الصحية" } }
         else if let k = kind(lines) ?? saw, k != o.kind, card.union([.other]).contains(o.kind), card.union([.passport, .car]).contains(k) { o.kind = k }
-        if let n = nation(lines) ?? clue(o, lines) ?? seen { o.country = n.name }
+        if let n = nation(lines) ?? (clues ? clue(o, lines) : nil) ?? seen { o.country = n.name }
         else if let n = Nation.named(o.country) { o.country = n.name }      // TUN تصير تونس
         return o
     }

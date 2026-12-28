@@ -131,13 +131,13 @@ struct FlagBadge: View {
     }
 }
 
-/// غلاف وثيقة عرفنا بلدها: علمها واسمها كاملًا في الشريط الظاهر من الكومة، وخريطتها بحرير علمها تحته.
+/// غلاف وثيقة عرفنا بلدها: علمها واسمها كاملًا في الشريط الظاهر من الكومة، وتحته خريطتها بحرير علمها أمام معالمها وأرضها.
 /// رسم من خزنة، وليس تقليدًا لشكل البطاقة الأصلية
 private struct NationFace: View {
     let doc: Doc
     let nation: Nation
     let twin: Bool
-    private let amber = Color(red: 1, green: 0.80, blue: 0.45)
+    private let amber = Color(red: 1, green: 0.80, blue: 0.45), cream = Color(red: 1, green: 0.94, blue: 0.80)
 
     var body: some View {
         GeometryReader { g in
@@ -145,17 +145,18 @@ private struct NationFace: View {
             ZStack {
                 doc.color
                 LinearGradient(colors: [.white.opacity(0.14), .clear, .black.opacity(0.20)], startPoint: .top, endPoint: .bottom)
-                Guilloche(color: .white.opacity(0.09), petals: 11)
+                Image(nation.pattern).renderingMode(.template).resizable().frame(width: w, height: h).foregroundStyle(cream.opacity(0.13))
                 RadialGradient(colors: [.white.opacity(0.14), .clear], center: UnitPoint(x: 0.26, y: 0.62), startRadius: 0, endRadius: h * 0.62)
                 Glow(nation: nation)
-                // رمز النوع في وسط الختم
-                Image(systemName: doc.kind.icon).resizable().scaledToFit().foregroundStyle(.white.opacity(0.10))
-                    .frame(width: h * 0.30, height: h * 0.30)
+                Image(nation.view(doc.kind)).renderingMode(.template).resizable().frame(width: w, height: h).foregroundStyle(Color(red: 0.93, green: 0.83, blue: 0.59).opacity(0.62))
+                // شكل البلد في وسط الختم: هلال تونس، ونجمة ساحات إيطاليا
+                Image("Shapes/" + nation.shapes[0]).renderingMode(.template).resizable().scaledToFit().foregroundStyle(cream.opacity(0.30))
+                    .frame(width: h * 0.25, height: h * 0.25).frame(width: h * 0.30, height: h * 0.30)
                     .padding(.leading, w * 0.295 - h * 0.15).padding(.bottom, h * 0.114)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                Image(nation.map).resizable().scaledToFit().frame(width: h * 0.76, height: h * 0.76)
+                Image(nation.map).resizable().scaledToFit().frame(width: h * 0.61, height: h * 0.61)
                     .shadow(color: .black.opacity(0.42), radius: 7, y: 5)
-                    .padding(.trailing, w * 0.025).padding(.bottom, h * 0.005)
+                    .padding(.trailing, w * 0.03).padding(.bottom, h * 0.05)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 words
             }
