@@ -12,6 +12,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageFilter
 
 A, N = 2 * pi, 2048
+NAME, MARK = 'خـــزنــة', 'ألـفـا'      # الراية، ثم حزام التاج
 R = random.Random(3)
 
 
@@ -139,7 +140,7 @@ def scroll(p):
     xs = [lerp(-W, W, i / 60) for i in range(61)]; a, b = [(x, f(x) - Hh) for x in xs], [(x, f(x) + Hh) for x in xs]; o = a + b[::-1]; p.shape(o, .96, .0066); p.hold(o)
     for m in (-1, 1): p.brush([(m * (W - .012), f(W) - Hh), (m * (W - .016), f(W)), (m * (W - .012), f(W) + Hh)], .010, .030, 0, .95); p.brush([(m * (W - .062), f(W) - Hh + .02), (m * (W - .066), f(W) + .01), (m * (W - .060), f(W) + Hh)], .001, .0070, 0, .8)
     for d in (-Hh + .0165, Hh - .0165): p.path([(x, f(x) + d) for x in xs], False); p.c.set_source_rgba(0, 1, 0, .85); p.c.set_line_width(.0042); p.c.stroke()
-    p.c.restore(); write(p, words('خـزنـة ألـفـا', .166, -50), lambda x, y: (x * 1.03, y + f(x * 1.03) - .003), fat=.0030)
+    p.c.restore(); write(p, words(NAME, .152), lambda x, y: (x * 1.06, y + f(x * 1.06) - .004), fat=.0040)
     for m in (-1, 1): x = m * .262; p.gap(star(x, f(x), .0190)); p.shape(star(x, f(x), .0085), .95, 0)
 
 
@@ -161,7 +162,7 @@ def crown(p):
     p.shape(star(0, -.104, .046), .1, .0050); p.hold(star(0, -.104, .046)); p.brush(spline([(-.018, -.132), (-.024, -.108), (-.012, -.086)], 6), .001, .0090); p.c.restore(); p.path(ring(.003, -.103, .0095)); p.c.set_source_rgba(0, 1, 0, .85); p.c.fill()
     # الحزام ثم الباطن
     a = [(W * 1.06 * x, f(W * x, .052, -.030)) for x in xs]; b = [(W * .97 * x, f(W * x, .132, -.030)) for x in xs]; o = a + b[::-1]; p.shape(o, 0, .0062); p.hold(o); p.brush([tuple(lerp(a[i][j], b[i][j], .13) for j in (0, 1)) for i in range(1, 40)], .0022, .0050); p.brush([tuple(lerp(a[i][j], b[i][j], .86) for j in (0, 1)) for i in range(1, 40)], .0022, .0050)
-    write(p, words('أمين الظاهري', .066, 40), lambda x, y: (x, y + f(x, .092, -.030) - .001), False, fat=.0022)
+    write(p, words(MARK, .068), lambda x, y: (x * 1.05, y + f(x * 1.05, .092, -.030) - .001), False, fat=.0036)
     for m in (-1, 1):
         for z, h in ((.80, .0165), (.655, .0095)): x = m * W * z; y = f(x, .092, -.030); p.shape(star(x, y, h), .95, 0, .0030); p.path(ring(x, y, h * .3)); p.c.set_source_rgb(0, 1, 0); p.c.fill()
     p.c.restore(); q = [(W * .955 * x, f(W * x, .1285, -.030)) for x in xs]; d = [(W * .955 * x, f(W * x, .134, .040)) for x in xs]; o = q + d[::-1]; p.shape(o, 0, .0060); p.hold(o)
