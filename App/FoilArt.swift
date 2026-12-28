@@ -24,7 +24,7 @@ struct FoilArt: @unchecked Sendable {
     static func warm(_ l: [Nation]) { Task.detached(priority: .utility) { for n in l { _ = of(n) } } }
 
     static let side: CGFloat = 512
-    static let plain = ["star12", "star8", "star5", "olive"]
+    static let plain = ["star12", "laurel", "star5", "olive"]
 
     /// الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق اسمه و«نسخة رقمية»
     static func draw(_ n: Nation?) -> UIImage {

@@ -51,7 +51,7 @@ class Print:
         L, Q = offset(p, lambda t: w * s.u * (.35 + .65 * max(0, sin(pi * t)) ** .5) / 2); s.path(L + Q[::-1]); s.c.set_source_rgba(0, 1, 0, a); s.c.fill()
     def gap(s, p): c = s.c; c.set_operator(C.OPERATOR_DEST_OUT); s.path(p); c.set_source_rgba(0, 0, 0, 1); c.fill(); c.set_operator(C.OPERATOR_OVER)
 def ring(x, y, r, n=26): return [(x + r * cos(i * A / n), y + r * sin(i * A / n)) for i in range(n)]
-def star(x, y, r, k=8, q=.765, o=-pi / 2): return [(x + (r if i % 2 == 0 else r * q) * cos(o + i * pi / k), y + (r if i % 2 == 0 else r * q) * sin(o + i * pi / k)) for i in range(2 * k)]
+def star(x, y, r, *_): return ring(x, y, r * .90, 16)        # كانت نجمة، ولم تعجب صاحبها: دائرة مكانها في كل موضع
 
 
 # ———— الكتابة: حروف حقيقية مشكّلة، تُلفّ على انحناء ما كُتبت عليه
@@ -142,7 +142,6 @@ def scroll(p):
     for m in (-1, 1): p.brush([(m * (W - .012), f(W) - Hh), (m * (W - .016), f(W)), (m * (W - .012), f(W) + Hh)], .010, .030, 0, .95); p.brush([(m * (W - .062), f(W) - Hh + .02), (m * (W - .066), f(W) + .01), (m * (W - .060), f(W) + Hh)], .001, .0070, 0, .8)
     for d in (-Hh + .0165, Hh - .0165): p.path([(x, f(x) + d) for x in xs], False); p.c.set_source_rgba(0, 1, 0, .85); p.c.set_line_width(.0042); p.c.stroke()
     p.c.restore(); write(p, words(NAME, .152), lambda x, y: (x * 1.06, y + f(x * 1.06) - .004), fat=.0040)
-    for m in (-1, 1): x = m * .262; p.gap(star(x, f(x), .0190)); p.shape(star(x, f(x), .0085), .95, 0)
 
 
 # ———— التاج: يُرى من تحت، فيظهر باطنه
@@ -255,7 +254,7 @@ def key(p):
     for x, l in TEETH: q = K([(x - 17, 1060), (x + 17, 1060), (x + 17, l - 12), (x + 26, l - 8), (x + 26, l), (x - 26, l), (x - 26, l - 8), (x - 17, l - 12)]); tone(p, q, .35); p.brush(K([(x - 6, 1076), (x - 7, l - 14)]), .002, .0120, 1); ink(q, .0036, .85, True)
     o = spline(K([(-392, 1048), (-300, 1026), (-160, 1016), (0, 1014), (160, 1016), (300, 1026), (398, 1050), (300, 1074), (160, 1084), (0, 1086), (-160, 1084), (-300, 1074)]), 8, True); tone(p, o, .20); p.hold(o); q = spline(K([(-380, 1040), (0, 1028), (386, 1042)]), 10); L, Q = offset(q, lambda t: .032 * sin(pi * t) ** .3); tone(p, L + Q[::-1], .95); [ink(K([(x, 1008), (x + 7, 1050), (x + 3, 1092)]), .0034, .85) for x in range(-372, 380, 25)]; p.c.restore(); ink(o, .0036, .85, True)
     for x in (-372, 392): q = spline(K([(x - 13, 1012), (x + 13, 1012), (x + 17, 1050), (x + 13, 1088), (x - 13, 1088), (x - 17, 1050)]), 5, True); tone(p, q, .3); p.brush(K([(x - 4, 1020), (x - 6, 1050), (x - 4, 1080)]), .002, .0100, 1); ink(q, .0036, .85, True)
-    x, y = K([(-462, 1050)])[0]; o = star(x, y, .138); tone(p, o, .20); p.hold(o); p.brush(spline([(x - .050, y - .080), (x - .094, y), (x - .060, y + .070)], 8), .002, .0240, 1); p.brush(spline([(x + .030, y - .092), (x + .080, y - .040), (x + .088, y + .020)], 8), .001, .0120, 1); p.c.restore(); ink(o, .0040, .9, True); ink(star(x, y, .092), .0032, .8, True); p.gap(star(x, y, .062))
+    x, y = K([(-462, 1050)])[0]; o = [(x + (.112 + .024 * cos(3 * (t - pi))) * cos(t), y + (.112 + .024 * cos(3 * (t - pi))) * sin(t)) for t in [i * A / 48 for i in range(48)]]; tone(p, o, .20); p.hold(o); p.brush(spline([(x - .050, y - .080), (x - .094, y), (x - .060, y + .070)], 8), .002, .0240, 1); p.brush(spline([(x + .030, y - .092), (x + .080, y - .040), (x + .088, y + .020)], 8), .001, .0120, 1); p.c.restore(); ink(o, .0040, .9, True); ink(star(x, y, .092), .0032, .8, True); p.gap(star(x, y, .062))
 
 
 def layer(n, draw): p = Print(n); draw(p); a = np.frombuffer(p.s.get_data(), np.uint8).reshape(n, n, 4).astype(np.float32) / 255; al = np.maximum(a[..., 3], 1e-3); return a[..., 2] / al, a[..., 1] / al, a[..., 0] / al, a[..., 3]

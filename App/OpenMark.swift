@@ -42,7 +42,7 @@ struct OpenMark: View {
     }
 }
 
-/// رسم واحد يتبدّل ولا يُستبدل: قفل في حلقة، تنفتح الحلقة أربع زوايا وفيها وجه، ثم تنغلق على علامة النجاح أو الخطأ.
+/// رسم واحد يتبدّل ولا يُستبدل: ختم خزنة، تنفتح حافته أربع زوايا وفيها وجه، ثم تنغلق على علامة النجاح أو الخطأ.
 /// كل جزء يبدأ حين ينتهي ما قبله، فلا شكل فوق شكل. نموذجه وصور حركته في Design/mark
 private struct Lock: View {
     let face: OpenMark.Face
@@ -121,8 +121,8 @@ private struct Pose {
         case (.look, .eyes): return Beat(delay: 0.26, length: 0.36, curve: spring)
         case (.look, .nose): return Beat(delay: 0.36, length: 0.26, curve: ease)
         case (.look, .mouth): return Beat(delay: 0.46, length: 0.34, curve: ease)
-        case (.shut, .frame): return Beat(delay: 0.08, length: 0.34, curve: ease)
-        case (.shut, .lock): return Beat(delay: 0.22, length: 0.50, curve: spring)
+        case (.shut, .frame): return Beat(delay: 0.04, length: 0.28, curve: ease)
+        case (.shut, .lock): return Beat(delay: 0.30, length: 0.48, curve: spring)
         case (.ok, .frame): return Beat(delay: 0.03, length: 0.27, curve: ease)
         case (.ok, .green): return Beat(delay: 0.06, length: 0.20, curve: out)
         case (.ok, .check): return Beat(delay: 0.22, length: 0.26, curve: ease)
@@ -166,15 +166,15 @@ private struct Drawing {
         var g = canvas
         if face == .no, t > 0.16, t < 0.76 { g.translateBy(x: 9 * exp(-5.2 * (t - 0.16)) * sin((t - 0.16) * 34), y: 0) }
         // ضغطة خفيفة لحظة تكتمل العلامة
-        let big = (1 + (face == .ok ? 0.10 * exp(-pow((t - 0.40) / 0.09, 2)) : 0)) * (1 - 0.35 * v[.gone])
+        let big = (1 + (face == .ok ? 0.08 * exp(-pow((t - 0.40) / 0.09, 2)) : 0)) * (1 - 0.35 * v[.gone])
         g.scaleBy(x: big, y: big)
         g.opacity = 1 - v[.gone]
         guard g.opacity > 0.01 else { return }
         if face == .shut { invite(g, after: 0.9) }
         if face == .no { invite(g, after: 1.4) }
-        if face == .ok { burst(g) }
+        if face == .ok || face == .go { laurel(g) }
         frame(g)
-        lock(g)
+        seal(g)
         look(g)
         let ink = GraphicsContext.Shading.color(ink)
         if v[.check] > 0.01 { g.stroke(Path { $0.addLines([CGPoint(x: -14.5, y: 1.5), CGPoint(x: -4.5, y: 11.5), CGPoint(x: 15.5, y: -10.5)]) }.trimmedPath(from: 0, to: v[.check]), with: ink, style: pen(6)) }
@@ -189,22 +189,32 @@ private struct Drawing {
         if w < 1 { g.stroke(disc(36 + 20 * Pose.out(w)), with: .color(ink.opacity(0.45 * (1 - w))), lineWidth: 3.2 * (1 - w) + 0.4) }
     }
 
-    /// النجاح: نجمة الشعار تنفتح من الحلقة، ومعها ثمانية أشعة
-    private func burst(_ g: GraphicsContext) {
-        let p = (t - 0.34) / 0.62
-        guard !still, p > 0, p < 1 else { return }
-        let e = Pose.out(p), r = 38 + 26 * e
-        var c = g
-        c.rotate(by: .radians(0.39 * e))
-        let star = Path { s in
-            s.addLines((0..<16).map { i in let a = -Double.pi / 2 + Double(i) * .pi / 8, k = i % 2 == 0 ? r : r * 0.765; return CGPoint(x: cos(a) * k, y: sin(a) * k) })
-            s.closeSubpath()
+    /// النجاح: غصنا الغار من الشعار يطلعان من أسفل الحلقة ويلتفّان عليها، ورقة بعد ورقة
+    private func laurel(_ g: GraphicsContext) {
+        let done = face == .go, e = done ? 1 : Pose.ease((t - 0.26) / 0.50)
+        guard e > 0 else { return }
+        let leaf = Path { p in
+            p.move(to: .zero)
+            p.addCurve(to: CGPoint(x: 0, y: -12.5), control1: CGPoint(x: 3.7, y: -3.1), control2: CGPoint(x: 3.5, y: -8.7))
+            p.addCurve(to: .zero, control1: CGPoint(x: -3.5, y: -8.7), control2: CGPoint(x: -3.7, y: -3.1))
         }
-        c.stroke(star, with: .color(gold.opacity(1 - p)), style: pen(3.4 * (1 - p) + 0.6))
-        let near = 42 + 20 * e, far = near + 11 * sin(.pi * min(1, p * 1.15))
-        for i in 0..<8 {
-            let a = Double(i) * .pi / 4 + .pi / 8
-            g.stroke(Path { $0.move(to: CGPoint(x: cos(a) * near, y: sin(a) * near)); $0.addLine(to: CGPoint(x: cos(a) * far, y: sin(a) * far)) }, with: .color(ink.opacity(1 - p)), style: pen(4 * (1 - p) + 0.5))
+        func spot(_ q: Double) -> (Double, CGPoint) { let a = Double.pi * (0.47 - 0.80 * q); return (a, CGPoint(x: cos(a) * 45, y: sin(a) * 45)) }
+        for side in [-1.0, 1] {
+            var c = g
+            c.scaleBy(x: side, y: 1)
+            c.stroke(Path { $0.addLines((0...24).map { spot(e * Double($0) / 24).1 }) }, with: .color(gold), style: pen(2))
+            for i in 0..<8 {
+                let q = (Double(i) + 0.6) / 8, k = done ? 1 : Pose.spring((t - 0.26 - 0.50 * (0.18 + 0.62 * q)) / 0.34)
+                guard k > 0.01 else { continue }
+                let (a, at) = spot(q), z = (1.06 - 0.34 * q) * k
+                for h in i == 7 ? [0.0] : [-0.62, 0.62] {
+                    var l = c
+                    l.translateBy(x: at.x, y: at.y)
+                    l.rotate(by: .radians(a + h))
+                    l.scaleBy(x: z, y: z)
+                    l.fill(leaf, with: .color(gold))
+                }
+            }
         }
     }
 
@@ -227,23 +237,16 @@ private struct Drawing {
         }
     }
 
-    private func lock(_ g: GraphicsContext) {
+    /// الختم: قرص بلون الشعار، حافته ذهبية، والنسر في وسطه
+    private func seal(_ g: GraphicsContext) {
         let a = v[.lock]
         guard a > 0.01 else { return }
-        var c = faded(g, a * 1.4)
-        c.scaleBy(x: 0.55 + 0.45 * a, y: 0.55 + 0.45 * a)
-        let up = (1 - min(1, max(0, a))) * 7, y = -8 - up, k = 8 * 0.5523      // الحلقة تنزل في القفل حين يُقفل
-        c.stroke(Path { p in
-            p.move(to: CGPoint(x: -8, y: -3 - up * 0.2))
-            p.addLine(to: CGPoint(x: -8, y: y))
-            p.addCurve(to: CGPoint(x: 0, y: y - 8), control1: CGPoint(x: -8, y: y - k), control2: CGPoint(x: -k, y: y - 8))
-            p.addCurve(to: CGPoint(x: 8, y: y), control1: CGPoint(x: k, y: y - 8), control2: CGPoint(x: 8, y: y - k))
-            p.addLine(to: CGPoint(x: 8, y: -3 - up))
-        }, with: .color(ink), style: pen(4.4))
-        c.fill(box(-13, -3, 26, 20, 5), with: .color(ink))
-        let hole = GraphicsContext.Shading.color(dark ? .black : .white)
-        c.fill(Path(ellipseIn: CGRect(x: -2.7, y: 2.3, width: 5.4, height: 5.4)), with: hole)
-        c.fill(Path { $0.addLines([CGPoint(x: -1.3, y: 5), CGPoint(x: 1.3, y: 5), CGPoint(x: 2.3, y: 11.5), CGPoint(x: -2.3, y: 11.5)]) }, with: hole)
+        var c = faded(g, a * 1.3)
+        c.fill(disc(36), with: .radialGradient(Gradient(colors: [Color(red: 0.61, green: 0.08, blue: 0.125), Color(red: 0.37, green: 0.012, blue: 0.035)]), center: CGPoint(x: -9, y: -13), startRadius: 2, endRadius: 46))
+        c.stroke(disc(32.6), with: .color(Ink.gilt), lineWidth: 1.5)
+        let k = 0.80 + 0.20 * a
+        c.scaleBy(x: k, y: k)
+        c.draw(Image("Seal"), in: CGRect(x: -26.5, y: -27, width: 53, height: 53))
     }
 
     /// يلتفت يمينًا ويسارًا ويرمش، وخط ضوء يمر عليه صعودًا ونزولًا
