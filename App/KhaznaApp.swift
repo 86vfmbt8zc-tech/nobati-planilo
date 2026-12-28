@@ -71,6 +71,7 @@ private struct Root: View {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        Demo.meter
         BGTaskScheduler.shared.register(forTaskWithIdentifier: FlightDay.task, using: nil) { t in
             let job = Task { @MainActor in
                 FlightDay.shared.schedule()

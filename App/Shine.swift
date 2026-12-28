@@ -20,6 +20,10 @@ final class Tilt {
 
     private func start() {
         if let t = Demo.tilt { now = t; return }
+        if Demo.sway {      // المحاكي بلا جهاز اتزان: نهزّه نحن بنفس السرعة
+            Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { let t = Date().timeIntervalSinceReferenceDate; self?.take(x: 0.2 * sin(t * 2), y: -0.6 + 0.1 * sin(t * 1.3), z: -0.7, dt: 1.0 / 60) } }
+            return
+        }
         guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
         home = nil
         let rate = ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 30 : 1.0 / 60

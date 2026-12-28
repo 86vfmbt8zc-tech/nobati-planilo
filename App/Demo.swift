@@ -11,7 +11,28 @@ enum Demo {
     static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
     /// زر محفظة أبل في التصوير: بطاقة صعود حقيقية تحتاج توقيع شركة
     static let pass = on && ProcessInfo.processInfo.arguments.contains("-pass")
+    /// يعدّ الصور في الثانية والتطبيق يُمرَّر، ويكتبها كل ثانية: العدد، ثم أطول توقف بالملّي ثانية
+    static let meter: Void = {
+        guard ProcessInfo.processInfo.arguments.contains("-meter") else { return }
+        final class Count: NSObject {
+            var last = 0.0, start = 0.0, n = 0, worst = 0.0
+            @objc func tick(_ l: CADisplayLink) {
+                if last == 0 { last = l.timestamp; start = last; return }
+                n += 1
+                worst = max(worst, l.timestamp - last)
+                last = l.timestamp
+                guard last - start >= 1 else { return }
+                let line = "\(Int((Double(n) / (last - start)).rounded())) \(Int(worst * 1000))\n"
+                if let h = FileHandle(forWritingAtPath: "/tmp/kz-fps.txt") { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() } else { try? line.write(toFile: "/tmp/kz-fps.txt", atomically: false, encoding: .utf8) }
+                (start, n, worst) = (last, 0, 0)
+            }
+        }
+        let c = Count(), l = CADisplayLink(target: c, selector: #selector(Count.tick))
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        l.add(to: .main, forMode: .common)
+    }()
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
+    static let sway = ProcessInfo.processInfo.arguments.contains("-sway")
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
     /// أول بصمة لا تنجح، لتصوير العلامة الحمراء
     static var stranger = ProcessInfo.processInfo.arguments.contains("-stranger")
@@ -193,9 +214,11 @@ enum Demo {
     static let still = false
     static let pace = 1.0
     static let dark = false
+    static let sway = false
     static var stranger = false
     static let pass = false
     static let query = ""
+    static let meter: Void = ()
     static let wire: (() async throws -> Wire)? = nil
     static let folder: URL? = nil
     static let handed = false

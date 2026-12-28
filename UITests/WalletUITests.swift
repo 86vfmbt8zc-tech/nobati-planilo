@@ -440,6 +440,26 @@ final class WalletUITests: XCTestCase {
             for k in 0..<3 { sleep(3); shot("\(150 + i * 3 + k)-shapes-\(id)") }
         }
     }
+    /// كم صورة في الثانية والقائمة تُمرَّر، ثم الإعدادات، ثم وثيقة مفتوحة
+    func test1Smooth() {
+        func note(_ s: String) { let p = "/tmp/kz-fps.txt"; try? ((try? String(contentsOfFile: p, encoding: .utf8)) ?? "").appending("# " + s + "\n").write(toFile: p, atomically: false, encoding: .utf8) }
+        open("-moving", "-meter", "-sway")
+        XCTAssertTrue(app.buttons["card-passport"].waitForExistence(timeout: 30))
+        sleep(8)
+        note("list still")
+        sleep(4)
+        note("list scroll")
+        for _ in 0..<5 { app.swipeUp(velocity: .fast); app.swipeDown(velocity: .fast) }
+        note("open")
+        app.buttons["card-passport"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        sleep(3)
+        unlock()
+        XCTAssertTrue(any("page").waitForExistence(timeout: 20))
+        sleep(4)
+        note("page scroll")
+        for _ in 0..<3 { app.swipeUp(velocity: .fast); app.swipeDown(velocity: .slow) }
+        note("end")
+    }
     /// تترك التطبيق فلا يظهر في المبدّل غير الشعار، وترجع فينشقّ البابان
     func test1Curtain() {
         open("-few", "-moving", "-slow")

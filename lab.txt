@@ -1,2 +1,1 @@
-KhaznaUITests/WalletUITests/test1Curtain
-KhaznaUITests/WalletUITests/test1Mark
+KhaznaUITests/WalletUITests/test1Smooth
