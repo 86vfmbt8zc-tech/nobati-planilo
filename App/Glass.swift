@@ -26,6 +26,14 @@ extension View {
         }
     }
 
+    /// شريط ملوّن في القائمة. لون صلب لا زجاج: الزجاج يعيد حساب ما خلفه مع كل حركة تمرير، وتحت لون غامق لا يُرى فرقه
+    func slab(_ tint: Color) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: 26, style: .continuous).fill(tint)
+                .overlay { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 0.7) }
+        }
+    }
+
     /// لوح ثابت فوق المحتوى: الانتظار، ومعلومات الوثيقة فوق خلفيتها المصنفرة
     @ViewBuilder func glassPlate(radius: CGFloat = 26, old: CGFloat = 18, solid: Bool = false) -> some View {
         if #available(iOS 26.0, *) { glassEffect(.regular, in: .rect(cornerRadius: radius, style: .continuous)) }

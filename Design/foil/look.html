@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta charset="utf-8"><style>@font-face{font-family:K;src:url(../../Resources/Fonts/KhaznaKufi.ttf)}body{margin:0;background:#111}canvas{display:block}</style><canvas id="c"></canvas><script type="module">
+<!DOCTYPE html><meta charset="utf-8"><style>@font-face{font-family:K;src:url(../../Resources/Fonts/KhaznaTitle.ttf)}body{margin:0;background:#111}canvas{display:block}</style><canvas id="c"></canvas><script type="module">
 const glsl=s=>'#define fn\n#define float2 vec2\n#define float3 vec3\n#define fmod mod\n#define atan2(y,x) atan(y,x)\n#define ART sampler2D art\n#define TAP(p) texture(art,p).rgb\n'+s.split('// >>>')[1].split('// <<<')[0]
 const load=u=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j(u);i.src=u})
 const S=512

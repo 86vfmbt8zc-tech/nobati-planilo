@@ -114,24 +114,6 @@ fn Film foilArt(ART, float2 at, float turn, float px, float3 one, float3 two) {
 }
 // <<<
 
-/// الغلاف: الذهب معدن يعكس، والجلد يلين تحت الضوء
-[[ stitchable ]] half4 foilCover(float2 pos, half4 color, float4 box, float2 tilt) {
-    if (color.a < 0.01h) return color;
-    float3 c = float3(color.rgb);
-    float asp = box.z / max(box.w, 1.0);
-    float2 uv = (pos - box.xy) / box.zw, q = float2(uv.x * asp, uv.y);
-    float gold = smoothstep(0.34, 0.62, c.r);
-    float d = dot(q - float2(asp * 0.5, 0.5), normalize(float2(1.0, 0.55))) - dot(tilt, normalize(float2(1.0, 0.8))) * 1.5;
-    float grain = noise(q * 420.0) * 0.5 + noise(q * 170.0) * 0.5;
-    float wide = exp(-d * d * 5.0), core = exp(-d * d * 42.0);
-    float second = exp(-(d + 0.95) * (d + 0.95) * 16.0) + exp(-(d - 0.95) * (d - 0.95) * 16.0);
-    float3 metal = mix(float3(0.60, 0.42, 0.17), float3(1.0, 0.83, 0.47), clamp(0.42 + wide * 0.62 + second * 0.45, 0.0, 1.0)) * clamp(c.r * 1.06, 0.0, 1.0);
-    metal = mix(metal, float3(1.0, 0.97, 0.86), clamp(core * 0.92 + second * 0.22, 0.0, 1.0) * (0.72 + 0.28 * grain));
-    metal += (spectrum(d * 1.3 + 0.12) - 0.5) * 0.10 * wide;
-    float3 skin = c + float3(0.10, 0.17, 0.12) * wide * (0.55 + 0.45 * grain) + float3(0.10, 0.12, 0.09) * core * (0.4 + 0.6 * grain);
-    return half4(half3(clamp(mix(skin, metal, gold), 0.0, 1.0)), color.a);
-}
-
 /// مكان النقطة في الرسم مهما كان مقاس الوثيقة: يملأ البطاقات، ويجلس أسفل الورقة الطويلة كختمها. z: صفر خارج الرسم
 static float3 artSpace(float2 uv, float asp) {
     const float A = 1250.0 / 880.0;
@@ -151,11 +133,7 @@ static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * 
     float3 page = float3(color.rgb), c = page;
     float asp = box.z / max(box.w, 1.0);
     float2 uv = (pos - box.xy) / box.zw, q = float2(uv.x * asp, uv.y);
-    float rough = noise(q * 7.0) * 0.55 + noise(q * 23.0) * 0.30 + noise(q * 90.0) * 0.15;
-    float d = dot(q - float2(asp * 0.5, 0.5), normalize(float2(1.0, -0.45))) - dot(tilt, normalize(float2(1.0, -0.7))) * 1.7 + (rough - 0.5) * 0.20;
-    float sheen = exp(-d * d * 6.0), hot = exp(-d * d * 70.0);
-    float3 film = mix(float3(0.94, 0.95, 0.95), float3(1.0, 0.96, 0.80), sheen) + (spectrum(d * 0.9 + 0.30) - 0.5) * 0.07 * sheen;
-    c = mix(c, film, sheen * 0.32 + hot * 0.30 * (0.45 + rough * 0.55));
+    float d = dot(q - float2(asp * 0.5, 0.5), normalize(float2(1.0, -0.45))) - dot(tilt, normalize(float2(1.0, -0.7))) * 1.7;
 
     float3 spot = artSpace(uv, asp);
     if (spot.z > 0.0) {
@@ -163,33 +141,23 @@ static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * 
         float calm = 0.24 + 0.34 * exp(-d * d * 9.0);       // خفيفة كعلامة مائية، وتقوى حيث يمر الضوء وحده
         c = mix(c, f.color, f.mask * spot.z * calm);
     }
-    // الحبر يبقى حبرًا: اللمعة تمر فوق الورق، والحروف والأرقام تُقرأ من كل زاوية
+    // الحبر يبقى حبرًا: الأشكال تمر فوق الورق، والحروف والأرقام تُقرأ من كل زاوية
     float ink = 1.0 - smoothstep(0.28, 0.66, dot(page, float3(0.299, 0.587, 0.114)));
     c = mix(c, page, ink * 0.92);
     return half4(half3(clamp(c, 0.0, 1.0)), color.a);
 }
 
-/// بقية الأغلفة: طبقة ضوء وحدها فوق لون الوثيقة وتحت الكتابة. lines: صفر للأغلفة المصوّرة والتذاكر، فلا رسم فوق رسمها
-[[ stitchable ]] half4 foilGlow(float2 pos, half4 color, float4 box, float2 tilt, float lines, float scale, float3 one, float3 two, texture2d<half> art) {
-    if (color.a < 0.01h) return color;
+/// وردة البلد على الأغلفة: رسم وحده بلا ضوء، فوق لون الوثيقة وتحت الكتابة
+[[ stitchable ]] half4 foilSeal(float2 pos, half4 color, float4 box, float2 tilt, float scale, float3 one, float3 two, texture2d<half> art) {
     float asp = box.z / max(box.w, 1.0);
-    float2 uv = (pos - box.xy) / box.zw, q = float2(uv.x * asp, uv.y);
-    float d = dot(q - float2(asp * 0.5, 0.5), normalize(float2(1.0, 0.55))) - dot(tilt, normalize(float2(1.0, 0.8))) * 1.5;
-    float grain = noise(q * 420.0) * 0.5 + noise(q * 170.0) * 0.5;
-    float wide = exp(-d * d * 5.0), core = exp(-d * d * 42.0);
-    float a0 = wide * 0.13 * (0.6 + 0.4 * grain) + core * 0.17 * (0.45 + 0.55 * grain);
-    float3 lit = mix(float3(1.0, 0.97, 0.88), spectrum(d * 1.3 + 0.12), 0.24);
-    float4 o = float4(lit * a0, a0);
-    if (lines > 0.0) {
-        float3 spot = artSpace(uv, asp);
-        float2 at = fromHeart(spot.xy);
-        // الاسم فوق والصاحب تحت: الرسم يخفت خلفهما. وفي الوسط رمز النوع، فلا خريطة تحته
-        float calm = mix(0.22, 1.0, smoothstep(0.12, 0.36, uv.y)) * (1.0 - 0.55 * smoothstep(0.70, 0.84, uv.y));
-        if (spot.z > 0.0 && length(at) > 0.140) {
-            Film f = foilArt(art, at, tilt.x + tilt.y * 0.7, pixel(box.zw, asp, scale), one, two);
-            float k = clamp(f.mask * spot.z * lines * calm * 0.80, 0.0, 1.0);
-            o = o * (1.0 - k) + float4(mix(f.color, float3(1.0, 0.94, 0.78), 0.18) * k, k);
-        }
-    }
-    return half4(clamp(o, 0.0, 1.0));
+    float2 uv = (pos - box.xy) / box.zw;
+    float3 spot = artSpace(uv, asp);
+    float2 at = fromHeart(spot.xy);
+    // في الوسط رمز النوع، فلا خريطة تحته
+    if (color.a < 0.01h || spot.z <= 0.0 || length(at) <= 0.140) return half4(0.0h);
+    // الاسم فوق والصاحب تحت: الرسم يخفت خلفهما
+    float calm = mix(0.22, 1.0, smoothstep(0.12, 0.36, uv.y)) * (1.0 - 0.55 * smoothstep(0.70, 0.84, uv.y));
+    Film f = foilArt(art, at, tilt.x + tilt.y * 0.7, pixel(box.zw, asp, scale), one, two);
+    float k = clamp(f.mask * spot.z * calm * 0.80, 0.0, 1.0);
+    return half4(half3(mix(f.color, float3(1.0, 0.94, 0.78), 0.18) * k), half(k));
 }

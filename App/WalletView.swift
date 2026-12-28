@@ -1,10 +1,5 @@
 import SwiftUI
 
-private struct DeckKey: PreferenceKey {
-    static let defaultValue = CGRect.zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { let n = nextValue(); if n != .zero { value = n } }
-}
-
 struct WalletView: View {
     @EnvironmentObject private var vault: Vault
     @EnvironmentObject private var router: Router
@@ -72,7 +67,6 @@ struct WalletView: View {
             }
             .coordinateSpace(name: "wallet")
         }
-        .onPreferenceChange(DeckKey.self) { deck.rect = $0 }
         .sheet(item: $sheet) { s in
             switch s {
             case .add(let k?): EditDoc(doc: Doc(kind: k), isNew: true)
@@ -166,9 +160,9 @@ struct WalletView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: tall + slot(all.count - 1, all, 0), alignment: .top)
                 .background {
-                    GeometryReader { g in Color.clear.preference(key: DeckKey.self, value: g.frame(in: .named("wallet"))) }
                     CardGrip(can: { shown == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop)
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("wallet")) } action: { deck.rect = $0 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, edge)
             }
@@ -190,9 +184,8 @@ struct WalletView: View {
         let out = shown?.id == d.id
         let mine = grab.flatMap { $0.id == d.id ? $0 : nil }
         let y = mine.map { $0.top + $0.y - $0.start } ?? (piled && !out ? pile : slot(i, all, stretch))
-        return CardButton(doc: d) { show(d) }
+        return CardButton(doc: d, raised: mine != nil) { show(d) }
             .scaleEffect(mine != nil ? 1.035 : piled && !out ? 1 - level * 0.045 : 1, anchor: mine != nil ? .center : .top)
-            .shadow(color: .black.opacity(mine != nil ? 0.38 : 0.16), radius: mine != nil ? 20 : 6, y: mine != nil ? 12 : -1)
             .offset(y: y)
             .opacity(out || (piled && depth > 2) ? 0 : 1)
             .zIndex(mine != nil ? 1000 : Double(i))
@@ -260,7 +253,7 @@ struct WalletView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Text("خزنة").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+            Text("خزنة").font(.kufi(37, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
             Spacer()
             GlassGroup {
                 HStack(spacing: 10) {
@@ -397,7 +390,7 @@ struct NoticeBar: View {
                     .font(.system(size: 18, weight: .semibold)).frame(width: 42, height: 42)
                     .background(.white.opacity(0.18), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).lineLimit(1)
+                    Text(title).font(.kufi(18, relativeTo: .headline)).lineLimit(1).minimumScaleFactor(0.8)
                     Text(line).font(.subheadline).opacity(0.92).lineLimit(1)
                 }
                 Spacer(minLength: 6)
@@ -405,7 +398,7 @@ struct NoticeBar: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 14).padding(.vertical, 12)
-            .glassTile(tint)
+            .slab(tint)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -417,13 +410,25 @@ struct NoticeBar: View {
 private struct CardButton: View {
     @EnvironmentObject private var vault: Vault
     let doc: Doc
+    var raised = false                      // في يدك: ظلها أبعد
     let action: () -> Void
     @State private var cover: UIImage?
     var body: some View {
-        Button(action: action) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) }
+        Button(action: action) { Shaded(face: CardFace(doc: doc, cover: cover, twin: vault.twin(doc)), hour: Int(Date().timeIntervalSince1970 / 600)).equatable() }
+            .background {
+                if raised { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).fill(.black).shadow(color: .black.opacity(0.42), radius: 20, y: 12).transition(.opacity) }
+            }
             .buttonStyle(Press())
             .accessibilityIdentifier("card-" + doc.kind.rawValue)
             .task(id: doc) { cover = vault.cover(doc) }
+    }
+    /// البطاقة وظلها صورة واحدة. النظام يحرّكها عند التمرير ولا يعيد حساب الظل في كل صورة
+    private struct Shaded: View, Equatable {
+        let face: CardFace
+        let hour: Int                       // «باقي ١٣ يومًا» يتبدّل مع الوقت ولو لم تتبدّل الوثيقة
+        var body: some View {
+            face.shadow(color: .black.opacity(0.16), radius: 6, y: -1).padding(14).drawingGroup().padding(-14)
+        }
     }
     private struct Press: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {

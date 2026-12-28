@@ -35,7 +35,8 @@ struct Guilloche: View {
     }
 }
 
-struct CardFace: View {
+struct CardFace: View, Equatable {
+    static func == (a: CardFace, b: CardFace) -> Bool { a.doc == b.doc && a.cover === b.cover && a.twin == b.twin }
     static let ratio: CGFloat = 1.586      // مقاس بطاقات الهوية والبنك
     static let corner: CGFloat = 13
     let doc: Doc
@@ -52,6 +53,7 @@ struct CardFace: View {
                 RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous)
                     .strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
             }
+            .drawingGroup()
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([doc.name, doc.validity?.text ?? "", doc.sensitive ? "مقفلة" : ""].filter { !$0.isEmpty }.joined(separator: "، "))
@@ -62,11 +64,11 @@ struct CardFace: View {
 
     @ViewBuilder private var art: some View {
         if let cover {
-            Image(uiImage: cover).resizable().scaledToFill().overlay { Glow(lines: false) }
+            Image(uiImage: cover).resizable().scaledToFill()
         } else if doc.kind == .ticket, let f = doc.nextFlight, !f.from.isEmpty, !f.to.isEmpty {
             TicketFace(doc: doc)
         } else if let n = doc.bundledCover {
-            Image(n).resizable().scaledToFill().modifier(Shine(kind: .cover))
+            Image(n).resizable().scaledToFill()
         } else if let n = doc.nation {
             NationFace(doc: doc, nation: n, twin: twin)
         } else {
@@ -74,7 +76,7 @@ struct CardFace: View {
                 doc.color
                 LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.16)], startPoint: .top, endPoint: .bottom)
                 Guilloche(color: .white.opacity(0.10), petals: Double(5 + doc.kind.name.count))
-                Glow()
+                SealArt()
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: -1) {
@@ -147,7 +149,7 @@ private struct NationFace: View {
                 LinearGradient(colors: [.white.opacity(0.14), .clear, .black.opacity(0.20)], startPoint: .top, endPoint: .bottom)
                 Image(nation.pattern).renderingMode(.template).resizable().frame(width: w, height: h).foregroundStyle(cream.opacity(0.13))
                 RadialGradient(colors: [.white.opacity(0.14), .clear], center: UnitPoint(x: 0.26, y: 0.62), startRadius: 0, endRadius: h * 0.62)
-                Glow(nation: nation)
+                SealArt(nation: nation)
                 Image(nation.view(doc.kind)).renderingMode(.template).resizable().frame(width: w, height: h).foregroundStyle(Color(red: 0.93, green: 0.83, blue: 0.59).opacity(0.62))
                 // شكل البلد في وسط الختم: هلال تونس، ونجمة ساحات إيطاليا
                 Image("Shapes/" + nation.shapes[0]).renderingMode(.template).resizable().scaledToFit().foregroundStyle(cream.opacity(0.30))

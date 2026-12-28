@@ -33,7 +33,7 @@ struct TravelBar: View {
                 TimelineView(.periodic(from: .now, by: 30)) { t in line(f, t.date) }
                     .foregroundStyle(ink.text)
                     .padding(.horizontal, 14).padding(.vertical, 12)
-                    .glassTile(ink.base)
+                    .slab(ink.base)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -53,7 +53,7 @@ struct TravelBar: View {
                     Text(step.title(up.facts, s, now)).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                     Text(step.line(up.facts, s)).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
                 } else {
-                    Text("رحلة " + f.toCity).font(.headline)
+                    Text("رحلة " + f.toCity).font(.kufi(18, relativeTo: .headline))
                     Text(f.status(now) ?? "").font(.subheadline).opacity(0.85)
                 }
             }

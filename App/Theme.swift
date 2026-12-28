@@ -9,9 +9,11 @@ enum Ink {
 }
 
 extension Font {
-    /// خط العناوين على الأغلفة فقط. النصوص الأخرى بخط النظام
+    /// خط العناوين: كوفي ثقيل كلافتات الدوائر الرسمية. النصوص الأخرى بخط النظام.
+    /// حروفه أعرض من خط النظام، فيُصغَّر هنا مرة واحدة
+    static let sign = "KhaznaTitle-ExtraBold", signScale: CGFloat = 0.84
     static func kufi(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font {
-        .custom("KhaznaKufi-SemiBold", size: size, relativeTo: style)
+        .custom(sign, size: size * signScale, relativeTo: style)
     }
 }
 

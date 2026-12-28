@@ -192,7 +192,7 @@ struct RouteMap {
     }
 
     private static func place(_ p: CGPoint, _ city: String, _ size: CGSize, _ k: CGFloat, _ shore: [CGPoint], _ road: [CGPoint], avoid: CGRect?) -> (CGFloat, Label) {
-        let font = UIFont(name: "KhaznaKufi-SemiBold", size: 32 * k) ?? .systemFont(ofSize: 32 * k, weight: .bold)
+        let font = UIFont(name: Font.sign, size: 32 * Font.signScale * k) ?? .systemFont(ofSize: 32 * k, weight: .bold)
         let w = max(92 * k, (city as NSString).size(withAttributes: [.font: font]).width + 4 * k), h = 64 * k
         let gap: CGFloat = 15 * k
         var spots: [(CGRect, Side, CGFloat)] = []
@@ -328,7 +328,6 @@ struct TicketView: View {
                 // الخريطة لا تنعكس مع اتجاه الكتابة، فكل الأماكن من اليسار
                 ZStack {
                     Image(uiImage: map.image).resizable()
-                    Glow(lines: false)          // على الخريطة وحدها: الرمز يبقى أبيض وأسود كما يريده الماسح
                     RoadView(map: map, ink: ink, k: k, at: at)
                     city(flight.fromCity, flight.depart, flight.start, map.labelA)
                     city(flight.toCity, flight.arrive, flight.end, map.labelB)
@@ -361,7 +360,7 @@ struct TicketView: View {
     }
     private func name(_ t: String, _ d: Date?, _ p: Airport?, _ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: -3 * k) {
-            Text(t).font(.custom("KhaznaKufi-SemiBold", fixedSize: 32 * k)).fixedSize()
+            Text(t).font(.custom(Font.sign, fixedSize: 32 * Font.signScale * k)).fixedSize()
             if let d { hour(d, p, 18 * k) }
         }
         .foregroundStyle(ink.text)
@@ -493,7 +492,6 @@ struct TicketFace: View {
                     Image(uiImage: map.image).resizable()
                     RoadView(map: map, ink: ink, k: k, at: flight.progress() ?? 0.5).environment(\.layoutDirection, .leftToRight)
                 }
-                Glow(lines: false)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 9) {
                         Text(flight.fromCity)

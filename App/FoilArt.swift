@@ -51,7 +51,7 @@ struct FoilArt: @unchecked Sendable {
             func write(_ s: String, middle: CGFloat, wide: CGFloat) {
                 let kufi = Find.arabic(s) > 1
                 for size in stride(from: CGFloat(48), through: 12, by: -1) {
-                    let font = (kufi ? UIFont(name: "KhaznaKufi-SemiBold", size: size) : nil) ?? .systemFont(ofSize: size * (kufi ? 1 : 0.86), weight: .bold)
+                    let font = (kufi ? UIFont(name: Font.sign, size: size * Font.signScale) : nil) ?? .systemFont(ofSize: size * (kufi ? 1 : 0.86), weight: .bold)
                     let t = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: UIColor.white, .kern: kufi ? 0 : size * 0.06]), b = t.size()
                     guard b.width <= wide || size == 12 else { continue }
                     t.draw(at: CGPoint(x: middle - b.width / 2, y: 32 - b.height / 2))

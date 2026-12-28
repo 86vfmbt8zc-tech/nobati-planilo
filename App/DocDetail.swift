@@ -355,10 +355,10 @@ struct DocDetail: View {
             if pages.isEmpty {
                 ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
             } else if pages.count == 1 {
-                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(kind: .page, nation: doc.foil)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
+                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(nation: doc.foil)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
             } else {
                 TabView(selection: $page) {
-                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(kind: .page, nation: doc.foil, on: shines(i))).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
+                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(nation: doc.foil, on: shines(i))).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
@@ -384,9 +384,8 @@ struct DocDetail: View {
                     if doc.pages > pages.count { Text("بقية الصفحات في المعاينة.").font(.footnote).foregroundStyle(.secondary) }
                 }
                 if asks { origin }
-                more
-                fields
-                actions
+                // زجاج واحد مشترك لكل الصفوف، فيُحسب ما خلفها مرة لا مرات
+                GlassGroup(spacing: 0) { VStack(spacing: 18) { more; fields; actions } }
             }
             .padding(.horizontal, 16)
             .padding(.top, 18)

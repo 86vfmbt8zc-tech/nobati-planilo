@@ -26,6 +26,7 @@ struct OpenMark: View {
     var face: Face
     var lift: CGFloat           // من صفر إلى واحد مع سحب الإصبع
     var side: CGFloat = 72      // ضلع المربع الذي تتحرك فيه
+    var asleep = false          // واحدة من كثيرات أمامك: ساكنة حتى تختارها
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
@@ -33,7 +34,7 @@ struct OpenMark: View {
             Lock(face: face, still: calm || Demo.still, side: side).scaleEffect(1 + 0.08 * lift)
             // العلامة السابقة تخرج أولًا، ثم تدخل هذه. لا تلتقيان
             if face == .go {
-                SwipeMark(style: style, lift: lift, still: calm || Demo.still)
+                SwipeMark(style: style, lift: lift, still: calm || asleep || Demo.still)
                     .transition(.asymmetric(insertion: .scale(scale: 0.72).combined(with: .opacity).animation(.spring(duration: 0.46, bounce: 0.32).delay(0.15)), removal: .opacity.animation(.easeOut(duration: 0.12))))
             }
         }
@@ -305,7 +306,7 @@ struct MarkPicker: View {
                 let on = mark == m
                 Button { mark = m; tap(.light) } label: {
                     VStack(spacing: 8) {
-                        OpenMark(style: m, face: .go, lift: 0)
+                        OpenMark(style: m, face: .go, lift: 0, asleep: !on)
                         Text(digits(i + 1) + ". " + m.name).font(.caption).foregroundStyle(on ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 4)

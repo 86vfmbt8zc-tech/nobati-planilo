@@ -31,7 +31,7 @@ targets:
         CFBundleLocalizations: [ar]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UIAppFonts: [KhaznaKufi.ttf]
+        UIAppFonts: [KhaznaTitle.ttf]
         UILaunchScreen: { UIColorName: Launch, UIImageName: Crest }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CADisableMinimumFrameDurationOnPhone: true

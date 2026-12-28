@@ -1,19 +1,19 @@
 import CoreMotion
 import SwiftUI
 
-/// ميل الهاتف كما يحسه جهاز الاتزان فيه. يعمل ما دامت وثيقة تلمع أمامك، ولا يُحفظ منه شيء
-@MainActor @Observable
+/// ميل الهاتف كما يحسه جهاز الاتزان فيه. يعمل ما دامت صفحة مفتوحة أمامك، ولا يُحفظ منه شيء.
+/// لا يُعلن تغيّره: من يرسم يسأله وقت الرسم
+@MainActor
 final class Tilt {
     static let shared = Tilt()
     /// صفر حين تمسك الهاتف مرتاحًا، ونصف تقريبًا عند ميل خمس وعشرين درجة
     private(set) var now = Tilt.rest
     static let rest = CGVector(dx: 0.10, dy: -0.04)
 
-    @ObservationIgnored private let motion = CMMotionManager()
-    @ObservationIgnored private var users = 0
-    @ObservationIgnored private var tick = 0
-    @ObservationIgnored private var home: (x: Double, y: Double)?
-    @ObservationIgnored private var soft = (x: 0.0, y: 0.0)
+    private let motion = CMMotionManager()
+    private var users = 0
+    private var home: (x: Double, y: Double)?
+    private var soft = (x: 0.0, y: 0.0)
 
     func join() { users += 1; if users == 1 { start() } }
     func leave() { users = max(0, users - 1); if users == 0 { stop() } }
@@ -46,19 +46,13 @@ final class Tilt {
         let k = 1 - exp(-dt * 11)
         soft.x += (max(-0.8, min(0.8, dx * 1.15)) - soft.x) * k
         soft.y += (max(-0.8, min(0.8, dy * 1.15)) - soft.y) * k
-        // بطاقات كثيرة أمامك معًا: نصف السرعة يكفي العين ويوفّر البطارية
-        tick &+= 1
-        if users > 3, tick % 2 == 1 { return }
-        let next = CGVector(dx: Tilt.rest.dx + soft.x, dy: Tilt.rest.dy + soft.y)
-        if abs(next.dx - now.dx) + abs(next.dy - now.dy) > 0.0012 { now = next }
+        now = CGVector(dx: Tilt.rest.dx + soft.x, dy: Tilt.rest.dy + soft.y)
     }
 }
 
-/// اللمعة نفسها: على الغلاف ذهب يعكس الضوء، وعلى الصفحة أشكال بلدها تدور وتنقلب مع الميل. glow وband طبقة ضوء وحدها
+/// أشكال البلد فوق الصفحة المفتوحة وحدها: تدور وتنقلب مع الميل. مؤقت واحد يحركها، والميل يُقرأ معه، فلا يُعاد رسم شيء مرتين
 struct Shine: ViewModifier {
-    enum Kind { case cover, page, glow, band }
     static let store = "shine"
-    let kind: Kind
     var nation: Nation?
     var on = true
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -70,11 +64,8 @@ struct Shine: ViewModifier {
 
     func body(content: Content) -> some View {
         if on, wanted {
-            Group {
-                if kind == .page {
-                    // الصفحة المفتوحة وحدها تدور ولو ثبتت يدك. البقية يحركها الميل فقط
-                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still || phase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { t in content.colorEffect(shader(still ? 0 : Shine.turn(t.date.timeIntervalSince(began)))) }
-                } else { content.colorEffect(shader(0)) }
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: still || phase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { t in
+                content.colorEffect(shader(still ? 0 : Shine.turn(t.date.timeIntervalSince(began))))
             }
             .onAppear { began = Date(); join(phase != .background) }
             .onDisappear { join(false) }
@@ -87,11 +78,8 @@ struct Shine: ViewModifier {
     static func turn(_ t: TimeInterval) -> Double { 0.55 * (1 - exp(-max(0, t) * 1.5)) + max(0, t) * 0.034 }
 
     private func shader(_ turn: Double) -> Shader {
-        let t = calm ? Tilt.rest : Tilt.shared.now
-        if kind == .cover { return ShaderLibrary.foilCover(.boundingRect, .float2(t)) }
-        let a = FoilArt.of(nation)
-        if kind == .page { return ShaderLibrary.foilPage(.boundingRect, .float2(t), .float(turn), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image)) }
-        return ShaderLibrary.foilGlow(.boundingRect, .float2(t), .float(kind == .glow ? 1 : 0), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image))
+        let t = calm ? Tilt.rest : Tilt.shared.now, a = FoilArt.of(nation)
+        return ShaderLibrary.foilPage(.boundingRect, .float2(t), .float(turn), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image))
     }
     private func join(_ yes: Bool) {
         guard yes != joined, !calm || !yes else { return }
@@ -100,12 +88,14 @@ struct Shine: ViewModifier {
     }
 }
 
-/// ضوء فوق غلاف مرسوم أو مصوّر، بلا أن يُعاد رسم الغلاف نفسه عند كل حركة
-struct Glow: View {
-    var lines = true
+/// وردة البلد على غلاف وثيقته: رسم ثابت، يُرسم مرة مع الغلاف ولا يتبع الهاتف
+struct SealArt: View {
     var nation: Nation?
-    @AppStorage(Shine.store) private var wanted = true
+    @Environment(\.displayScale) private var scale
     var body: some View {
-        if wanted { Rectangle().fill(.white).modifier(Shine(kind: lines ? .glow : .band, nation: nation)).allowsHitTesting(false).accessibilityHidden(true) }
+        let a = FoilArt.of(nation)
+        Rectangle().fill(.white)
+            .colorEffect(ShaderLibrary.foilSeal(.boundingRect, .float2(Tilt.rest), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image)))
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

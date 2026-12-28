@@ -2,7 +2,7 @@ import cairocffi as cairo, numpy as np, sys
 from math import pi, cos, sin
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from crest import *
-F='/home/claude/khazna/Resources/Fonts/KhaznaKufi.ttf'
+F='../../Resources/Fonts/KhaznaTitle.ttf'
 def pil(p):
     a=np.frombuffer(p.s.get_data(),np.uint8).reshape(p.n,p.n,4)[...,[2,1,0,3]].astype(np.float32); al=a[...,3:]/255; a[...,:3]=np.where(al>0,a[...,:3]/np.maximum(al,1e-4),0); return Image.fromarray(np.clip(a,0,255).astype(np.uint8),'RGBA')
 def word(t,h,track=0):

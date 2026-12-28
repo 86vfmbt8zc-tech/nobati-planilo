@@ -50,7 +50,6 @@ struct MakerView: View {
                     // فوق الاسم، فلا يغطي وجهه
                     Image("Amine").resizable().scaledToFit().padding(.bottom, 82)
                     LinearGradient(stops: [.init(color: night.opacity(0), location: 0.60), .init(color: night.opacity(0.80), location: 0.72), .init(color: night, location: 0.81)], startPoint: .top, endPoint: .bottom)
-                    Glow(lines: false)
                     VStack(spacing: 5) {
                         Text("أمين الظاهري").font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
                         Text("مهندس برمجيات").font(.headline).foregroundStyle(.white)
