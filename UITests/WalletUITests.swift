@@ -427,6 +427,33 @@ final class WalletUITests: XCTestCase {
         }
     }
 
+    /// أشكال البلد تدور وحدها: التونسية على الجواز، والإيطالية على الإقامة
+    func test1Shapes() {
+        for (i, id) in ["passport", "residence"].enumerated() {
+            open("-few", "-moving", "-tilt=0.10,-0.04", i == 1 ? "-dark" : "-light")
+            let card = app.buttons["card-" + id]
+            XCTAssertTrue(card.waitForExistence(timeout: 20))
+            sleep(1)
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            unlock()
+            XCTAssertTrue(app.descendants(matching: .any)["page"].waitForExistence(timeout: 15))
+            for k in 0..<3 { sleep(3); shot("\(150 + i * 3 + k)-shapes-\(id)") }
+        }
+    }
+    /// بطاقة صعود من الشركة: زر محفظة أبل فوق أبواب التذكرة
+    func test1WalletDoor() {
+        open("-few", "-pass")
+        let trip = app.buttons["card-ticket"]
+        XCTAssertTrue(trip.waitForExistence(timeout: 20))
+        sleep(2)
+        trip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let door = app.buttons["door-wallet"]
+        XCTAssertTrue(door.waitForExistence(timeout: 15))
+        reach(door)
+        sleep(1)
+        shot("156-wallet-door")
+    }
+
     /// ضبط صورة الجواز: من الوثيقة المفتوحة إلى نسخة إلكترونية، ثم الرجوع إلى الأصل
     func test1Adjust() {
         open("-few", "-photo", "-tilt=0.02,0")
@@ -495,10 +522,13 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("65-map-turned")
         next.tap()
+        var at = CGVector.zero
         for (i, n) in ["bag", "stairs", "check", "stamp", "gate"].enumerated() {
             sleep(3)
             shot("\(66 + i)-map-\(n)")
-            if i < 4 { app.webViews.buttons["التالي"].tap() }
+            // مكان الزر ثابت: نسأل عنه مرة واحدة، فالخريطة تشغل المحاكي عن الرد
+            if i == 0 { let f = app.webViews.buttons["التالي"].frame; at = CGVector(dx: f.midX, dy: f.midY) }
+            if i < 4 { app.coordinate(withNormalizedOffset: .zero).withOffset(at).tap() }
         }
         // المحاكي البطيء يضيع لمسة أحيانًا
         let last = app.webViews.buttons["التالي"]
@@ -610,7 +640,7 @@ final class WalletUITests: XCTestCase {
     }
     /// ينزل في القائمة حتى يظهر الصف كاملًا
     private func reach(_ e: XCUIElement) {
-        for _ in 0..<14 where !(e.exists && e.isHittable && e.frame.maxY < app.frame.maxY - 30) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<14 where !(e.exists && e.frame.height > 1 && e.frame.minY > 60 && e.frame.maxY < app.frame.maxY - 30 && e.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(e.isHittable)
     }
 

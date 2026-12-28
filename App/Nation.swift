@@ -16,6 +16,9 @@ struct Nation: Decodable, Identifiable, Hashable {
     let deep: [Double]
     let eu: Bool                // رخصتها وجوازها على الشكل الأوروبي
     let green: Bool             // جوازها أخضر
+    let shapes: [String]        // أشكال لمعتها الأربعة: زهرتها أو شجرتها أو نقشتها
+    let short: String           // اسمها بلغتها، يدور حول الختم
+    let tones: [[Double]]       // لونا علمها
 
     var she: String { he + "ة" }
     var flag: String { "Nations/flag-" + id }
@@ -51,7 +54,7 @@ struct Nation: Decodable, Identifiable, Hashable {
 /// يعرف البلد والنوع من نص الوثيقة نفسها
 enum Origin {
     /// زِدها حين تتحسّن المعرفة، فتُراجع الوثائق من جديد
-    static let version = 3
+    static let version = 4
     /// اخترت البلد بيدك: لا نراجعه أبدًا
     static let hand = 1000
 
@@ -146,9 +149,10 @@ enum Origin {
         else if let n = Nation.named(o.country) { o.country = n.name }      // TUN تصير تونس
         return o
     }
+    /// clues: شكل الرقم يكفي، بعد أن قرأنا الصورة ولم نجد اسم الدولة. قبلها لا، فرخصة إيطالية قد يشبه رقمها رقمًا تونسيًا
     /// يكفيه نصه، أو بلده مكتوب من قبل. وكانت النسخ السابقة تكتب «تونس» على كل بطاقة تعريف عربية، فلا نصدّقها وحدها
-    static func enough(_ o: Doc, _ lines: [String]) -> Bool {
-        nation(lines) != nil || clue(o, lines) != nil || (o.nation != nil && !(o.kind == .identity && o.nation?.id == "TN" && o.known == nil))
+    static func enough(_ o: Doc, _ lines: [String], clues: Bool = true) -> Bool {
+        nation(lines) != nil || (clues && clue(o, lines) != nil) || (o.nation != nil && !(o.kind == .identity && o.nation?.id == "TN" && o.known == nil))
     }
 }
 

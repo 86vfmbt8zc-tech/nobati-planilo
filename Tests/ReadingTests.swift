@@ -148,6 +148,19 @@ final class ReadingTests: XCTestCase {
         XCTAssertEqual(v.docs[0].flights?.first?.gate, "12")
         XCTAssertEqual(time(v.docs[0].flights?.first?.depart, "Europe/Rome"), "2027-02-14 10:20")
         XCTAssertEqual(v.docs[0].codes?.count, 1)
+        // البطاقة الأصلية محفوظة لمحفظة أبل: نسخة أحدث تأخذ مكانها، وتُحذف مع التذكرة
+        XCTAssertEqual(v.passes(v.docs[0]).count, 1)
+        func numbered(_ n: String, _ gate: String) throws -> Data { try zip("pass.json", Data(#"{"passTypeIdentifier":"pass.test","serialNumber":"\#(n)","gate":"\#(gate)"}"#.utf8), deflate: false) }
+        let one = try numbered("1", "A"), newer = try numbered("1", "B"), two = try numbered("2", "A")
+        XCTAssertEqual(Pass.serial(one), "pass.test/1")
+        v.keep(passes: [one, two], of: v.docs[0])
+        v.keep(passes: [newer], of: v.docs[0])
+        XCTAssertEqual(v.passes(v.docs[0]).count, 3)
+        XCTAssertTrue(v.passes(v.docs[0]).contains(newer))
+        XCTAssertFalse(v.passes(v.docs[0]).contains(one))
+        let d = v.docs[0]
+        v.remove(d)
+        XCTAssertTrue(v.passes(d).isEmpty)
     }
 
     /// صفحة حديثة بلا جداول: القراءة من أماكن الكلمات على الشاشة

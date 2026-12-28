@@ -537,6 +537,37 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(from(["1. ROSSI"], "CA00000AA", .identity), "IT")
         XCTAssertEqual(from(["RÉPUBLIQUE FRANÇAISE", "PERMIS DE CONDUIRE"], "00/000000"), "FR")
     }
+    /// رقم يشبه رقمًا تونسيًا لا يسبق قراءة الصورة
+    func testClueWaitsForPicture() {
+        let d = Doc(kind: .license, number: "00/000000")
+        XCTAssertFalse(Origin.enough(d, [], clues: false))
+        XCTAssertTrue(Origin.enough(d, []))
+        XCTAssertEqual(Origin.settle(d, ["PATENTE DI GUIDA", "REPUBBLICA ITALIANA"]).nation?.id, "IT")
+    }
+    /// كل بلد له أربعة أشكال مرسومة، واسم، ولونان، وصورته الصغيرة فيها القنوات الثلاث
+    func testEveryNationHasItsShapes() throws {
+        XCTAssertGreaterThan(Nation.all.count, 60)
+        for n in Nation.all {
+            XCTAssertEqual(n.shapes.count, 4, n.id)
+            XCTAssertEqual(n.tones.map(\.count), [3, 3], n.id)
+            XCTAssertFalse(n.short.isEmpty, n.id)
+            for s in n.shapes { XCTAssertNotNil(UIImage(named: "Shapes/" + s), s) }
+        }
+        for n in [Nation.named("تونس"), Nation.named("إيطاليا"), nil] {
+            let im = FoilArt.draw(n), cg = try XCTUnwrap(im.cgImage)
+            var px = [UInt8](repeating: 0, count: 512 * 512 * 4)
+            let c = try XCTUnwrap(CGContext(data: &px, width: 512, height: 512, bitsPerComponent: 8, bytesPerRow: 2048, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            c.draw(cg, in: CGRect(x: 0, y: 0, width: 512, height: 512))
+            for k in 0..<3 {
+                let lit = stride(from: k, to: px.count, by: 4).filter { px[$0] > 200 }.count
+                XCTAssertGreaterThan(lit, 1500, "\(n?.id ?? "-") \(k)")
+                XCTAssertLessThan(lit, 512 * 512 * 6 / 10, "\(n?.id ?? "-") \(k)")
+            }
+        }
+        XCTAssertEqual(Doc(kind: .passport).foil?.id, "TN")
+        XCTAssertEqual(Doc(kind: .license, country: "إيطاليا").foil?.id, "IT")
+        XCTAssertNil(Doc(kind: .contract).foil)
+    }
     /// كتابة وردية باهتة على ورق وردي، لا تُقرأ إلا بعد إظهار حبرها
     func testReadsPalePink() async throws {
         let im = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 757)).image { c in

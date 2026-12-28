@@ -9,6 +9,8 @@ enum Demo {
     static let still = on && !ProcessInfo.processInfo.arguments.contains("-moving")
     /// تبطيء الحركة عند التصوير، لأن المحاكي يفوّت لقطات
     static let pace: Double = ProcessInfo.processInfo.arguments.contains("-slow") ? 4 : 1
+    /// زر محفظة أبل في التصوير: بطاقة صعود حقيقية تحتاج توقيع شركة
+    static let pass = on && ProcessInfo.processInfo.arguments.contains("-pass")
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
     /// أول بصمة لا تنجح، لتصوير العلامة الحمراء
@@ -188,6 +190,7 @@ enum Demo {
     static let pace = 1.0
     static let dark = false
     static var stranger = false
+    static let pass = false
     static let query = ""
     static let wire: (() async throws -> Wire)? = nil
     static let folder: URL? = nil

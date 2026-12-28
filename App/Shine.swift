@@ -50,32 +50,44 @@ final class Tilt {
     }
 }
 
-/// اللمعة نفسها: على الغلاف ذهب يعكس الضوء، وعلى الصفحة ألوان تتبدّل مع الميل. glow وband طبقة ضوء وحدها
+/// اللمعة نفسها: على الغلاف ذهب يعكس الضوء، وعلى الصفحة أشكال بلدها تدور وتنقلب مع الميل. glow وband طبقة ضوء وحدها
 struct Shine: ViewModifier {
     enum Kind { case cover, page, glow, band }
     static let store = "shine"
     let kind: Kind
+    var nation: Nation?
     var on = true
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.scenePhase) private var phase
+    @Environment(\.displayScale) private var scale
     @AppStorage(Shine.store) private var wanted = true
     @State private var joined = false
+    @State private var began = Date()
 
     func body(content: Content) -> some View {
         if on, wanted {
-            content.colorEffect(shader)
-                .onAppear { join(phase != .background) }
-                .onDisappear { join(false) }
-                .onChange(of: phase) { _, p in join(p != .background) }
+            Group {
+                if kind == .page {
+                    // الصفحة المفتوحة وحدها تدور ولو ثبتت يدك. البقية يحركها الميل فقط
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still || phase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { t in content.colorEffect(shader(still ? 0 : Shine.turn(t.date.timeIntervalSince(began)))) }
+                } else { content.colorEffect(shader(0)) }
+            }
+            .onAppear { began = Date(); join(phase != .background) }
+            .onDisappear { join(false) }
+            .onChange(of: phase) { _, p in join(p != .background) }
         } else { content }
     }
-    private var shader: Shader {
+    private var still: Bool { calm || Demo.still }
+
+    /// تدخل بدورة سريعة تهدأ، ثم دورة كاملة كل نصف دقيقة
+    static func turn(_ t: TimeInterval) -> Double { 0.55 * (1 - exp(-max(0, t) * 1.5)) + max(0, t) * 0.034 }
+
+    private func shader(_ turn: Double) -> Shader {
         let t = calm ? Tilt.rest : Tilt.shared.now
-        switch kind {
-        case .cover: return ShaderLibrary.foilCover(.boundingRect, .float2(t))
-        case .page: return ShaderLibrary.foilPage(.boundingRect, .float2(t), .image(Image("Foil")))
-        case .glow, .band: return ShaderLibrary.foilGlow(.boundingRect, .float2(t), .float(kind == .glow ? 1 : 0), .image(Image("Foil")))
-        }
+        if kind == .cover { return ShaderLibrary.foilCover(.boundingRect, .float2(t)) }
+        let a = FoilArt.of(nation)
+        if kind == .page { return ShaderLibrary.foilPage(.boundingRect, .float2(t), .float(turn), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image)) }
+        return ShaderLibrary.foilGlow(.boundingRect, .float2(t), .float(kind == .glow ? 1 : 0), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image))
     }
     private func join(_ yes: Bool) {
         guard yes != joined, !calm || !yes else { return }
@@ -87,8 +99,9 @@ struct Shine: ViewModifier {
 /// ضوء فوق غلاف مرسوم أو مصوّر، بلا أن يُعاد رسم الغلاف نفسه عند كل حركة
 struct Glow: View {
     var lines = true
+    var nation: Nation?
     @AppStorage(Shine.store) private var wanted = true
     var body: some View {
-        if wanted { Rectangle().fill(.white).modifier(Shine(kind: lines ? .glow : .band)).allowsHitTesting(false).accessibilityHidden(true) }
+        if wanted { Rectangle().fill(.white).modifier(Shine(kind: lines ? .glow : .band, nation: nation)).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }

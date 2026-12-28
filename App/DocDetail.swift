@@ -1,3 +1,4 @@
+import PassKit
 import SwiftUI
 
 struct DocDetail: View {
@@ -26,6 +27,8 @@ struct DocDetail: View {
     @State private var step = Step.shut
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var extra: Extra?
+    @State private var cards: [PKPass] = []       // بطاقات الصعود الأصلية من الشركة
+    private var kept: Bool { !cards.isEmpty && PKPassLibrary.isPassLibraryAvailable() && cards.allSatisfy(PKPassLibrary().containsPass) }
     @State private var leg = 0
     @State private var zoomed = false
     @State private var boarding = false
@@ -256,6 +259,7 @@ struct DocDetail: View {
         // المعلومات تنتظر حتى يعبر الغلاف، فلا تزاحمه
         try? await Task.sleep(for: .seconds((calm ? 0 : 0.42) * Demo.pace))
         guard isOpen else { return }
+        if doc.kind == .ticket { cards = vault.passes(doc).compactMap { try? PKPass(data: $0) } }
         withAnimation(.smooth(duration: 0.45).speed(1 / Demo.pace)) { shown = true }
         try? await Task.sleep(for: .seconds(0.16 * Demo.pace))
         guard isOpen else { return }
@@ -355,10 +359,10 @@ struct DocDetail: View {
             if pages.isEmpty {
                 ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
             } else if pages.count == 1 {
-                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(kind: .page)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
+                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(kind: .page, nation: doc.foil)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
             } else {
                 TabView(selection: $page) {
-                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(kind: .page, on: shines(i))).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
+                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(kind: .page, nation: doc.foil, on: shines(i))).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
@@ -448,6 +452,7 @@ struct DocDetail: View {
 
     /// باب إلى وضع السفر أو ملف التجديد
     @ViewBuilder private var more: some View {
+        if !cards.isEmpty || Demo.pass { door("أضف إلى محفظة أبل", "wallet.pass", kept ? "هي فيها" : "", "wallet") { tap(); Native.wallet(cards) } }
         if isTicket { door("وثائق الرحلة", "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
         if isTicket { let n = Packing.count(doc); door("قائمة السفر", "checklist", n.ready == n.all ? "جاهزة" : digits(n.ready) + " من " + digits(n.all), "bag") { extra = .bag } }
         if !isTicket, !pages.isEmpty { door("وضع التسليم", "lock.iphone", "هذه الوثيقة فقط", "hand") { handOver() } }

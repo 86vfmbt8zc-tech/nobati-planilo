@@ -53,6 +53,7 @@ final class Vault: ObservableObject {
             docs = list
         }
         loaded = true
+        FoilArt.warm(docs.compactMap(\.foil))
         manual = FileManager.default.fileExists(atPath: manualFile.path)
         if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }
         adoptDropped()
@@ -79,7 +80,7 @@ final class Vault: ObservableObject {
             let l = lines(d)
             let o = await Task.detached(priority: .userInitiated) { () -> Doc? in
                 let o = Origin.settle(d, l)
-                return o.nation != nil && Origin.enough(o, l) ? o : nil
+                return o.nation != nil && Origin.enough(o, l, clues: false) ? o : nil
             }.value
             if let o { adopt(o, over: d, done: true) }
         }
@@ -90,7 +91,7 @@ final class Vault: ObservableObject {
             let u = url(d), l = lines(d), first = origin(d)
             let (o, done) = await Task.detached(priority: .utility) { () -> (Doc, Bool) in
                 let quick = Origin.settle(d, l)
-                if (quick.nation != nil && Origin.enough(quick, l)) || !Nation.kinds.contains(quick.kind) { return (quick, quick.nation != nil) }
+                if (quick.nation != nil && Origin.enough(quick, l, clues: false)) || !Nation.kinds.contains(quick.kind) { return (quick, quick.nation != nil) }
                 let ims = Paper.images(u, limit: 2, side: 2600)
                 let all = l + ims.flatMap { DocReader.words($0) }
                 let again = Origin.settle(d, all)
@@ -195,6 +196,16 @@ final class Vault: ObservableObject {
     func coverURL(_ d: Doc) -> URL { privateDir.appendingPathComponent(d.id.uuidString + ".cover.jpg") }
     /// الصفحات كما صُوّرت، قبل الضبط
     func originURL(_ d: Doc) -> URL { privateDir.appendingPathComponent(d.id.uuidString + ".origin.pdf") }
+    /// بطاقات الصعود الأصلية كما أرسلتها الشركة، لتدخل محفظة أبل
+    func passesURL(_ d: Doc) -> URL { privateDir.appendingPathComponent(d.id.uuidString + ".passes") }
+    func passes(_ d: Doc) -> [Data] { (try? Data(contentsOf: passesURL(d))).flatMap { try? PropertyListDecoder().decode([Data].self, from: $0) } ?? [] }
+    /// نسخة أحدث من البطاقة نفسها تأخذ مكان القديمة
+    func keep(passes new: [Data], of d: Doc) {
+        guard !new.isEmpty, docs.contains(where: { $0.id == d.id }) else { return }
+        var all = passes(d)
+        for p in new { if let i = all.firstIndex(where: { $0 == p || (Pass.serial($0) != nil && Pass.serial($0) == Pass.serial(p)) }) { all[i] = p } else { all.append(p) } }
+        if let j = try? PropertyListEncoder().encode(all) { try? j.write(to: passesURL(d), options: [.atomic, .completeFileProtection]) }
+    }
     func origin(_ d: Doc) -> Data? { (d.looks == nil ? nil : try? Data(contentsOf: originURL(d))) ?? (try? Data(contentsOf: url(d))) }
     func cover(_ d: Doc) -> UIImage? { d.hasCover ? UIImage(contentsOfFile: coverURL(d).path) : nil }
     func fileExists(_ d: Doc) -> Bool { FileManager.default.fileExists(atPath: url(d).path) }
@@ -256,6 +267,7 @@ final class Vault: ObservableObject {
         try? FileManager.default.removeItem(at: url(doc))
         try? FileManager.default.removeItem(at: coverURL(doc))
         try? FileManager.default.removeItem(at: originURL(doc))
+        try? FileManager.default.removeItem(at: passesURL(doc))
         docs.removeAll { $0.id == doc.id }
         text[doc.id] = nil
         save()
@@ -330,7 +342,7 @@ final class Vault: ObservableObject {
     /// ملف حذفته بنفسك من تطبيق الملفات لا يوقف النسخة، وتبقى بيانات وثيقته فيها
     func makeBackup(lock: Backup.Lock) async throws -> Data {
         let want = docs.filter(fileExists).map { d in
-            (id: d.id.uuidString, file: url(d), cover: d.hasCover ? coverURL(d) : nil, origin: d.looks == nil ? nil : originURL(d))
+            (id: d.id.uuidString, file: url(d), cover: d.hasCover ? coverURL(d) : nil, origin: d.looks == nil ? nil : originURL(d), passes: passesURL(d))
         }
         let all = docs, order = manual
         return try await Task.detached(priority: .userInitiated) {
@@ -339,6 +351,7 @@ final class Vault: ObservableObject {
                 files[w.id] = try Data(contentsOf: w.file)
                 if let c = w.cover, let d = try? Data(contentsOf: c) { files[w.id + ".cover"] = d }
                 if let o = w.origin, let d = try? Data(contentsOf: o) { files[w.id + ".origin"] = d }
+                if let d = try? Data(contentsOf: w.passes) { files[w.id + ".passes"] = d }
             }
             return try Backup.seal(Backup(docs: all, files: files, manual: order), lock: lock)
         }.value
@@ -350,7 +363,10 @@ final class Vault: ObservableObject {
         var n = 0
         for d in b.docs {
             guard let f = b.files[d.id.uuidString] else { continue }
-            if put(d, pdf: f, cover: b.files[d.id.uuidString + ".cover"].flatMap(UIImage.init(data:)), origin: b.files[d.id.uuidString + ".origin"]) { n += 1 }
+            if put(d, pdf: f, cover: b.files[d.id.uuidString + ".cover"].flatMap(UIImage.init(data:)), origin: b.files[d.id.uuidString + ".origin"]) {
+                n += 1
+                if let p = b.files[d.id.uuidString + ".passes"], let l = try? PropertyListDecoder().decode([Data].self, from: p) { keep(passes: l, of: d) }
+            }
         }
         if b.manual == true, !manual { arrange(b.docs.map(\.id)) }
         return n

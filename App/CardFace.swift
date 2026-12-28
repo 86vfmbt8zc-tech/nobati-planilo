@@ -2,6 +2,8 @@ import SwiftUI
 
 extension Doc {
     var color: Color { Color(red: rgb[0], green: rgb[1], blue: rgb[2]) }
+    /// بلد أشكالها: جواز لم يُكتب بلده غلافه تونسي، فأشكاله كذلك
+    var foil: Nation? { nation ?? (bundledCover == nil ? nil : Nation.named("تونس")) }
     /// غلاف الجواز التونسي المرفق مع التطبيق، ما لم تضع صورة غلافك
     var bundledCover: String? { kind == .passport && (country.trimmingCharacters(in: .whitespaces).isEmpty || Nation.named(country)?.id == "TN" || country.contains("تونس")) ? "TunisiaPassport" : nil }
 }
@@ -145,7 +147,7 @@ private struct NationFace: View {
                 LinearGradient(colors: [.white.opacity(0.14), .clear, .black.opacity(0.20)], startPoint: .top, endPoint: .bottom)
                 Guilloche(color: .white.opacity(0.09), petals: 11)
                 RadialGradient(colors: [.white.opacity(0.14), .clear], center: UnitPoint(x: 0.26, y: 0.62), startRadius: 0, endRadius: h * 0.62)
-                Glow()
+                Glow(nation: nation)
                 // رمز النوع في وسط الختم
                 Image(systemName: doc.kind.icon).resizable().scaledToFit().foregroundStyle(.white.opacity(0.10))
                     .frame(width: h * 0.30, height: h * 0.30)

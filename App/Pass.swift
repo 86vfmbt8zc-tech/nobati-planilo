@@ -9,6 +9,12 @@ enum Pass {
         return read(j)
     }
 
+    /// رقم البطاقة عند الشركة: به نعرف أن هذه نسخة أحدث من تلك
+    static func serial(_ d: Data) -> String? {
+        guard let f = Zip.file("pass.json", in: d), let j = try? JSONSerialization.jsonObject(with: f) as? [String: Any], let n = j["serialNumber"] as? String else { return nil }
+        return (j["passTypeIdentifier"] as? String ?? "") + "/" + n
+    }
+
     static func read(_ j: [String: Any]) -> Reading? {
         var r = Reading()
         let bars = (j["barcodes"] as? [[String: Any]] ?? []) + ((j["barcode"] as? [String: Any]).map { [$0] } ?? [])

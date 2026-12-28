@@ -30,7 +30,7 @@ final class Agent: ObservableObject {
     @Published private(set) var unsure = false
     @Published private(set) var open = false        // لا قفل عليها
 
-    private struct Draft { var doc: Doc; var pdf: Data; var kinds = true }
+    private struct Draft { var doc: Doc; var pdf: Data; var kinds = true; var passes: [Data] = [] }
     private var started = false
     private var live: ReadLive?
 
@@ -64,7 +64,7 @@ final class Agent: ObservableObject {
 
         // ٥. المكان
         var out: [Doc] = [], note = ""
-        for d in l { let (x, n) = put(d, vault); if let x { out.append(x) }; if !n.isEmpty { note = n } }
+        for d in l { let (x, n) = put(d, vault); if let x { out.append(x); vault.keep(passes: d.passes, of: x) }; if !n.isEmpty { note = n } }
         guard !out.isEmpty else { return fail(vault.problem ?? "تعذّر حفظ الوثيقة.") }
         withAnimation(.spring(duration: 0.55, bounce: 0.18)) { made = out }
         await finish(.place, note.isEmpty ? "مع بطاقاتك" : note)
@@ -174,7 +174,7 @@ final class Agent: ObservableObject {
             guard let r = Pass.read(d) else { return [] }
             said[.read] = "بطاقة من محفظة"
             let doc = Doc(r)
-            return [Draft(doc: doc, pdf: Paper.note([doc.name, doc.holder, doc.number, doc.flights?.first?.number ?? ""].filter { !$0.isEmpty }))]
+            return [Draft(doc: doc, pdf: Paper.note([doc.name, doc.holder, doc.number, doc.flights?.first?.number ?? ""].filter { !$0.isEmpty }), passes: [d])]
         }
         if ext == "eml" { return await mail([Mail(raw: d)], nil) }
         if let im = UIImage(data: d) { return await images([im], EditDoc.isScreenshot(d, im)) }
@@ -241,7 +241,8 @@ final class Agent: ObservableObject {
         if let known {
             if let k = docs.firstIndex(where: { $0.same(as: known) }) { docs = [docs[k]]; docs[0].absorb(known) } else { docs = [known] }
         }
-        var out = docs.map { Draft(doc: Doc(copying: $0), pdf: pdf) }
+        let cards = files.filter(Pass.fits).map(\.data)
+        var out = docs.map { d in Draft(doc: Doc(copying: d), pdf: pdf, passes: docs.count == 1 ? cards : cards.filter { Pass.read($0).map { Doc($0).same(as: d) } ?? false }) }
         if out.isEmpty { out = extra.map { Draft(doc: $0.0, pdf: $0.1, kinds: $0.0.kind != .other || !$0.0.title.isEmpty) } }
         if out.isEmpty { var d = Doc(kind: .other, title: String(first.subject.prefix(60))); d.sensitive = false; out = [Draft(doc: d, pdf: pdf, kinds: false)] }
         return out

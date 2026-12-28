@@ -1,5 +1,6 @@
 import ContactsUI
 import UniformTypeIdentifiers
+import PassKit
 import QuickLook
 import UIKit
 import VisionKit
@@ -112,6 +113,11 @@ enum Native {
         vc.delegate = d
         keep = d
         previewing = vc
+        top.present(vc, animated: true)
+    }
+    /// شاشة أبل نفسها: تعرض البطاقة، وأنت تلمس «إضافة»
+    static func wallet(_ l: [PKPass]) {
+        guard let top, !l.isEmpty, PKAddPassesViewController.canAddPasses(), let vc = PKAddPassesViewController(passes: l) else { return }
         top.present(vc, animated: true)
     }
     static func closePreview() { previewing?.dismiss(animated: false) }

@@ -1,0 +1,71 @@
+import SwiftUI
+
+/// أشكال اللمعة لكل بلد: هلال تونس وياسمينها، ونجمة ساحات إيطاليا وغارها، وخريطة البلد واسمه.
+/// رسم من خزنة، ليس نسخة من ختم أي وثيقة رسمية، ومعه دائمًا «نسخة رقمية»
+struct FoilArt: @unchecked Sendable {
+    let image: Image
+    let one: [Double]
+    let two: [Double]
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var made: [String: FoilArt] = [:]
+
+    /// صورة واحدة صغيرة تكفي البلد كله، تُرسم أول مرة وتبقى
+    static func of(_ n: Nation?) -> FoilArt {
+        let id = n?.id ?? ""
+        lock.lock()
+        defer { lock.unlock() }
+        if let a = made[id] { return a }
+        let a = FoilArt(image: Image(uiImage: draw(n)), one: n?.tones[0] ?? [0.10, 0.17, 0.55], two: n?.tones[1] ?? [1, 0.78, 0.38])
+        made[id] = a
+        return a
+    }
+    /// قبل أن تُفتح الوثيقة، فلا تتعثر حركتها
+    static func warm(_ l: [Nation]) { Task.detached(priority: .utility) { for n in l { _ = of(n) } } }
+
+    static let side: CGFloat = 512
+    static let plain = ["star12", "star8", "star5", "olive"]
+
+    /// الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق اسمه و«نسخة رقمية»
+    static func draw(_ n: Nation?) -> UIImage {
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        f.opaque = true
+        f.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: f).image { c in
+            UIColor.black.setFill()
+            c.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            func put(_ im: UIImage?, _ r: CGRect, _ color: UIColor) { im?.withTintColor(color, renderingMode: .alwaysOriginal).draw(in: r, blendMode: .plusLighter, alpha: 1) }
+            let l = n?.shapes ?? plain
+            put(n.flatMap { UIImage(named: $0.map) } ?? UIImage(named: "Shapes/" + l[0]), CGRect(x: 0, y: 0, width: side, height: side), .red)
+            for i in 0..<4 { put(UIImage(named: "Shapes/" + l[i]), CGRect(x: CGFloat(i % 2) * side / 2, y: CGFloat(i / 2) * side / 2, width: side / 2, height: side / 2), .green) }
+            put(ribbon(n?.short ?? "خزنة"), CGRect(x: 0, y: 0, width: side, height: 64), .blue)
+        }
+    }
+
+    /// الشريط الذي يدور حول الختم
+    private static func ribbon(_ name: String) -> UIImage {
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: 64), format: f).image { _ in
+            func write(_ s: String, middle: CGFloat, wide: CGFloat) {
+                let kufi = Find.arabic(s) > 1
+                for size in stride(from: CGFloat(48), through: 12, by: -1) {
+                    let font = (kufi ? UIFont(name: "KhaznaKufi-SemiBold", size: size) : nil) ?? .systemFont(ofSize: size * (kufi ? 1 : 0.86), weight: .bold)
+                    let t = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: UIColor.white, .kern: kufi ? 0 : size * 0.06]), b = t.size()
+                    guard b.width <= wide || size == 12 else { continue }
+                    t.draw(at: CGPoint(x: middle - b.width / 2, y: 32 - b.height / 2))
+                    break
+                }
+            }
+            write(name, middle: side * 0.24, wide: side * 0.36)
+            write("نسخة رقمية", middle: side * 0.735, wide: side * 0.42)
+            UIColor.white.setFill()
+            for x in [side * 0.02 + 4, side * 0.475 + 4] {
+                let p = UIBezierPath(rect: CGRect(x: -6, y: -6, width: 12, height: 12))
+                p.apply(CGAffineTransform(translationX: x, y: 32).rotated(by: .pi / 4))
+                p.fill()
+            }
+        }
+    }
+}
