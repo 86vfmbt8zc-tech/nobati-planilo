@@ -78,11 +78,15 @@ try {
   await snap("payslips");
   step = "files";
   const files = list.filter((r) => !isDir(r) && r.links.some((l) => /planilodlist-download\b/.test(l.cls)));
-  for (const f of files.filter((f) => /2026|dicembre 2025/.test(f.text))) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
-  step = "ccnl";
+  for (const f of files.filter((f) => /(ottobre|novembre|dicembre)[ _-]*2026|2026[ _-]*(10|11|12)/i.test(f.text))) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
+  step = "cu";
   await reset();
-  await open(/salari e tasse/i);
-  for (const f of (await open(/contratto collettivo/i)).filter((r) => !isDir(r))) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
+  const top = await open(/salari e tasse/i);
+  const cu = /certificazion|unica|\bCU\b|^CU|_CU/i;
+  const pick = (l) => l.filter((r) => !isDir(r) && cu.test(r.text) && /202[56]/.test(r.text));
+  for (const f of pick(top)) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
+  const dir = top.find((r) => isDir(r) && cu.test(r.text));
+  if (dir) for (const f of (await open(dir.text)).filter((r) => !isDir(r)).slice(-3)) await take(f).catch((e) => out.notes.push(e.message.split("\n")[0]));
   step = "done";
 } catch (e) {
   out.notes.push(`${step}: ${e.message.split("\n")[0]}`);
