@@ -139,8 +139,8 @@ def scroll(p):
     xs = [lerp(-W, W, i / 60) for i in range(61)]; a, b = [(x, f(x) - Hh) for x in xs], [(x, f(x) + Hh) for x in xs]; o = a + b[::-1]; p.shape(o, .96, .0066); p.hold(o)
     for m in (-1, 1): p.brush([(m * (W - .012), f(W) - Hh), (m * (W - .016), f(W)), (m * (W - .012), f(W) + Hh)], .010, .030, 0, .95); p.brush([(m * (W - .062), f(W) - Hh + .02), (m * (W - .066), f(W) + .01), (m * (W - .060), f(W) + Hh)], .001, .0070, 0, .8)
     for d in (-Hh + .0165, Hh - .0165): p.path([(x, f(x) + d) for x in xs], False); p.c.set_source_rgba(0, 1, 0, .85); p.c.set_line_width(.0042); p.c.stroke()
-    p.c.restore(); write(p, words('ألـــفـــا', .150), lambda x, y: (x * 1.06, y + f(x * 1.06) - .006), fat=.0022)
-    for m in (-1, 1): x = m * .246; p.gap(star(x, f(x), .028)); p.shape(star(x, f(x), .0135), .95, 0)
+    p.c.restore(); write(p, words('خـزنـة ألـفـا', .166, -50), lambda x, y: (x * 1.03, y + f(x * 1.03) - .003), fat=.0030)
+    for m in (-1, 1): x = m * .262; p.gap(star(x, f(x), .0190)); p.shape(star(x, f(x), .0085), .95, 0)
 
 
 # ———— التاج: يُرى من تحت، فيظهر باطنه
@@ -270,7 +270,7 @@ def ink(n=N):
     u = n / 2048; h, l, e, al = layer(n, ornament); v = np.repeat(np.random.default_rng(15).normal(0, 1, (1, n)).astype(np.float32), n, 0); strand = v * .5 + noise(n, n // 3, 16) * .5; wear = noise(n, 34, 14)
     rough = noise(n, n // 5, 11) * .40 + noise(n, n // 14, 12) * .30 + noise(n, 60, 13) * .30; w = soft(h, 2.4 * u) + rough * .13 * (soft(h, 5 * u) > .03); H = np.clip((w - .30) / .50, 0, 1) * np.clip(.86 + .20 * wear, .5, 1.05)
     g = ramp(H, ((148, 84, 22), (176, 118, 40), (208, 170, 72), (230, 206, 104))) * (1 + .055 * strand + .055 * noise(n, 9, 17) + .040 * noise(n, 120, 18))[..., None]
-    E = soft(e, 1.2 * u) * np.clip(.62 + .28 * noise(n, 70, 20), .15, 1); LN = np.clip(soft(l, .9 * u) * 1.2, 0, 1); mix = lambda g, c, k: g * (1 - k[..., None]) + np.array(c, float) * k[..., None]; g = mix(mix(g, (204, 146, 74), .60 * E), (78, 48, 12), .72 * LN); a = np.clip((soft(al, 1.0 * u) + rough * .05 - .42) / .20, 0, 1) * np.clip((noise(n, 170, 22) + 3.1) / .35, 0, 1)
+    E = soft(e, 1.2 * u) * np.clip(.62 + .28 * noise(n, 70, 20), .15, 1); LN = np.clip(soft(l, .9 * u) * 1.2, 0, 1); mix = lambda g, c, k: g * (1 - k[..., None]) + np.array(c, float) * k[..., None]; g = mix(mix(g, (204, 146, 74), .60 * E), (78, 48, 12), .72 * LN); a = np.clip((soft(al, 1.0 * u) + rough * .05 - .42) / .20, 0, 1) * np.maximum(np.clip((noise(n, 170, 22) + 3.1) / .35, 0, 1), (np.abs(np.mgrid[0:n, 0:n] / n - np.array([.77, .5])[:, None, None]) < np.array([.07, .17])[:, None, None]).all(0))      # لا نقط بالية فوق الكتابة فتُقرأ حرفًا آخر
     h, l, e, al = layer(n, bird); H = soft(h * al, 2.8 * u) / np.maximum(soft(al, 2.8 * u), .02); H = np.clip(H * (1 + .10 * wear) + .035 * noise(n, 200, 23) + .030 * v, 0, 1); b = ramp(H, ((146, 80, 34), (166, 104, 46), (190, 142, 62), (212, 182, 88), (224, 202, 106))) * (1 + .030 * strand)[..., None]
     b = mix(b, (206, 160, 86), .55 * soft(e, 1.1 * u)); b = mix(b, (80, 60, 14), .90 * np.clip(soft(l, .8 * u) * 1.25, 0, 1)); z = np.clip((soft(al, 1.0 * u) - .40) / .22, 0, 1); g = g * (1 - z[..., None]) + b * z[..., None]; a = np.maximum(a * (1 - z), 0) + z; hole = soft(1 - al, .8 * u); return np.clip(g, 0, 255), soft(a, .7 * u)
 def make(n=N):
