@@ -12,6 +12,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageFilter
 
 A, N = 2 * pi, 2048
+TEETH = ((300, 1146), (346, 1172))
 NAME, MARK = 'ألـــفـــا', 'خـزنـة'      # الراية، ثم حزام التاج
 R = random.Random(3)
 
@@ -162,7 +163,8 @@ def crown(p):
     p.shape(star(0, -.104, .046), .1, .0050); p.hold(star(0, -.104, .046)); p.brush(spline([(-.018, -.132), (-.024, -.108), (-.012, -.086)], 6), .001, .0090); p.c.restore(); p.path(ring(.003, -.103, .0095)); p.c.set_source_rgba(0, 1, 0, .85); p.c.fill()
     # الحزام ثم الباطن
     a = [(W * 1.06 * x, f(W * x, .052, -.030)) for x in xs]; b = [(W * .97 * x, f(W * x, .132, -.030)) for x in xs]; o = a + b[::-1]; p.shape(o, 0, .0062); p.hold(o); p.brush([tuple(lerp(a[i][j], b[i][j], .13) for j in (0, 1)) for i in range(1, 40)], .0022, .0050); p.brush([tuple(lerp(a[i][j], b[i][j], .86) for j in (0, 1)) for i in range(1, 40)], .0022, .0050)
-    write(p, words(MARK, .068), lambda x, y: (x * 1.05, y + f(x * 1.05, .092, -.030) - .001), False, fat=.0036)
+    if MARK: write(p, words(MARK, .068), lambda x, y: (x * 1.05, y + f(x * 1.05, .092, -.030) - .001), False, fat=.0036)
+    else: y = f(0, .092, -.030); p.shape(star(0, y, .026), .98, 0, .0042); p.path(ring(0, y, .008)); p.c.set_source_rgb(0, 1, 0); p.c.fill()
     for m in (-1, 1):
         for z, h in ((.80, .0165), (.655, .0095)): x = m * W * z; y = f(x, .092, -.030); p.shape(star(x, y, h), .95, 0, .0030); p.path(ring(x, y, h * .3)); p.c.set_source_rgb(0, 1, 0); p.c.fill()
     p.c.restore(); q = [(W * .955 * x, f(W * x, .1285, -.030)) for x in xs]; d = [(W * .955 * x, f(W * x, .134, .040)) for x in xs]; o = q + d[::-1]; p.shape(o, 0, .0060); p.hold(o)
@@ -250,7 +252,7 @@ def head(p):
 def key(p):
     """ساق المفتاح مغزل مخطط، وفي طرفه نجمة مفرغة، وفي الآخر أسنانه"""
     ink = lambda q, w=.0038, a=.9, c=False: (p.path(q, c), p.c.set_source_rgba(0, 1, 0, a), p.c.set_line_width(w), p.c.stroke())
-    for x, l in ((300, 1146), (346, 1172)): q = K([(x - 17, 1060), (x + 17, 1060), (x + 17, l - 12), (x + 26, l - 8), (x + 26, l), (x - 26, l), (x - 26, l - 8), (x - 17, l - 12)]); tone(p, q, .35); p.brush(K([(x - 6, 1076), (x - 7, l - 14)]), .002, .0120, 1); ink(q, .0036, .85, True)
+    for x, l in TEETH: q = K([(x - 17, 1060), (x + 17, 1060), (x + 17, l - 12), (x + 26, l - 8), (x + 26, l), (x - 26, l), (x - 26, l - 8), (x - 17, l - 12)]); tone(p, q, .35); p.brush(K([(x - 6, 1076), (x - 7, l - 14)]), .002, .0120, 1); ink(q, .0036, .85, True)
     o = spline(K([(-392, 1048), (-300, 1026), (-160, 1016), (0, 1014), (160, 1016), (300, 1026), (398, 1050), (300, 1074), (160, 1084), (0, 1086), (-160, 1084), (-300, 1074)]), 8, True); tone(p, o, .20); p.hold(o); q = spline(K([(-380, 1040), (0, 1028), (386, 1042)]), 10); L, Q = offset(q, lambda t: .032 * sin(pi * t) ** .3); tone(p, L + Q[::-1], .95); [ink(K([(x, 1008), (x + 7, 1050), (x + 3, 1092)]), .0034, .85) for x in range(-372, 380, 25)]; p.c.restore(); ink(o, .0036, .85, True)
     for x in (-372, 392): q = spline(K([(x - 13, 1012), (x + 13, 1012), (x + 17, 1050), (x + 13, 1088), (x - 13, 1088), (x - 17, 1050)]), 5, True); tone(p, q, .3); p.brush(K([(x - 4, 1020), (x - 6, 1050), (x - 4, 1080)]), .002, .0100, 1); ink(q, .0036, .85, True)
     x, y = K([(-462, 1050)])[0]; o = star(x, y, .138); tone(p, o, .20); p.hold(o); p.brush(spline([(x - .050, y - .080), (x - .094, y), (x - .060, y + .070)], 8), .002, .0240, 1); p.brush(spline([(x + .030, y - .092), (x + .080, y - .040), (x + .088, y + .020)], 8), .001, .0120, 1); p.c.restore(); ink(o, .0040, .9, True); ink(star(x, y, .092), .0032, .8, True); p.gap(star(x, y, .062))
