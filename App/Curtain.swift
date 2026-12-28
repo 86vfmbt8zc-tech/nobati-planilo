@@ -37,11 +37,11 @@ enum Curtain {
         let d = doors
         // ضوء ينزل في الشق، ثم ينفتح البابان على مهل ويسرعان ثم يهدآن
         withAnimation(.easeOut(duration: 0.18 * Demo.pace)) { d.seam = 1 }
-        withAnimation(.timingCurve(0.62, 0, 0.16, 1, duration: 0.56 * Demo.pace).delay(0.12 * Demo.pace)) { d.part = 1 }
+        withAnimation(.timingCurve(0.58, 0, 0.18, 1, duration: 0.68 * Demo.pace).delay(0.12 * Demo.pace)) { d.part = 1 }
         Task {
             try? await Task.sleep(for: .seconds(0.13 * Demo.pace))
             tap(.soft)
-            try? await Task.sleep(for: .seconds(0.60 * Demo.pace))
+            try? await Task.sleep(for: .seconds(0.72 * Demo.pace))
             w.isHidden = true
         }
     }

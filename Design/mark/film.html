@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8">
+<style>@font-face{font-family:P;src:url(plex.woff2)}body{margin:0}</style><canvas id=c width=720 height=1566></canvas><span style="font-family:P">ا</span><script src=mark.js></script><script>
+const I={};const load=(k,u)=>new Promise(r=>{const i=new Image();i.onload=()=>{I[k]=i;r()};i.src=u})
+window.ready=(async()=>{await Promise.all([load('list','list.jpg'),load('crest','crest.png'),load('cloth','cloth.jpg'),load('pass','pass.jpg')]);await document.fonts.load('30px P','ا')})()
+const W=720,H=1566,c=document.getElementById('c'),g=c.getContext('2d'),S=W/402
+function bez(x1,y1,x2,y2){return t=>{if(t<=0)return 0;if(t>=1)return 1;let a=0,b=1,m;for(let i=0;i<24;i++){m=(a+b)/2;const x=3*(1-m)*(1-m)*m*x1+3*(1-m)*m*m*x2+m*m*m;x<t?a=m:b=m}return 3*(1-m)*(1-m)*m*y1+3*(1-m)*m*m*y2+m*m*m}}
+const door=bez(.58,0,.18,1)
+function doors(seam,part){for(const k of [-1,1]){g.save();g.translate(k*part*(W/2+54),0);
+ const G=g.createLinearGradient(W/2,0,W/2-k*50,0);G.addColorStop(0,'rgba(0,0,0,'+.42*Math.min(1,part*6)+')');G.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=G;g.fillRect(k<0?W/2:W/2-50,0,50,H)
+ g.beginPath();g.rect(k<0?0:W/2,0,W/2,H);g.clip();const z=Math.max(W,H);g.drawImage(I.cloth,(W-z)/2,(H-z)/2,z,z);const q=330*S;g.drawImage(I.crest,(W-q)/2,(H-q)/2,q,q)
+ const E=g.createLinearGradient(0,0,0,H);E.addColorStop(0,'#fff2c7');E.addColorStop(.5,'#e3c98a');E.addColorStop(1,'#b88538');g.fillStyle=E;const e=2.5*S;g.fillRect(k<0?W/2-e:W/2,0,e,H*seam);g.restore()}}
+const say=(t,o,y)=>{g.globalAlpha=clamp(o);g.fillStyle='#111';g.font='31px P';g.textAlign='center';g.direction='rtl';g.fillText(t,W/2,y);g.globalAlpha=1}
+// الحالة، ومتى تبدأ، والكلام تحتها
+const line=[['shut',2.5,'المس لفتح الجواز بوجهك'],['look',3.0,'انظر إلى الهاتف'],['ok',5.3,'تم'],['shut',6.8,'المس لفتح الجواز بوجهك'],['look',7.5,'انظر إلى الهاتف'],['no',9.0,'المس للمحاولة مرة أخرى']]
+window.frame=T=>{g.setTransform(1,0,0,1,0,0);g.fillStyle='#fcfcfc';g.fillRect(0,0,W,H)
+ if(T<2.3){g.drawImage(I.list,0,0);const t=T-.8;if(t<.86)doors(out(t/.18),door((t-.12)/.68));return}
+ const a=clamp((T-2.3)/.2),w=W-2*16*S,h=w/1.42;g.globalAlpha=a;g.save();g.shadowColor='rgba(0,0,0,.25)';g.shadowBlur=26;g.shadowOffsetY=14;g.beginPath();g.roundRect(16*S,190,w,h,22);g.fillStyle='#143a24';g.fill();g.restore();g.save();g.beginPath();g.roundRect(16*S,190,w,h,22);g.clip();g.drawImage(I.pass,16*S,190,w,h);g.restore();g.globalAlpha=1
+ let i=0;while(i+1<line.length&&T>=line[i+1][1])i++;const t=T-line[i][1];let from=goal[line[Math.max(0,i-1)][0]];if(i===0)from=goal.shut
+ g.save();g.globalAlpha=a;g.translate(W/2,190+h+60+100);g.scale(112*S/100,112*S/100);draw(g,value(from,line[i][0],t),line[i][0],t,false);g.restore()
+ const y=190+h+60+240;if(i>0&&t<.12){const p=Math.pow(t/.12,3);say(line[i-1][2],1-p,y-9*S*p)}const q=(t-.14)/.44;if(i===0)say(line[0][2],a,y);else if(q>0){const e=1-Math.exp(-6*q)*Math.cos(6*q);say(line[i][2],out(q*1.4),y+14*S*(1-e))}}
+</script>
