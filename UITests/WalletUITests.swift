@@ -797,6 +797,14 @@ final class WalletUITests: XCTestCase {
         for n in names { XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.waitForExistence(timeout: 180), n) }
         sleep(2)
         shot("120-nations")
+        for (i, n) in names.enumerated() {                                                    // غلاف كل بلد: المنظر والنقشة يتبدّلان
+            app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            XCTAssertTrue(any("open-mark").waitForExistence(timeout: 15), n)
+            sleep(2)
+            shot("\(160 + i)-land")
+            pullDown()
+            sleep(1)
+        }
         let pick = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", names[0])).firstMatch
         pick.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         XCTAssertTrue(any("open-mark").waitForExistence(timeout: 10))
@@ -806,22 +814,6 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(any("page").waitForExistence(timeout: 15))
         sleep(2)
         shot("122-nation-open")
-    }
-    /// غلاف مفتوح لكل وثيقة نعرف بلدها: المنظر والنقشة يتبدّلان
-    func test1Lands() {
-        open("-nations", "-tilt=0.10,-0.04")
-        XCTAssertTrue(app.buttons["card-license"].waitForExistence(timeout: 20))
-        sleep(25)
-        let all = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["card-license", "card-identity", "card-residence"]))
-        XCTAssertGreaterThan(all.count, 3)
-        for i in 0..<min(5, all.count) {
-            all.element(boundBy: i).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-            XCTAssertTrue(any("open-mark").waitForExistence(timeout: 10))
-            sleep(2)
-            shot("\(160 + i)-land")
-            pullDown()
-            sleep(1)
-        }
     }
     func test1NationsMore() {
         open("-nations", "-more")

@@ -33,7 +33,7 @@ final class WebPage: NSObject, ObservableObject {
     func show(_ html: String) async {
         loading = true
         view.loadHTMLString(html, baseURL: nil)
-        for _ in 0..<60 { try? await Task.sleep(for: .milliseconds(150)); if !loading { break } }
+        for _ in 0..<160 { try? await Task.sleep(for: .milliseconds(150)); if !loading { break } }
         try? await Task.sleep(for: .milliseconds(250))
     }
 

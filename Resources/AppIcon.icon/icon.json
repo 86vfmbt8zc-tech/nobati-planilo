@@ -2,23 +2,23 @@
   "fill-specializations": [
     {
       "value": {
-        "automatic-gradient": "srgb:0.07000,0.13000,0.44000,1.00000"
+        "automatic-gradient": "srgb:0.42000,0.02000,0.05000,1.00000"
       }
     }
   ],
   "groups": [
     {
-      "name": "ribbon",
+      "name": "crest",
       "layers": [
         {
-          "image-name": "ribbon.png",
-          "name": "ribbon",
+          "image-name": "crest.png",
+          "name": "crest",
           "glass": true
         }
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.6
+        "opacity": 0.55
       },
       "specular": true,
       "translucency": {
@@ -27,38 +27,19 @@
       }
     },
     {
-      "name": "eagle",
+      "name": "cloth",
       "layers": [
         {
-          "image-name": "eagle.png",
-          "name": "eagle",
-          "glass": true
+          "image-name": "cloth.png",
+          "name": "cloth",
+          "glass": false
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.6
+        "kind": "none",
+        "opacity": 0
       },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "seal",
-      "layers": [
-        {
-          "image-name": "seal.png",
-          "name": "seal",
-          "glass": true
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.6
-      },
-      "specular": true,
+      "specular": false,
       "translucency": {
         "enabled": false,
         "value": 0.5
