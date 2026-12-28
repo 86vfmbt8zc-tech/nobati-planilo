@@ -85,9 +85,9 @@ struct SwipeMark: View {
     private func hand(_ canvas: GraphicsContext, _ x: Double, _ y: Double, _ b: Beat) {
         guard b.a > 0 else { return }
         let dark = scheme == .dark
-        let skin = dark ? Color(red: 0.945, green: 0.863, blue: 0.682) : Color(red: 0.14, green: 0.20, blue: 0.50)
+        let skin = dark ? Color(red: 0.945, green: 0.863, blue: 0.682) : Color(red: 0.49, green: 0.05, blue: 0.085)
         let line = dark ? Color(red: 0.55, green: 0.42, blue: 0.18) : .white
-        let nail = dark ? Color(red: 1, green: 0.965, blue: 0.875) : Color(red: 0.81, green: 0.84, blue: 0.95)
+        let nail = dark ? Color(red: 1, green: 0.965, blue: 0.875) : Color(red: 0.98, green: 0.87, blue: 0.83)
         var g = canvas
         g.opacity = min(1, b.a)
         g.translateBy(x: x, y: y)

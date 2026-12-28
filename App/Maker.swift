@@ -10,7 +10,7 @@ struct MakerView: View {
         Way(id: "إنستغرام", icon: "camera", link: "https://www.instagram.com/dh4hr1/"),
         Way(id: "راسلني", icon: "envelope", link: "mailto:contact@dhahriholdings.com")
     ]
-    private let night = Color(red: 0.03, green: 0.05, blue: 0.20)
+    private let night = Color(red: 0.16, green: 0.008, blue: 0.018)
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     var body: some View {
@@ -45,7 +45,7 @@ struct MakerView: View {
         Color.clear.aspectRatio(0.76, contentMode: .fit).frame(maxWidth: 340)
             .overlay {
                 ZStack(alignment: .bottom) {
-                    LinearGradient(colors: [Color(red: 0.13, green: 0.20, blue: 0.62), Ink.royal, Color(red: 0.03, green: 0.05, blue: 0.22)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [Color(red: 0.62, green: 0.08, blue: 0.10), Ink.wine, Color(red: 0.17, green: 0.008, blue: 0.02)], startPoint: .top, endPoint: .bottom)
                     Guilloche(color: Ink.gilt.opacity(0.16), petals: 12, middle: UnitPoint(x: 0.5, y: 0.36), size: 0.56)
                     // فوق الاسم، فلا يغطي وجهه
                     Image("Amine").resizable().scaledToFit().padding(.bottom, 82)
@@ -72,7 +72,7 @@ struct MakerRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image("Amine").resizable().scaledToFill().frame(width: 52, height: 52, alignment: .top)
-                .background(Ink.royal).clipShape(Circle())
+                .background(Ink.wine).clipShape(Circle())
                 .overlay { Circle().strokeBorder(Ink.gilt.opacity(0.8), lineWidth: 1.2) }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

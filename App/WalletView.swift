@@ -106,7 +106,7 @@ struct WalletView: View {
         case .inactive:
             Curtain.drop()
         case .background:
-            Curtain.drop()
+            Curtain.drop(force: true)
             guard let s = shown, vault.docs.first(where: { $0.id == s.id })?.sensitive == true else { return }
             if case .edit = sheet { hold = true } else { Native.closePreview(); hide(false) }
         case .active:

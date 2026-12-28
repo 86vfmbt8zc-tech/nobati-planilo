@@ -101,10 +101,6 @@ struct EditDoc: View {
             } }
         }
         .task { await begin() }
-        .onChange(of: thumbs.isEmpty || !doc.sensitive) { _, free in
-            if free { Curtain.guards.remove("edit") } else { Curtain.guards.insert("edit") }
-        }
-        .onDisappear { Curtain.guards.remove("edit") }
     }
 
     private var nationPicker: some View {

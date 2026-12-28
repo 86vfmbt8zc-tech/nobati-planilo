@@ -70,7 +70,7 @@ enum Integrity {
 struct TamperBlock: View {
     var body: some View {
         ZStack {
-            Ink.royal.ignoresSafeArea()
+            Ink.wine.ignoresSafeArea()
             VStack(spacing: 22) {
                 Spacer()
                 Image(systemName: "exclamationmark.shield.fill").font(.system(size: 66)).foregroundStyle(Ink.gilt)

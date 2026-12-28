@@ -53,7 +53,7 @@ struct SummaryView: View {
     }
 
     static var ground: some View {
-        LinearGradient(colors: [Color(red: 0.11, green: 0.16, blue: 0.53), Color(red: 0.05, green: 0.08, blue: 0.32)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [Color(red: 0.52, green: 0.06, blue: 0.08), Color(red: 0.25, green: 0.01, blue: 0.03)], startPoint: .top, endPoint: .bottom)
     }
 }
 

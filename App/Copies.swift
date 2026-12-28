@@ -30,7 +30,7 @@ struct Stamp: Equatable {
     func draw(in size: CGSize) {
         guard let c = UIGraphicsGetCurrentContext() else { return }
         let side = min(size.width, size.height), font = UIFont.systemFont(ofSize: side * 0.047, weight: .semibold)
-        let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(red: 0.05, green: 0.10, blue: 0.45, alpha: 0.34)]
+        let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(red: 0.45, green: 0.03, blue: 0.06, alpha: 0.34)]
         let s = line as NSString, w = s.size(withAttributes: a)
         c.saveGState()
         c.translateBy(x: size.width / 2, y: size.height / 2)
@@ -184,8 +184,6 @@ struct ProtectedCopy: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
         }
         .task { await load() }
-        .onAppear { if doc.sensitive { Curtain.guards.insert("copy") } }
-        .onDisappear { Curtain.guards.remove("copy") }
     }
 
     @ViewBuilder private var preview: some View {

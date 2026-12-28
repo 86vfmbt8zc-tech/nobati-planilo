@@ -33,8 +33,8 @@ function words(s, i) {
 function paint() {
   const on = new T.Color(S.OURS), off = new T.Color(S.DIM), last = stops.at(-1)
   S.zone.east.material.color.copy(K.schengen ? off : on); S.zone.west.material.color.copy(K.schengen ? on : off); S.veil.glass.m.material.color.copy(K.schengen ? on : off)
-  for (const k of ['west', 'east']) for (const m of S.booths[k]) m.material.color.set((k === 'east') !== K.schengen ? S.SHOP : 0x1d2979)
-  for (const [k, [m, b]] of Object.entries(S.isles)) { const mine = k === K.desk; m.material.color.set(mine ? S.INK : 0x24319a); b.children.forEach(d => d.material.color.set(mine ? 0xdfe4ff : 0x2d3cab)) }
+  for (const k of ['west', 'east']) for (const m of S.booths[k]) m.material.color.set((k === 'east') !== K.schengen ? S.SHOP : 0x690f17)
+  for (const [k, [m, b]] of Object.entries(S.isles)) { const mine = k === K.desk; m.material.color.set(mine ? S.INK : 0x8f141e); b.children.forEach(d => d.material.color.set(mine ? 0xfbf1ed : 0x9f1b26)) }
   for (const [g, m] of Object.entries(S.doors)) { const mine = last.kind === 'gate' ? +g === last.gate : (+g >= far()[0] && +g <= far()[1]); m.material.color.set(mine ? S.INK : S.WALL); m.scale.set(mine ? 1.15 : .8, mine ? 1.3 : .7, mine ? 1.15 : .8) }
 }
 

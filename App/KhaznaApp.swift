@@ -50,6 +50,12 @@ private struct Root: View {
                     .onContinueUserActivity(CSSearchableItemActionType) { a in
                         if let s = a.userInfo?[CSSearchableItemActivityIdentifier] as? String, let id = UUID(uuidString: s) { router.target = .doc(id) }
                     }
+                    // الباب ينفتح عند الإقلاع أيضًا، من حيث تركته شاشة الإقلاع
+                    .onAppear {
+                        guard !Demo.still else { return }
+                        Curtain.drop(force: true)
+                        Task { try? await Task.sleep(for: .seconds(0.5)); if UIApplication.shared.applicationState == .active { Curtain.lift() } }
+                    }
                     .task { if Demo.on { await Demo.fill(vault) } else { vault.load() } }
             }
         }

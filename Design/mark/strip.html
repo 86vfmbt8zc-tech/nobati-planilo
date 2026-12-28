@@ -1,0 +1,3 @@
+<canvas id=c></canvas><script src=mark.js></script><script>
+function strip(rows,z,times){const c=document.getElementById('c');c.width=z*times[0].length;c.height=z*rows.length;const g=c.getContext('2d');rows.forEach(([from,to,dark],r)=>times[r].forEach((t,i)=>{g.save();g.beginPath();g.rect(i*z,r*z,z,z);g.clip();g.fillStyle=dark?'#000':'#fff';g.fillRect(i*z,r*z,z,z);g.translate((i+.5)*z,(r+.5)*z);g.scale(z/140,z/140);draw(g,value(goal[from],to,t),to,t,dark);g.restore();g.fillStyle='#888';g.font='11px sans-serif';g.fillText(to+' '+t.toFixed(2),i*z+4,(r+1)*z-5)}))}
+</script>

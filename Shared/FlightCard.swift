@@ -2,7 +2,7 @@ import SwiftUI
 
 enum Gold {
     static let ink = Color(red: 0.96, green: 0.89, blue: 0.68)
-    static let ground = Color(red: 0.05, green: 0.08, blue: 0.32)
+    static let ground = Color(red: 0.27, green: 0.01, blue: 0.03)
 }
 private let gilt = Gold.ink
 private let ground = Gold.ground

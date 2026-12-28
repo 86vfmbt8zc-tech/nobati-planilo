@@ -86,7 +86,7 @@ struct AddView: View {
             }
             .foregroundStyle(Color(red: 0.96, green: 0.89, blue: 0.68))
             .padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 104)
-            .glassTile(Ink.royal, radius: 30, old: 22)
+            .glassTile(Ink.wine, radius: 30, old: 22)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -186,8 +186,6 @@ struct AgentView: View {
         .interactiveDismissDisabled(agent.now != nil)
         .task { await agent.run(given, vault) }
         .sheet(item: $editing) { EditDoc(doc: $0, isNew: false) }
-        .onAppear { Curtain.guards.insert("agent") }
-        .onDisappear { Curtain.guards.remove("agent") }
     }
 
     private var stage: some View {
@@ -218,7 +216,7 @@ struct AgentView: View {
     /// خط القراءة يمر فوق الورقة
     private var beam: some View {
         GeometryReader { g in
-            LinearGradient(colors: [.clear, Ink.royal.opacity(0.30), Ink.gilt.opacity(0.9), Ink.royal.opacity(0.30), .clear], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.clear, Ink.wine.opacity(0.30), Ink.gilt.opacity(0.9), Ink.wine.opacity(0.30), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 74).offset(y: sweep ? g.size.height - 37 : -37)
                 .onAppear { withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { sweep = true } }
         }

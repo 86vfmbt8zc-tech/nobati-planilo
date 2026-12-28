@@ -115,10 +115,6 @@ struct DocDetail: View {
         .simultaneousGesture(swipe, including: isOpen ? .subviews : .all)
         .defersSystemGestures(on: isOpen ? [] : .bottom)
         .task { await begin() }
-        .onChange(of: step) { _, s in
-            if s == .open, doc.sensitive { Curtain.guards.insert("doc") } else { Curtain.guards.remove("doc") }
-        }
-        .onDisappear { Curtain.guards.remove("doc") }
         .sheet(item: $extra) { e in
             switch e {
             case .code: CodeSheet(doc: doc)
@@ -210,10 +206,10 @@ struct DocDetail: View {
         withAnimation(.easeOut(duration: 0.2)) { step = .asking; note = nil; failed = false }
         switch await FaceGate.ask("لفتح «\(doc.name)»") {
         case .ok:
-            haptic(.success)
+            Task { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) }       // مع اكتمال علامة النجاح
             withAnimation(.spring(duration: 0.3)) { step = .done }
             // الصفحات تُقرأ أثناء علامة النجاح، فتنفتح مع إصبعك بلا انتظار
-            async let seen: Void? = try? Task.sleep(for: .seconds(0.55 * Demo.pace))
+            async let seen: Void? = try? Task.sleep(for: .seconds(0.85 * Demo.pace))
             await load()
             _ = await seen
             guard !Task.isCancelled, up, step == .done else { return }
@@ -397,10 +393,9 @@ struct DocDetail: View {
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 14) {
-                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 104)
-                Text(step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
-                    .font(.body).foregroundStyle(.secondary)
-                    .contentTransition(.opacity)
+                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 112)
+                SwapText(text: step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
+                    .font(.body.weight(.medium)).foregroundStyle(.primary)
                 if let note {
                     Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 40)
                 }

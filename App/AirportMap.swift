@@ -37,7 +37,7 @@ struct AirportMap: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(red: 11 / 255, green: 17 / 255, blue: 70 / 255)
+                Color(red: 58 / 255, green: 4 / 255, blue: 10 / 255)
                 TerminalWeb(plan: plan, ready: $ready).opacity(ready ? 1 : 0).animation(.easeOut(duration: 0.35), value: ready)
                 if !ready { ProgressView().tint(Gold.ink).controlSize(.large) }
             }
@@ -111,7 +111,7 @@ struct AirportMapCard: View {
         Button { open = true } label: {
             ZStack(alignment: .bottomLeading) {
                 Image("Terminal").resizable().scaledToFill().frame(height: 168).frame(maxWidth: .infinity).clipped()
-                LinearGradient(colors: [.clear, Color(red: 11 / 255, green: 17 / 255, blue: 70 / 255).opacity(0.92)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(colors: [.clear, Color(red: 58 / 255, green: 4 / 255, blue: 10 / 255).opacity(0.92)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("طريقك في المطار").font(.headline).foregroundStyle(Gold.ink)
                     Text("من الباب إلى البوابة خطوة بخطوة").font(.subheadline).foregroundStyle(.white.opacity(0.82))

@@ -39,7 +39,6 @@ final class HandOver: ObservableObject {
         on = false
         pages = []
         keep(false)
-        Curtain.guards.remove("hand")
         if let w = watch { NotificationCenter.default.removeObserver(w); watch = nil }
         guard let w = window else { return }
         window = nil
@@ -50,7 +49,6 @@ final class HandOver: ObservableObject {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         on = true
         keep(true)
-        Curtain.guards.insert("hand")
         let w = UIWindow(windowScene: scene)
         w.windowLevel = .alert                  // فوق كل شاشات خزنة، وتحت ستارتها
         // الصفحة المكبّرة تملأ الشاشة كلها، ونحن نحسب مكان الساعة والخط السفلي بأنفسنا

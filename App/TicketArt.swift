@@ -11,7 +11,7 @@ enum TicketInk: Int, CaseIterable, Identifiable {
     /// عمق البحر، وسطه، اليابسة، الخطوط، الكتابة، الجزء السفلي
     private var hex: [UInt32] {
         switch self {
-        case .royal: return [0x0C1552, 0x16247C, 0x1B2A8C, 0xE3C98A, 0xF6E2AE, 0x0F1A62]
+        case .royal: return [0x3A0308, 0x5A0810, 0x7A111A, 0xE3C98A, 0xF6E2AE, 0x4A040A]
         case .night: return [0x060708, 0x111417, 0x1D2126, 0x9FB4C7, 0xF2F5F7, 0x0B0D0F]
         case .paper: return [0xE3D6BA, 0xEBDFC6, 0xF7F0E0, 0x8A6A3C, 0x4A2F16, 0xF7F0E0]
         case .sea: return [0x05383F, 0x0A525A, 0x0F6A6E, 0xF0C9A0, 0xFFE9CF, 0x07424A]

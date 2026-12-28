@@ -440,6 +440,33 @@ final class WalletUITests: XCTestCase {
             for k in 0..<3 { sleep(3); shot("\(150 + i * 3 + k)-shapes-\(id)") }
         }
     }
+    /// تترك التطبيق فلا يظهر في المبدّل غير الشعار، وترجع فينشقّ البابان
+    func test1Curtain() {
+        open("-few", "-moving", "-slow")
+        XCTAssertTrue(app.buttons["card-passport"].waitForExistence(timeout: 20))
+        sleep(5)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.998)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)), withVelocity: .slow, thenHoldForDuration: 1.5)
+        sleep(1)
+        shot("170-switcher")
+        app.activate()
+        for k in 0..<5 { shot("\(171 + k)-doors") }
+        sleep(4)
+        shot("176-inside")
+        XCTAssertTrue(app.buttons["card-passport"].isHittable)
+    }
+    /// علامة الوجه وهي تتحرك: قفل، فوجه، فعلامة النجاح، ثم الخطأ
+    func test1Mark() {
+        for (i, extra) in [["-light"], ["-dark"], ["-stranger", "-light"]].enumerated() {
+            app.launchArguments = ["-demo", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_TN", "-few", "-moving"] + extra
+            app.launch()
+            let card = app.buttons["card-passport"]
+            XCTAssertTrue(card.waitForExistence(timeout: 20))
+            sleep(2)
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            for k in 0..<8 { shot("\(180 + i * 8 + k)-mark") }
+        }
+    }
     /// بطاقة صعود من الشركة: زر محفظة أبل فوق أبواب التذكرة
     func test1WalletDoor() {
         open("-few", "-pass")
