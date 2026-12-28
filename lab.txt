@@ -1,7 +1,2 @@
-KhaznaTests/KhaznaTests
-KhaznaTests/ReadingTests
 KhaznaUITests/WalletUITests/test1Curtain
 KhaznaUITests/WalletUITests/test1Mark
-KhaznaUITests/WalletUITests/test1Shapes
-KhaznaUITests/WalletUITests/test1Nations
-KhaznaUITests/WalletUITests/test9Map
