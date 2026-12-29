@@ -3,10 +3,10 @@ import UIKit
 /// يلبس الوثيقة ثوبها وحده: اسم قصير، ورمز، ولون صفحتها، ومن صاحبها. كله داخل الهاتف، ومرة واحدة لكل وثيقة
 enum Groom {
     /// زِدها حين تتحسّن، فتُراجع الوثائق من جديد
-    static let version = 2
+    static let version = 3
     static let kinds: Set<DocKind> = [.other, .certificate, .contract, .insurance, .car, .hotel]
 
-    struct Found { var title: String?; var unit: String?; var sign: String?; var number: String?; var dated: Date?; var hue: [Double]?; var holder: String? }
+    struct Found { var facts: [Fact] = []; var title: String?; var unit: String?; var sign: String?; var number: String?; var dated: Date?; var hue: [Double]?; var holder: String? }
 
     /// كلمات بحروف موحّدة، بينها فراغ واحد
     static func flat(_ s: String) -> String { " " + Find.fold(s).split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " " }
@@ -14,7 +14,7 @@ enum Groom {
     /// ما تقوله الوثيقة عن نفسها بلغات أوروبا، وما نسمّيه نحن. الأدق أولًا
     private static let words: [(String, String)] = [
         ("incident report|rapporto di incidente|rapport d incident|unfallbericht|denuncia di infortunio", "تقرير حادثة"),
-        ("share certificate|stock certificate|certificate of shares|certificato azionario|aktienurkunde", "شهادة أسهم"),
+        ("share certificate|stock certificate|certificate of shares|certificato azionario|aktienurkunde", "شهادة ملكية"),
         ("medical report|referto|certificato medico|arztbericht|compte rendu medical", "تقرير طبي"),
         ("prescription|ricetta medica|ricetta|ordonnance|rezept", "وصفة طبية"),
         ("payslip|busta paga|cedolino|fiche de paie|bulletin de paie|lohnabrechnung|gehaltsabrechnung|lohnstreifen", "كشف الراتب"),
@@ -183,6 +183,7 @@ enum Groom {
         var f = Found()
         if d.kind == .other || d.kind == .certificate { f.title = title(lines, d.title); f.number = number(lines) }
         f.unit = unit(lines).map { Lingo.arabic ? arabic(unit: $0) ?? $0 : $0 }
+        f.facts = Facts.find(lines, kind: d.kind)
         f.sign = sign(lines)
         f.dated = day(lines)
         f.hue = page.flatMap { hue($0) }
@@ -198,10 +199,11 @@ extension Doc {
         if mark == nil { mark = f.sign }
         if dated == nil { dated = f.dated }
         if hue == nil { hue = f.hue }
+        if facts == nil, !f.facts.isEmpty { facts = f.facts }
         if holder.isEmpty, let h = f.holder { holder = h }
         if number.isEmpty, let n = f.number { number = n }
         if (line ?? "").isEmpty {
-            if let u = f.unit { line = u; unit = true } else if let s = smart?.from, !s.isEmpty { line = s }
+            if let u = f.unit { line = u; unit = true } else if let c = f.facts.first(where: { $0.name == Facts.company }) { line = c.value } else if let s = smart?.from, !s.isEmpty { line = s }
         }
         // ما اقترحناه من قبل يبقى، ومنه اسم الملف الأول
         var l = ([f.title, smart?.title] + (ideas ?? []) + [title]).compactMap { $0 }.filter { !$0.isEmpty }
@@ -209,6 +211,8 @@ extension Doc {
         ideas = l.isEmpty ? nil : l
         // اسم جاء من اسم الملف: نضع مكانه اسمًا يُقرأ، والأول يبقى في الاقتراحات
         let plain = !title.contains { ("\u{0600}"..."\u{06FF}").contains($0) }
+        // سمّيناها «شهادة أسهم» في نسخة سابقة
+        if kind == .certificate, titled != true, title == "شهادة أسهم" { title = "" }
         if kind == .other || (kind == .certificate && title.isEmpty), titled != true, title.isEmpty || (Lingo.arabic && plain), let n = l.first, n != title { title = n }
     }
 }

@@ -1,0 +1,52 @@
+/// ختم الوثائق: قطعة ذهب بارزة لها سماكة، تميل مع الهاتف، ونورها ثابت في الغرفة
+/// ذهب يعكس غرفة: سقف مضيء، ونافذة على الجانب، وأرض داكنة
+fn float3 roomGold(float3 r) {
+    float up = -r.y, side = r.x * 0.8 + r.y * 0.35;
+    float v = 0.30 + 0.42 * smoothstep(-0.35, 0.75, up) + 0.52 * smoothstep(0.24, 0.02, abs(side - 0.30)) + 0.26 * smoothstep(0.20, 0.0, abs(side + 0.42)) - 0.26 * smoothstep(0.0, 0.7, -up);
+    float3 dark = float3(0.30, 0.15, 0.03), mid = float3(0.86, 0.62, 0.24), lit = float3(1.0, 0.95, 0.78);
+    return v < 0.5 ? mix(dark, mid, clamp(v * 2.0, 0.0, 1.0)) : mix(mid, lit, clamp(v * 2.0 - 1.0, 0.0, 1.0));
+}
+/// at: من ‎-1 إلى 1 على الشاشة. lean: ميل القطعة. px: حجم النقطة. الناتج مضروب في شفافيته
+fn float4 sealCoin(COIN, float2 at, float2 lean, float px) {
+    // القطعة أصغر من مكانها، فيبقى لسماكتها ودورانها متسع
+    float2 a = clamp(lean, -0.62, 0.62);
+    float2 c = cos(a), s = sin(a);
+    float3 n0 = float3(s.x * c.y, s.y, c.x * c.y);
+    float thick = 0.085;
+    float4 sum = float4(0.0);
+    for (int i = 9; i >= 0; i--) {
+        float d = thick * (float(i) / 9.0 - 0.5);
+        float2 q = at / 0.90 + n0.xy * d;
+        // من الشاشة إلى وجه القطعة، والبعيد أصغر
+        float depth = -(q.x * n0.x + q.y * n0.y) / n0.z;
+        q *= 1.0 - depth * 0.16;
+        float2 f = float2(q.x / c.x, (q.y + q.x * s.x / c.x * s.y) / c.y);
+        if (max(abs(f.x), abs(f.y)) > 1.0) continue;
+        float4 m = MAP(f * 0.5 + 0.5);
+        if (m.w < 0.02) continue;
+        float3 col;
+        float th = atan2(f.y, f.x), r = length(f);
+        if (i > 0) {
+            float3 e = normalize(float3(cos(th), sin(th), 0.25));
+            col = roomGold(reflect(float3(0.0, 0.0, -1.0), e)) * (0.42 + 0.35 * step(0.5, fract(th * 56.0 / 6.28318)));
+        } else {
+            float2 g = (m.xy - 0.502) * 2.0;
+            float3 n = normalize(float3(g * 0.86, 0.62));
+            // اتجاه السطح بعد أن مالت القطعة
+            n = normalize(float3(n.x * c.x + n.z * s.x, n.y * c.y + n.z * s.y, n.z * c.x * c.y - n.x * s.x - n.y * s.y));
+            float3 ref = reflect(float3(0.0, 0.0, -1.0), n);
+            float3 gold = roomGold(ref);
+            // الأرضية رقاقة هولوغرام: ألوانها تدور حول المركز وتتبدّل مع الميل
+            float way = th / 6.28318, t = lean.x * 1.5 + lean.y * 1.1;
+            float3 film = spectrum(way * 2.0 + t + r * 0.55);
+            float ray = pow(0.5 + 0.5 * cos(6.28318 * (way * 2.0 - t * 1.6)), 2.2), fine = 0.86 + 0.14 * cos(r * 190.0) * clamp(1.0 - px * 60.0, 0.0, 1.0);
+            float3 foil = mix(float3(0.03, 0.24, 0.18), mix(float3(dot(film, float3(0.33))), film, 0.80), 0.06 + 0.60 * ray) * fine + 0.22 * pow(clamp(ref.z * 0.5 + 0.5 - abs(ref.x - 0.2), 0.0, 1.0), 6.0);
+            // والذهب نفسه يأخذ لمحة منها
+            gold = mix(gold, gold * (0.55 + 0.9 * film), 0.15);
+            col = mix(foil, gold, smoothstep(0.12, 0.62, m.z));
+        }
+        float k = smoothstep(0.02, 0.98, m.w);
+        sum = float4(mix(sum.xyz, clamp(col, 0.0, 1.0), k), k + sum.w * (1.0 - k));
+    }
+    return float4(sum.xyz * sum.w, sum.w);
+}

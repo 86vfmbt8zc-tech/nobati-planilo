@@ -75,6 +75,7 @@ struct EditDoc: View {
                     if unread { Text(L("لم نتمكن من قراءة البيانات من هذه الصورة. اكتبها بنفسك، أو جرّب صورة أوضح.")) }
                     if readNote { Text(L("قرأنا هذه البيانات من صورة الوثيقة داخل هاتفك. تأكد منها قبل الحفظ.")) }
                 }
+                if doc.kind != .ticket, doc.kind != .hotel { FactsEditor(facts: $doc.facts) }
                 Section {
                     Toggle(isOn: $doc.sensitive) { Label(L("تُفتح ببصمة الوجه"), systemImage: "faceid") }
                 } footer: {
@@ -370,6 +371,7 @@ struct EditDoc: View {
             pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { L("%1$@، %2$@", dayText($0, f.start?.tz), clock($0, f.start?.tz).time) } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        doc.facts = doc.facts?.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty && !($0.value.trimmingCharacters(in: .whitespaces).isEmpty && $0.day == nil) }
         if doc.title != auto { doc.titled = doc.title.isEmpty ? nil : true }
         // ما عرفناه أو اخترته أنت لا يُراجَع بعد الآن
         if chosen { doc.known = Origin.hand } else if !doc.country.isEmpty, doc.known != Origin.hand { doc.known = Origin.version }
@@ -487,5 +489,31 @@ struct AirportPicker: View {
         }
         .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: L("المدينة أو رمز المطار"))
         .navigationTitle(L("المطار")).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// معلومات الوثيقة: ما قرأناه منها، وما تزيده أنت
+private struct FactsEditor: View {
+    @Binding var facts: [Fact]?
+    private func text(_ i: Int) -> Binding<String> {
+        Binding(get: { facts?.indices.contains(i) == true ? facts![i].day != nil || facts![i].code != nil ? facts![i].shown : facts![i].value : "" },
+                set: { v in guard facts?.indices.contains(i) == true, v != text(i).wrappedValue else { return }; facts![i].value = v; facts![i].day = nil; facts![i].code = nil })
+    }
+    private func name(_ i: Int) -> Binding<String> {
+        Binding(get: { facts?.indices.contains(i) == true ? L(facts![i].name) : "" }, set: { v in guard facts?.indices.contains(i) == true, v != L(facts![i].name) else { return }; facts![i].name = v })
+    }
+    var body: some View {
+        Section {
+            ForEach(Array((facts ?? []).indices), id: \.self) { i in
+                HStack(spacing: 10) {
+                    TextField(L("الاسم"), text: name(i)).foregroundStyle(.secondary).frame(width: 118)
+                    Divider()
+                    TextField(L("القيمة"), text: text(i))
+                }
+                .accessibilityIdentifier("fact-\(i)")
+            }
+            .onDelete { facts?.remove(atOffsets: $0) }
+            Button { withAnimation { facts = (facts ?? []) + [Fact(name: "", value: "")] } } label: { Label(L("أضف معلومة"), systemImage: "plus") }.accessibilityIdentifier("fact-add")
+        } header: { Text(L("معلومات أخرى")) }
     }
 }

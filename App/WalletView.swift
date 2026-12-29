@@ -26,6 +26,15 @@ struct WalletView: View {
             case .link(let u): return u.absoluteString
             }
         }
+        /// الزر الذي تكبر منه
+        var door: String? {
+            switch self {
+            case .add(nil): return "add"
+            case .search: return "search"
+            case .settings, .bundle: return "more"
+            default: return nil
+            }
+        }
     }
 
     /// بطاقة مرفوعة بالإصبع: من أين بدأت، وأين الإصبع الآن
@@ -43,6 +52,7 @@ struct WalletView: View {
     @State private var piled = false        // بقية البطاقات متجمعة في الأسفل
     @State private var opened = false       // الوثيقة مفتوحة، فتختفي الكومة أيضًا
     @State private var sheet: Sheet?
+    @Namespace private var doors
     @State private var risen = false        // ارتفعت البطاقات إلى أماكنها، مرة عند فتح التطبيق
     @ObservedObject private var door = Door.shared
 
@@ -68,7 +78,7 @@ struct WalletView: View {
             .coordinateSpace(name: "wallet")
         }
         .sheet(item: $sheet) { s in
-            switch s {
+            Group { switch s {
             case .add(let k?): EditDoc(doc: Doc(kind: k), isNew: true)
             case .add: AddView()
             case .edit(let d): EditDoc(doc: d, isNew: false)
@@ -81,7 +91,8 @@ struct WalletView: View {
             case .search: SearchView { d, page, word in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d, page: page, word: word) } }
             case .bundle: OneFile()
             case .trip(let i): TripView(id: i)
-            }
+            } }
+            .grown(from: s.door, in: doors)
         }
         .onChange(of: router.target, initial: true) { _, _ in follow() }
         .onChange(of: vault.loaded) { _, _ in follow() }
@@ -265,14 +276,17 @@ struct WalletView: View {
                 HStack(spacing: 10) {
                     if !vault.docs.isEmpty {
                         Button { sheet = .search } label: { Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).frame(width: 24, height: 24) }
+                            .source(of: "search", in: doors, round: 24)
                             .accessibilityLabel(L("بحث"))
                     }
                     Menu {
                         Button(L("ملف واحد من عدة وثائق"), systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
                         Button(L("الإعدادات"), systemImage: "gearshape") { sheet = .settings }.accessibilityIdentifier("settings")
                     } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
+                        .source(of: "more", in: doors, round: 24)
                         .accessibilityLabel(L("المزيد")).accessibilityIdentifier("more")
                     Button { sheet = .add(nil) } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
+                        .source(of: "add", in: doors, round: 24)
                         .accessibilityLabel(L("أضف وثيقة")).accessibilityIdentifier("add")
                 }
             }

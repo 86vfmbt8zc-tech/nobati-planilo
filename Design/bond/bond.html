@@ -1,0 +1,15 @@
+<meta charset=utf8><style>body{margin:0;background:transparent}svg{display:block}</style><svg id=s width=361 height=228 viewBox="0 0 361 227.6" xmlns="http://www.w3.org/2000/svg" fill=none stroke=#fff></svg><script>
+const W=361,H=227.6;let o='';const P=(f,n,w,a)=>{let d='';for(let i=0;i<=n;i++){const [x,y]=f(i/n);d+=(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}o+=`<path d="${d}" stroke-width="${w}" stroke-opacity="${a}"/>`};
+// إطار منقوش: موجات متشابكة على مستطيل مستدير
+const rr=(ins,rad)=>{const w=W-2*ins,h=H-2*ins,L=2*(w+h)-8*rad+2*Math.PI*rad;return t=>{let d=((t%1)+1)%1*L;const seg=[[w-2*rad,0],[Math.PI/2*rad,1],[h-2*rad,0],[Math.PI/2*rad,1],[w-2*rad,0],[Math.PI/2*rad,1],[h-2*rad,0],[Math.PI/2*rad,1]];const c=[[ins+rad,ins,0],[W-ins-rad,ins+rad,-90],[W-ins,ins+rad,90],[W-ins-rad,H-ins-rad,0],[W-ins-rad,H-ins,180],[ins+rad,H-ins-rad,90],[ins,H-ins-rad,270],[ins+rad,ins+rad,180]];
+ for(let i=0;i<8;i++){const [l,arc]=seg[i];if(d<=l+1e-6){const [cx,cy,a]=c[i];if(!arc){const q=a*Math.PI/180;return[cx+Math.cos(q)*d,cy+Math.sin(q)*d,Math.sin(q),-Math.cos(q)]}const q=(a+d/rad*180/Math.PI)*Math.PI/180;return[cx+Math.cos(q)*rad,cy+Math.sin(q)*rad,Math.cos(q),Math.sin(q)]}d-=l}return[ins+rad,ins,0,-1]}};
+const mid=rr(13.5,9),K=76;for(let j=0;j<6;j++)for(const m of [1,-1])P(t=>{const [x,y,nx,ny]=mid(t),v=m*6.1*Math.sin(2*Math.PI*(K*t)+j*Math.PI/6)*Math.cos(j*.18);return[x+nx*v,y+ny*v]},4200,.42,.95);
+for(const [ins,r,w] of [[5.6,14,1.5],[21.6,3,1.0],[23.8,2,.4]])o+=`<rect x="${ins}" y="${ins}" width="${W-2*ins}" height="${H-2*ins}" rx="${r}" stroke-width="${w}"/>`;
+// وردات الزوايا
+for(const [cx,cy] of [[21,21],[W-21,21],[21,H-21],[W-21,H-21]]){o+=`<circle cx="${cx}" cy="${cy}" r="14.5" fill="#000" stroke-width="1.1" class=k />`;for(let j=0;j<9;j++)P(t=>{const a=2*Math.PI*t,r=8.4+4.6*Math.sin(8*a+j*2*Math.PI/9);return[cx+r*Math.cos(a),cy+r*Math.sin(a)]},420,.42,.95);o+=`<circle cx="${cx}" cy="${cy}" r="3.1" fill="#fff"/>`}
+s.innerHTML=o;const q=new URLSearchParams(location.search);
+// خلفية باهتة في الوسط
+if(location.hash=='#back'){o='';for(let j=0;j<20;j++)P(t=>{const a=2*Math.PI*t,r=66+27*Math.sin(12*a+j*2*Math.PI/20);return[180.5+r*1.62*Math.cos(a),118+r*Math.sin(a)*.98]},1400,.45,.9);for(let j=0;j<12;j++)P(t=>{const a=2*Math.PI*t,r=26+10*Math.sin(9*a+j*2*Math.PI/12);return[180.5+r*1.62*Math.cos(a),118+r*Math.sin(a)]},900,.42,.9);s.innerHTML=o}
+// الأسود داخل الوردات يصير فراغًا: نستعمله قناعًا
+document.querySelectorAll('.k').forEach(e=>{e.setAttribute('fill','#000')});
+</script>

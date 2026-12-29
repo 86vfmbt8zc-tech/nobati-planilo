@@ -741,6 +741,32 @@ final class WalletUITests: XCTestCase {
         shot("175-card-page")
     }
 
+    /// شهادة أسهم: غلافها، وختمها، وما قرأناه منها، وتعديله
+    func test9Share() {
+        open("-cards", "-moving", "-dark", "-sway")
+        let card = app.buttons.matching(NSPredicate(format: "identifier == 'card-certificate' AND label CONTAINS 'ملكية'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 40))
+        sleep(2)
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["open-mark"].firstMatch.waitForExistence(timeout: 20))
+        sleep(3)
+        shot("176-share-cover")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)), withVelocity: 220, thenHoldForDuration: 0.4)
+        XCTAssertTrue(app.buttons["door-studio"].firstMatch.waitForExistence(timeout: 20))
+        sleep(3)
+        shot("177-share-open")
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shot("178-share-facts")
+        app.swipeDown(velocity: .fast)
+        app.buttons["خيارات"].firstMatch.tap()
+        app.buttons["تعديل"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["تعديل"].waitForExistence(timeout: 20))
+        for _ in 0..<4 where !app.buttons["fact-add"].firstMatch.isHittable { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot("179-share-edit")
+    }
+
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
     func test9Rail() {
         open("-trip")

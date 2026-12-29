@@ -2,9 +2,9 @@ import SwiftUI
 
 /// شكل غلاف الوثيقة. لكل وثيقة شكلها ولونها ورمزها، لا تشاركها فيه غيرها
 enum Guise: Int, CaseIterable, Identifiable {
-    case seal, book, folder, badge, envelope, lab, page
+    case seal, book, folder, badge, envelope, lab, page, bond
     var id: Int { rawValue }
-    var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة")][rawValue] }
+    var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("السند")][rawValue] }
 }
 
 extension Doc {
@@ -15,7 +15,7 @@ extension Doc {
         if hasCover || nation != nil { return .seal }
         switch kind {
         case .other: return .folder
-        case .certificate: return .book
+        case .certificate: return .bond
         case .contract: return .envelope
         default: return .seal
         }
@@ -34,6 +34,7 @@ extension Doc {
         case .envelope: return [0.12, 0.18, 0.25]
         case .lab: return [1, 0.54, 0.11]
         case .page: return [0.24, 0.34, 0.46]
+        case .bond: return [0.10, 0.19, 0.36]
         }
     }
     /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
@@ -88,6 +89,7 @@ struct GuiseFace: View {
                 case .envelope: envelope
                 case .lab: lab
                 case .page: leaf
+                case .bond: bond
                 }
             }
             .frame(width: W, height: H)
@@ -107,7 +109,7 @@ struct GuiseFace: View {
         var l: [(String, String)] = []
         if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }
         if !doc.number.isEmpty { l.append((L("الرقم"), ltr(digits(doc.number)))) }
-        if let s = doc.line, !s.isEmpty { l.append((L(doc.unit == true ? "القسم" : "الجهة"), s)) }
+        if let s = doc.line, !s.isEmpty { l.append((L(doc.lineName), s)) }
         if l.count < 3, doc.kind != .other { l.append((L("النوع"), doc.kind.name)) }
         if l.count < 3 { l.append((L("الصفحات"), digits(max(1, doc.pages)))) }
         return Array(l.prefix(3))
@@ -157,58 +159,155 @@ struct GuiseFace: View {
         }
     }
 
+    // MARK: السند: ورق محفور كشهادات الأسهم القديمة، وعليه اسم الشركة وعدد أسهمك وختم ذهبي
+
+    private var bond: some View {
+        let c = Shade.down(doc.paint(.bond), 0.10), ink = Color(c)
+        return ZStack {
+            Color(red: 0.965, green: 0.945, blue: 0.894)
+            Image("Cards/rose").resizable().foregroundStyle(ink.opacity(0.13))
+            Image("Cards/bond").resizable().foregroundStyle(ink)
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    name(23, ink)
+                    Spacer(minLength: 6)
+                    if warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 14)).foregroundStyle(Color(red: 0.75, green: 0.30, blue: 0.05)) }
+                    Text(year).font(.system(size: 13, weight: .semibold))
+                }
+                .frame(height: 36)
+                // اسم الشركة، أو من أصدرها
+                Text(doc.line ?? "").font(.system(size: 17, weight: .bold, design: .serif)).lineLimit(1).minimumScaleFactor(0.5).frame(height: 24)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let n = doc.fact(Facts.shares) {
+                            HStack(alignment: .center, spacing: 9) {
+                                Text(n.shown).font(.system(size: 42, weight: .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(L(Facts.shares)).font(.system(size: 12, weight: .semibold))
+                                    if let k = doc.fact(Facts.sort) { Text(k.shown).font(.system(size: 11.5)).opacity(0.75) }
+                                }
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            .frame(height: 48)
+                            Text(doc.holder).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                        } else {
+                            Text(doc.holder.isEmpty ? doc.kind.name : doc.holder).font(.system(size: 21, weight: .bold)).lineLimit(2).minimumScaleFactor(0.5)
+                            Text(when).font(.system(size: 12.5, weight: .medium)).lineLimit(1).padding(.top, 5)
+                        }
+                        HStack(spacing: 5) { if !doc.number.isEmpty { Text(L("الرقم") + "  " + ltr(digits(doc.number))).lineLimit(1).minimumScaleFactor(0.6) }; lock }
+                            .font(.system(size: 11.5)).opacity(0.75).padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    medal(ink)
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, 40).padding(.top, 25).padding(.bottom, 27)
+        }
+    }
+    private func medal(_ ink: Color) -> some View {
+        ZStack(alignment: .top) {
+            Ribbon().fill(ink).frame(width: 74, height: 96)
+            ZStack {
+                Burst().fill(Self.gold)
+                Circle().stroke(Color(red: 0.54, green: 0.39, blue: 0.15), lineWidth: 1).padding(9)
+                Circle().stroke(.white.opacity(0.4), lineWidth: 0.7).padding(11)
+                symbol(20, .semibold).foregroundStyle(Color(red: 0.42, green: 0.28, blue: 0.08)).shadow(color: .white.opacity(0.6), radius: 0, x: 0, y: 0.7)
+            }
+            .frame(width: 68, height: 68).padding(.top, 1)
+        }
+        .shadow(color: .black.opacity(0.42), radius: 1.2, y: 1)
+    }
+
     // MARK: الملف: ورق مقوّى، ولسان عليه الاسم، وأوراق تطل من خلفه
 
     private var tab: CGFloat { doc.name.count > 15 ? 84 : 148 }
+    /// ظهر الملف، ثم الورقة، ثم وجهه. حين يُفتح ينفرج وجهه وترتفع الورقة من بينهما، ثم ينزل الملف وتأخذ مكانها.
+    /// الورقة التي تطل منه هي صفحتك نفسها
     private var folder: some View {
         let c = Shade.up(Shade.down(doc.paint(.folder), 0.62), 0.16), light = Shade.lum(c) > 0.32
         let ink = light ? Color(Shade.down(c, 0.10)) : cream, red = light ? Color(red: 0.36, green: 0.07, blue: 0.03) : cream.opacity(0.85)
+        let rise = smooth(0, 0.46, open), grow = smooth(0.34, 0.94, open), drop = smooth(0.24, 0.80, open) * H * 1.42
         return ZStack {
+            back(c).offset(y: drop).opacity(1 - smooth(0.68, 0.94, open))
+            slip(rise, grow, drop)
+            // وجهه، ينفرج إليك من أعلاه
             ZStack {
-                Group {
-                    Rectangle().fill(Color(red: 0.85, green: 0.83, blue: 0.79)).frame(width: 300, height: 200).rotationEffect(.degrees(-0.7)).position(x: 164, y: 126)
-                    Rectangle().fill(Color(red: 0.955, green: 0.94, blue: 0.91)).frame(width: 318, height: 200).rotationEffect(.degrees(0.5)).position(x: 168, y: 133)
-                }
-                .shadow(color: .black.opacity(0.4), radius: 1.1, y: 1)
-                ForEach(0..<3) { i in Rectangle().fill(Color(red: 0.55, green: 0.53, blue: 0.48)).frame(width: 64 - CGFloat(i) * 13, height: 1.3).position(x: 20 + 32 - CGFloat(i) * 6.5, y: 38 + CGFloat(i) * 4) }
-                FolderShape(tab: tab).fill(Color(c)).shadow(color: .black.opacity(0.45), radius: 3, y: 2)
-                Image("Cards/paper").resizable().clipShape(FolderShape(tab: tab))
-                FolderShape(tab: tab).stroke(.white.opacity(0.28), lineWidth: 1.2)
-                Rectangle().fill(.black.opacity(0.13)).frame(height: 1).position(x: W / 2, y: 196.5)
-                Rectangle().fill(.white.opacity(0.16)).frame(height: 1).position(x: W / 2, y: 197.5)
-                stamp(red).position(x: 76, y: 128)
+                panel(c, red, rise)
+                label(ink, red)
             }
-            .frame(width: W, height: H)
-            .scaleEffect(x: rtl ? 1 : -1)
-            .environment(\.layoutDirection, .leftToRight)
-            // الختم كتابة، فلا يُعكس مع الرسم
-            HStack(spacing: 8) {
-                name(24, ink)
-                Spacer(minLength: 4)
-                if warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 14)).foregroundStyle(red) }
-                symbol(16, .semibold).foregroundStyle(ink)
-            }
-            .padding(.leading, 17)
-            .frame(width: W - tab - 14, height: 44)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.top, 11)
-            VStack(spacing: 0) {
-                ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
-                    HStack(spacing: 8) {
-                        Text(f.0).font(.system(size: 10.5)).foregroundStyle(Color(red: 0.50, green: 0.39, blue: 0.29)).frame(width: 38, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(f.1).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(red: 0.14, green: 0.10, blue: 0.07)).lineLimit(1).minimumScaleFactor(0.6)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(height: 26)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Color(red: 0.79, green: 0.73, blue: 0.64)).frame(height: 0.8) }
-                }
-            }
-            .padding(.horizontal, 10).padding(.top, 5).padding(.bottom, 9)
-            .frame(width: 196)
-            .background { RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.965, green: 0.945, blue: 0.894)).shadow(color: .black.opacity(0.35), radius: 1.1, y: 1) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 18).padding(.top, 78)
-            HStack(spacing: 6) { Text(when).font(.system(size: 12, weight: .medium)); Spacer(); lock }
-                .foregroundStyle(ink).padding(.horizontal, 18).padding(.bottom, 9).frame(maxHeight: .infinity, alignment: .bottom)
+            .rotation3DEffect(.degrees(-20 * sin(min(1, open / 0.72) * .pi)), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.55)
+            .offset(y: drop).opacity(1 - smooth(0.68, 0.94, open))
         }
+    }
+    private func back(_ c: [Double]) -> some View {
+        ZStack {
+            UnevenRoundedRectangle(topLeadingRadius: 9, bottomLeadingRadius: CardFace.corner, bottomTrailingRadius: CardFace.corner, topTrailingRadius: 12, style: .continuous)
+                .fill(Color(Shade.down(c, Shade.lum(c) * 0.52))).frame(width: W - 6, height: H - 17).position(x: W / 2, y: (H + 17) / 2)
+            Rectangle().fill(Color(red: 0.85, green: 0.83, blue: 0.79)).frame(width: 300, height: 176).rotationEffect(.degrees(-0.7)).position(x: 164, y: 116).shadow(color: .black.opacity(0.4), radius: 1.1, y: 1)
+        }
+        .frame(width: W, height: H)
+        .scaleEffect(x: rtl ? 1 : -1)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    /// الورقة. تُقص عند قاع الملف ما دام أمامها
+    private func slip(_ rise: Double, _ grow: Double, _ drop: Double) -> some View {
+        let wide = 306 + (W * goal - 306) * grow, high = (33 - 92 * rise) * (1 - smooth(0.46, 1, open)), lean: Double = rtl ? 0.6 : -0.6, side: CGFloat = rtl ? -13 : 13
+        return GeometryReader { _ in
+            PagePeek(doc: doc, blur: doc.sensitive ? 1.9 * (1 - smooth(0.10, 0.42, open)) : 0, blank: 1 - smooth(0.05, 0.17, open))
+                .frame(width: wide)
+                .rotationEffect(.degrees(lean * (1 - rise)), anchor: .top)
+                .shadow(color: .black.opacity(0.42 * (1 - grow)), radius: 2.2, y: 1)
+                .frame(width: W, alignment: .top)
+                .offset(x: side * (1 - grow), y: high)
+        }
+        .frame(width: W, height: H)
+        .mask { Rectangle().frame(width: W + 80, height: H + 700).position(x: W / 2, y: (H - 700) / 2 - 6 + drop) }
+        .environment(\.layoutDirection, .leftToRight)
+        .opacity(1 - smooth(0.90, 1, open))
+    }
+    private func panel(_ c: [Double], _ red: Color, _ rise: Double) -> some View {
+        ZStack {
+            FolderShape(tab: tab).fill(Color(c)).shadow(color: .black.opacity(0.45), radius: 3 + 5 * rise, y: 2 - 5 * rise)
+            Image("Cards/paper").resizable().clipShape(FolderShape(tab: tab))
+            FolderShape(tab: tab).stroke(.white.opacity(0.28), lineWidth: 1.2)
+            Rectangle().fill(.black.opacity(0.13)).frame(height: 1).position(x: W / 2, y: 196.5)
+            Rectangle().fill(.white.opacity(0.16)).frame(height: 1).position(x: W / 2, y: 197.5)
+            // الختم كتابة، فلا يُعكس مع الرسم
+            stamp(red).scaleEffect(x: rtl ? 1 : -1).position(x: 76, y: 128)
+        }
+        .frame(width: W, height: H)
+        .scaleEffect(x: rtl ? 1 : -1)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    @ViewBuilder private func label(_ ink: Color, _ red: Color) -> some View {
+        HStack(spacing: 8) {
+            name(24, ink)
+            Spacer(minLength: 4)
+            if warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 14)).foregroundStyle(red) }
+            symbol(16, .semibold).foregroundStyle(ink)
+        }
+        .padding(.leading, 17)
+        .frame(width: W - tab - 14, height: 44)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.top, 11)
+        VStack(spacing: 0) {
+            ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
+                HStack(spacing: 8) {
+                    Text(f.0).font(.system(size: 10.5)).foregroundStyle(Color(red: 0.50, green: 0.39, blue: 0.29)).frame(width: 38, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(f.1).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(red: 0.14, green: 0.10, blue: 0.07)).lineLimit(1).minimumScaleFactor(0.6)
+                    Spacer(minLength: 0)
+                }
+                .frame(height: 26)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color(red: 0.79, green: 0.73, blue: 0.64)).frame(height: 0.8) }
+            }
+        }
+        .padding(.horizontal, 10).padding(.top, 5).padding(.bottom, 9)
+        .frame(width: 196)
+        .background { RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.965, green: 0.945, blue: 0.894)).shadow(color: .black.opacity(0.35), radius: 1.1, y: 1) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 18).padding(.top, 78)
+        HStack(spacing: 6) { Text(when).font(.system(size: 12, weight: .medium)); Spacer(); lock }
+            .foregroundStyle(ink).padding(.horizontal, 18).padding(.bottom, 9).frame(maxHeight: .infinity, alignment: .bottom)
     }
     /// مائل وباهت كأنه خُتم باليد
     private func stamp(_ c: Color) -> some View {
@@ -449,6 +548,27 @@ private struct Pocket: Shape {
         return p
     }
 }
+/// حافة الختم المسنّنة
+private struct Burst: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            for i in 0..<60 {
+                let a = Double(i) * .pi / 30, q = r.width / 2 * (i % 2 == 0 ? 1 : 0.91), at = CGPoint(x: r.midX + q * cos(a), y: r.midY + q * sin(a))
+                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+            }
+            p.closeSubpath()
+        }
+    }
+}
+/// شريطا الختم
+private struct Ribbon: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.addLines([CGPoint(x: 22, y: 48), CGPoint(x: 14, y: 93), CGPoint(x: 26, y: 85), CGPoint(x: 34, y: 94), CGPoint(x: 38, y: 50)]); p.closeSubpath()
+            p.addLines([CGPoint(x: 52, y: 48), CGPoint(x: 60, y: 93), CGPoint(x: 48, y: 85), CGPoint(x: 40, y: 94), CGPoint(x: 36, y: 50)]); p.closeSubpath()
+        }
+    }
+}
 /// زاويتا البطاقة العليان للسان وهو يدور
 private struct TopRound: Shape {
     func path(in r: CGRect) -> Path { Path(roundedRect: CGRect(x: -0.5, y: 0, width: r.width + 1, height: r.height + 40), cornerRadius: CardFace.corner, style: .continuous) }
@@ -498,6 +618,7 @@ private struct Hazard: View {
 struct PagePeek: View {
     let doc: Doc
     var blur: CGFloat = 0
+    var blank = 0.0         // ورقة بسطور فقط، قبل أن تُرى الكتابة
     @State private var page: UIImage?
     private static var kept: [String: UIImage] = [:]
     private var key: String { doc.id.uuidString + "\(Vault.shared.edits[doc.id] ?? 0)" }
@@ -505,8 +626,9 @@ struct PagePeek: View {
         let im = page ?? Self.kept[key]
         ZStack(alignment: .top) {
             Color.white
-            if let im { Image(uiImage: im).resizable().blur(radius: blur) } else {
-                VStack(alignment: .leading, spacing: 9) { ForEach(0..<14, id: \.self) { i in Capsule().fill(.black.opacity(0.13)).frame(height: 4).padding(.trailing, CGFloat((i * 37) % 60)) } }.padding(16)
+            if let im, blank < 1 { Image(uiImage: im).resizable().blur(radius: blur).opacity(1 - blank) }
+            if im == nil || blank > 0 {
+                VStack(alignment: .leading, spacing: 5) { ForEach(0..<14, id: \.self) { i in Rectangle().fill(.black.opacity(0.42)).frame(width: 64 - CGFloat((i * 13) % 39), height: 1.3) } }.padding(.leading, 11).padding(.top, 5).frame(maxWidth: .infinity, alignment: .leading).opacity(im == nil ? 1 : blank)
             }
         }
         .aspectRatio(im.map { $0.size.width / max(1, $0.size.height) } ?? 0.707, contentMode: .fit)
@@ -542,7 +664,7 @@ struct Unseal<Back: View>: View, Animatable {
         GeometryReader { g in
             let h = g.size.height, w = g.size.width
             switch doc.outfit {
-            case .envelope, .page:
+            case .envelope, .page, .folder:
                 if p < 0.001 { face } else { GuiseFace(doc: doc, guise: doc.outfit, twin: twin, open: p, goal: goal) }
             case .book:
                 // الغلاف يدور حول كعبه
@@ -554,9 +676,6 @@ struct Unseal<Back: View>: View, Animatable {
                 // النظام يعكس الدوران مع اتجاه الكتابة: كعب الكتاب العربي على اليمين
                 .rotation3DEffect(.degrees(-angle), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.4)
                 .opacity(1 - smooth(0.60, 0.95, p))
-            case .folder:
-                // الملف ينزل، وتخرج منه الورقة
-                face.offset(y: smooth(0, 1.05, p) * h * 1.35).opacity(1 - smooth(0.62, 0.94, p))
             case .badge:
                 // تُرفع من شقها وهي تتأرجح
                 face.rotationEffect(.degrees(9 * sin(p * 3 * .pi) * (1 - p)), anchor: .top).offset(y: -smooth(0, 1.05, p) * h * 1.25).opacity(1 - smooth(0.60, 0.94, p))
@@ -569,6 +688,20 @@ struct Unseal<Back: View>: View, Animatable {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .opacity(1 - smooth(0.70, 0.98, p))
+            case .bond:
+                // يلتفّ على نفسه من أسفله إلى أعلاه، والوثيقة تحته
+                let line = h * (1 - 1.10 * p), roll = 9 + 17 * min(1, p * 1.5)
+                ZStack(alignment: .top) {
+                    face.mask(alignment: .top) { Rectangle().frame(width: w + 60, height: max(0, line) + 60).offset(y: -60) }
+                    if p > 0.001 {
+                        Capsule().fill(LinearGradient(stops: [.init(color: Color(red: 0.62, green: 0.58, blue: 0.49), location: 0), .init(color: Color(red: 0.99, green: 0.97, blue: 0.93), location: 0.34), .init(color: Color(red: 0.90, green: 0.87, blue: 0.79), location: 0.62), .init(color: Color(red: 0.50, green: 0.46, blue: 0.38), location: 1)], startPoint: .top, endPoint: .bottom))
+                            .frame(width: w + 5, height: roll)
+                            .shadow(color: .black.opacity(0.45), radius: 7, y: 6)
+                            .offset(y: line - roll * 0.55)
+                    }
+                }
+                .frame(width: w, height: h, alignment: .top)
+                .opacity(1 - smooth(0.88, 1, p))
             case .seal: face
             }
         }
@@ -587,7 +720,7 @@ struct Unseal<Back: View>: View, Animatable {
     }
 }
 
-/// ورقة الملف: مخفية وهو مغلق، ثم ترتفع منه إلى مكانها. وفي «من الوثيقة» تنتظر حتى تصل صورتها المصغّرة إليها
+/// الصفحة نفسها تنتظر حتى تصل صورتها المصغّرة إلى مكانها: من داخل الملف، أو من البطاقة في «من الوثيقة»
 struct Drawn: ViewModifier, Animatable {
     var angle: Double
     let outfit: Guise
@@ -597,6 +730,6 @@ struct Drawn: ViewModifier, Animatable {
     }
     func body(content: Content) -> some View {
         let p = angle / 180
-        content.offset(y: outfit == .folder ? 34 * (1 - smooth(0, 0.5, p)) : 0).opacity(outfit == .folder ? smooth(0, 0.07, p) : outfit == .page ? smooth(0.80, 0.92, p) : 1)
+        content.opacity(outfit == .page || outfit == .folder ? smooth(0.80, 0.92, p) : 1)
     }
 }

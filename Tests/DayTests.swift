@@ -369,8 +369,8 @@ final class DayTests: XCTestCase {
 
     /// ورقة تذكر رقم الجواز ليست جوازًا. وما حُفظ خطأً يُصحَّح وحده، وما اخترته أنت يبقى
     func testMistaken() {
-        let share = ["Share Certificate No. 9900001   Number of Shares: 10", "Share Class: Ordinary", "EXAMPLE PC 1 HOLDING LIMITED", "Incorporated under the Companies Law, as a Private Company", "Date of Incorporation Oct 8, 2025",
-                     "THIS IS TO CERTIFY that Mario Rossi, with Passport Number X000000, is the registered proprietor of 10", "Ordinary class shares with a nominal value of AED 1.00 each in the above-named Company, issued subject to the", "Articles of Association of the Body Corporate incorporator.", "28th October 2025.", "Director   Director"]
+        let share = ["Share Certificate No. 9900001   Number of Shares: 10", "Share Class: Ordinary", "EXAMPLE TRADING LIMITED", "Registered under the example company law", "Date of Incorporation Mar 3, 2024",
+                     "THIS IS TO CERTIFY that Mario Rossi, with Passport Number X000000, is the owner of 10", "Ordinary shares with a nominal value of EUR 2.50 each in this example company", "This page is only an example for a test.", "17th June 2024.", "Director   Director"]
         let more = Array(repeating: "le parti convengono quanto segue in merito al presente rapporto e alle sue condizioni", count: 12)
         func kind(_ l: [String]) -> DocKind? { DocReader.kind(l.joined(separator: "\n")) }
         XCTAssertEqual(kind(share), .certificate)
@@ -389,8 +389,21 @@ final class DayTests: XCTestCase {
         XCTAssertNil(Origin.mistaken(Doc(kind: .passport, country: "تونس"), share))
         var c = Doc(kind: .certificate)
         c.groom(Groom.look(c, share, nil, me: "ROSSI MARIO"), nil)
-        XCTAssertEqual(c.holder, "ROSSI MARIO"); XCTAssertEqual(c.title, "شهادة أسهم"); XCTAssertEqual(c.number, "9900001"); XCTAssertEqual(c.sign, "chart.pie.fill"); XCTAssertEqual(c.outfit, .book)
-        XCTAssertEqual(c.dated.map { Calendar(identifier: .gregorian).dateComponents([.month, .day], from: $0) }, DateComponents(month: 10, day: 28))
+        XCTAssertEqual(c.holder, "ROSSI MARIO"); XCTAssertEqual(c.title, "شهادة ملكية"); XCTAssertEqual(c.number, "9900001"); XCTAssertEqual(c.sign, "chart.pie.fill"); XCTAssertEqual(c.outfit, .bond)
+        // ما فيها: الشركة، وأسهمك وحدها لا كل الأسهم
+        XCTAssertEqual(c.line, "EXAMPLE TRADING LIMITED"); XCTAssertEqual(c.lineName, "الشركة"); XCTAssertEqual(c.fact(Facts.shares)?.count, 10)
+        XCTAssertEqual(c.fact(Facts.worth)?.code, "EUR"); XCTAssertNotNil(c.fact("تأسست في")?.day)
+        let full = Facts.find(["Number of Shares: 240   Total # of Shares in Class: 1,200,000"], kind: .certificate)
+        XCTAssertEqual(full.first { $0.name == Facts.shares }?.value, "240"); XCTAssertEqual(full.first { $0.name == Facts.all }?.count, 1_200_000); XCTAssertEqual(full.first { $0.name == Facts.mine }?.value, "0.0200%")
+        XCTAssertTrue(Facts.find(["Gentile signore, il responsabile del servizio la saluta"], kind: .other).isEmpty)
+        let work = Facts.find(["Datore di lavoro: Esempio Hotel S.r.l.", "Qualifica: Cameriere", "Data di assunzione: 01/03/2024"], kind: .contract)
+        XCTAssertEqual(work.first { $0.name == Facts.company }?.value, "Esempio Hotel S.r.l."); XCTAssertNotNil(work.first { $0.name == "البداية" }?.day)
+        // نسخة سابقة سمّتها اسمًا آخر، وما كتبته أنت يبقى
+        var was = Doc(kind: .certificate, title: "شهادة أسهم"); was.groom(Groom.look(was, share, nil, me: ""), nil)
+        XCTAssertEqual(was.title, "شهادة ملكية"); XCTAssertTrue(was.facts?.isEmpty == false)
+        var own = Doc(kind: .certificate, facts: [], titled: true); own.title = "شهادة أسهم"; own.groom(Groom.look(own, share, nil, me: ""), nil)
+        XCTAssertEqual(own.title, "شهادة أسهم"); XCTAssertEqual(own.facts, [])
+        XCTAssertEqual(c.dated.map { Calendar(identifier: .gregorian).dateComponents([.month, .day], from: $0) }, DateComponents(month: 6, day: 17))
     }
 
     /// لكل وثيقة شكلها، والجواز والبطاقات الرسمية بأغلفتها حتى تختار
@@ -411,7 +424,7 @@ final class DayTests: XCTestCase {
         a.wear(b, since: old)
         XCTAssertEqual(a.outfit, .envelope); XCTAssertEqual(a.sign, "atom"); XCTAssertEqual(a.holder, "Lucia Verdi"); XCTAssertEqual(a.title, "تقرير")
         for g in Guise.allCases { XCTAssertTrue(Shade.lum(Shade.up(Shade.down(a.paint(g), 0.62), 0.16)) > 0.15) }
-        for n in ["leather", "paper", "gilt", "wax", "worn"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
+        for n in ["leather", "paper", "gilt", "wax", "worn", "bond", "rose", "coin", "hand-d0", "hand-l3"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
         // وثائق حُفظت قبل هذه النسخة تُقرأ كما هي
         XCTAssertNotNil(try? JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(Doc(kind: .other))))
     }

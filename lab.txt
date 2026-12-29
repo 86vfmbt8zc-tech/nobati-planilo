@@ -12,3 +12,4 @@ KhaznaTests/KhaznaTests/testOldCardsGetTheirCountry
 KhaznaTests/KhaznaTests/testNameFromCrowdedRow
 KhaznaTests/KhaznaTests/testOldAlgerianCard
 KhaznaUITests/WalletUITests/test9Cards
+KhaznaUITests/WalletUITests/test9Share

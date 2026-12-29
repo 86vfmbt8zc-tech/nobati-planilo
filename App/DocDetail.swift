@@ -26,6 +26,7 @@ struct DocDetail: View {
     private var legs: [Trips.Leg] { Trips.legs(doc, vault.docs) }
     @State private var step = Step.shut
     @State private var extra: Extra?
+    @Namespace private var doors            // الصفحة تكبر من الزر الذي لمسته وترجع إليه
     @State private var cards: [PKPass] = []       // بطاقات الصعود الأصلية من الشركة
     private var kept: Bool { !cards.isEmpty && PKPassLibrary.isPassLibraryAvailable() && cards.allSatisfy(PKPassLibrary().containsPass) }
     @State private var side: Int?                 // ما قلّبت إليه بيدك. فارغ: ما لمست بطاقته
@@ -47,6 +48,7 @@ struct DocDetail: View {
     @State private var deleting = false
     @State private var stuck = false        // لا رمز دخول في الهاتف، فلا وضع تسليم
     @State private var settled = false      // انتهت حركة الغلاف
+    @State private var gleam = 0            // كم مرة عبرت اللمعة الغلاف
     @State private var shown = false        // المعلومات تحت الصفحة تظهر بعد أن يستقر الغلاف
     @State private var past = false         // سحبت ما يكفي لفتحها
     @State private var moving = false       // إصبعك يمرّر الصفحة، أو هي تكمل وحدها
@@ -82,6 +84,7 @@ struct DocDetail: View {
                     if pageThere { inner }
                     front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
+                    .modifier(Gleam(run: gleam))
                     .shadow(color: .black.opacity(isOpen ? doc.outfit == .seal ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
                 }
@@ -114,7 +117,7 @@ struct DocDetail: View {
         .defersSystemGestures(on: isOpen ? [] : .bottom)
         .task { await begin() }
         .sheet(item: $extra) { e in
-            switch e {
+            Group { switch e {
             case .code: CodeSheet(doc: doc)
             case .copy: ProtectedCopy(doc: doc)
             case .trip: TripView(id: Trips.host(doc, vault.docs)?.doc.id ?? doc.id)
@@ -125,7 +128,8 @@ struct DocDetail: View {
             case .adjust:
                 let r = raw ?? vault.origin(doc) ?? Data()
                 Adjust(kind: doc.kind, raw: r, looks: doc.looks ?? [], done: { apply($0, $1, r) })
-            }
+            } }
+            .grown(from: e.rawValue, in: doors)
         }
         .onChange(of: vault.edits[doc.id]) { _, _ in Task { await reload() } }
         .alert(L("وضع التسليم"), isPresented: $stuck) { Button(L("حسنًا")) {} } message: { Text(L("فعّل رمز الدخول في هاتفك أولًا، فبه أو ببصمة وجهك تخرج من هذا الوضع.")) }
@@ -148,7 +152,7 @@ struct DocDetail: View {
         if doc.outfit == .seal {
             Flip(angle: angle + lean, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) } back: { insideCover }
         } else {
-            Unseal(angle: angle + lean, doc: doc, twin: vault.twin(doc), goal: min(1, pageHeight * aspect / width)) { insideCover }
+            Unseal(angle: angle + lean, doc: doc, twin: vault.twin(doc), goal: min(1, min(width / aspect, size.height * 0.62) * aspect / width)) { insideCover }
         }
     }
 
@@ -159,6 +163,7 @@ struct DocDetail: View {
         withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
         try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         guard !Task.isCancelled else { return }
+        gleam += 1
         // المقفلة تطلب بصمة الوجه وحدها، ثم تنتظر أن تسحبها
         if doc.sensitive { await ask() } else { step = .done; await load(); await reveal() }
     }
@@ -372,10 +377,10 @@ struct DocDetail: View {
             if pages.isEmpty {
                 ContentUnavailableView(L("تعذّر فتح الملف"), systemImage: "doc.questionmark", description: Text(L("ربما نُقل أو حُذف من تطبيق الملفات.")))
             } else if pages.count == 1 {
-                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(nation: doc.foil, rest: moving)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
+                leafView(0)
             } else {
                 TabView(selection: $page) {
-                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(nation: doc.foil, on: shines(i), rest: moving)).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
+                    ForEach(pages.indices, id: \.self) { i in leafView(i).tag(i) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
@@ -392,6 +397,26 @@ struct DocDetail: View {
         .accessibilityIdentifier("page")
     }
 
+    /// صفحة واحدة. رسوم البلد تلمع فوق وثائق الدول، وغيرها عليه ختم صغير في أسفله.
+    /// وهي تحت الغلاف تملأ عرضه من أعلاها، فلا تظهر خلفه ورقة صغيرة بين فراغين
+    private func leafView(_ i: Int) -> some View {
+        let early = !isOpen && doc.kind.shape == .sheet
+        return Image(uiImage: pages[i]).resizable().aspectRatio(contentMode: early ? .fill : .fit)
+            .modifier(Shine(nation: doc.foil, on: doc.foil != nil && shines(i), rest: moving))
+            .overlay { if !marks.isEmpty, pages.count == 1 || i == start - 1 { Highlights(spots: marks) } }
+            .overlay {
+                if shown, doc.foil == nil, i == 0 {
+                    GeometryReader { g in
+                        let s = min(74, max(50, g.size.width * 0.19))
+                        MinistrySeal(side: s).position(x: g.size.width - s * 0.5 - g.size.width * 0.045, y: g.size.height - s * 0.5 - g.size.width * 0.045)
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.12))))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: early ? .top : .center)
+    }
+
     @ViewBuilder private var below: some View {
         if isOpen, !shown { EmptyView() } else if isOpen {
             VStack(spacing: 18) {
@@ -402,7 +427,17 @@ struct DocDetail: View {
                 }
                 if asks { origin }
                 // زجاج واحد مشترك لكل الصفوف، فيُحسب ما خلفها مرة لا مرات
-                GlassGroup(spacing: 0) { VStack(spacing: 18) { more; fields; actions } }
+                GlassGroup(spacing: 0) {
+                    VStack(spacing: 18) {
+                        // التذكرة: أبوابها أولًا. وغيرها: ما فيها أولًا، ثم ما تفعله بها
+                        if isTicket { more; fields; actions } else {
+                            fields.modifier(Cascade(turn: 0))
+                            if doc.facts?.isEmpty == false { facts.modifier(Cascade(turn: 1)) }
+                            actions.modifier(Cascade(turn: 2))
+                            VStack(spacing: 18) { more }.modifier(Cascade(turn: 3))
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 18)
@@ -495,6 +530,7 @@ struct DocDetail: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(Squeeze(by: 0.98))
+        .source(of: ["bag": "bag", "trip": "trip", "studio": "studio", "renewal": "renewal", "wallet-guide": "wallet"][id], in: doors, round: 26)
         .accessibilityIdentifier("door-" + id)
     }
 
@@ -559,10 +595,41 @@ struct DocDetail: View {
         }
     }
 
+    /// ما قرأناه من نصها: الشركة وحدها فوق، والباقي خانتين خانتين
+    @ViewBuilder private var facts: some View {
+        let l = doc.facts ?? [], firm = l.first { $0.name == Facts.company }, rest = l.filter { $0 != firm }
+        if !l.isEmpty {
+            VStack(spacing: 0) {
+                if let firm {
+                    HStack(spacing: 13) {
+                        Image(systemName: "building.2.fill").font(.system(size: 17)).foregroundStyle(Color.accentColor).frame(width: 42, height: 42).background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L(firm.name)).font(.footnote).foregroundStyle(.secondary)
+                            Text(firm.shown).fontWeight(.semibold).lineLimit(2).minimumScaleFactor(0.8)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 13)
+                    .accessibilityElement(children: .combine)
+                }
+                ForEach(Array(stride(from: 0, to: rest.count, by: 2)), id: \.self) { i in
+                    if i > 0 || firm != nil { Divider().padding(.leading, 16) }
+                    HStack(alignment: .top, spacing: 0) {
+                        FactTile(fact: rest[i])
+                        if i + 1 < rest.count { Divider(); FactTile(fact: rest[i + 1]) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .glassPlate(old: 14, solid: true)
+            .accessibilityIdentifier("facts")
+        }
+    }
+
     private var actions: some View {
         HStack(spacing: 10) {
-            if CodeSheet.has(doc), !isTicket { action(L("رمز"), "qrcode") { extra = .code } }
-            if photo { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } } }
+            if CodeSheet.has(doc), !isTicket { action(L("رمز"), "qrcode") { extra = .code }.source(of: "code", in: doors, round: 22) }
+            if photo { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } }.source(of: "adjust", in: doors, round: 22) }
             action(L("معاينة"), "eye") { Native.preview(vault.url(doc), title: doc.name) }
             Menu {
                 Button(L("نسخة محمية"), systemImage: "checkmark.shield") { extra = .copy }
@@ -593,6 +660,29 @@ struct DocDetail: View {
         Task {
             try? await Task.sleep(for: .seconds(1.6))
             withAnimation { copied = false }
+        }
+    }
+}
+
+/// معلومة في خانتها. الأعداد تصعد إلى قيمتها
+private struct FactTile: View {
+    let fact: Fact
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var up = false
+    var body: some View {
+        let rolls = fact.count != nil && [Facts.shares, Facts.all].contains(fact.name) && !calm && !Demo.still
+        VStack(alignment: .leading, spacing: 3) {
+            Text(L(fact.name)).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+            Text(rolls && !up ? digits(String(fact.value.map { $0.isNumber ? "0" : $0 })) : fact.shown).font(.body.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+                .lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .task {
+            guard rolls, !up else { return }
+            try? await Task.sleep(for: .seconds(0.22))
+            withAnimation(.spring(duration: 0.75, bounce: 0.12)) { up = true }
         }
     }
 }

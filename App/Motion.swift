@@ -113,3 +113,55 @@ struct Grow<Art: View, Page: View>: View {
         }
     }
 }
+
+/// ما تحت الوثيقة يصعد إلى مكانه جزءًا بعد جزء، والفرق يصغر كلما نزلت
+struct Cascade: ViewModifier {
+    let turn: Int
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var on = false
+    func body(content: Content) -> some View {
+        content
+            .offset(y: on || calm ? 0 : 30 + CGFloat(turn) * 12)
+            .scaleEffect(on || calm ? 1 : 0.965, anchor: .top)
+            .opacity(on ? 1 : 0)
+            .onAppear { withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.50, bounce: 0.20).delay([0, 0.055, 0.095, 0.125][min(turn, 3)])) { on = true } }
+    }
+}
+
+extension View {
+    /// الزر الذي تخرج منه الصفحة، والصفحة التي تكبر منه وترجع إليه. في الهواتف الأقدم تصعد من أسفل كالمعتاد
+    @ViewBuilder func source(of id: String?, in space: Namespace.ID, round: CGFloat) -> some View {
+        if #available(iOS 18.0, *), let id { matchedTransitionSource(id: id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: round, style: .continuous)) } } else { self }
+    }
+    @ViewBuilder func grown(from id: String?, in space: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *), let id, !Demo.still { navigationTransition(.zoom(sourceID: id, in: space)) } else { self }
+    }
+}
+
+/// لمعة تعبر الغلاف مرة حين يستقر أمامك
+struct Gleam: ViewModifier {
+    let run: Int
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var live = false
+    func body(content: Content) -> some View {
+        content
+            .overlay { if live { Sweep().blendMode(.plusLighter).mask { content }.allowsHitTesting(false).accessibilityHidden(true) } }
+            .onChange(of: run) { _, _ in
+                guard !calm, !Demo.still, !live else { return }
+                live = true
+                Task { try? await Task.sleep(for: .seconds(0.95)); live = false }
+            }
+    }
+    private struct Sweep: View {
+        @State private var on = false
+        var body: some View {
+            GeometryReader { g in
+                LinearGradient(colors: [.clear, .white.opacity(0.05), .white.opacity(0.34), .white.opacity(0.05), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: g.size.width * 0.5, height: g.size.height * 1.6).rotationEffect(.degrees(18))
+                    .position(x: on ? g.size.width * 1.4 : -g.size.width * 0.4, y: g.size.height / 2)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .onAppear { withAnimation(.easeInOut(duration: 0.85)) { on = true } }
+        }
+    }
+}

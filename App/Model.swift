@@ -116,6 +116,7 @@ struct Doc: Codable, Identifiable, Hashable {
     var mark: String?               // رمزها على الغلاف
     var line: String?               // سطر تحت الاسم: الجهة التي أصدرتها
     var unit: Bool?                 // السطر قسم في الجهة، لا الجهة نفسها
+    var facts: [Fact]?              // معلومات من نصها: الشركة، عدد الأسهم… وما كتبته أنت
     var dated: Date?                // التاريخ المكتوب فيها
     var ideas: [String]?            // أسماء اقترحناها، ومنها اسم الملف الأول
     var titled: Bool?               // كتبت اسمها بيدك

@@ -112,7 +112,7 @@ struct SwipeMark: View {
             let near = 1.10 - 0.10 * b.k
             l.scaleBy(x: near, y: near)
             l.rotate(by: .radians(-0.10 - 0.10 * min(1, max(0, b.p)) + 0.10 * (1 - b.come)))
-            l.draw(Image("Cards/hand-\(i)"), in: CGRect(x: -40, y: -20, width: 100, height: 120))
+            l.draw(Image("Cards/hand-\(scheme == .dark ? "d" : "l")\(i)"), in: CGRect(x: -40, y: -20, width: 100, height: 120))
         }
     }
     /// تذوب نحو الأسفل كحافة القوائم في الآيفون: ضباب يزيد طبقة بعد طبقة، ثم لا شيء قبل الكلام.
