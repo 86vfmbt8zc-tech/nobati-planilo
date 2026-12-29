@@ -437,7 +437,7 @@
 "الشهادة" = "Certificado";
 "العقد" = "Contrato";
 "انتهت الصلاحية" = "Caducado";
-"تنتهي الصلاحية بعد %@" = "Caduca en %@";
+"تنتهي الصلاحية بعد %@" = "Caduca dentro de %@";
 "الصلاحية حتى %@" = "Válido hasta %@";
 "بطاقة تعريف" = "Documento de identidad";
 "أوراق سيارة %@" = "Documentos del coche %@";

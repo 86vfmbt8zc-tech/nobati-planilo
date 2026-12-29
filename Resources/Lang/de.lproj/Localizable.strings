@@ -437,7 +437,7 @@
 "الشهادة" = "Zeugnis";
 "العقد" = "Vertrag";
 "انتهت الصلاحية" = "Abgelaufen";
-"تنتهي الصلاحية بعد %@" = "Läuft ab in %@";
+"تنتهي الصلاحية بعد %@" = "Noch %@ gültig";
 "الصلاحية حتى %@" = "Gültig bis %@";
 "بطاقة تعريف" = "Personalausweis";
 "أوراق سيارة %@" = "Fahrzeugpapiere %@";
@@ -452,7 +452,7 @@
 "رحلة %1$@، %2$@" = "Reise nach %1$@, %2$@";
 "جاهز" = "Fertig";
 "ناقص" = "Fehlt";
-"وزارة البرمجة والتعريب" = "Ministerium für Programmierung und Arabisierung";
+"وزارة البرمجة والتعريب" = "Ministerium für Programmierung & Arabisierung";
 "برامج تتكلم العربية" = "Software, die Arabisch spricht";
 "سيارات، عقارات، أصول رقمية" = "Autos, Immobilien, digitale Werte";
 "ألفا" = "Alpha";
@@ -563,7 +563,7 @@
 "غدًا: %@" = "Morgen: %@";
 "الموعد %@" = "Termin %@";
 "، %@" = ", %@";
-"تنتهي الصلاحية بعد %1$@%2$@" = "Läuft ab in %1$@%2$@";
+"تنتهي الصلاحية بعد %1$@%2$@" = "Noch %1$@ gültig%2$@";
 "، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر." = ", und viele Länder verlangen einen Pass mit sechs Monaten Gültigkeit.";
 ". هذا وقت طلب التجديد، وملفه جاهز في خزنة." = ". Jetzt ist Zeit, die Verlängerung zu beantragen, und die Datei ist in Khazna bereit.";
 ". ملف التجديد في خزنة يقول لك ما ينقص." = ". Die Verlängerungsdatei in Khazna sagt dir, was fehlt.";
@@ -583,7 +583,7 @@
 "استرجع من نسخة احتياطية" = "Aus einer Sicherung wiederherstellen";
 "انتهت صلاحيتها" = "Ist abgelaufen";
 "تنتهي صلاحيتها اليوم" = "Läuft heute ab";
-"تنتهي صلاحيتها بعد %@" = "Läuft ab in %@";
+"تنتهي صلاحيتها بعد %@" = "Noch %@ gültig";
 "احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك." = "Speichere ihn zuerst in der Dateien-App und füge ihn dann von dort hinzu.";
 "ملف" = "Datei";
 "من لوحة المطار، %@" = "Von der Flughafenanzeige, %@";

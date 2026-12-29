@@ -465,7 +465,7 @@ struct DocDetail: View {
                 Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 26)
                 Text(t).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
                 Spacer(minLength: 4)
-                Text(note).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(note).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.75)
                 Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 16).frame(minHeight: 52)
@@ -558,9 +558,9 @@ struct DocDetail: View {
     private func face(_ t: String, _ icon: String) -> some View {
         VStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
-            Text(t).font(.footnote.weight(.medium))
+            Text(t).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6)
         }
-        .frame(maxWidth: .infinity, minHeight: 48)
+        .padding(.horizontal, 3).frame(maxWidth: .infinity, minHeight: 48)
     }
 
     /// الرقم المنسوخ يبقى في هذا الهاتف ويُمحى بعد دقيقتين

@@ -52,10 +52,10 @@ struct Ribbon: View {
             HStack(spacing: 11) {
                 Image(h.id).resizable().frame(width: 62, height: 62)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(h.name).font(.headline).lineLimit(Lingo.arabic ? 1 : 2)
+                    Text(h.name).font(Lingo.arabic ? .headline : .subheadline.weight(.semibold)).lineLimit(Lingo.arabic ? 1 : 2)
                     Text(h.line).font(.footnote).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                 }
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.62)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.white).padding(.horizontal, 12)

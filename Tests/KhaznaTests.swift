@@ -925,16 +925,6 @@ final class KhaznaTests: XCTestCase {
         d.kind = .car
         XCTAssertEqual(d.validity?.warn, false)
     }
-}
-
-private extension UIImage {
-    func pixel() -> [UInt8]? {
-        guard let cg = cgImage else { return nil }
-        var p = [UInt8](repeating: 0, count: 4)
-        let c = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        c?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return p
-    }
 
     /// كل لغة لها جدولها كاملًا، والقيم تدخل في مكانها
     func testTongues() {
@@ -956,5 +946,15 @@ private extension UIImage {
         Lingo.code = "ar"
         XCTAssertEqual(Airports.get("FCO")?.city, "روما")
         XCTAssertEqual(L("باقي %@", "5"), "باقي 5")
+    }
+}
+
+private extension UIImage {
+    func pixel() -> [UInt8]? {
+        guard let cg = cgImage else { return nil }
+        var p = [UInt8](repeating: 0, count: 4)
+        let c = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        c?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return p
     }
 }

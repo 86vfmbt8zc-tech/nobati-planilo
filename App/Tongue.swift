@@ -25,6 +25,8 @@ extension Lingo {
         guard turned || (UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft) != arabic else { return }
         turned = true
         UIView.appearance().semanticContentAttribute = arabic ? .forceRightToLeft : .forceLeftToRight
+        // والنوافذ التي تصعد فوق القائمة تأخذ اتجاهها من الشاشة، لا من الصفحة التي فتحتها
+        for s in UIApplication.shared.connectedScenes { (s as? UIWindowScene)?.traitOverrides.layoutDirection = arabic ? .rightToLeft : .leftToRight }
     }
     @MainActor private static var turned = false
 }

@@ -55,6 +55,7 @@ private struct Root: View {
                     // الباب ينفتح عند الإقلاع أيضًا، من حيث تركته شاشة الإقلاع
                     .onAppear {
                         guard !Demo.still || Demo.door else { return }
+                        Lingo.turn()
                         Curtain.drop(force: true)
                         Task { try? await Task.sleep(for: .seconds(0.5)); if UIApplication.shared.applicationState == .active { await Door.shared.come() } }
                     }

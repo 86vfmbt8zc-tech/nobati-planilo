@@ -437,7 +437,7 @@
 436	Zeugnis
 437	Vertrag
 438	Abgelaufen
-439	Läuft ab in %@
+439	Noch %@ gültig
 440	Gültig bis %@
 441	Personalausweis
 442	Fahrzeugpapiere %@
@@ -452,7 +452,7 @@
 451	Reise nach %1$@, %2$@
 452	Fertig
 453	Fehlt
-454	Ministerium für Programmierung und Arabisierung
+454	Ministerium für Programmierung & Arabisierung
 455	Software, die Arabisch spricht
 456	Autos, Immobilien, digitale Werte
 457	Alpha
@@ -563,7 +563,7 @@
 562	Morgen: %@
 563	Termin %@
 564	, %@
-565	Läuft ab in %1$@%2$@
+565	Noch %1$@ gültig%2$@
 566	, und viele Länder verlangen einen Pass mit sechs Monaten Gültigkeit.
 567	. Jetzt ist Zeit, die Verlängerung zu beantragen, und die Datei ist in Khazna bereit.
 568	. Die Verlängerungsdatei in Khazna sagt dir, was fehlt.
@@ -583,7 +583,7 @@
 582	Aus einer Sicherung wiederherstellen
 583	Ist abgelaufen
 584	Läuft heute ab
-585	Läuft ab in %@
+585	Noch %@ gültig
 586	Speichere ihn zuerst in der Dateien-App und füge ihn dann von dort hinzu.
 587	Datei
 588	Von der Flughafenanzeige, %@
