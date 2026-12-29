@@ -110,7 +110,7 @@ fn float ribbon(float2 p, float y, float phase, float k, float amp, float wide, 
     float a = 3.14159 * p.x * 1.4 + 6.28318 * phase;
     float w = wide * (0.60 + 0.40 * sin(6.28318 * (p.x * 1.15 + phase * 1.7))), u = (p.y - y - amp * sin(a)) / w;
     if (abs(u) > 1.0) return 0.0;
-    return rule(u * k + 0.5, k / w * length(float2(1.0, amp * 4.4 * cos(a))), 0.00042, px);
+    return rule(u * k + 0.5, k / w * length(float2(1.0, amp * 4.4 * cos(a))), 0.00085, px);
 }
 /// رسم محفور: حافة رفيعة، وفي داخلها خطوط. which: صفر إلى ثلاثة أشكال البلد، وأربعة خريطته. half: نصف ضلعه، lean: ميل خطوطه
 fn float inked(ART, float2 p, float which) { return which > 3.5 ? TAP(p * 0.5 + 0.5).x : shape(art, p, which); }
@@ -120,13 +120,13 @@ fn float engraved(ART, float2 d, float size, float which, float way, float dense
     float e = which > 3.5 ? 0.008 : 0.016, m = inked(art, q, which);
     float2 g = float2(inked(art, q + float2(e, 0.0), which) - inked(art, q - float2(e, 0.0), which), inked(art, q + float2(0.0, e), which) - inked(art, q - float2(0.0, e), which));
     float steep = length(g), away = abs(m - 0.5) / max(steep, 1e-3) * e * 2.0 * size;
-    float rim = smoothstep(0.10, 0.30, steep) * (1.0 - smoothstep(0.0008, 0.0008 + px * 1.3, away));
+    float rim = smoothstep(0.10, 0.30, steep) * (1.0 - smoothstep(0.0016, 0.0016 + px * 1.3, away));
     float along = d.x * cos(way) + d.y * sin(way), over = d.y * cos(way) - d.x * sin(way);
-    float cut = rule((over + 0.018 * sin(along * 20.0)) * dense, dense * 1.05, 0.00050, px) * smoothstep(0.45, 0.55, m);
-    return max(rim, cut * 0.90);
+    float cut = rule((over + 0.018 * sin(along * 20.0)) * dense, dense * 1.05, 0.00095, px), full = smoothstep(0.45, 0.55, m);
+    return max(rim, full * max(cut * 0.90, 0.20));
 }
 /// كل موضع يلمع في زاويته، فإذا مالت الوثيقة انتقل الضوء من واحد إلى آخر
-fn float glow(float lean, float turnOf) { float c = 0.5 + 0.5 * cos(6.28318 * (lean * 1.55 - turnOf)); return 0.34 + 0.66 * c * c * c; }
+fn float glow(float lean, float turnOf) { float c = 0.5 + 0.5 * cos(6.28318 * (lean * 1.55 - turnOf)); return 0.46 + 0.54 * c * c; }
 
 /// صفحة الوثيقة: رسوم صغيرة مختلفة موزّعة في أماكن، لكل واحد لونه وزاويته. p: المكان من أعلى اليسار بوحدة ارتفاعها.
 /// رسم خزنة وترتيبها، لا نقل عن علامات أمان رسمية، وفيه «نسخة رقمية»
@@ -141,28 +141,29 @@ fn Film pageArt(ART, float2 p, float lean, float px, float3 one, float3 two) {
     // أقواس تخرج من الزاوية
     float2 c = p - float2(1.42, 0.60);
     float r = length(c);
-    if (r < 0.34) f = lay(f, inkHue(r * 1.6 + drift + 0.3, one, two), rule(r * 62.0, 62.0, 0.00045, px) * smoothstep(0.34, 0.20, r) * 0.80 * glow(lean, 0.55 + r));
+    if (r < 0.34) f = lay(f, inkHue(r * 1.6 + drift + 0.3, one, two), rule(r * 52.0, 52.0, 0.00090, px) * smoothstep(0.34, 0.20, r) * 0.80 * glow(lean, 0.55 + r));
     // خريطة البلد في الوسط
-    f = lay(f, inkHue(p.y * 0.5 + drift + 0.55, one, two), engraved(art, p - float2(0.70, 0.47), 0.215, 4.0, 0.0, 66.0, px) * 0.85 * glow(lean, 0.0));
+    f = lay(f, inkHue(p.y * 0.5 + drift + 0.55, one, two), engraved(art, p - float2(0.70, 0.47), 0.240, 4.0, 0.0, 52.0, px) * 0.85 * glow(lean, 0.0));
     // الرمز في دائرة، حولها «نسخة رقمية»
     c = p - float2(1.085, 0.375);
     r = length(c);
     if (r < 0.215) {
         float3 hue = inkHue(c.x * 0.9 + c.y * 0.5 + drift, one, two);
         float ring = min(abs(r - 0.156), abs(r - 0.206)), v = (0.1995 - r) / 0.037, u = fract(atan2(c.y, c.x) / 6.28318 * 4.0 + 0.1);
-        k = 0.85 * (1.0 - smoothstep(0.0005, 0.0005 + px * 1.2, ring));
+        k = 0.85 * (1.0 - smoothstep(0.0013, 0.0013 + px * 1.2, ring));
         if (v > 0.0 && v < 1.0) k = max(k, 0.85 * TAP(float2(u, v * 0.125)).z);
-        k = max(k, engraved(art, c, 0.142, 0.0, 0.5, 92.0, px));
+        k = max(k, engraved(art, c, 0.145, 0.0, 0.5, 70.0, px));
         f = lay(f, hue, k * glow(lean, 0.30));
     }
     // أشكال البلد الأخرى، كل واحد في ركن وبمقاس
-    f = lay(f, inkHue(p.x + drift + 0.70, one, two), engraved(art, p - float2(0.600, 0.200), 0.066, 1.0, -0.6, 120.0, px) * glow(lean, 0.62));
-    f = lay(f, inkHue(p.y + drift + 0.15, one, two), engraved(art, p - float2(1.325, 0.150), 0.058, 1.0, 0.9, 130.0, px) * glow(lean, 0.88));
-    f = lay(f, inkHue(p.y - drift + 0.40, one, two), engraved(art, p - float2(1.290, 0.715), 0.098, 2.0, 0.3, 100.0, px) * glow(lean, 0.46));
-    f = lay(f, inkHue(p.x - drift + 0.85, one, two), engraved(art, p - float2(0.950, 0.725), 0.078, 3.0, -0.3, 115.0, px) * glow(lean, 0.18));
+    f = lay(f, inkHue(p.x + drift + 0.70, one, two), engraved(art, p - float2(0.560, 0.190), 0.085, 1.0, -0.6, 88.0, px) * glow(lean, 0.62));
+    f = lay(f, inkHue(p.y + drift + 0.15, one, two), engraved(art, p - float2(1.330, 0.140), 0.076, 1.0, 0.9, 92.0, px) * glow(lean, 0.88));
+    f = lay(f, inkHue(p.y - drift + 0.40, one, two), engraved(art, p - float2(1.285, 0.720), 0.125, 2.0, 0.3, 72.0, px) * glow(lean, 0.46));
+    f = lay(f, inkHue(p.x - drift + 0.85, one, two), engraved(art, p - float2(0.940, 0.735), 0.105, 3.0, -0.3, 82.0, px) * glow(lean, 0.18));
+    f = lay(f, inkHue(p.x + drift + 0.45, one, two), engraved(art, p - float2(0.520, 0.780), 0.080, 0.0, 0.2, 90.0, px) * glow(lean, 0.78));
     // سطر دقيق يتموّج بين الرسوم
     float y = p.y - 0.640 - 0.012 * sin(p.x * 9.0);
-    if (abs(y) < 0.011 && p.x < 1.17) f = lay(f, inkHue(p.x * 0.8 + drift + 0.25, one, two), TAP(float2(fract(p.x * 5.6), (y / 0.022 + 0.5) * 0.125)).z * 0.80 * glow(lean, 0.40 + p.x * 0.4));
+    if (abs(y) < 0.011 && p.x < 1.17) f = lay(f, inkHue(p.x * 0.8 + drift + 0.25, one, two), TAP(float2(fract(p.x * 5.6), (y / 0.022 + 0.5) * 0.125)).z * 0.95 * glow(lean, 0.40 + p.x * 0.4));
     return f;
 }
 // <<<
@@ -191,7 +192,7 @@ static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * 
     Film f = pageArt(art, spot.xy * float2(1250.0 / 880.0, 1.0), tilt.x + tilt.y * 0.7 + turn, pixel(box.zw, asp, scale), one, two);
     // صورتك على اليسار تبقى صافية، والحبر يبقى حبرًا
     float clear = smoothstep(0.29, 0.36, spot.x), ink = 1.0 - smoothstep(0.28, 0.66, dot(page, float3(0.299, 0.587, 0.114)));
-    float3 c = mix(page, f.color, f.mask * spot.z * clear * (1.0 - ink * 0.95));
+    float3 c = mix(page, f.color * 0.88, f.mask * spot.z * clear * (1.0 - ink * 0.95));
     return half4(half3(clamp(c, 0.0, 1.0)), color.a);
 }
 
