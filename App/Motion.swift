@@ -52,6 +52,7 @@ struct Grow<Art: View, Page: View>: View {
     @State private var open = false         // الصورة تملأ الشاشة
     @State private var shown = false        // الصفحة ظاهرة والصورة ذابت
     @State private var full = false         // انتهى الكبر
+    @State private var born = false         // الصفحة نفسها بدأت خلف الصورة
     @State private var ready = false
     @State private var going = false
 
@@ -62,8 +63,10 @@ struct Grow<Art: View, Page: View>: View {
             let r = open ? CGRect(origin: .zero, size: all) : from
             ZStack {
                 Color.black.opacity(open ? 0.45 : 0).ignoresSafeArea()
-                page.environment(\.leave, leave).opacity(shown ? 1 : 0.001).allowsHitTesting(shown)
-                    .onPreferenceChange(PageReady.self) { v in if v { ready = true } }
+                if born {
+                    page.environment(\.leave, leave).opacity(shown ? 1 : 0.001).allowsHitTesting(shown)
+                        .onPreferenceChange(PageReady.self) { v in if v { ready = true } }
+                }
                 art.frame(width: all.width, height: all.height)
                     .scaleEffect(max(r.width / max(1, all.width), r.height / max(1, all.height)))
                     .frame(width: r.width, height: r.height)
@@ -83,10 +86,13 @@ struct Grow<Art: View, Page: View>: View {
 
     private func enter() async {
         withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.46, bounce: 0.08)) { open = true }
-        try? await Task.sleep(for: .seconds(calm ? 0.2 : 0.42))
+        // الصفحة ثقيلة: تبدأ حين تكاد الصورة تملأ الشاشة، فلا تتعثر الحركة
+        try? await Task.sleep(for: .seconds(calm ? 0.1 : 0.34))
+        born = true
+        try? await Task.sleep(for: .seconds(0.1))
         full = true
         // لا ننتظر الصفحة طويلًا: تظهر ولو لم تكتمل، فزر الإغلاق فيها
-        try? await Task.sleep(for: .seconds(1.3))
+        try? await Task.sleep(for: .seconds(2))
         ready = true
     }
     private func reveal() {

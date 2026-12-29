@@ -205,7 +205,7 @@ struct EarthShot: View {
             let f = frame(g.size), a = f.pt(way.a), b = f.pt(way.b)
             ZStack {
                 Color(red: 0.05, green: 0.12, blue: 0.25)
-                if let picture { Image(uiImage: picture).resizable().frame(width: g.size.width, height: g.size.height).transition(.opacity) }
+                if let picture = picture ?? Self.kept[Self.key(way, g.size, foot)] { Image(uiImage: picture).resizable().frame(width: g.size.width, height: g.size.height).transition(.opacity) }
                 Path { p in p.move(to: a); p.addLine(to: b) }.stroke(.white.opacity(0.95), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.5, 5]))
                 if let done { Path { p in p.move(to: a); p.addLine(to: f.pt(way.spot(done))) }.stroke(Color(red: 1, green: 0.82, blue: 0.42), style: StrokeStyle(lineWidth: 2.6, lineCap: .round)) }
                 ForEach(0..<2, id: \.self) { i in Circle().fill(Color(red: 1, green: 0.82, blue: 0.42)).frame(width: 7).overlay { Circle().strokeBorder(.white, lineWidth: 1.4) }.position(i == 0 ? a : b) }
@@ -219,14 +219,18 @@ struct EarthShot: View {
     }
 
     private static var kept: [String: UIImage] = [:]
+    private static func key(_ w: Airway, _ z: CGSize, _ foot: CGFloat) -> String { "\(w.a) \(w.b) \(Int(z.width))x\(Int(z.height)) \(Int(foot))" }
     private func load(_ z: CGSize) async {
+        if let p = Self.kept[Self.key(way, z, foot)] { picture = p; return }
+        await make(z, .userInitiated)
+        withAnimation(.easeOut(duration: 0.25)) { picture = Self.kept[Self.key(way, z, foot)] }
+    }
+    /// يرسمها قبل أن تُطلب، فتكبر من بابها جاهزة
+    func warm(_ z: CGSize) async { if Self.kept[Self.key(way, z, foot)] == nil { await make(z, .utility) } }
+    private func make(_ z: CGSize, _ hurry: TaskPriority) async {
         guard z.width > 10, z.height > 10 else { return }
-        let key = "\(way.a) \(way.b) \(Int(z.width))x\(Int(z.height)) \(Int(foot))"
-        if let p = Self.kept[key] { picture = p; return }
-        let f = frame(z)
-        let im = await Task.detached(priority: .userInitiated) { Self.draw(o: f.o, k: f.k, size: z) }.value
-        Self.kept[key] = im
-        withAnimation(.easeOut(duration: 0.25)) { picture = im }
+        let f = frame(z), im = await Task.detached(priority: hurry) { Self.draw(o: f.o, k: f.k, size: z) }.value
+        Self.kept[Self.key(way, z, foot)] = im
     }
     nonisolated private static func draw(o: CGPoint, k: CGFloat, size: CGSize) -> UIImage {
         let scale: CGFloat = 3, z = max(1, min(9, Int(log2(k * scale / 256).rounded(.up)))), n = CGFloat(1 << z), side = k / n

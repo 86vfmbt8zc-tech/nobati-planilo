@@ -123,7 +123,7 @@ final class Vault: ObservableObject {
         if now != was { put(now, pdf: nil, cover: nil) }
     }
     /// وثيقتان بالاسم نفسه: يُكتب على كل غلاف اسم صاحبه
-    func twin(_ d: Doc) -> Bool { !d.holder.isEmpty && docs.contains { $0.id != d.id && $0.name == d.name && $0.holder != d.holder } }
+    func twin(_ d: Doc) -> Bool { !d.holder.isEmpty && (docs.contains { $0.id != d.id && $0.name == d.name && $0.holder != d.holder } || d.kind.travels && Trips.other(d, docs)) }
 
     /// وثائق أضفتها قبل الضبط، أو ضُبطت بنسخة أقدم منه: تُضبط وحدها، والأصل يبقى. ما أرجعته أنت إلى الأصل لا نلمسه
     func upgrade() async {

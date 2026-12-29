@@ -1,6 +1,5 @@
+KhaznaTests/DayTests/testEarth
 KhaznaTests/DayTests/testMates
-KhaznaTests/DayTests/testRailArt
-KhaznaTests/DayTests/testRailLinks
-KhaznaTests/KhaznaTests/testTongues
 KhaznaUITests/WalletUITests/test9Rail
 KhaznaUITests/WalletUITests/test9Sky
+KhaznaUITests/WalletUITests/test9Map

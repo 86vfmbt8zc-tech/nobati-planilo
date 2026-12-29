@@ -605,7 +605,7 @@ struct RailFace: View {
                 RailBack(look: look, flight: flight, k: g.size.width / 361)
                 VStack(alignment: .leading, spacing: 0) {
                     FaceTitle(flight: flight, who: twin ? doc.holder : "")
-                    if look == .peaks { foot }
+                    if look == .peaks { foot.padding(.top, 13) }
                     Spacer(minLength: 0)
                     if look != .peaks { foot.padding(.bottom, 13) }
                 }

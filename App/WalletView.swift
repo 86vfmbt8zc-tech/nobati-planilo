@@ -123,8 +123,9 @@ struct WalletView: View {
     private var settled: [Doc] {
         let docs = vault.docs.filter { !$0.kind.travels }, trips = vault.docs.filter(\.kind.travels)
         if vault.manual { return docs + trips }
-        let next = TravelBar.next(vault.docs)
-        return docs + trips.filter { $0.id != next?.id }.reversed() + trips.filter { $0.id == next?.id }
+        // تذاكر من معك في الخلف، ثم تذاكرك أنت
+        let next = TravelBar.next(vault.docs), rest = trips.filter { $0.id != next?.id }, theirs = rest.filter { Trips.other($0, vault.docs) }
+        return docs + theirs.reversed() + rest.filter { d in !theirs.contains { $0.id == d.id } }.reversed() + trips.filter { $0.id == next?.id }
     }
     /// أين تبدأ كومة السفر. صفر: كومة واحدة
     private func split(_ all: [Doc]) -> Int { all.firstIndex(where: \.kind.travels) ?? 0 }

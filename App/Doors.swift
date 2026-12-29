@@ -29,16 +29,22 @@ struct TravelDoors: View {
                 }
             }
         }
+        .task(id: up.key) {
+            // صورة الأرض الكبيرة تُرسم وأنت تنظر إلى الشاشة، فتجدها حاضرة
+            try? await Task.sleep(for: .seconds(1.2))
+            if !Task.isCancelled, let w = up.flight.way, let z = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen.bounds.size }).first { await earth(w).warm(z) }
+        }
         .fullScreenCover(item: $open) { p in
             switch p {
             case .airport: Grow(from: spots.at[p.rawValue] ?? .zero, done: { open = nil }) { hall } page: { AirportMap(up: up) }.presentationBackground(.clear)
             case .sky:
                 if let w = up.flight.way {
-                    Grow(from: spots.at[p.rawValue] ?? .zero, done: { open = nil }) { EarthShot(way: w, done: air ? day.live.place(up)?.done : nil, foot: 380) } page: { SkyView(doc: up.doc, flight: up.flight, way: w) }.presentationBackground(.clear)
+                    Grow(from: spots.at[p.rawValue] ?? .zero, done: { open = nil }) { earth(w) } page: { SkyView(doc: up.doc, flight: up.flight, way: w) }.presentationBackground(.clear)
                 }
             }
         }
     }
+    private func earth(_ w: Airway) -> EarthShot { EarthShot(way: w, done: air ? day.live.place(up)?.done : nil, foot: 380) }
     private var hall: some View { Image("Terminal").resizable().scaledToFill() }
     /// بلا حركة النظام: الصفحة تكبر من بابها
     private func go(_ p: Place) {
