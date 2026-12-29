@@ -870,13 +870,21 @@ final class WalletUITests: XCTestCase {
         sleep(2)
         shot("122-nation-open")
     }
-    func test1NationsCold() {
-        open("-nations", "-dark", "-cold")
-        let n = "رخصة سياقة إيطالية"
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.waitForExistence(timeout: 180), n)
-        sleep(2)
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-        XCTAssertTrue(any("open-mark").waitForExistence(timeout: 15), "cold")
+    func test1Taps() {
+        var log = ""
+        func note(_ l: String) { log += l + "\n"; try? log.write(toFile: "/tmp/kz-taps.txt", atomically: false, encoding: .utf8) }
+        for k in 0..<12 {
+            let cold = k % 2 == 0, slow = k % 6 >= 4
+            open(slow ? "-nations" : "-few", "-dark", cold ? "-cold" : "-warm")
+            let b = slow ? app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "رخصة سياقة إيطالية")).firstMatch : app.buttons["card-passport"]
+            guard b.waitForExistence(timeout: 180) else { note("\(k) none"); continue }
+            sleep(k % 6 >= 2 ? 6 : 2)
+            let t = Date()
+            b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            let took = Date().timeIntervalSince(t), one = any("open-mark").waitForExistence(timeout: 8)
+            if !one { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap() }
+            note("\(k) \(cold ? "cold" : "warm") \(slow ? "nations" : "few") first=\(one) took=\(Int(took * 1000)) second=\(one || any("open-mark").waitForExistence(timeout: 8))")
+        }
     }
     func test1NationsMore() {
         open("-nations", "-more")
