@@ -701,7 +701,7 @@ final class WalletUITests: XCTestCase {
             a.press(forDuration: 0.05, thenDragTo: b, withVelocity: 220, thenHoldForDuration: 0.4)
         }
         func shut() {
-            app.descendants(matching: .any)["grabber"].firstMatch.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+            app.descendants(matching: .any)["grabber"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
             sleep(2)
         }
         lift()
