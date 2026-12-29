@@ -54,7 +54,7 @@ private struct Root: View {
                     .onAppear {
                         guard !Demo.still else { return }
                         Curtain.drop(force: true)
-                        Task { try? await Task.sleep(for: .seconds(0.5)); if UIApplication.shared.applicationState == .active { Curtain.lift() } }
+                        Task { try? await Task.sleep(for: .seconds(0.12)); Rehearsal.run(vault); try? await Task.sleep(for: .seconds(0.38)); if UIApplication.shared.applicationState == .active { Curtain.lift() } }
                     }
                     .task { if Demo.on { await Demo.fill(vault) } else { vault.load() } }
             }

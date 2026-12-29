@@ -6,6 +6,7 @@ import UIKit
 @_silgen_name("backtrace_symbols_fd") private func names(_ b: UnsafeMutablePointer<UnsafeMutableRawPointer?>, _ n: Int32, _ fd: Int32)
 private nonisolated(unsafe) var stallFile: Int32 = -1
 private nonisolated(unsafe) var beat = 0.0
+private nonisolated(unsafe) var asked = false
 
 private func watchMain() {
     stallFile = open("/tmp/kz-stalls.txt", O_WRONLY | O_CREAT | O_TRUNC, 0o644)
@@ -15,13 +16,14 @@ private func watchMain() {
             let n = frames(p, 100)
             _ = write(stallFile, "==\n", 3)
             names(p, n, stallFile)
+            asked = false
         }
     }
     let main = pthread_self()
     Thread.detachNewThread {
         while true {
-            usleep(20_000)
-            if beat > 0, CACurrentMediaTime() - beat > 0.075 { pthread_kill(main, SIGUSR2) }
+            usleep(40_000)
+            if beat > 0, !asked, CACurrentMediaTime() - beat > 0.075 { asked = true; pthread_kill(main, SIGUSR2) }
         }
     }
 }
