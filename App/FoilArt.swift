@@ -26,7 +26,7 @@ struct FoilArt: @unchecked Sendable {
     static let side: CGFloat = 512
     static let plain = ["star12", "laurel", "star5", "olive"]
 
-    /// الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق اسمه و«نسخة رقمية»
+    /// الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق «نسخة رقمية»
     static func draw(_ n: Nation?) -> UIImage {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
@@ -39,12 +39,12 @@ struct FoilArt: @unchecked Sendable {
             let l = n?.shapes ?? plain
             put(n.flatMap { UIImage(named: $0.map) } ?? UIImage(named: "Shapes/" + l[0]), CGRect(x: 0, y: 0, width: side, height: side), .red)
             for i in 0..<4 { put(UIImage(named: "Shapes/" + l[i]), CGRect(x: CGFloat(i % 2) * side / 2, y: CGFloat(i / 2) * side / 2, width: side / 2, height: side / 2), .green) }
-            put(ribbon(n?.short ?? "خزنة"), CGRect(x: 0, y: 0, width: side, height: 64), .blue)
+            put(ribbon(), CGRect(x: 0, y: 0, width: side, height: 64), .blue)
         }
     }
 
     /// الشريط الذي يدور حول الختم
-    private static func ribbon(_ name: String) -> UIImage {
+    private static func ribbon() -> UIImage {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: side, height: 64), format: f).image { _ in
@@ -58,10 +58,11 @@ struct FoilArt: @unchecked Sendable {
                     break
                 }
             }
-            write(name, middle: side * 0.24, wide: side * 0.36)
-            write("نسخة رقمية", middle: side * 0.735, wide: side * 0.42)
+            // لا اسم دولة هنا: الكلمة نفسها تقول إنها نسخة
+            write("نسخة رقمية", middle: side * 0.25, wide: side * 0.40)
+            write("نسخة رقمية", middle: side * 0.75, wide: side * 0.40)
             UIColor.white.setFill()
-            for x in [side * 0.02 + 4, side * 0.475 + 4] {
+            for x in [side * 0.01, side * 0.5] {
                 let p = UIBezierPath(rect: CGRect(x: -6, y: -6, width: 12, height: 12))
                 p.apply(CGAffineTransform(translationX: x, y: 32).rotated(by: .pi / 4))
                 p.fill()

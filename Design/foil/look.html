@@ -8,8 +8,8 @@ async function atlas(n){ await document.fonts.load('80px K'); const c=document.c
   for(let i=0;i<4;i++) tint(await load(`../../Resources/Assets.xcassets/Shapes/${n.shapes[i]}.imageset/${n.shapes[i]}.png`),i%2*S/2,(i>>1)*S/2,S/2,S/2,'#0f0')
   const t=document.createElement('canvas');t.width=S;t.height=64;const q=t.getContext('2d');q.fillStyle='#fff';q.textBaseline='middle';q.textAlign='center'
   const put=(s,x,w,f)=>{let z=48;do{q.font=f.replace('SZ',z);if(q.measureText(s).width<=w)break}while(--z>12);q.fillText(s,x,33)}
-  const ar=/[؀-ۿ]/.test(n.name); put(n.name,S*.24,S*.36,ar?'SZpx K':'600 SZpx "DejaVu Sans"');put('نسخة رقمية',S*.735,S*.42,'SZpx K')
-  for(const x of [.02,.475]){q.save();q.translate(S*x+4,32);q.rotate(Math.PI/4);q.fillRect(-6,-6,12,12);q.restore()}
+  const ar=/[؀-ۿ]/.test(n.name); put('نسخة رقمية',S*.25,S*.40,'SZpx K');put('نسخة رقمية',S*.75,S*.40,'SZpx K')
+  for(const x of [.01,.5]){q.save();q.translate(S*x,32);q.rotate(Math.PI/4);q.fillRect(-6,-6,12,12);q.restore()}
   tint(t,0,0,S,64,'#00f'); return c }
 let gl,P,tex=[]
 const U=n=>gl.getUniformLocation(P,n)
