@@ -92,6 +92,8 @@ enum Facts {
             guard let m = s.firstMatch(of: #/^\p{L}[\p{L}.'’&\-]*(?: [\p{L}.'’&\-]+){0,4}/#) else { return nil }
             // «‎Mario Rossi Department: …»: آخر كلمة عنوان خانة أخرى
             var w = String(m.0).split(separator: " ")
+            // نص الملف يلصق الخانات: «‎Ordinary Total # of Shares». نقف عند أول كلمة تبدأ خانة أخرى
+            if let k = w.dropFirst().firstIndex(where: { ["total", "number", "no", "date", "registration", "share", "shares", "class", "of", "and", "with", "employee", "job", "handler", "manager"].contains($0.lowercased()) }) { w = Array(w[..<k]) }
             if s.dropFirst(m.0.count).drop(while: { $0 == " " }).first == ":" { w.removeLast() }
             let v = w.joined(separator: " ")
             guard (3...40).contains(v.count) else { return nil }

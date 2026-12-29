@@ -506,7 +506,7 @@ private struct FactsEditor: View {
         Section {
             ForEach(Array((facts ?? []).indices), id: \.self) { i in
                 HStack(spacing: 10) {
-                    TextField(L("الاسم"), text: name(i)).foregroundStyle(.secondary).frame(width: 118)
+                    TextField(L("الاسم"), text: name(i)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7).frame(width: 138, alignment: .leading)
                     Divider()
                     TextField(L("القيمة"), text: text(i))
                 }

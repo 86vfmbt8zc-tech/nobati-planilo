@@ -206,7 +206,7 @@ extension Doc {
             if let u = f.unit { line = u; unit = true } else if let c = f.facts.first(where: { $0.name == Facts.company }) { line = c.value } else if let s = smart?.from, !s.isEmpty { line = s }
         }
         // ما اقترحناه من قبل يبقى، ومنه اسم الملف الأول
-        var l = ([f.title, smart?.title] + (ideas ?? []) + [title]).compactMap { $0 }.filter { !$0.isEmpty }
+        var l = ([f.title, smart?.title] + (ideas ?? []) + [title, f.facts.first { $0.name == Facts.company }?.value]).compactMap { $0 }.filter { !$0.isEmpty }
         l = l.enumerated().filter { i, s in l.firstIndex(of: s) == i }.map(\.element)
         ideas = l.isEmpty ? nil : l
         // اسم جاء من اسم الملف: نضع مكانه اسمًا يُقرأ، والأول يبقى في الاقتراحات

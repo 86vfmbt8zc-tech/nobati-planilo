@@ -389,12 +389,13 @@ final class DayTests: XCTestCase {
         XCTAssertNil(Origin.mistaken(Doc(kind: .passport, country: "تونس"), share))
         var c = Doc(kind: .certificate)
         c.groom(Groom.look(c, share, nil, me: "ROSSI MARIO"), nil)
-        XCTAssertEqual(c.holder, "ROSSI MARIO"); XCTAssertEqual(c.title, "شهادة ملكية"); XCTAssertEqual(c.number, "9900001"); XCTAssertEqual(c.sign, "chart.pie.fill"); XCTAssertEqual(c.outfit, .bond)
+        XCTAssertEqual(c.holder, "ROSSI MARIO"); XCTAssertEqual(c.title, "شهادة ملكية"); XCTAssertEqual(c.number, "9900001"); XCTAssertEqual(c.sign, "chart.pie.fill"); XCTAssertEqual(c.outfit, .official); XCTAssertTrue(c.ideas?.contains("EXAMPLE TRADING LIMITED") == true)
         // ما فيها: الشركة، وأسهمك وحدها لا كل الأسهم
         XCTAssertEqual(c.line, "EXAMPLE TRADING LIMITED"); XCTAssertEqual(c.lineName, "الشركة"); XCTAssertEqual(c.fact(Facts.shares)?.count, 10)
         XCTAssertEqual(c.fact(Facts.worth)?.code, "EUR"); XCTAssertNotNil(c.fact("تأسست في")?.day)
         let full = Facts.find(["Number of Shares: 240   Total # of Shares in Class: 1,200,000"], kind: .certificate)
         XCTAssertEqual(full.first { $0.name == Facts.shares }?.value, "240"); XCTAssertEqual(full.first { $0.name == Facts.all }?.count, 1_200_000); XCTAssertEqual(full.first { $0.name == Facts.mine }?.value, "0.0200%")
+        XCTAssertEqual(Facts.find(["Share Class: Ordinary Total # of Shares in Class: 1,200,000", "Number of Shares: 240"], kind: .certificate).first { $0.name == Facts.sort }?.value, Lingo.arabic ? "عادية" : "Ordinary")
         XCTAssertTrue(Facts.find(["Gentile signore, il responsabile del servizio la saluta"], kind: .other).isEmpty)
         let work = Facts.find(["Datore di lavoro: Esempio Hotel S.r.l.", "Qualifica: Cameriere", "Data di assunzione: 01/03/2024"], kind: .contract)
         XCTAssertEqual(work.first { $0.name == Facts.company }?.value, "Esempio Hotel S.r.l."); XCTAssertNotNil(work.first { $0.name == "البداية" }?.day)
@@ -424,7 +425,7 @@ final class DayTests: XCTestCase {
         a.wear(b, since: old)
         XCTAssertEqual(a.outfit, .envelope); XCTAssertEqual(a.sign, "atom"); XCTAssertEqual(a.holder, "Lucia Verdi"); XCTAssertEqual(a.title, "تقرير")
         for g in Guise.allCases { XCTAssertTrue(Shade.lum(Shade.up(Shade.down(a.paint(g), 0.62), 0.16)) > 0.15) }
-        for n in ["leather", "paper", "gilt", "wax", "worn", "bond", "rose", "coin", "hand-d0", "hand-l3"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
+        for n in ["leather", "paper", "gilt", "wax", "worn", "rose", "coin", "hand-d0", "hand-l3"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
         // وثائق حُفظت قبل هذه النسخة تُقرأ كما هي
         XCTAssertNotNil(try? JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(Doc(kind: .other))))
     }

@@ -85,7 +85,7 @@ struct DocDetail: View {
                     front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
                     .modifier(Gleam(run: gleam))
-                    .shadow(color: .black.opacity(isOpen ? doc.outfit == .seal ? 0.10 : 0 : 0.24), radius: 14, y: 8)
+                    .shadow(color: .black.opacity(isOpen ? plain ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
                 }
                 .frame(width: width)
@@ -146,10 +146,12 @@ struct DocDetail: View {
     private var inner: some View {
         sheet.modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, outfit: doc.outfit)).accessibilityHidden(!isOpen)
     }
+    /// غلاف ينقلب كغلاف الجواز: الأصلي والرسمي
+    private var plain: Bool { doc.outfit == .seal || doc.outfit == .official }
     /// الغلاف. وهو مقفل يميل قليلًا مع إصبعك
     @ViewBuilder private var front: some View {
         let lean: Double = step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0
-        if doc.outfit == .seal {
+        if plain {
             Flip(angle: angle + lean, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) } back: { insideCover }
         } else {
             Unseal(angle: angle + lean, doc: doc, twin: vault.twin(doc), goal: min(1, min(width / aspect, size.height * 0.62) * aspect / width)) { insideCover }
@@ -455,7 +457,7 @@ struct DocDetail: View {
             .padding(.top, 30)
             .offset(y: -min(pull, 120) * 0.2)
             // الأغلفة التي تنزل أو تكبر تمر من هنا، فتفسح لها الكلمة المكان
-            .opacity(up ? doc.outfit == .seal ? 1 : 1 - Double(min(pull, 64)) / 64 : 0)
+            .opacity(up ? plain ? 1 : 1 - Double(min(pull, 64)) / 64 : 0)
             .contentShape(Rectangle())
             .onTapGesture { if waiting { Task { await act(on: step) } } }
             .accessibilityElement(children: .combine)

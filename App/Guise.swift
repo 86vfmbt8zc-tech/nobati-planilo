@@ -2,9 +2,9 @@ import SwiftUI
 
 /// شكل غلاف الوثيقة. لكل وثيقة شكلها ولونها ورمزها، لا تشاركها فيه غيرها
 enum Guise: Int, CaseIterable, Identifiable {
-    case seal, book, folder, badge, envelope, lab, page, bond
+    case seal, book, folder, badge, envelope, lab, page, official, photo
     var id: Int { rawValue }
-    var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("السند")][rawValue] }
+    var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("الرسمية"), L("الصورة")][rawValue] }
 }
 
 extension Doc {
@@ -15,7 +15,7 @@ extension Doc {
         if hasCover || nation != nil { return .seal }
         switch kind {
         case .other: return .folder
-        case .certificate: return .bond
+        case .certificate: return .official
         case .contract: return .envelope
         default: return .seal
         }
@@ -34,7 +34,8 @@ extension Doc {
         case .envelope: return [0.12, 0.18, 0.25]
         case .lab: return [1, 0.54, 0.11]
         case .page: return [0.24, 0.34, 0.46]
-        case .bond: return [0.10, 0.19, 0.36]
+        case .official: return [0.05, 0.29, 0.21]
+        case .photo: return [0.16, 0.17, 0.19]
         }
     }
     /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
@@ -89,7 +90,8 @@ struct GuiseFace: View {
                 case .envelope: envelope
                 case .lab: lab
                 case .page: leaf
-                case .bond: bond
+                case .official: official
+                case .photo: photo
                 }
             }
             .frame(width: W, height: H)
@@ -159,65 +161,87 @@ struct GuiseFace: View {
         }
     }
 
-    // MARK: السند: ورق محفور كشهادات الأسهم القديمة، وعليه اسم الشركة وعدد أسهمك وختم ذهبي
+    // MARK: الرسمية: ورق أمان بخطوط متداخلة، وشريط باسمها، وشعار وزارة البرمجة والتعريب، وخاناتها
 
-    private var bond: some View {
-        let c = Shade.down(doc.paint(.bond), 0.10), ink = Color(c)
+    /// من أصدرها، وصاحبها، ورقمها، وتاريخها
+    private var entries: [(String, String)] {
+        var l: [(String, String)] = []
+        if let s = doc.line, !s.isEmpty { l.append((L(doc.lineName), s)) }
+        if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }
+        if !doc.number.isEmpty { l.append((L("الرقم"), ltr(digits(doc.number)))) }
+        if let v = doc.validity { l.append((L("الصلاحية"), v.text.replacingOccurrences(of: L("الصلاحية"), with: "").split(separator: " ").joined(separator: " "))) }
+        else { l.append((L("التاريخ"), dateText(doc.dated ?? doc.added))) }
+        return l
+    }
+    private var official: some View {
+        let c = doc.paint(.official), ink = Color(Shade.down(c, 0.075))
         return ZStack {
-            Color(red: 0.965, green: 0.945, blue: 0.894)
-            Image("Cards/rose").resizable().foregroundStyle(ink.opacity(0.13))
-            Image("Cards/bond").resizable().foregroundStyle(ink)
+            LinearGradient(colors: [Color(Shade.up(c, 0.90)), Color(red: 0.87, green: 0.91, blue: 0.945), Color(Shade.up(c, 0.88))], startPoint: .topLeading, endPoint: .bottomTrailing)
+            ZStack {
+                Image("Cards/rose").resizable().foregroundStyle(Color(Shade.down(c, 0.22)).opacity(0.30)).scaleEffect(1.25).offset(x: -43, y: 14)
+                Image("Cards/rose").resizable().foregroundStyle(Color(red: 0.16, green: 0.30, blue: 0.60).opacity(0.20)).scaleEffect(1.5).offset(x: 65, y: -9)
+            }
+            .scaleEffect(x: rtl ? 1 : -1)
             VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    name(23, ink)
-                    Spacer(minLength: 6)
-                    if warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 14)).foregroundStyle(Color(red: 0.75, green: 0.30, blue: 0.05)) }
-                    Text(year).font(.system(size: 13, weight: .semibold))
-                }
-                .frame(height: 36)
-                // اسم الشركة، أو من أصدرها
-                Text(doc.line ?? "").font(.system(size: 17, weight: .bold, design: .serif)).lineLimit(1).minimumScaleFactor(0.5).frame(height: 24)
+                band(Shade.down(c, 0.13))
+                Rectangle().fill(Self.gold).frame(height: 3)
                 HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let n = doc.fact(Facts.shares) {
-                            HStack(alignment: .center, spacing: 9) {
-                                Text(n.shown).font(.system(size: 42, weight: .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(L(Facts.shares)).font(.system(size: 12, weight: .semibold))
-                                    if let k = doc.fact(Facts.sort) { Text(k.shown).font(.system(size: 11.5)).opacity(0.75) }
-                                }
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                            }
-                            .frame(height: 48)
-                            Text(doc.holder).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-                        } else {
-                            Text(doc.holder.isEmpty ? doc.kind.name : doc.holder).font(.system(size: 21, weight: .bold)).lineLimit(2).minimumScaleFactor(0.5)
-                            Text(when).font(.system(size: 12.5, weight: .medium)).lineLimit(1).padding(.top, 5)
-                        }
-                        HStack(spacing: 5) { if !doc.number.isEmpty { Text(L("الرقم") + "  " + ltr(digits(doc.number))).lineLimit(1).minimumScaleFactor(0.6) }; lock }
-                            .font(.system(size: 11.5)).opacity(0.75).padding(.top, 4)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    medal(ink)
+                    boxes(entries, ink).frame(maxWidth: .infinity)
+                    Image("Ministry").resizable().scaledToFit().frame(width: 92).shadow(color: .black.opacity(0.35), radius: 0.8, y: 1)
                 }
+                .padding(.horizontal, 17)
                 .frame(maxHeight: .infinity)
+                // حروف دقيقة كالتي تُطبع في أسفل الوثائق
+                Text(String(repeating: L("خزنة") + " · " + L("نسخة رقمية") + " · ", count: 14)).font(.system(size: 5.2, weight: .medium)).tracking(0.9).lineLimit(1).fixedSize()
+                    .frame(width: W - 28, alignment: .leading).clipped().opacity(0.7).padding(.bottom, 6)
             }
             .foregroundStyle(ink)
-            .padding(.horizontal, 40).padding(.top, 25).padding(.bottom, 27)
         }
     }
-    private func medal(_ ink: Color) -> some View {
-        ZStack(alignment: .top) {
-            Tails().fill(ink).frame(width: 74, height: 96)
-            ZStack {
-                Burst().fill(Self.gold)
-                Circle().stroke(Color(red: 0.54, green: 0.39, blue: 0.15), lineWidth: 1).padding(9)
-                Circle().stroke(.white.opacity(0.4), lineWidth: 0.7).padding(11)
-                symbol(20, .semibold).foregroundStyle(Color(red: 0.42, green: 0.28, blue: 0.08)).shadow(color: .white.opacity(0.6), radius: 0, x: 0, y: 0.7)
-            }
-            .frame(width: 68, height: 68).padding(.top, 1)
+    private func band(_ deep: [Double]) -> some View {
+        HStack(spacing: 10) {
+            name(22, cream)
+            Spacer(minLength: 6)
+            bell
+            Text(year).font(.system(size: 13, weight: .semibold)).foregroundStyle(cream.opacity(0.9))
         }
-        .shadow(color: .black.opacity(0.42), radius: 1.2, y: 1)
+        .padding(.horizontal, 17).frame(height: 46)
+        .background(LinearGradient(colors: [Color(deep), Color(Shade.up(deep, Shade.lum(deep) + 0.05)), Color(deep)], startPoint: .leading, endPoint: .trailing))
+    }
+    private func boxes(_ l: [(String, String)], _ ink: Color) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(l.enumerated()), id: \.offset) { i, f in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(f.0).font(.system(size: 9.5)).opacity(0.72).frame(width: 40, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(f.1).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.55)
+                    Spacer(minLength: 0)
+                    if i == l.count - 1 { lock }
+                }
+                .frame(height: 27)
+                .overlay(alignment: .bottom) { Rectangle().fill(ink.opacity(0.27)).frame(height: 0.7) }
+            }
+        }
+    }
+
+    // MARK: الصورة: الوثيقة نفسها غلافها. المقفلة مموّهة، وحين تُفتح تتضح وتكبر إلى مكانها
+
+    private var photo: some View {
+        let clear = smooth(0, 0.45, open)
+        return ZStack(alignment: .top) {
+            PagePeek(doc: doc, blur: doc.sensitive ? 3.2 * (1 - clear) : 0, fill: true, open: smooth(0.10, 0.86, open), goal: goal)
+            ZStack {
+                LinearGradient(stops: [.init(color: .black.opacity(0.72), location: 0), .init(color: .black.opacity(0.26), location: 0.36), .init(color: .black.opacity(0.14), location: 0.6), .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
+                HStack(spacing: 10) { name(24, Color.white); Spacer(minLength: 6); bell; Text(year).font(.system(size: 13, weight: .semibold)) }
+                    .padding(.horizontal, 17).frame(height: 62).frame(maxHeight: .infinity, alignment: .top)
+                HStack(spacing: 6) { Text(doc.holder.isEmpty ? when : doc.holder).font(.system(size: 13, weight: .semibold)).lineLimit(1); Spacer(minLength: 8); lock }
+                    .padding(.horizontal, 18).padding(.bottom, 12).frame(maxHeight: .infinity, alignment: .bottom)
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
+            .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
+            .opacity(1 - clear)
+        }
+        .opacity(1 - smooth(0.88, 1, open))
     }
 
     // MARK: الملف: ورق مقوّى، ولسان عليه الاسم، وأوراق تطل من خلفه
@@ -255,8 +279,7 @@ struct GuiseFace: View {
     private func slip(_ rise: Double, _ grow: Double, _ drop: Double) -> some View {
         let wide = 306 + (W * goal - 306) * grow, high = (33 - 92 * rise) * (1 - smooth(0.46, 1, open)), lean: Double = rtl ? 0.6 : -0.6, side: CGFloat = rtl ? -13 : 13
         return GeometryReader { _ in
-            PagePeek(doc: doc, blur: doc.sensitive ? 1.9 * (1 - smooth(0.10, 0.42, open)) : 0, blank: 1 - smooth(0.05, 0.17, open))
-                .frame(width: wide)
+            PagePeek(doc: doc, blur: doc.sensitive ? 1.9 * (1 - smooth(0.10, 0.42, open)) : 0, blank: 1 - smooth(0.05, 0.17, open), wide: wide)
                 .rotationEffect(.degrees(lean * (1 - rise)), anchor: .top)
                 .shadow(color: .black.opacity(0.42 * (1 - grow)), radius: 2.2, y: 1)
                 .frame(width: W, alignment: .top)
@@ -548,27 +571,6 @@ private struct Pocket: Shape {
         return p
     }
 }
-/// حافة الختم المسنّنة
-private struct Burst: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            for i in 0..<60 {
-                let a = Double(i) * .pi / 30, q = r.width / 2 * (i % 2 == 0 ? 1 : 0.91), at = CGPoint(x: r.midX + q * cos(a), y: r.midY + q * sin(a))
-                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
-            }
-            p.closeSubpath()
-        }
-    }
-}
-/// شريطا الختم
-private struct Tails: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            p.addLines([CGPoint(x: 22, y: 48), CGPoint(x: 14, y: 93), CGPoint(x: 26, y: 85), CGPoint(x: 34, y: 94), CGPoint(x: 38, y: 50)]); p.closeSubpath()
-            p.addLines([CGPoint(x: 52, y: 48), CGPoint(x: 60, y: 93), CGPoint(x: 48, y: 85), CGPoint(x: 40, y: 94), CGPoint(x: 36, y: 50)]); p.closeSubpath()
-        }
-    }
-}
 /// زاويتا البطاقة العليان للسان وهو يدور
 private struct TopRound: Shape {
     func path(in r: CGRect) -> Path { Path(roundedRect: CGRect(x: -0.5, y: 0, width: r.width + 1, height: r.height + 40), cornerRadius: CardFace.corner, style: .continuous) }
@@ -619,20 +621,16 @@ struct PagePeek: View {
     let doc: Doc
     var blur: CGFloat = 0
     var blank = 0.0         // ورقة بسطور فقط، قبل أن تُرى الكتابة
+    var fill = false        // تملأ البطاقة كلها
+    var open = 0.0          // وهي تملؤها: كم كبرت إلى مكان الصفحة المفتوحة
+    var goal: CGFloat = 1
+    var wide: CGFloat?      // عرضها، وارتفاعها يتبعه. فارغ: ما يتسع له مكانها
     @State private var page: UIImage?
     private static var kept: [String: UIImage] = [:]
     private var key: String { doc.id.uuidString + "\(Vault.shared.edits[doc.id] ?? 0)" }
     var body: some View {
         let im = page ?? Self.kept[key]
-        ZStack(alignment: .top) {
-            Color.white
-            if let im, blank < 1 { Image(uiImage: im).resizable().blur(radius: blur).opacity(1 - blank) }
-            if im == nil || blank > 0 {
-                VStack(alignment: .leading, spacing: 5) { ForEach(0..<14, id: \.self) { i in Rectangle().fill(.black.opacity(0.42)).frame(width: 64 - CGFloat((i * 13) % 39), height: 1.3) } }.padding(.leading, 11).padding(.top, 5).frame(maxWidth: .infinity, alignment: .leading).opacity(im == nil ? 1 : blank)
-            }
-        }
-        .aspectRatio(im.map { $0.size.width / max(1, $0.size.height) } ?? 0.707, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 2))
+        Group { if fill { cover(im) } else { thumb(im) } }
         .task(id: key) {
             if let k = Self.kept[key] { page = k; return }
             let u = Vault.shared.url(doc)
@@ -641,6 +639,33 @@ struct PagePeek: View {
             Self.kept[key] = im
             page = im
         }
+    }
+    /// تملأ البطاقة من صفحتها، ثم تكبر إلى مكان الصفحة المفتوحة وهي في وسطها
+    private func cover(_ im: UIImage?) -> some View {
+        GeometryReader { g in
+            let r = im.map { $0.size.width / max(1, $0.size.height) } ?? 0.707
+            let from = max(g.size.width, g.size.height * r) * (blur > 0 ? 1.04 : 1), w = from + (g.size.width * goal - from) * open, tall = w / r
+            ZStack {
+                Color(white: 0.9)
+                if let im { Image(uiImage: im).resizable().frame(width: w, height: tall).blur(radius: blur) }
+            }
+            .frame(width: g.size.width * (1 + (goal - 1) * open), height: g.size.height + (tall - g.size.height) * open, alignment: r < 1 ? .top : .center)
+            .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
+            .frame(width: g.size.width, alignment: .top)
+        }
+    }
+    private func thumb(_ im: UIImage?) -> some View {
+        let r = im.map { $0.size.width / max(1, $0.size.height) } ?? 0.707
+        return ZStack(alignment: .top) {
+            Color.white
+            if let im, blank < 1 { Image(uiImage: im).resizable().blur(radius: blur).opacity(1 - blank) }
+            if im == nil || blank > 0 {
+                VStack(alignment: .leading, spacing: 5) { ForEach(0..<14, id: \.self) { i in Rectangle().fill(.black.opacity(0.42)).frame(width: 64 - CGFloat((i * 13) % 39), height: 1.3) } }.padding(.leading, 11).padding(.top, 5).frame(maxWidth: .infinity, alignment: .leading).opacity(im == nil ? 1 : blank)
+            }
+        }
+        .aspectRatio(r, contentMode: .fit)
+        .frame(width: wide, height: wide.map { $0 / r })
+        .clipShape(RoundedRectangle(cornerRadius: 2))
     }
 }
 
@@ -664,7 +689,7 @@ struct Unseal<Back: View>: View, Animatable {
         GeometryReader { g in
             let h = g.size.height, w = g.size.width
             switch doc.outfit {
-            case .envelope, .page, .folder:
+            case .envelope, .page, .folder, .photo:
                 if p < 0.001 { face } else { GuiseFace(doc: doc, guise: doc.outfit, twin: twin, open: p, goal: goal) }
             case .book:
                 // الغلاف يدور حول كعبه
@@ -688,21 +713,7 @@ struct Unseal<Back: View>: View, Animatable {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .opacity(1 - smooth(0.70, 0.98, p))
-            case .bond:
-                // يلتفّ على نفسه من أسفله إلى أعلاه، والوثيقة تحته
-                let line = h * (1 - 1.10 * p), roll = 9 + 17 * min(1, p * 1.5)
-                ZStack(alignment: .top) {
-                    face.mask(alignment: .top) { Rectangle().frame(width: w + 60, height: max(0, line) + 60).offset(y: -60) }
-                    if p > 0.001 {
-                        Capsule().fill(LinearGradient(stops: [.init(color: Color(red: 0.62, green: 0.58, blue: 0.49), location: 0), .init(color: Color(red: 0.99, green: 0.97, blue: 0.93), location: 0.34), .init(color: Color(red: 0.90, green: 0.87, blue: 0.79), location: 0.62), .init(color: Color(red: 0.50, green: 0.46, blue: 0.38), location: 1)], startPoint: .top, endPoint: .bottom))
-                            .frame(width: w + 5, height: roll)
-                            .shadow(color: .black.opacity(0.45), radius: 7, y: 6)
-                            .offset(y: line - roll * 0.55)
-                    }
-                }
-                .frame(width: w, height: h, alignment: .top)
-                .opacity(1 - smooth(0.88, 1, p))
-            case .seal: face
+            case .seal, .official: face
             }
         }
     }
@@ -730,6 +741,6 @@ struct Drawn: ViewModifier, Animatable {
     }
     func body(content: Content) -> some View {
         let p = angle / 180
-        content.opacity(outfit == .page || outfit == .folder ? smooth(0.80, 0.92, p) : 1)
+        content.opacity(outfit == .page || outfit == .folder || outfit == .photo ? smooth(0.80, 0.92, p) : 1)
     }
 }

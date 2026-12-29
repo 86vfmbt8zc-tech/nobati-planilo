@@ -765,6 +765,18 @@ final class WalletUITests: XCTestCase {
         for _ in 0..<4 where !app.buttons["fact-add"].firstMatch.isHittable { app.swipeUp(velocity: .slow) }
         sleep(1)
         shot("179-share-edit")
+        app.buttons["إلغاء"].firstMatch.tap()
+        sleep(1)
+        let door = app.buttons["door-studio"].firstMatch
+        for _ in 0..<4 where !door.isHittable { app.swipeUp(velocity: .slow) }
+        door.tap()
+        let photo = app.buttons["guise-8"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 20))
+        sleep(1)
+        shot("180-share-studio")
+        photo.tap()
+        sleep(2)
+        shot("181-share-photo")
     }
 
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
