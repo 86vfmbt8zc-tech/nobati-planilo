@@ -46,10 +46,6 @@ struct FoilArt: @unchecked Sendable {
             if let flag = n.flatMap({ UIImage(named: $0.flag) }) {
                 let k = max(side / flag.size.width, side / flag.size.height), w = flag.size.width * k, h = flag.size.height * k
                 flag.draw(in: CGRect(x: half.midX - w / 2, y: half.midY - h / 2, width: w, height: h))
-            } else {
-                UIColor.white.setFill()
-                c.fill(half)
-                UIImage(named: "Shapes/" + l[0])?.withTintColor(UIColor(red: 0.72, green: 0.54, blue: 0.20, alpha: 1), renderingMode: .alwaysOriginal).draw(in: half.insetBy(dx: 70, dy: 70))
             }
         }
     }

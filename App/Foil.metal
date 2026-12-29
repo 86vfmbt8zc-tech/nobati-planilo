@@ -132,7 +132,7 @@ fn float glow(float lean, float turnOf) { float c = 0.5 + 0.5 * cos(6.28318 * (l
 
 /// صفحة الوثيقة: رسوم صغيرة مختلفة موزّعة في أماكن، لكل واحد لونه وزاويته. p: المكان من أعلى اليسار بوحدة ارتفاعها.
 /// رسم خزنة وترتيبها، لا نقل عن علامات أمان رسمية، وفيه «نسخة رقمية»
-fn Film pageArt(ART, float2 p, float lean, float px, float3 one, float3 two) {
+fn Film pageArt(ART, float2 p, float lean, float px, float3 one, float3 two, float flagged) {
     Film f; f.color = float3(1.0); f.mask = 0.0;
     float drift = lean * 1.5;
     // شريطان: أعلى الصفحة وأسفلها
@@ -154,12 +154,18 @@ fn Film pageArt(ART, float2 p, float lean, float px, float3 one, float3 two) {
         float ring = min(abs(r - 0.156), abs(r - 0.206)), v = (0.1995 - r) / 0.037, u = fract(atan2(c.y, c.x) / 6.28318 * 4.0 + 0.1);
         k = 0.85 * (1.0 - smoothstep(0.0013, 0.0013 + px * 1.2, ring));
         if (v > 0.0 && v < 1.0) k = max(k, 0.85 * TAP(float2(u, v * 0.125)).z);
+        // شفاف كله، خطوط ملوّنة بلا تعبئة: هلال تونس ونجمتها للتونسية، وعلم كل بلد بألوانه لوثائقه
+        if (flagged < 0.5) k = max(k, engraved(art, c, 0.145, 0.0, 0.5, 70.0, px));
         f = lay(f, hue, k * glow(lean, 0.30));
-        if (r < 0.149) {
-            // قماش مطبوع: خطوط رفيعة فوق ألوان العلم، ولمعة تعبره مع الميل
-            float weave = rule((c.y + 0.010 * sin(c.x * 26.0)) * 74.0, 76.0, 0.0012, px), sweep = 0.5 + 0.5 * cos(6.28318 * (c.x * 1.6 + c.y * 0.8 - lean * 2.2));
-            float3 flag = mix(FLAG(c / 0.298 + 0.5), hue, 0.10 + 0.16 * weave);
-            f = lay(f, mix(flag, float3(1.0), 0.30 * sweep * sweep * sweep), smoothstep(0.149, 0.149 - px * 1.5, r) * (0.40 + 0.42 * glow(lean, 0.30)));
+        if (flagged > 0.5 && r < 0.150) {
+            float2 q = c / 0.300 + 0.5;
+            float e = 0.0055;
+            float3 flag = FLAG(q);
+            float seam = length(FLAG(q + float2(e, 0.0)) - FLAG(q - float2(e, 0.0))) + length(FLAG(q + float2(0.0, e)) - FLAG(q - float2(0.0, e)));
+            float pale = smoothstep(0.80, 0.95, min(flag.x, min(flag.y, flag.z)));       // الأبيض يبقى ورقًا
+            float cut = rule((c.y * 0.88 - c.x * 0.48 + 0.018 * sin((c.x + c.y) * 18.0)) * 72.0, 75.0, 0.0012, px) * (1.0 - pale);
+            f = lay(f, mix(flag, hue, 0.22), max(cut, 0.16 * (1.0 - pale)) * glow(lean, 0.30));
+            f = lay(f, hue * 0.9, smoothstep(0.35, 0.80, seam) * 0.85 * glow(lean, 0.30));
         }
     }
     // أشكال البلد الأخرى، كل واحد في ركن وبمقاس
@@ -189,14 +195,14 @@ static float2 fromHeart(float2 spot) { return (spot - float2(0.70, 0.45)) * floa
 static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * (asp >= 1.0 && asp < 1250.0 / 880.0 ? size.y : size.x * 880.0 / 1250.0)); }
 
 /// صفحة البيانات: رسوم بلدها موزّعة عليها، تلمع واحدًا بعد واحد مع الميل. turn: لمحة ضوء تعبرها عند الفتح
-[[ stitchable ]] half4 foilPage(float2 pos, half4 color, float4 box, float2 tilt, float turn, float scale, float3 one, float3 two, texture2d<half> art) {
+[[ stitchable ]] half4 foilPage(float2 pos, half4 color, float4 box, float2 tilt, float turn, float scale, float3 one, float3 two, float flagged, texture2d<half> art) {
     if (color.a < 0.01h) return color;
     float3 page = float3(color.rgb);
     float asp = box.z / max(box.w, 1.0);
     float2 uv = (pos - box.xy) / box.zw;
     float3 spot = artSpace(uv, asp);
     if (spot.z <= 0.0) return color;
-    Film f = pageArt(art, spot.xy * float2(1250.0 / 880.0, 1.0), tilt.x + tilt.y * 0.7 + turn, pixel(box.zw, asp, scale), one, two);
+    Film f = pageArt(art, spot.xy * float2(1250.0 / 880.0, 1.0), tilt.x + tilt.y * 0.7 + turn, pixel(box.zw, asp, scale), one, two, flagged);
     // صورتك على اليسار تبقى صافية، والحبر يبقى حبرًا
     float clear = smoothstep(0.29, 0.36, spot.x), ink = 1.0 - smoothstep(0.28, 0.66, dot(page, float3(0.299, 0.587, 0.114)));
     float3 c = mix(page, f.color * 0.88, f.mask * spot.z * clear * (1.0 - ink * 0.95));

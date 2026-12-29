@@ -94,7 +94,7 @@ struct Shine: ViewModifier {
     }
     private func shader(_ d: Date) -> Shader {
         let turn = still ? 0 : Shine.turn(d.timeIntervalSince(began)), t = lean(d), a = FoilArt.of(nation)
-        return ShaderLibrary.foilPage(.boundingRect, .float2(t), .float(turn), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image))
+        return ShaderLibrary.foilPage(.boundingRect, .float2(t), .float(turn), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .float(nation == nil || nation?.id == "TN" ? 0 : 1), .image(a.image))
     }
     private func join(_ yes: Bool) {
         guard yes != joined, !calm || !yes else { return }
