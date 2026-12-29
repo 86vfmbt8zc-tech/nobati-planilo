@@ -395,7 +395,7 @@ struct DocDetail: View {
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 18) {
-                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 112)
+                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 82)
                 SwapText(text: step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
                     .font(.body.weight(.medium)).foregroundStyle(.primary)
                 if let note {
