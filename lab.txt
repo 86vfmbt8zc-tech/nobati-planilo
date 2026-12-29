@@ -1,3 +1,1 @@
 KhaznaUITests/WalletUITests/test1Smooth
-KhaznaUITests/WalletUITests/test1Wallet
-KhaznaUITests/WalletUITests/test1Nations

@@ -58,7 +58,7 @@ jobs:
           rm -f /tmp/kz-fps.txt
           (for m in "list scroll" "open" "page scroll"; do
              until grep -q "# $m" /tmp/kz-fps.txt 2>/dev/null; do sleep 0.2; done
-             P=$(pgrep -x Khazna | head -1); [ -n "$P" ] && sample "$P" 7 1 -mayDie -file "/tmp/kz-sample-${m// /-}.txt" > /dev/null 2>&1
+             P=$(pgrep -x Khazna | head -1); echo "$m pid=$P" >> /tmp/kz-prof.txt; [ -n "$P" ] && sudo sample "$P" 7 1 -mayDie -file "/tmp/kz-sample-${m// /-}.txt" >> /tmp/kz-prof.txt 2>&1; sudo chmod a+r /tmp/kz-sample-*.txt
            done) &
           xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" $(sed 's/^/-only-testing:/' lab.txt | tr '\n' ' ') test-without-building > /tmp/kz-test.log 2>&1

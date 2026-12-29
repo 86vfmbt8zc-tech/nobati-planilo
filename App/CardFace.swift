@@ -87,7 +87,7 @@ struct CardFace: View, Equatable {
                         if doc.validity?.warn == true { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16)).foregroundStyle(amber) }
                         Image(systemName: doc.kind.icon).font(.system(size: 19, weight: .medium)).opacity(0.85)
                     }
-                    .frame(height: 52)
+                    .frame(height: 58)
                     Spacer(minLength: 0)
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 3) {

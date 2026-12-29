@@ -88,6 +88,7 @@ struct WalletView: View {
         .onChange(of: hand.on) { _, on in if !on { follow() } }
         .onChange(of: phase) { _, p in guardScreen(p) }
         .task(id: phase) { if phase == .active { await inbox.scan(force: false) } }
+        .task { try? await Task.sleep(for: .seconds(1.5)); await Shine.warm() }
         .alert("خزنة", isPresented: Binding(get: { vault.problem != nil }, set: { if !$0 { vault.problem = nil } })) {
             Button("حسنًا") {}
         } message: { Text(vault.problem ?? "") }
