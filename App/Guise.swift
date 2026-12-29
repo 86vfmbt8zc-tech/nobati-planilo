@@ -208,7 +208,7 @@ struct GuiseFace: View {
     }
     private func medal(_ ink: Color) -> some View {
         ZStack(alignment: .top) {
-            Ribbon().fill(ink).frame(width: 74, height: 96)
+            Tails().fill(ink).frame(width: 74, height: 96)
             ZStack {
                 Burst().fill(Self.gold)
                 Circle().stroke(Color(red: 0.54, green: 0.39, blue: 0.15), lineWidth: 1).padding(9)
@@ -561,7 +561,7 @@ private struct Burst: Shape {
     }
 }
 /// شريطا الختم
-private struct Ribbon: Shape {
+private struct Tails: Shape {
     func path(in r: CGRect) -> Path {
         Path { p in
             p.addLines([CGPoint(x: 22, y: 48), CGPoint(x: 14, y: 93), CGPoint(x: 26, y: 85), CGPoint(x: 34, y: 94), CGPoint(x: 38, y: 50)]); p.closeSubpath()
