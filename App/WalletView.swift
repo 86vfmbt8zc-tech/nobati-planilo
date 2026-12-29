@@ -43,6 +43,7 @@ struct WalletView: View {
     @State private var piled = false        // بقية البطاقات متجمعة في الأسفل
     @State private var opened = false       // الوثيقة مفتوحة، فتختفي الكومة أيضًا
     @State private var sheet: Sheet?
+    @State private var risen = false        // ارتفعت البطاقات إلى أماكنها، مرة عند فتح التطبيق
     @ObservedObject private var door = Door.shared
 
     private let strip: CGFloat = 62         // ما يظهر من كل بطاقة تحت التي فوقها
@@ -84,6 +85,7 @@ struct WalletView: View {
         }
         .onChange(of: router.target, initial: true) { _, _ in follow() }
         .onChange(of: vault.loaded) { _, _ in follow() }
+        .onChange(of: vault.loaded && !door.shut, initial: true) { _, on in if on { risen = true } }
         .onChange(of: hand.on) { _, on in if !on { Task { await door.come() }; follow() } }
         .onChange(of: door.shut) { _, s in if !s { follow() } }
         .onChange(of: phase) { _, p in guardScreen(p) }
@@ -154,6 +156,7 @@ struct WalletView: View {
                 }
               }
               .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
+              .modifier(Rise(up: risen, turn: 0, from: 16))
                 ZStack(alignment: .top) {
                     ForEach(Array(all.enumerated()), id: \.element.id) { i, d in
                         cell(d, i, all, size, bottom)
@@ -188,6 +191,7 @@ struct WalletView: View {
         return CardButton(doc: d, raised: mine != nil) { show(d) }
             .scaleEffect(mine != nil ? 1.035 : piled && !out ? 1 - level * 0.045 : 1, anchor: mine != nil ? .center : .top)
             .offset(y: y)
+            .modifier(Rise(up: risen, turn: i + 1))
             .opacity(out || (piled && depth > 2) ? 0 : 1)
             .zIndex(mine != nil ? 1000 : Double(i))
             .accessibilityAction(named: L("انقلها إلى الأعلى")) { move(d, by: -1) }
@@ -404,7 +408,7 @@ struct NoticeBar: View {
             .slab(tint)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Squeeze())
         .accessibilityLabel(L("%1$@، %2$@", title, line))
     }
 }

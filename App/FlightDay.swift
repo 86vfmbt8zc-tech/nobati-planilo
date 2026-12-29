@@ -13,13 +13,18 @@ struct Upcoming: Codable, Equatable {
     var go: Date
     var rail: Rail?                 // القطار الذي يوصلك إليها
 
+    /// رحلتك أنت أولًا. ورحلة أضفتها لغيرك تظهر إذا لم يكن لك رحلة
     static func next(_ docs: [Doc], _ now: Date = Date()) -> Upcoming? {
-        docs.flatMap { d in (d.flights ?? []).compactMap { f in f.depart.map { Upcoming(doc: d.id, flight: f, go: $0) } } }
+        pick(docs.filter { !Trips.other($0, docs) }, docs, now) ?? pick(docs, docs, now)
+    }
+    private static func pick(_ l: [Doc], _ docs: [Doc], _ now: Date) -> Upcoming? {
+        l.flatMap { d in (d.flights ?? []).compactMap { f in f.depart.map { Upcoming(doc: d.id, flight: f, go: $0) } } }
             .filter { max($0.land, $0.go) > now }.min { $0.go < $1.go }.map { $0.with(docs) }
     }
     func with(_ docs: [Doc]) -> Upcoming {
         var u = self
-        u.rail = Trips.feeder(flight, docs, not: docs.first { $0.id == doc }?.apart ?? [])?.rail
+        let d = docs.first { $0.id == doc }
+        u.rail = Trips.feeder(flight, docs, not: d?.apart ?? [], who: d?.holder ?? "")?.rail
         return u
     }
     var land: Date { flight.arrive ?? go.addingTimeInterval(2 * 3600) }

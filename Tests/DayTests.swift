@@ -281,6 +281,43 @@ final class DayTests: XCTestCase {
         XCTAssertFalse(TicketText.parse(["BJ 123", "BLQ   TUN", "10:20   12:05", "14/02/2027"], now: now).flights.isEmpty)
     }
 
+    /// تذكرتا قطار لمسافرين: رحلتك تأخذ قطارك أنت، وتذكرة من معك تبقى وحدها
+    func testMates() {
+        func rail(_ who: String, _ seat: String) -> Doc { let r = Rail(from: "S-Bolzano", to: "S-Bologna", number: "FR 9999", depart: at("2027-02-14T04:40"), arrive: at("2027-02-14T07:25"), coach: "7", seat: seat); return Doc(kind: .ticket, holder: who, rail: r, start: r.depart) }
+        let lucia = rail("Lucia Verdi", "12D"), mario = rail("Rossi Mario Alberto", "11D"), plane = Doc(kind: .ticket, holder: "Mario Alberto Rossi", flights: [flight])
+        let pass = Doc(kind: .passport, holder: "ROSSI MARIO ALBERTO"), hers = Doc(kind: .passport, holder: "Lucia Verdi")
+        for all in [[lucia, mario, plane, pass], [plane, mario, lucia, pass], [pass, mario, plane, lucia, hers]] {
+            XCTAssertEqual(Trips.legs(plane, all).map(\.doc.id), [mario.id, plane.id])
+            XCTAssertEqual(Trips.host(mario, all)?.doc.id, plane.id)
+            XCTAssertNil(Trips.host(lucia, all))
+            XCTAssertEqual(Trips.crew(plane, all).map(\.id), [lucia.id])
+            XCTAssertEqual(Upcoming.next(all, at("2027-02-01T10:00"))?.rail?.seat, "11D")
+            XCTAssertTrue(Trips.other(lucia, all) && !Trips.other(mario, all))
+            XCTAssertFalse(Island.notes(of: all).contains { $0.doc == lucia.id })
+        }
+        XCTAssertEqual(Trips.pack(plane, [hers, pass, plane, mario, lucia]).map(\.id), [pass.id, mario.id])
+        // تذكرتها وحدها في المحفظة: لا تُربط برحلتك أبدًا
+        XCTAssertEqual(Trips.legs(plane, [lucia, plane, pass]).count, 1)
+    }
+
+    /// الخط والسماء في تذكرة القطار
+    func testRailArt() {
+        for (a, l) in RailLines.near { XCTAssertNotNil(Stations.get(a), a); for b in l { XCTAssertNotNil(Stations.get(b), b) } }
+        let way = ["S-Trento", "S-Verona"].compactMap { Stations.get($0)?.city }
+        XCTAssertEqual(RailLines.between("S-Bolzano", "S-Bologna").map(\.name), way)
+        XCTAssertEqual(RailLines.between("S-Bologna", "S-Bolzano").map(\.name), way.reversed())
+        XCTAssertEqual(RailLines.between("S-Bolzano", "S-Merano"), [])
+        XCTAssertEqual(RailLines.between("S-Bolzano", "S-Tunis"), [])
+        func sky(_ a: String, _ b: String) -> RailSky { RailSky(Flight(from: "S-Bolzano", to: "S-Bologna", depart: at(a), arrive: at(b))) }
+        XCTAssertEqual(sky("2027-02-14T06:20", "2027-02-14T09:05"), .dawn)
+        XCTAssertEqual(sky("2027-02-14T12:00", "2027-02-14T14:50"), .day)
+        XCTAssertEqual(sky("2027-02-14T16:40", "2027-02-14T19:30"), .dusk)
+        XCTAssertEqual(sky("2027-02-14T21:00", "2027-02-14T23:50"), .night)
+        for s in ["dawn", "day", "dusk", "night"] { for p in ["", "wide-", "train-"] { XCTAssertNotNil(UIImage(named: "Rail/" + p + s), p + s) } }
+        for s in ["track", "wide-track", "above"] { XCTAssertNotNil(UIImage(named: "Rail/" + s), s) }
+        XCTAssertEqual(Flap.roll("5", 4), ["1", "2", "3", "4", "5"].map { digits($0) })
+    }
+
     func testRailLinks() {
         let r = Rail(from: "S-Bolzano", to: "S-Bologna", number: "FA 8521", depart: at("2027-02-14T05:55"), arrive: at("2027-02-14T08:32"))
         let train = Doc(kind: .ticket, rail: r, start: r.depart)

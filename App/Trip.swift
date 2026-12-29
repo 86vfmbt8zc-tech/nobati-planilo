@@ -22,7 +22,8 @@ struct TravelBar: View {
 
     /// أقرب رحلة خلال ثلاثة أشهر
     static func next(_ docs: [Doc]) -> Doc? {
-        docs.filter { $0.upcoming.map { $0 < Date().addingTimeInterval(90 * 86400) } ?? false }.min { $0.upcoming! < $1.upcoming! }
+        let l = docs.filter { $0.upcoming.map { $0 < Date().addingTimeInterval(90 * 86400) } ?? false }, mine = l.filter { !Trips.other($0, docs) }
+        return (mine.isEmpty ? l : mine).min { $0.upcoming! < $1.upcoming! }
     }
     static func today(_ d: Doc) -> Bool { d.upcoming.map { $0 < Date().addingTimeInterval(86400) } ?? false }
 
@@ -37,7 +38,7 @@ struct TravelBar: View {
                     .slab(ink.base)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Squeeze())
             .accessibilityIdentifier("travel-bar")
         }
     }
@@ -79,7 +80,6 @@ struct TripView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var day = FlightDay.shared
     let id: UUID
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var zoomed = false
     @State private var leg = 0
     @State private var picking = false
@@ -98,6 +98,7 @@ struct TripView: View {
                     if let doc {
                         VStack(spacing: 18) {
                             TicketPager(legs: Trips.legs(doc, vault.docs), width: g.size.width - 32, leg: $leg, zoomed: $zoomed) { boarding = true }
+                            if at(doc)?.flight.rail == true { TicketStyles(leg: at(doc)) }
                             if let u = up(doc) {
                                 TravelDoors(up: u, high: 124)
                                 DayPlan(up: u) { sky = true }
@@ -106,7 +107,7 @@ struct TripView: View {
                             pack(doc)
                             Button { bundle = true } label: { Label(L("كل وثائق الرحلة في ملف واحد"), systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
                                 .glassy()
-                            VStack(spacing: 4) { Text(L("لون التذكرة")).font(.footnote).foregroundStyle(.secondary); InkPicker(ink: $ink) }
+                            if at(doc)?.flight.rail != true { VStack(spacing: 4) { Text(L("لون التذكرة")).font(.footnote).foregroundStyle(.secondary); TicketStyles(leg: at(doc)) } }
                         }
                         .padding(16)
                     }
@@ -135,6 +136,8 @@ struct TripView: View {
         .onChange(of: vault.docs.contains { $0.id == id }) { _, here in if !here { dismiss() } }
     }
 
+    /// الجزء الذي تنظر إليه الآن من السفرة
+    private func at(_ d: Doc) -> Trips.Leg? { let l = Trips.legs(d, vault.docs); return l.indices.contains(leg) ? l[leg] : l.first }
     /// الرحلة التي نعرض يومها، ومعها قطارها
     private func up(_ d: Doc) -> Upcoming? { day.current(d)?.with(vault.docs) }
 
@@ -172,6 +175,10 @@ struct TripView: View {
                     if i > 0 { Divider().padding(.leading, 56) }
                     row(d, t)
                 }
+                ForEach(Trips.crew(t, vault.docs)) { m in
+                    Divider().padding(.leading, 56)
+                    mate(m)
+                }
                 ForEach(missing) { k in
                     if k != missing.first || !all.isEmpty { Divider().padding(.leading, 56) }
                     Button { adding = k } label: {
@@ -194,6 +201,24 @@ struct TripView: View {
             }
             .panel(16)
         }
+    }
+
+    /// مسافر معك: تذكرته وحدها، ولمسها يفتحها
+    private func mate(_ m: Doc) -> some View {
+        Button { open(m) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "person.2.fill").foregroundStyle(Color.accentColor).frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.holder).foregroundStyle(.primary)
+                    Text(Trips.seat(m)).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 60).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("trip-mate")
     }
 
     private func row(_ d: Doc, _ t: Doc) -> some View {
@@ -261,7 +286,8 @@ struct TripView: View {
 enum Trips {
     /// الجواز والإقامة معك دائمًا، ثم ما أضفته أنت، ثم الحجز أو التأمين إذا كان عندك واحد فقط صالح
     static func pack(_ t: Doc, _ docs: [Doc]) -> [Doc] {
-        var out = docs.filter { $0.kind == .passport || $0.kind == .residence }
+        let papers = docs.filter { $0.kind == .passport || $0.kind == .residence }, his = papers.filter { !People.differ($0.holder, t.holder) }
+        var out = his.isEmpty ? papers : his
         // القطار المربوط بالسفرة من تاريخه
         out += legs(t, docs).map(\.doc).filter { $0.id != t.id && !out.contains($0) }
         out += docs.filter { t.with?.contains($0.id) == true && !out.contains($0) }
@@ -291,13 +317,14 @@ struct TicketPager: View {
     @Binding var zoomed: Bool
     var addCode: (() -> Void)?
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
+    @AppStorage(RailLook.store) private var look = RailLook.peaks
 
     var body: some View {
         let l = legs
         VStack(spacing: 12) {
             TabView(selection: $leg) {
                 ForEach(Array(l.enumerated()), id: \.element.id) { i, x in
-                    TicketView(flight: x.flight, holder: x.doc.holder, booking: x.doc.number, code: TicketPager.code(x.doc, x.n), width: width, ink: ink, zoomed: $zoomed, addCode: x.flight.rail ? nil : addCode).tag(i)
+                    TicketView(flight: x.flight, holder: x.doc.holder, booking: x.doc.number, code: TicketPager.code(x.doc, x.n), width: width, ink: ink, look: x.flight.rail && x.doc.rail?.bus != true ? look : nil, zoomed: $zoomed, addCode: x.flight.rail ? nil : addCode).tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))

@@ -12,6 +12,7 @@ struct SkyView: View {
     private enum Mode { case live, trial, replay }
     @ObservedObject private var day = FlightDay.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -59,6 +60,7 @@ struct SkyView: View {
         }
         .background(Color(red: 10 / 255, green: 23 / 255, blue: 48 / 255).ignoresSafeArea())
         .environment(\.colorScheme, ink == .paper ? .light : .dark)
+        .preference(key: PageReady.self, value: ready)
         .task { await begin() }
         .onChange(of: phase) { _, x in if x == .active { trail = Trail.dots(up.key) } }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -147,7 +149,7 @@ struct SkyView: View {
 
     private var top: some View {
         HStack {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).frame(width: 30, height: 30) }
+            Button { if let leave { leave() } else { dismiss() } } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).frame(width: 30, height: 30) }
                 .glassy(.circle).accessibilityLabel(L("إغلاق"))
             Spacer()
             Text(L("من %1$@ إلى %2$@", flight.fromCity, flight.toCity)).font(.headline).foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 4).lineLimit(1).minimumScaleFactor(0.7)

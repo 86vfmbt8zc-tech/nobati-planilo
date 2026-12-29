@@ -685,6 +685,47 @@ final class WalletUITests: XCTestCase {
         shot("72-map-code")
     }
 
+    /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
+    func test9Rail() {
+        open("-trip")
+        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
+        sleep(3)
+        app.swipeUp()
+        sleep(1)
+        shot("160-rail-cards")
+        app.swipeDown()
+        app.buttons["travel-bar"].tap()
+        XCTAssertTrue(app.buttons["look-rail-0"].waitForExistence(timeout: 20))
+        sleep(4)
+        shot("161-rail-peaks")
+        app.buttons["look-rail-1"].tap()
+        sleep(1)
+        shot("162-rail-flip")
+        sleep(3)
+        shot("163-rail-board")
+        app.buttons["look-rail-2"].tap()
+        sleep(4)
+        shot("164-rail-track")
+        let mate = app.buttons["trip-mate"]
+        for _ in 0..<6 where !mate.isHittable { app.swipeUp(velocity: .slow) }
+        shot("165-rail-mates")
+        mate.tap()
+        XCTAssertTrue(app.buttons["door-mate"].waitForExistence(timeout: 25))
+        sleep(2)
+        shot("166-rail-hers")
+        open("-trip")
+        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
+        sleep(2)
+        app.swipeUp()
+        sleep(1)
+        shot("167-rail-cards")
+        app.swipeDown()
+        app.buttons["travel-bar"].tap()
+        XCTAssertTrue(app.buttons["look-rail-0"].waitForExistence(timeout: 20))
+        app.buttons["look-rail-0"].tap()
+        sleep(1)
+    }
+
     /// اللمعة على بطاقة الإقامة والعقد، غلافًا وصفحة
     func test2ShineAll() {
         for (i, a) in ["-0.35,0", "0.12,-0.04"].enumerated() {

@@ -25,7 +25,6 @@ struct DocDetail: View {
     /// القطار والطائرة في مكان واحد، تقلّب بينهما
     private var legs: [Trips.Leg] { Trips.legs(doc, vault.docs) }
     @State private var step = Step.shut
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var extra: Extra?
     @State private var cards: [PKPass] = []       // بطاقات الصعود الأصلية من الشركة
     private var kept: Bool { !cards.isEmpty && PKPassLibrary.isPassLibraryAvailable() && cards.allSatisfy(PKPassLibrary().containsPass) }
@@ -383,7 +382,7 @@ struct DocDetail: View {
     @ViewBuilder private var below: some View {
         if isOpen, !shown { EmptyView() } else if isOpen {
             VStack(spacing: 18) {
-                if isTicket { InkPicker(ink: $ink).padding(.top, -6) }
+                if isTicket { TicketStyles(leg: legs.indices.contains(leg) ? legs[leg] : nil).padding(.top, -6) }
                 if pages.count > 1, !isTicket {
                     Text(L("%1$@ من %2$@", digits(page + 1), digits(max(doc.pages, pages.count)))).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                     if doc.pages > pages.count { Text(L("بقية الصفحات في المعاينة.")).font(.footnote).foregroundStyle(.secondary) }
@@ -453,6 +452,7 @@ struct DocDetail: View {
     @ViewBuilder private var more: some View {
         // المطار والطائرة تحت التذكرة مباشرة
         if isTicket, doc.rail == nil, let u = FlightDay.shared.current(doc)?.with(vault.docs) { TravelDoors(up: u, high: 112) }
+        if isTicket { ForEach(Trips.crew(doc, vault.docs)) { m in door(L("معك: %@", m.holder), "person.2.fill", Trips.seat(m), "mate") { tap(.light); Router.shared.target = .doc(m.id) } } }
         if !cards.isEmpty || Demo.pass { door(L("أضف إلى محفظة أبل"), "wallet.pass", kept ? L("هي فيها") : "", "wallet") { tap(); Native.wallet(cards) } }
         else if isTicket, doc.rail == nil { door(L("محفظة أبل"), "wallet.pass", L("كيف تضيفها"), "wallet-guide") { extra = .wallet } }
         if let h = Trips.host(doc, vault.docs) { door(L("رحلة %@", h.flight.toCity), "airplane", h.flight.depart.map { dayText($0, h.flight.start?.tz) } ?? "", "trip") { extra = .trip } }
@@ -479,7 +479,7 @@ struct DocDetail: View {
             .glassTile(old: 14)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Squeeze(by: 0.98))
         .accessibilityIdentifier("door-" + id)
     }
 

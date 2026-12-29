@@ -9,7 +9,10 @@ struct TravelDoors: View {
     @ObservedObject private var day = FlightDay.shared
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var open: Place?
+    @State private var spots = Spots()
 
+    /// أين كل باب على الشاشة الآن، فتخرج منه صفحته. لا يعيد الرسم
+    private final class Spots { var at: [String: CGRect] = [:] }
     private enum Place: String, Identifiable { case airport, sky; var id: String { rawValue } }
     private var state: FlightState { (day.next?.key == up.key ? day.live : Live()).state(up) }
     private var air: Bool { FlightNow(state) == .air }
@@ -18,22 +21,30 @@ struct TravelDoors: View {
         HStack(spacing: 10) {
             if let ticket { tile(L("تذكرتي"), L("رمز الصعود"), "door-ticket", ticket) { code } }
             if Terminal.has(up.flight.from), up.flight.depart.map({ $0 > Date() }) ?? true, !air {
-                tile(L("المطار"), state.gate.isEmpty ? L("طريقك إلى البوابة") : L("البوابة %@", ltr(digits(state.gate))), ticket == nil ? "airport-map" : "door-airport") { open = .airport } art: {
-                    Image("Terminal").resizable().scaledToFill()
-                }
+                tile(L("المطار"), state.gate.isEmpty ? L("طريقك إلى البوابة") : L("البوابة %@", ltr(digits(state.gate))), ticket == nil ? "airport-map" : "door-airport") { go(.airport) } art: { hall }
             }
             if let w = up.flight.way {
-                tile(L("الطائرة"), air ? left(w) : L("أين هي فوق الأرض"), ticket == nil ? "sky-card" : "door-sky") { open = .sky } art: {
+                tile(L("الطائرة"), air ? left(w) : L("أين هي فوق الأرض"), ticket == nil ? "sky-card" : "door-sky") { go(.sky) } art: {
                     EarthShot(way: w, done: air ? day.live.place(up)?.done : nil, foot: high * 0.42)
                 }
             }
         }
         .fullScreenCover(item: $open) { p in
             switch p {
-            case .airport: AirportMap(up: up)
-            case .sky: if let w = up.flight.way { SkyView(doc: up.doc, flight: up.flight, way: w) }
+            case .airport: Grow(from: spots.at[p.rawValue] ?? .zero, done: { open = nil }) { hall } page: { AirportMap(up: up) }.presentationBackground(.clear)
+            case .sky:
+                if let w = up.flight.way {
+                    Grow(from: spots.at[p.rawValue] ?? .zero, done: { open = nil }) { EarthShot(way: w, done: air ? day.live.place(up)?.done : nil, foot: 380) } page: { SkyView(doc: up.doc, flight: up.flight, way: w) }.presentationBackground(.clear)
+                }
             }
         }
+    }
+    private var hall: some View { Image("Terminal").resizable().scaledToFill() }
+    /// بلا حركة النظام: الصفحة تكبر من بابها
+    private func go(_ p: Place) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { open = p }
     }
 
     private func left(_ w: Airway) -> String { day.live.place(up).map { L("بقي %@", minutesText(max(1, Int((w.air - $0.minute).rounded(.up))))) } ?? L("في الجو") }
@@ -62,7 +73,8 @@ struct TravelDoors: View {
                 .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.7) }
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Squeeze(by: 0.95))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spots.at[id.contains("sky") ? "sky" : id.contains("airport") ? "airport" : id] = $0 }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(id)

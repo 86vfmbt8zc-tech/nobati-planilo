@@ -109,7 +109,8 @@ enum Island {
     /// فندق اليوم، وقطار اليوم، وموعد في وثيقة، وآخر يوم في الصلاحية أو لطلب التجديد
     static func notes(of all: [Doc]) -> [Note] {
         // قطار مربوط برحلة تعرضه بطاقتها، فلا بطاقة ثانية له
-        let docs = all.filter { Trips.host($0, all) == nil }
+        // وتذكرة من يسافر معك في القطار نفسه لا تحتاج بطاقة ثانية أيضًا
+        let docs = all.filter { Trips.host($0, all) == nil && !(Trips.other($0, all) && !Trips.mates($0, all).isEmpty) }
         let cal = Calendar.current
         func at(_ d: Date, _ h: Int) -> Date { cal.date(bySettingHour: h, minute: 0, second: 0, of: d) ?? d }
         var out: [Note] = []
@@ -118,13 +119,13 @@ enum Island {
                 let c = cal.dateComponents([.hour, .minute], from: t)
                 let (word, line, lead, tail): (String, String, Double, Double) = d.kind == .hotel ? (L("حتى الدخول"), L("الدخول من %@"), 4, 4) : d.kind == .ticket ? (L("حتى الانطلاق"), L("الانطلاق %@"), 3, 0.4) : (L("حتى الموعد"), L("موعدك %@"), 3, 1)
                 // يوم بلا ساعة: يظهر من الثامنة صباحًا بلا عدّ
-                if c.hour == 0, c.minute == 0 { out.append(Note(doc: d.id, icon: d.kind.icon, from: at(t, 8), to: at(t, 21), state: .init(title: d.name, line: L("اليوم")), place: d.place ?? "")) }
-                else { out.append(Note(doc: d.id, icon: d.kind.icon, from: t.addingTimeInterval(-lead * 3600), to: t.addingTimeInterval(tail * 3600), state: .init(title: d.name, line: String(format: line, hourText(t, nil)), goal: t, word: word), place: d.place ?? "")) }
+                if c.hour == 0, c.minute == 0 { out.append(Note(doc: d.id, icon: d.symbol, from: at(t, 8), to: at(t, 21), state: .init(title: d.name, line: L("اليوم")), place: d.place ?? "")) }
+                else { out.append(Note(doc: d.id, icon: d.symbol, from: t.addingTimeInterval(-lead * 3600), to: t.addingTimeInterval(tail * 3600), state: .init(title: d.name, line: String(format: line, hourText(t, nil)), goal: t, word: word), place: d.place ?? "")) }
             }
             guard let e = d.expiry, d.kind != .hotel, d.kind != .ticket else { continue }
-            out.append(Note(doc: d.id, icon: d.kind.icon, from: at(e, 9), to: at(e, 21), state: .init(title: L("تنتهي الصلاحية اليوم"), line: d.name)))
+            out.append(Note(doc: d.id, icon: d.symbol, from: at(e, 9), to: at(e, 21), state: .init(title: L("تنتهي الصلاحية اليوم"), line: d.name)))
             if d.kind == .residence, let l = cal.date(byAdding: .day, value: -60, to: e) {
-                out.append(Note(doc: d.id, icon: d.kind.icon, from: at(l, 9), to: at(l, 21), state: .init(title: L("آخر يوم لطلب التجديد"), line: L("%1$@ تنتهي %2$@", d.name, dateText(e)))))
+                out.append(Note(doc: d.id, icon: d.symbol, from: at(l, 9), to: at(l, 21), state: .init(title: L("آخر يوم لطلب التجديد"), line: L("%1$@ تنتهي %2$@", d.name, dateText(e)))))
             }
         }
         return out.sorted { $0.from < $1.from }

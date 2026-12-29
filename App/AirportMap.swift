@@ -146,6 +146,7 @@ struct AirportMap: View {
     @ObservedObject private var day = FlightDay.shared
     @StateObject private var here = Whereabouts()
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
     let up: Upcoming
     @State private var ready = false
     @State private var code = false
@@ -164,8 +165,9 @@ struct AirportMap: View {
             }
             .navigationTitle(L("مطار %@", up.flight.fromCity)).navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { if let leave { leave() } else { dismiss() } } } }
         }
+        .preference(key: PageReady.self, value: ready)
         .preferredColorScheme(.dark)
         .task { await day.refresh() }
         .onAppear { here.start(); UIApplication.shared.isIdleTimerDisabled = true }

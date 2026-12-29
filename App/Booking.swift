@@ -204,6 +204,36 @@ enum People {
         if x.isEmpty || y.isEmpty { return true }
         return x.isSubset(of: y) || y.isSubset(of: x) || x.intersection(y).count >= 2
     }
+    /// كم يتشابه الاسمان: صفر لشخصين، وأكثر كلما اقتربا. فارغ: لا نعرف، فأحدهما ناقص أو مكتوب بحروف لغة أخرى
+    static func score(_ a: String, _ b: String) -> Int? {
+        func parts(_ s: String) -> Set<String> { Set(Find.fold(s).split { !$0.isLetter }.map(String.init).filter { $0.count > 1 }) }
+        func arabic(_ s: Set<String>) -> Bool { s.contains { $0.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) } } }
+        let x = parts(a), y = parts(b)
+        guard !x.isEmpty, !y.isEmpty, arabic(x) == arabic(y) else { return nil }
+        return same(a, b) ? x.intersection(y).count * 10 - abs(x.count - y.count) + 5 : 0
+    }
+    static func differ(_ a: String, _ b: String) -> Bool { score(a, b) == 0 }
+
+    /// صاحب المحفظة: الاسم الذي على أكثر وثائقها، والجواز والإقامة والرخصة أثقل من التذاكر
+    static func me(_ docs: [Doc]) -> String {
+        var h = Hasher()
+        for d in docs { h.combine(d.holder); h.combine(d.kind) }
+        let key = h.finalize()
+        lock.lock(); defer { lock.unlock() }
+        if key == kept.key { return kept.name }
+        let named = docs.filter { !$0.holder.isEmpty }
+        func weight(_ d: Doc) -> Int { [.passport, .residence, .identity, .license].contains(d.kind) ? 4 : d.kind.travels ? 1 : 2 }
+        var best = (name: "", sum: 0)
+        for d in named {
+            let sum = named.reduce(0) { $0 + ((score($1.holder, d.holder) ?? 0) > 0 ? weight($1) : 0) }
+            if sum > best.sum { best = (d.holder, sum) }
+        }
+        kept = (key, best.name)
+        return best.name
+    }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var kept = (key: 0, name: "")
+
     /// كل كلمات الاسم موجودة في هذا النص
     static func inside(_ name: String, _ text: String) -> Bool {
         let w = Find.fold(name).split { !$0.isLetter }.map(String.init).filter { $0.count > 1 }, t = Set(Find.fold(text).split { !$0.isLetter }.map(String.init))

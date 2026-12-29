@@ -143,6 +143,9 @@ enum Demo {
         }
         if trip, let t = train {
             let r = Rail(from: "S-Trento", to: "S-Bologna", number: "FA 0000", depart: t, arrive: t.addingTimeInterval(150 * 60), coach: "5", seat: "12D")
+            // ومعك مسافرة أخرى في القطار نفسه: تذكرتها وحدها، ولا تُربط برحلتك
+            var her = r; her.seat = "11D"
+            v.put(Doc(kind: .ticket, holder: "ليلى المثال", number: "YY0001", sensitive: false, codes: [DocCode(shape: .aztec, text: "SPECIMEN 000001")], rail: her, start: t), pdf: Paper.pdf([page("تذكرة قطار", CGSize(width: 1000, height: 1414))]), cover: nil)
             v.put(Doc(kind: .ticket, holder: me, number: "YY0000", sensitive: false, codes: [DocCode(shape: .aztec, text: "SPECIMEN 000000")], rail: r, start: t), pdf: Paper.pdf([page("تذكرة قطار", CGSize(width: 1000, height: 1414))]), cover: nil)
         }
         let out = soon() ?? (trip ? Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: hour(9, 11, 40), arrive: hour(9, 13, 20), seat: "14A") : nil) ?? Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))

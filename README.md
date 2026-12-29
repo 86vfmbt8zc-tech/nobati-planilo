@@ -10,4 +10,5 @@ XcodeGen ثم GitHub Actions. الناتج IPA غير موقّع.
 
 - Land: Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0. Colours changed.
 - Sea: NASA Blue Marble, NASA EOSDIS GIBS.
+- Train ticket, tracks from above: fields from Sentinel-2 cloudless (EOX, as above), blurred and recoloured; the rest is drawn in `Design/rail/`.
 - Coastlines for blending: Natural Earth. Airport building: © OpenStreetMap contributors.

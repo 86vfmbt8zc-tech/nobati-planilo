@@ -257,6 +257,8 @@ struct TicketView: View {
     let code: DocCode?
     let width: CGFloat
     var ink: TicketInk
+    /// شكل تذكرة القطار. فارغ: طائرة أو حافلة، فعلى الخريطة
+    var look: RailLook?
     @Binding var zoomed: Bool
     var addCode: (() -> Void)?
 
@@ -266,10 +268,13 @@ struct TicketView: View {
     @State private var at = 0.0
     @State private var stamped = false
 
-    private var k: CGFloat { width / 361 }
+    var k: CGFloat { width / 361 }
     private var cut: CGFloat { 396 * k }
 
     var body: some View {
+        if let look, flight.rail { train(look) } else { chart }
+    }
+    private var chart: some View {
         ZStack(alignment: .top) {
             ink.base
             picture.frame(width: width, height: cut).clipped()
@@ -379,7 +384,7 @@ struct TicketView: View {
         }
         .foregroundStyle(ink.text)
     }
-    private func hour(_ d: Date, _ p: Airport?, _ size: CGFloat) -> some View {
+    func hour(_ d: Date, _ p: Airport?, _ size: CGFloat) -> some View {
         let c = clock(d, p?.tz)
         return HStack(alignment: .firstTextBaseline, spacing: 4 * k) {
             Text(ltr(c.time)).font(.system(size: size, weight: .semibold)).monospacedDigit()
@@ -390,30 +395,35 @@ struct TicketView: View {
 
     // MARK: الجزء السفلي
 
-    private var cells: [(String, String)] {
+    private var cells: [(String, String)] { facts(length: true) }
+    func facts(length: Bool) -> [(String, String)] {
         var l: [(String, String)] = []
         if !flight.number.isEmpty { l.append((flight.rail ? L("القطار") : L("الرحلة"), ltr(digits(flight.number)))) }
         if let b = flight.boarding { l.append((L("الصعود"), ltr(clock(b, flight.start?.tz).time))) }
         if !flight.gate.isEmpty { l.append((flight.rail ? L("العربة") : L("البوابة"), ltr(digits(flight.gate)))) }
         if !flight.seat.isEmpty { l.append((L("المقعد"), ltr(digits(flight.seat)))) }
-        if l.count < 4, let a = flight.depart, let b = flight.arrive { l.append((L("المدة"), ltr(lengthText(a, b)))) }
+        if length, l.count < 4, let a = flight.depart, let b = flight.arrive { l.append((L("المدة"), ltr(lengthText(a, b)))) }
         if l.count < 4, !booking.isEmpty { l.append((L("الحجز"), ltr(digits(booking)))) }
         return l
     }
 
-    private var stub: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(cells.enumerated()), id: \.offset) { i, c in
-                    if i > 0 { Spacer(minLength: 8 * k) }
-                    VStack(alignment: .leading, spacing: 1 * k) {
-                        Text(c.0).font(.system(size: 12.5 * k)).opacity(0.66)
-                        Text(c.1).font(.system(size: 18.5 * k, weight: .semibold)).monospacedDigit()
-                    }
-                    .fixedSize()
+    func row(_ l: [(String, String)]) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(l.enumerated()), id: \.offset) { i, c in
+                if i > 0 { Spacer(minLength: 8 * k) }
+                VStack(alignment: .leading, spacing: 1 * k) {
+                    Text(c.0).font(.system(size: 12.5 * k)).opacity(0.66)
+                    Text(c.1).font(.system(size: 18.5 * k, weight: .semibold)).monospacedDigit()
                 }
-                if cells.count < 3 { Spacer(minLength: 0) }
+                .fixedSize()
             }
+            if l.count < 3 { Spacer(minLength: 0) }
+        }
+    }
+
+    var stub: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row(cells)
             Spacer(minLength: 0)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2 * k) {
@@ -424,7 +434,7 @@ struct TicketView: View {
                     if let s = flight.status() { Text(s).font(.system(size: 13 * k)).opacity(0.72) }
                 }
                 Spacer(minLength: 10 * k)
-                tile
+                tile()
             }
         }
         .foregroundStyle(ink.text)
@@ -432,11 +442,11 @@ struct TicketView: View {
 
     private var wide: Bool { code?.shape == .pdf417 || code?.shape == .bars }
 
-    @ViewBuilder private var tile: some View {
+    @ViewBuilder func tile(_ side: CGFloat = 76) -> some View {
         if let code, let im = CodeArt.image(code) {
             Button { withAnimation(.spring(duration: 0.4, bounce: 0.12)) { zoomed = true } } label: {
                 Image(uiImage: im).interpolation(.none).resizable().scaledToFit()
-                    .frame(width: (wide ? 128 : 76) * k, height: (wide ? 50 : 76) * k)
+                    .frame(width: (wide ? 128 : side) * k, height: (wide ? 50 : side) * k)
                     .padding(9 * k)
                     .background(.white, in: RoundedRectangle(cornerRadius: 12 * k, style: .continuous))
             }
@@ -458,7 +468,7 @@ struct TicketView: View {
     }
 
     /// الرمز كبيرًا فوق التذكرة، مثل محفظة أبل. لمسة أخرى تعيده
-    @ViewBuilder private var big: some View {
+    @ViewBuilder var big: some View {
         if zoomed, let code, let im = CodeArt.image(code) {
             ZStack {
                 ink.base
@@ -492,12 +502,17 @@ private struct Line: Shape {
 /// وجه التذكرة في كومة البطاقات: الطريق نفسه، والمدينتان في الشريط الظاهر
 struct TicketFace: View {
     let doc: Doc
+    var twin = false        // لغيرك تذكرة مثلها، فنكتب اسم صاحب هذه
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
+    @AppStorage(RailLook.store) private var look = RailLook.peaks
     @Environment(\.displayScale) private var scale
     @State private var map: RouteMap?
     private var flight: Flight { doc.rail?.flight ?? doc.nextFlight ?? Flight() }
 
     var body: some View {
+        if let r = doc.rail, !r.bus { RailFace(doc: doc, flight: flight, look: look, twin: twin) } else { chart }
+    }
+    private var chart: some View {
         GeometryReader { g in
             let k = g.size.width / 361
             ZStack(alignment: .top) {
@@ -507,15 +522,7 @@ struct TicketFace: View {
                     RoadView(map: map, ink: ink, k: k, rail: flight.rail, at: flight.progress() ?? 0.5).environment(\.layoutDirection, .leftToRight)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 9) {
-                        Text(flight.fromCity)
-                        Image(systemName: flight.rail ? "tram.fill" : "airplane").font(.system(size: 14))
-                        Text(flight.toCity)
-                        Spacer(minLength: 8)
-                        if let d = flight.depart { Text(dayText(d, flight.start?.tz)).font(.system(size: 13.5, weight: .medium)).opacity(0.92) }
-                    }
-                    .font(.kufi(21)).lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(height: 52)
+                    FaceTitle(flight: flight, who: twin ? doc.holder : "")
                     Spacer(minLength: 0)
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 3) {

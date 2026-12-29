@@ -300,23 +300,54 @@ enum RailText {
 
 extension Trips {
     /// القطار الذي يوصلك إلى هذه الرحلة: يصل قبل إقلاعها بأقل من يوم. الأقرب إليها أولى
-    static func feeder(_ f: Flight, _ docs: [Doc], not apart: [UUID] = []) -> Doc? {
+    /// who: صاحب تذكرة الطائرة، فنأخذ قطاره هو لا قطار من معه
+    static func feeder(_ f: Flight, _ docs: [Doc], not apart: [UUID] = [], who: String = "") -> Doc? {
         guard let go = f.depart, !f.rail else { return nil }
-        return docs.filter { d in
+        return own(who, docs, docs.filter { d in
             guard let r = d.rail, !apart.contains(d.id), let t = r.depart, let end = r.land, t < go, end <= go, go.timeIntervalSince(end) < 24 * 3600 else { return false }
             // قطار ينتهي بعيدًا عن المطار ليس له
             guard let a = r.end, let p = f.start else { return true }
             return Airway.km(.init(lat: a.lat, lon: a.lon), .init(lat: p.lat, lon: p.lon)) < 90
-        }.max { ($0.rail?.land ?? .distantPast) < ($1.rail?.land ?? .distantPast) }
+        }).max { ($0.rail?.land ?? .distantPast) < ($1.rail?.land ?? .distantPast) }
     }
     /// وقطار بعد الوصول، بالطريقة نفسها
-    static func onward(_ f: Flight, _ docs: [Doc], not apart: [UUID] = []) -> Doc? {
+    static func onward(_ f: Flight, _ docs: [Doc], not apart: [UUID] = [], who: String = "") -> Doc? {
         guard let end = f.arrive ?? f.depart, !f.rail else { return nil }
-        return docs.filter { d in
+        return own(who, docs, docs.filter { d in
             guard let r = d.rail, !apart.contains(d.id), let t = r.depart, t >= end, t.timeIntervalSince(end) < 24 * 3600 else { return false }
             guard let a = r.start, let p = f.end else { return true }
             return Airway.km(.init(lat: a.lat, lon: a.lon), .init(lat: p.lat, lon: p.lon)) < 90
-        }.min { ($0.rail?.depart ?? .distantFuture) < ($1.rail?.depart ?? .distantFuture) }
+        }).min { ($0.rail?.depart ?? .distantFuture) < ($1.rail?.depart ?? .distantFuture) }
+    }
+
+    /// ما يخص هذا المسافر من القائمة. الاسم الأقرب أولًا، ثم تذكرة بلا اسم إذا كانت وحدها. وتذكرة غيره لا تُربط به أبدًا
+    private static func own(_ who: String, _ docs: [Doc], _ l: [Doc]) -> [Doc] {
+        let name = who.isEmpty ? People.me(docs) : who, s = l.map { ($0, People.score($0.holder, name)) }, best = s.compactMap(\.1).max() ?? 0
+        if best > 0 { return s.filter { $0.1 == best }.map(\.0) }
+        let open = s.filter { $0.1 == nil }.map(\.0)
+        return Set(open.map { Find.fold($0.holder) }).count > 1 ? [] : open
+    }
+    /// تذكرة لغير صاحب المحفظة: أضفتها أنت، لكنك لست المسافر
+    static func other(_ d: Doc, _ docs: [Doc]) -> Bool { People.differ(d.holder, People.me(docs)) }
+    /// من معك: تذكرة أخرى للقطار نفسه أو للرحلة نفسها، باسم آخر
+    static func mates(_ d: Doc, _ docs: [Doc]) -> [Doc] {
+        docs.filter { o in
+            guard o.id != d.id, People.differ(o.holder, d.holder) else { return false }
+            if let a = d.rail, let b = o.rail { return a.from == b.from && a.to == b.to && a.depart == b.depart }
+            return (d.flights ?? []).contains { f in o.flights?.contains { $0.sameTrip(as: f) } ?? false }
+        }
+    }
+    /// «القطار، العربة 10، المقعد 4D»
+    static func seat(_ d: Doc) -> String {
+        if let r = d.rail { return [r.bus ? L("الحافلة") : L("القطار"), r.coach.isEmpty ? "" : L("العربة %@", ltr(digits(r.coach))), r.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(r.seat)))].filter { !$0.isEmpty }.joined(separator: L("، ")) }
+        let s = d.flights?.first { !$0.over }?.seat ?? ""
+        return [L("الطائرة"), s.isEmpty ? "" : L("المقعد %@", ltr(digits(s)))].filter { !$0.isEmpty }.joined(separator: L("، "))
+    }
+    /// ومن معك في كل أجزاء السفرة، كل واحد مرة
+    static func crew(_ t: Doc, _ docs: [Doc]) -> [Doc] {
+        var out: [Doc] = []
+        for d in [t] + legs(t, docs).map(\.doc) { for o in mates(d, docs) where !out.contains(where: { $0.id == o.id || !People.differ($0.holder, o.holder) }) { out.append(o) } }
+        return out
     }
 
     /// جزء من السفرة: وثيقته، ومكانه فيها، ورحلته
@@ -332,9 +363,9 @@ extension Trips {
         let l = t.flights ?? [], apart = t.apart ?? []
         var out: [Leg] = [], used: Set<UUID> = []
         for (i, f) in l.enumerated() {
-            if let d = feeder(f, docs, not: apart), used.insert(d.id).inserted, let r = d.rail { out.append(Leg(doc: d, n: 0, flight: r.flight)) }
+            if let d = feeder(f, docs, not: apart, who: t.holder), used.insert(d.id).inserted, let r = d.rail { out.append(Leg(doc: d, n: 0, flight: r.flight)) }
             out.append(Leg(doc: t, n: i, flight: f))
-            if let d = onward(f, docs, not: apart), used.insert(d.id).inserted, let r = d.rail { out.append(Leg(doc: d, n: 0, flight: r.flight)) }
+            if let d = onward(f, docs, not: apart, who: t.holder), used.insert(d.id).inserted, let r = d.rail { out.append(Leg(doc: d, n: 0, flight: r.flight)) }
         }
         return out
     }
@@ -342,7 +373,7 @@ extension Trips {
     static func host(_ d: Doc, _ docs: [Doc]) -> (doc: Doc, flight: Flight)? {
         guard d.rail != nil else { return nil }
         for t in docs where t.flights?.isEmpty == false {
-            for f in t.flights ?? [] { if feeder(f, docs, not: t.apart ?? [])?.id == d.id || onward(f, docs, not: t.apart ?? [])?.id == d.id { return (t, f) } }
+            for f in t.flights ?? [] { if feeder(f, docs, not: t.apart ?? [], who: t.holder)?.id == d.id || onward(f, docs, not: t.apart ?? [], who: t.holder)?.id == d.id { return (t, f) } }
         }
         return nil
     }
