@@ -54,10 +54,16 @@ jobs:
           REC=$!
           sleep 3
           set +e
+          # إذا وقف التطبيق في تجربة نعرف أين وقف
+          mkdir -p /tmp/samples
+          ( while sleep 5; do P=$(pgrep -x Khazna | tail -1); [ -n "$P" ] && sample "$P" 1 -file /tmp/samples/$(date +%H%M%S).txt >/dev/null 2>&1; done ) &
+          SMP=$!
           rm -f /tmp/kz-fps.txt
           xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" $(sed 's/^/-only-testing:/' lab.txt | tr '\n' ' ') test-without-building > /tmp/kz-test.log 2>&1
           CODE=$?
+          kill $SMP
+          tar czf /tmp/kz-samples.txt -C /tmp samples
           sleep 2; kill -INT $REC; sleep 4
           grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 60
           xcrun simctl spawn "$UDID" log show --style compact --last 25m --predicate '(process CONTAINS "KhaznaWidget") OR ((process == "chronod" OR process == "liveactivitiesd" OR process == "SpringBoard" OR process == "runningboardd") AND eventMessage CONTAINS[c] "khazna" AND (eventMessage CONTAINS[c] "error" OR eventMessage CONTAINS[c] "fail" OR eventMessage CONTAINS[c] "activity" OR eventMessage CONTAINS[c] "terminat"))' 2>/dev/null | cut -c1-420 | awk '!seen[substr($0,25,180)]++' | tail -n 900 > /tmp/kz-widget.txt || true

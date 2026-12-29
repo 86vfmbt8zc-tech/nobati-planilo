@@ -1,9 +1,2 @@
-KhaznaTests/KhaznaTests/testTongues
-KhaznaTests/DayTests/testEarth
-KhaznaTests/ReadingTests/testTrainMail
-KhaznaTests/ReadingTests/testSeek
-KhaznaTests/ReadingTests/testTrainPass
-KhaznaTests/ReadingTests/testInboxFindsWhatIsComing
-KhaznaUITests/WalletUITests/test9Sky
+KhaznaUITests/WalletUITests/test9Door
 KhaznaUITests/WalletUITests/test9Map
-KhaznaUITests/WalletUITests/test9Train
