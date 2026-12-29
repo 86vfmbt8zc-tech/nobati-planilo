@@ -295,6 +295,13 @@ final class DayTests: XCTestCase {
             XCTAssertTrue(Trips.other(lucia, all) && !Trips.other(mario, all))
             XCTAssertFalse(Island.notes(of: all).contains { $0.doc == lucia.id })
         }
+        // بطاقة الطائرة تفتح على الطائرة، وبطاقة القطار على القطار
+        let trip = Trips.legs(plane, [lucia, mario, plane, pass])
+        XCTAssertEqual(Trips.own(plane, trip), 1)
+        XCTAssertEqual(Trips.own(mario, trip), 0)
+        // لكل تذكرة لونها وشكلها
+        var a = mario; a.dye = TicketInk.sea.rawValue; a.form = RailLook.track.rawValue
+        XCTAssertEqual(a.ink, .sea); XCTAssertEqual(a.look, .track); XCTAssertNil(lucia.dye); XCTAssertNil(lucia.form)
         XCTAssertEqual(Trips.pack(plane, [hers, pass, plane, mario, lucia]).map(\.id), [pass.id, mario.id])
         // تذكرتها وحدها في المحفظة: لا تُربط برحلتك أبدًا
         XCTAssertEqual(Trips.legs(plane, [lucia, plane, pass]).count, 1)

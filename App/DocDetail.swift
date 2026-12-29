@@ -28,7 +28,8 @@ struct DocDetail: View {
     @State private var extra: Extra?
     @State private var cards: [PKPass] = []       // بطاقات الصعود الأصلية من الشركة
     private var kept: Bool { !cards.isEmpty && PKPassLibrary.isPassLibraryAvailable() && cards.allSatisfy(PKPassLibrary().containsPass) }
-    @State private var leg = 0
+    @State private var side: Int?                 // ما قلّبت إليه بيدك. فارغ: ما لمست بطاقته
+    private var leg: Int { side ?? Trips.own(doc, legs) }
     @State private var zoomed = false
     @State private var boarding = false
     @State private var up = false
@@ -141,7 +142,6 @@ struct DocDetail: View {
 
     private func begin() async {
         cover = vault.cover(doc)
-        leg = legs.firstIndex { !$0.flight.over } ?? 0
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
         // أسرع من الصعود: تظهر كاملة قبل أن تذوب البطاقات التي كانت أمامها
         withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
@@ -348,7 +348,7 @@ struct DocDetail: View {
 
     @ViewBuilder private var sheet: some View {
         if isTicket {
-            TicketPager(legs: legs, width: width, leg: $leg, zoomed: $zoomed) { boarding = true }
+            TicketPager(legs: legs, width: width, leg: Binding(get: { leg }, set: { side = $0 }), zoomed: $zoomed) { boarding = true }
                 .frame(width: width, height: pageHeight, alignment: .top).clipped()
                 .accessibilityIdentifier("ticket")
         } else { scan }
@@ -452,7 +452,7 @@ struct DocDetail: View {
     @ViewBuilder private var more: some View {
         // المطار والطائرة تحت التذكرة مباشرة
         if isTicket, doc.rail == nil, let u = FlightDay.shared.current(doc)?.with(vault.docs) { TravelDoors(up: u, high: 112) }
-        if isTicket { ForEach(Trips.crew(doc, vault.docs)) { m in door(L("معك: %@", m.holder), "person.2.fill", Trips.seat(m), "mate") { tap(.light); Router.shared.target = .doc(m.id) } } }
+        if isTicket { ForEach(Trips.crew(doc, vault.docs)) { m in door(L("معك: %@", m.holder), "person.2.fill", Trips.chair(m), "mate") { tap(.light); Router.shared.target = .doc(m.id) } } }
         if !cards.isEmpty || Demo.pass { door(L("أضف إلى محفظة أبل"), "wallet.pass", kept ? L("هي فيها") : "", "wallet") { tap(); Native.wallet(cards) } }
         else if isTicket, doc.rail == nil { door(L("محفظة أبل"), "wallet.pass", L("كيف تضيفها"), "wallet-guide") { extra = .wallet } }
         if let h = Trips.host(doc, vault.docs) { door(L("رحلة %@", h.flight.toCity), "airplane", h.flight.depart.map { dayText($0, h.flight.start?.tz) } ?? "", "trip") { extra = .trip } }

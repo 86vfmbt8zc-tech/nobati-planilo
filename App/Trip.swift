@@ -18,7 +18,7 @@ extension Summary {
 struct TravelBar: View {
     let doc: Doc
     let action: () -> Void
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
+    private var ink: TicketInk { doc.ink }
 
     /// أقرب رحلة خلال ثلاثة أشهر
     static func next(_ docs: [Doc]) -> Doc? {
@@ -123,7 +123,9 @@ struct TripView: View {
         .modifier(FullBright(on: zoomed))
         .onAppear {
             guard let d = doc else { return }
-            leg = Trips.legs(d, vault.docs).firstIndex { !$0.flight.over } ?? 0
+            // يوم السفر تبدأ بما أمامك الآن، وقبله بالرحلة التي لمستها
+            let l = Trips.legs(d, vault.docs), first = l.firstIndex { !$0.flight.over } ?? 0
+            leg = l.indices.contains(first) && l[first].flight.depart.map { $0 < Date().addingTimeInterval(86400) } == true ? first : Trips.own(d, l)
             // في الجو تفتح على السماء مباشرة
             if let u = up(d), FlightNow(day.live.state(u)) == .air, day.next?.key == u.key, u.flight.way != nil { sky = true }
         }
@@ -316,15 +318,13 @@ struct TicketPager: View {
     @Binding var leg: Int
     @Binding var zoomed: Bool
     var addCode: (() -> Void)?
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
-    @AppStorage(RailLook.store) private var look = RailLook.peaks
 
     var body: some View {
         let l = legs
         VStack(spacing: 12) {
             TabView(selection: $leg) {
                 ForEach(Array(l.enumerated()), id: \.element.id) { i, x in
-                    TicketView(flight: x.flight, holder: x.doc.holder, booking: x.doc.number, code: TicketPager.code(x.doc, x.n), width: width, ink: ink, look: x.flight.rail && x.doc.rail?.bus != true ? look : nil, zoomed: $zoomed, addCode: x.flight.rail ? nil : addCode).tag(i)
+                    TicketView(flight: x.flight, holder: x.doc.holder, booking: x.doc.number, code: TicketPager.code(x.doc, x.n), width: width, ink: x.doc.ink, look: x.flight.rail && x.doc.rail?.bus != true ? x.doc.look : nil, zoomed: $zoomed, addCode: x.flight.rail ? nil : addCode).tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))

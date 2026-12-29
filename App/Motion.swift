@@ -92,7 +92,7 @@ struct Grow<Art: View, Page: View>: View {
         try? await Task.sleep(for: .seconds(0.1))
         full = true
         // لا ننتظر الصفحة طويلًا: تظهر ولو لم تكتمل، فزر الإغلاق فيها
-        try? await Task.sleep(for: .seconds(2))
+        try? await Task.sleep(for: .seconds(0.9))
         ready = true
     }
     private func reveal() {

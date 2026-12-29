@@ -7,7 +7,8 @@ struct TravelDoors: View {
     var ticket: (() -> Void)?
     var high: CGFloat = 96
     @ObservedObject private var day = FlightDay.shared
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
+    @ObservedObject private var vault = Vault.shared
+    private var ink: TicketInk { vault.docs.first { $0.id == up.doc }?.ink ?? .royal }
     @State private var open: Place?
     @State private var spots = Spots()
 

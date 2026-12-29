@@ -254,6 +254,14 @@ final class Vault: ObservableObject {
         return true
     }
 
+    /// لون تذكرة واحدة أو شكلها. الملف نفسه لا يُمس
+    func dress(_ id: UUID, ink: TicketInk? = nil, look: RailLook? = nil) {
+        guard loaded, let i = docs.firstIndex(where: { $0.id == id }) else { return }
+        if let ink { docs[i].dye = ink.rawValue }
+        if let look { docs[i].form = look.rawValue }
+        save()
+    }
+
     /// ترتيبك بالإصبع
     func arrange(_ ids: [UUID]) {
         let place = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })

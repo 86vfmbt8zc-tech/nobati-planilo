@@ -16,7 +16,8 @@ struct SkyView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
+    @ObservedObject private var vault = Vault.shared
+    private var ink: TicketInk { vault.docs.first { $0.id == doc }?.ink ?? .royal }
     @State private var mode = Mode.live
     @State private var began = Date()
     @State private var held: Double?            // إصبعك على الرسم: من صفر إلى واحد
@@ -50,7 +51,7 @@ struct SkyView: View {
                             .accessibilityLabel([p.phase == .ground ? L("على الأرض") : Below.line(p.spot), L("بقي %@ كم", grouped(left(p)))].joined(separator: L("، ")))
                             .accessibilityIdentifier(ready ? "sky-map" : "sky-loading")
                     }
-                    if !ready { ProgressView().tint(.white).controlSize(.large).frame(maxHeight: .infinity) }
+                    ZStack { if !ready { EarthShot(way: way, done: nil, foot: 380).ignoresSafeArea().transition(.opacity) } }.animation(.easeOut(duration: 0.4), value: ready).allowsHitTesting(false)
                     if stamped { stampView.padding(.bottom, room + 90) }
                     panel(p, t.date).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
                 }

@@ -46,18 +46,34 @@ struct RouteMap {
     }
 
     // خريطة رُسمت مرة لا تُرسم ثانية، فتطلع البطاقة من القائمة وخريطتها عليها
-    private final class Kept { let map: RouteMap; init(_ m: RouteMap) { map = m } }
-    private static let shelf: NSCache<NSString, Kept> = { let c = NSCache<NSString, Kept>(); c.countLimit = 10; return c }()
-    private static func key(_ f: Flight, _ ink: TicketInk, _ size: CGSize, _ compact: Bool, _ scale: CGFloat) -> NSString {
-        "\(f.from)-\(f.to)-\(ink.rawValue)-\(Int((size.width * scale).rounded()))-\(compact)" as NSString
+    // مخزننا نحن: مخزن النظام يُفرغ كلما خرجت من التطبيق، فتطلع البطاقة فارغة ثم تمتلئ
+    private final class Shelf: @unchecked Sendable {
+        private let lock = NSLock()
+        private var maps: [String: RouteMap] = [:], order: [String] = []
+        init() { NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [weak self] _ in self?.clear() } }
+        private func clear() { lock.lock(); maps = [:]; order = []; lock.unlock() }
+        subscript(_ k: String) -> RouteMap? {
+            get { lock.lock(); defer { lock.unlock() }; return maps[k] }
+            set {
+                lock.lock(); defer { lock.unlock() }
+                order.removeAll { $0 == k }
+                maps[k] = newValue
+                if newValue != nil { order.append(k) }
+                while order.count > 10 { maps[order.removeFirst()] = nil }
+            }
+        }
+    }
+    private static let shelf = Shelf()
+    private static func key(_ f: Flight, _ ink: TicketInk, _ size: CGSize, _ compact: Bool, _ scale: CGFloat) -> String {
+        "\(f.from)-\(f.to)-\(ink.rawValue)-\(Int((size.width * scale).rounded()))-\(compact)"
     }
     static func kept(_ f: Flight, ink: TicketInk, size: CGSize, compact: Bool, scale: CGFloat) -> RouteMap? {
-        shelf.object(forKey: key(f, ink, size, compact, scale))?.map
+        shelf[key(f, ink, size, compact, scale)]
     }
     static func drawn(_ f: Flight, ink: TicketInk, size: CGSize, k: CGFloat, compact: Bool, scale: CGFloat, calmly: Bool = false) async -> RouteMap? {
         if let m = kept(f, ink: ink, size: size, compact: compact, scale: scale) { return m }
         let m = await Task.detached(priority: calmly ? .utility : .userInitiated) { make(f, ink: ink, size: size, k: k, compact: compact, scale: scale) }.value
-        if let m { shelf.setObject(Kept(m), forKey: key(f, ink, size, compact, scale)) }
+        if let m { shelf[key(f, ink, size, compact, scale)] = m }
         return m
     }
 
@@ -503,14 +519,13 @@ private struct Line: Shape {
 struct TicketFace: View {
     let doc: Doc
     var twin = false        // لغيرك تذكرة مثلها، فنكتب اسم صاحب هذه
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
-    @AppStorage(RailLook.store) private var look = RailLook.peaks
+    private var ink: TicketInk { doc.ink }
     @Environment(\.displayScale) private var scale
     @State private var map: RouteMap?
     private var flight: Flight { doc.rail?.flight ?? doc.nextFlight ?? Flight() }
 
     var body: some View {
-        if let r = doc.rail, !r.bus { RailFace(doc: doc, flight: flight, look: look, twin: twin) } else { chart }
+        if let r = doc.rail, !r.bus { RailFace(doc: doc, flight: flight, look: doc.look, twin: twin) } else { chart }
     }
     private var chart: some View {
         GeometryReader { g in

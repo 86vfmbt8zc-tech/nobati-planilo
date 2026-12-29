@@ -337,6 +337,10 @@ extension Trips {
             return (d.flights ?? []).contains { f in o.flights?.contains { $0.sameTrip(as: f) } ?? false }
         }
     }
+    /// جزء هذه الوثيقة نفسها من السفرة: القادم منه، وإلا أوله
+    static func own(_ d: Doc, _ l: [Leg]) -> Int { l.firstIndex { $0.doc.id == d.id && !$0.flight.over } ?? l.firstIndex { $0.doc.id == d.id } ?? 0 }
+    /// «المقعد 4D» وحده، حيث لا يتسع السطر
+    static func chair(_ d: Doc) -> String { let s = d.rail?.seat ?? d.flights?.first { !$0.over }?.seat ?? ""; return s.isEmpty ? "" : L("المقعد %@", ltr(digits(s))) }
     /// «القطار، العربة 10، المقعد 4D»
     static func seat(_ d: Doc) -> String {
         if let r = d.rail { return [r.bus ? L("الحافلة") : L("القطار"), r.coach.isEmpty ? "" : L("العربة %@", ltr(digits(r.coach))), r.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(r.seat)))].filter { !$0.isEmpty }.joined(separator: L("، ")) }

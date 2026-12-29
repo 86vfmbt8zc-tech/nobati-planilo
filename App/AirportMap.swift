@@ -160,7 +160,7 @@ struct AirportMap: View {
             ZStack(alignment: .top) {
                 Color(red: 20 / 255, green: 24 / 255, blue: 30 / 255).ignoresSafeArea()
                 TerminalWeb(plan: plan, rail: up.rail != nil, me: here.script, ready: $ready).opacity(ready ? 1 : 0).animation(.easeOut(duration: 0.35), value: ready).ignoresSafeArea()
-                if !ready { ProgressView().tint(Gold.ink).controlSize(.large).frame(maxHeight: .infinity) }
+                ZStack { if !ready { Color.clear.overlay { Image("Terminal").resizable().scaledToFill() }.clipped().ignoresSafeArea().transition(.opacity) } }.animation(.easeOut(duration: 0.4), value: ready).allowsHitTesting(false).accessibilityHidden(true)
                 strip
             }
             .navigationTitle(L("مطار %@", up.flight.fromCity)).navigationBarTitleDisplayMode(.inline)

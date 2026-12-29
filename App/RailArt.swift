@@ -10,6 +10,12 @@ enum RailLook: Int, CaseIterable, Identifiable {
 
 private func shade(_ h: UInt32) -> Color { Color(red: Double(h >> 16) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255) }
 
+extension Doc {
+    /// لون هذه التذكرة وشكلها. لكل واحدة اختيارها، وما لم تختر لها يبقى كما كان قبل أن تنفصل
+    var ink: TicketInk { dye.flatMap { TicketInk(rawValue: $0) } ?? TicketInk(rawValue: UserDefaults.standard.integer(forKey: TicketInk.store)) ?? .royal }
+    var look: RailLook { form.flatMap { RailLook(rawValue: $0) } ?? RailLook(rawValue: UserDefaults.standard.integer(forKey: RailLook.store)) ?? .peaks }
+}
+
 extension Flight {
     /// أين القطار على الخط: صفر قبل الانطلاق، وواحد بعد الوصول
     func ride(_ now: Date = Date()) -> Double { progress(now) ?? 0 }
@@ -650,15 +656,16 @@ struct FaceTitle: View {
 /// شكل التذكرة ولونها، حسب ما تنظر إليه الآن
 struct TicketStyles: View {
     let leg: Trips.Leg?
-    @AppStorage(TicketInk.store) private var ink = TicketInk.royal
-    @AppStorage(RailLook.store) private var look = RailLook.peaks
+    @EnvironmentObject private var vault: Vault
+    private var ink: TicketInk { leg?.doc.ink ?? .royal }
+    private var look: RailLook { leg?.doc.look ?? .peaks }
     private var train: Flight? { leg.flatMap { $0.flight.rail && $0.doc.rail?.bus != true ? $0.flight : nil } }
 
     var body: some View {
         VStack(spacing: 8) {
             if let train { looks(train).transition(.opacity) }
             // لوحة المحطة لها ألوانها
-            if train == nil || look != .board { InkPicker(ink: $ink).transition(.opacity) }
+            if train == nil || look != .board { InkPicker(ink: Binding(get: { ink }, set: { x in if let d = leg?.doc { vault.dress(d.id, ink: x) } })).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.22), value: look)
         .animation(.easeOut(duration: 0.22), value: train == nil)
@@ -666,7 +673,7 @@ struct TicketStyles: View {
     private func looks(_ f: Flight) -> some View {
         HStack(spacing: 10) {
             ForEach(RailLook.allCases) { l in
-                Button { withAnimation { look = l }; tap(.light) } label: {
+                Button { if let d = leg?.doc { withAnimation { vault.dress(d.id, look: l) } }; tap(.light) } label: {
                     VStack(spacing: 5) {
                         Color.clear.aspectRatio(CardFace.ratio, contentMode: .fit)
                             .overlay { GeometryReader { g in RailBack(look: l, flight: f, k: g.size.width / 361) } }

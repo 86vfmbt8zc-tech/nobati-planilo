@@ -695,6 +695,12 @@ final class WalletUITests: XCTestCase {
         shot("160-rail-cards")
         app.swipeDown()
         app.buttons["travel-bar"].tap()
+        let train = app.buttons["القطار"].firstMatch, plane = app.buttons["الذهاب"].firstMatch
+        XCTAssertTrue(plane.waitForExistence(timeout: 20))
+        XCTAssertTrue(plane.isSelected)                 // لمست رحلة الطائرة، فتفتح على الطائرة
+        sleep(1)
+        shot("159-plane-first")
+        train.tap()
         XCTAssertTrue(app.buttons["look-rail-0"].waitForExistence(timeout: 20))
         sleep(4)
         shot("161-rail-peaks")
@@ -712,6 +718,9 @@ final class WalletUITests: XCTestCase {
         mate.tap()
         XCTAssertTrue(app.buttons["door-mate"].waitForExistence(timeout: 25))
         sleep(2)
+        XCTAssertTrue(app.buttons["look-rail-0"].isSelected)      // بدّلت تذكرتك وحدها، وتذكرتها كما هي
+        app.buttons["ink-3"].tap()
+        sleep(1)
         shot("166-rail-hers")
         open("-trip")
         XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
@@ -720,10 +729,11 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("167-rail-cards")
         app.swipeDown()
-        app.buttons["travel-bar"].tap()
-        XCTAssertTrue(app.buttons["look-rail-0"].waitForExistence(timeout: 20))
-        app.buttons["look-rail-0"].tap()
-        sleep(1)
+        app.buttons["door-ticket"].tap()
+        let there = app.buttons["الذهاب"].firstMatch
+        XCTAssertTrue(there.waitForExistence(timeout: 25))
+        XCTAssertTrue(there.isSelected)
+        shot("168-plane-card")
     }
 
     /// اللمعة على بطاقة الإقامة والعقد، غلافًا وصفحة
