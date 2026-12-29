@@ -192,7 +192,7 @@ struct RouteMap {
     }
 
     private static func place(_ p: CGPoint, _ city: String, _ size: CGSize, _ k: CGFloat, _ shore: [CGPoint], _ road: [CGPoint], avoid: CGRect?) -> (CGFloat, Label) {
-        let font = UIFont(name: Font.sign, size: 32 * Font.signScale * k) ?? .systemFont(ofSize: 32 * k, weight: .bold)
+        let font = UIFont(name: Font.ruqaaName, size: 40 * k) ?? .systemFont(ofSize: 32 * k, weight: .bold)
         let w = max(92 * k, (city as NSString).size(withAttributes: [.font: font]).width + 4 * k), h = 64 * k
         let gap: CGFloat = 15 * k
         var spots: [(CGRect, Side, CGFloat)] = []
@@ -360,7 +360,7 @@ struct TicketView: View {
     }
     private func name(_ t: String, _ d: Date?, _ p: Airport?, _ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: -3 * k) {
-            Text(t).font(.custom(Font.sign, fixedSize: 32 * Font.signScale * k)).fixedSize()
+            Text(t).font(.custom(Font.ruqaaName, fixedSize: 40 * k)).fixedSize().ruqaaLine(40 * k)
             if let d { hour(d, p, 18 * k) }
         }
         .foregroundStyle(ink.text)
@@ -494,13 +494,13 @@ struct TicketFace: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 9) {
-                        Text(flight.fromCity)
+                        Text(flight.fromCity).ruqaaLine(27)
                         Image(systemName: "airplane").font(.system(size: 14))
-                        Text(flight.toCity)
+                        Text(flight.toCity).ruqaaLine(27)
                         Spacer(minLength: 8)
                         if let d = flight.depart { Text(dayText(d, flight.start?.tz)).font(.system(size: 13.5, weight: .medium)).opacity(0.92) }
                     }
-                    .font(.kufi(21)).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(.ruqaa(27)).lineLimit(1).minimumScaleFactor(0.7)
                     .frame(height: 52)
                     Spacer(minLength: 0)
                     HStack(alignment: .bottom) {

@@ -80,7 +80,7 @@ struct CardFace: View, Equatable {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: -1) {
-                            Text(doc.name).font(.kufi(21)).lineLimit(1)
+                            Text(doc.name).font(.ruqaa(28)).lineLimit(1).minimumScaleFactor(0.7).ruqaaLine(28)
                             if twin { Text(doc.holder).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.gilt).lineLimit(1) }
                         }
                         Spacer(minLength: 8)
@@ -170,7 +170,7 @@ private struct NationFace: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 11) {
                 VStack(alignment: .leading, spacing: -1) {
-                    Text(doc.name).font(.kufi(20.5)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(doc.name).font(.ruqaa(27.5)).lineLimit(1).minimumScaleFactor(0.7).ruqaaLine(27.5)
                     Group {
                         if twin { Text(doc.holder).font(.system(size: 11, weight: .semibold)) }
                         else if nation.arabic { Text(nation.state).font(.system(size: 11, weight: .semibold)) }
@@ -213,7 +213,7 @@ struct PassportLeaf: View {
             // هالة هادئة، فتُقرأ الكلمات فوق النقشة
             EllipticalGradient(stops: [.init(color: Ink.paper, location: 0.35), .init(color: Ink.paper.opacity(0), location: 1)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.46)
             VStack(spacing: 0) {
-                Text("الجواز الإلكتروني").font(.kufi(33, relativeTo: .title))
+                GrandTitle(text: "الجواز الإلكتروني", size: 34, tall: 2.1, lift: 0)
                 Text("E-PASSPORT").font(.system(size: 21, weight: .semibold)).tracking(7).offset(x: 3.5).padding(.top, 2)
                 Rectangle().fill(color.opacity(0.5)).frame(width: 54, height: 1).padding(.vertical, 13)
                 Text("نسخة رقمية من الجواز الأصلي").font(.system(size: 13, weight: .medium))

@@ -1,4 +1,6 @@
-Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+KhaznaRuqaa: Copyright 2015-2020 The Aref Ruqaa Project Authors (https://github.com/alif-type/aref-ruqaa), with Reserved Font Name EURM10.
+KhaznaGrand: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/nastaliq)
+Both are modified: made heavier, reduced to Arabic letters, and renamed.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

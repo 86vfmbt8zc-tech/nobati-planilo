@@ -253,7 +253,7 @@ struct WalletView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Text("خزنة").font(.kufi(37, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
+            GrandTitle(text: "خزنة", size: 40, tall: 1.15).accessibilityAddTraits(.isHeader)
             Spacer()
             GlassGroup {
                 HStack(spacing: 10) {
@@ -390,7 +390,7 @@ struct NoticeBar: View {
                     .font(.system(size: 18, weight: .semibold)).frame(width: 42, height: 42)
                     .background(.white.opacity(0.18), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.kufi(18, relativeTo: .headline)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(title).font(.headline).lineLimit(1)
                     Text(line).font(.subheadline).opacity(0.92).lineLimit(1)
                 }
                 Spacer(minLength: 6)

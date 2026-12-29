@@ -9,12 +9,27 @@ enum Ink {
 }
 
 extension Font {
-    /// خط العناوين: كوفي ثقيل كلافتات الدوائر الرسمية. النصوص الأخرى بخط النظام.
-    /// حروفه أعرض من خط النظام، فيُصغَّر هنا مرة واحدة
-    static let sign = "KhaznaTitle-ExtraBold", signScale: CGFloat = 0.84
-    static func kufi(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font {
-        .custom(sign, size: size * signScale, relativeTo: style)
+    /// خطّا الخزنة بقلم ثخين، والمعلومات الصغيرة بخط النظام دائمًا.
+    /// الرقعة لأسماء الوثائق والمدن، والنستعليق للعناوين الكبيرة وحدها
+    static let ruqaaName = "KhaznaRuqaa-Bold", grandName = "KhaznaGrand-Bold"
+    static func ruqaa(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font { .custom(ruqaaName, size: size, relativeTo: style) }
+    static func grand(_ size: CGFloat) -> Font { .custom(grandName, fixedSize: size) }
+}
+
+/// عنوان كبير بالنستعليق. الخط يحجز سطرًا عاليًا لمدّاته، فنعطيه صندوقًا بقدر الكلمة نفسها
+struct GrandTitle: View {
+    let text: String
+    let size: CGFloat
+    var tall: CGFloat = 1.5         // ارتفاع الصندوق نسبةً إلى حجم الخط
+    var lift: CGFloat = 0.23        // وسط الكلمة فوق وسط سطرها
+    var body: some View {
+        Text(text).font(.grand(size)).fixedSize().offset(y: -size * lift).frame(height: size * tall)
     }
+}
+
+extension View {
+    /// سطر الرقعة أعلى من حروفه، فيُؤخذ من فراغه
+    func ruqaaLine(_ size: CGFloat) -> some View { padding(.top, -size * 0.24).padding(.bottom, -size * 0.10) }
 }
 
 func haptic(_ t: UINotificationFeedbackGenerator.FeedbackType) { UINotificationFeedbackGenerator().notificationOccurred(t) }

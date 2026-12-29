@@ -51,7 +51,7 @@ struct MakerView: View {
                     Image("Amine").resizable().scaledToFit().padding(.bottom, 82)
                     LinearGradient(stops: [.init(color: night.opacity(0), location: 0.60), .init(color: night.opacity(0.80), location: 0.72), .init(color: night, location: 0.81)], startPoint: .top, endPoint: .bottom)
                     VStack(spacing: 5) {
-                        Text("أمين الظاهري").font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
+                        GrandTitle(text: "أمين الظاهري", size: 33, tall: 1.95).foregroundStyle(Ink.gilt)
                         Text("مهندس برمجيات").font(.headline).foregroundStyle(.white)
                         Text("المؤسّس والمدير التنفيذي، الظاهري هولدينغز").font(.footnote).foregroundStyle(.white.opacity(0.78))
                     }
