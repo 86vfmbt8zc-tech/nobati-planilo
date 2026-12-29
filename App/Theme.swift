@@ -9,27 +9,10 @@ enum Ink {
 }
 
 extension Font {
-    /// خطّا الخزنة بقلم ثخين، والمعلومات الصغيرة بخط النظام دائمًا.
-    /// الرقعة لأسماء الوثائق والمدن، والنستعليق للعناوين الكبيرة وحدها
-    static let ruqaaName = "KhaznaRuqaa-Bold", grandName = "KhaznaGrand-Bold"
-    static func ruqaa(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font { .custom(ruqaaName, size: size, relativeTo: style) }
-    static func grand(_ size: CGFloat) -> Font { .custom(grandName, fixedSize: size) }
-}
-
-/// عنوان كبير بالنستعليق. الخط يحجز سطرًا عاليًا لمدّاته، فنعطيه صندوقًا بقدر الكلمة نفسها
-struct GrandTitle: View {
-    let text: String
-    let size: CGFloat
-    var tall: CGFloat = 1.5         // ارتفاع الصندوق نسبةً إلى حجم الخط
-    var lift: CGFloat = 0.23        // وسط الكلمة فوق وسط سطرها
-    var body: some View {
-        Text(text).font(.grand(size)).fixedSize().offset(y: -size * lift).frame(height: size * tall)
+    /// خط العناوين على الأغلفة فقط. النصوص الأخرى بخط النظام
+    static func kufi(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font {
+        .custom("KhaznaKufi-SemiBold", size: size, relativeTo: style)
     }
-}
-
-extension View {
-    /// سطر الرقعة أعلى من حروفه، فيُؤخذ من فراغه
-    func ruqaaLine(_ size: CGFloat) -> some View { padding(.top, -size * 0.24) }
 }
 
 func haptic(_ t: UINotificationFeedbackGenerator.FeedbackType) { UINotificationFeedbackGenerator().notificationOccurred(t) }

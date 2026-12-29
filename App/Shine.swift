@@ -85,14 +85,6 @@ struct Shine: ViewModifier {
     /// تدخل بدورة سريعة تهدأ، ثم دورة كاملة كل نصف دقيقة
     static func turn(_ t: TimeInterval) -> Double { 0.55 * (1 - exp(-max(0, t) * 1.5)) + max(0, t) * 0.034 }
 
-    /// أول رسم يترجم البرنامج للمعالج الرسومي، وهذا يأخذ لحظة: نفعله والقائمة ساكنة، لا وقت فتح الوثيقة
-    static func warm() async {
-        if ProcessInfo.processInfo.arguments.contains("-cold") { return }
-        _ = Tilt.shared                     // جهاز الاتزان يأخذ لحظة أول مرة
-        guard #available(iOS 18.0, *) else { return }
-        let a = FoilArt.of(nil)
-        try? await ShaderLibrary.foilPage(.boundingRect, .float2(Tilt.rest), .float(0), .float(3), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image)).compile(as: .colorEffect)
-    }
     private func lean(_ d: Date) -> CGVector {
         let n = calm ? Tilt.rest : Tilt.shared.now
         if let p = pause { return p.tilt }
