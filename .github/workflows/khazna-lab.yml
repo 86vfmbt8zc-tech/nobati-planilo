@@ -54,9 +54,9 @@ jobs:
           REC=$!
           sleep 3
           set +e
-          # إذا وقف التطبيق في تجربة نعرف أين وقف
+          # إذا وقف التطبيق في تجربة نعرف أين وقف. نبدأ متأخرين: الأداة نفسها تثقل المحاكي
           mkdir -p /tmp/samples
-          ( while sleep 5; do P=$(pgrep -x Khazna | tail -1); [ -n "$P" ] && sample "$P" 1 -file /tmp/samples/$(date +%H%M%S).txt >/dev/null 2>&1; done ) &
+          ( sleep 200; while sleep 20; do P=$(pgrep -x Khazna | tail -1); [ -n "$P" ] && sample "$P" 1 -file /tmp/samples/$(date +%H%M%S).txt >/dev/null 2>&1; done ) &
           SMP=$!
           rm -f /tmp/kz-fps.txt
           xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
