@@ -253,7 +253,7 @@ struct WalletView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            GrandTitle(text: "خزنة", size: 40, tall: 1.15).accessibilityAddTraits(.isHeader)
+            GrandTitle(text: "خزنة", size: 35, tall: 1.3, lift: 0.27).accessibilityAddTraits(.isHeader)
             Spacer()
             GlassGroup {
                 HStack(spacing: 10) {

@@ -1,5 +1,3 @@
 KhaznaUITests/WalletUITests/test1Smooth
 KhaznaUITests/WalletUITests/test1Wallet
-KhaznaUITests/WalletUITests/test7Ticket
-KhaznaUITests/WalletUITests/test3Maker
 KhaznaUITests/WalletUITests/test1Nations

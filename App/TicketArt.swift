@@ -360,7 +360,7 @@ struct TicketView: View {
     }
     private func name(_ t: String, _ d: Date?, _ p: Airport?, _ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: -3 * k) {
-            Text(t).font(.custom(Font.ruqaaName, fixedSize: 40 * k)).fixedSize().ruqaaLine(40 * k)
+            Text(t).font(.custom(Font.ruqaaName, fixedSize: 40 * k)).fixedSize().ruqaaLine(40 * k).padding(.bottom, -5 * k)
             if let d { hour(d, p, 18 * k) }
         }
         .foregroundStyle(ink.text)
@@ -494,13 +494,13 @@ struct TicketFace: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 9) {
-                        Text(flight.fromCity).ruqaaLine(27)
+                        Text(flight.fromCity).ruqaaLine(25)
                         Image(systemName: "airplane").font(.system(size: 14))
-                        Text(flight.toCity).ruqaaLine(27)
+                        Text(flight.toCity).ruqaaLine(25)
                         Spacer(minLength: 8)
                         if let d = flight.depart { Text(dayText(d, flight.start?.tz)).font(.system(size: 13.5, weight: .medium)).opacity(0.92) }
                     }
-                    .font(.ruqaa(27)).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(.ruqaa(25)).lineLimit(1).minimumScaleFactor(0.7)
                     .frame(height: 52)
                     Spacer(minLength: 0)
                     HStack(alignment: .bottom) {

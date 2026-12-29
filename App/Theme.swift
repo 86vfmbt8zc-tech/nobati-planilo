@@ -29,7 +29,7 @@ struct GrandTitle: View {
 
 extension View {
     /// سطر الرقعة أعلى من حروفه، فيُؤخذ من فراغه
-    func ruqaaLine(_ size: CGFloat) -> some View { padding(.top, -size * 0.24).padding(.bottom, -size * 0.10) }
+    func ruqaaLine(_ size: CGFloat) -> some View { padding(.top, -size * 0.24) }
 }
 
 func haptic(_ t: UINotificationFeedbackGenerator.FeedbackType) { UINotificationFeedbackGenerator().notificationOccurred(t) }
