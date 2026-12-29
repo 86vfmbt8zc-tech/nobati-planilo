@@ -608,6 +608,8 @@ enum Rehearsal {
     static func run(_ vault: Vault) {
         guard !done else { return }
         done = true
+        let t = CACurrentMediaTime()
+        defer { Demo.note("rehearsal \(Int((CACurrentMediaTime() - t) * 1000))") }
         var d = Doc(kind: .passport)
         (d.holder, d.number, d.expiry) = ("خزنة", "0", Date(timeIntervalSinceNow: 4e8))
         for open in [false, true] {

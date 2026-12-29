@@ -87,6 +87,7 @@ struct Shine: ViewModifier {
 
     /// أول رسم يترجم البرنامج للمعالج الرسومي، وهذا يأخذ لحظة: نفعله والقائمة ساكنة، لا وقت فتح الوثيقة
     static func warm() async {
+        _ = Tilt.shared                     // جهاز الاتزان يأخذ لحظة أول مرة
         guard #available(iOS 18.0, *) else { return }
         let a = FoilArt.of(nil)
         try? await ShaderLibrary.foilPage(.boundingRect, .float2(Tilt.rest), .float(0), .float(3), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image)).compile(as: .colorEffect)
