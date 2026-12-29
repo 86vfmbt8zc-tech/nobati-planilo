@@ -7,7 +7,7 @@ struct Stamp: Equatable {
     enum Tongue: String, CaseIterable, Identifiable {
         case it, de, fr, en, ar
         var id: String { rawValue }
-        var name: String { ["it": "إيطالي", "de": "ألماني", "fr": "فرنسي", "en": "إنجليزي", "ar": "عربي"][rawValue]! }
+        var name: String { ["it": L("إيطالي"), "de": L("ألماني"), "fr": L("فرنسي"), "en": L("إنجليزي"), "ar": L("عربي")][rawValue]! }
     }
     var to = ""
     var tongue = Tongue.it
@@ -155,33 +155,33 @@ struct ProtectedCopy: View {
                 VStack(spacing: 18) {
                     preview
                     VStack(spacing: 0) {
-                        TextField("لمن هذه النسخة؟ مثل اسم النزل", text: $to).padding(.horizontal, 16).frame(height: 50)
+                        TextField(L("لمن هذه النسخة؟ مثل اسم النزل"), text: $to).padding(.horizontal, 16).frame(height: 50)
                         Divider().padding(.leading, 16)
                         HStack {
-                            Text("لغة الكتابة")
+                            Text(L("لغة الكتابة"))
                             Spacer()
-                            Picker("لغة الكتابة", selection: $tongue) { ForEach(Stamp.Tongue.allCases) { Text($0.name).tag($0) } }.labelsHidden()
+                            Picker(L("لغة الكتابة"), selection: $tongue) { ForEach(Stamp.Tongue.allCases) { Text($0.name).tag($0) } }.labelsHidden()
                         }
                         .padding(.leading, 16).padding(.trailing, 6).frame(height: 50)
                         if !doc.number.isEmpty {
                             Divider().padding(.leading, 16)
-                            Toggle("غطِّ الرقم", isOn: $hide.animation()).padding(.horizontal, 16).frame(height: 50)
+                            Toggle(L("غطِّ الرقم"), isOn: $hide.animation()).padding(.horizontal, 16).frame(height: 50)
                         }
                     }
                     .panel(14)
-                    Text("اسحب بإصبعك فوق الصورة لتغطي أي شيء آخر. ما يُغطّى يُمحى من النسخة نهائيًا، والأصل يبقى كما هو.")
+                    Text(L("اسحب بإصبعك فوق الصورة لتغطي أي شيء آخر. ما يُغطّى يُمحى من النسخة نهائيًا، والأصل يبقى كما هو."))
                         .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
                 }
                 .padding(16)
             }
             .background(Color(.systemGroupedBackground))
             .bottomButton {
-                Button(action: share) { Label("شارك النسخة", systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
+                Button(action: share) { Label(L("شارك النسخة"), systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
                     .glassyMain()
                     .disabled(busy || sheets.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
             }
-            .navigationTitle("نسخة محمية").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
+            .navigationTitle(L("نسخة محمية")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("إغلاق")) { dismiss() } } }
         }
         .task { await load() }
     }
@@ -214,15 +214,15 @@ struct ProtectedCopy: View {
                     }
                     .frame(maxHeight: 430)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .accessibilityElement().accessibilityLabel("معاينة النسخة").accessibilityIdentifier("copy-preview")
+                    .accessibilityElement().accessibilityLabel(L("معاينة النسخة")).accessibilityIdentifier("copy-preview")
                 HStack {
                     if sheets.count > 1 {
-                        Button { page = max(0, page - 1) } label: { Image(systemName: "chevron.backward").frame(width: 30, height: 30) }.disabled(page == 0).accessibilityLabel("الصفحة السابقة")
-                        Text(digits(page + 1) + " من " + digits(sheets.count)).font(.footnote).foregroundStyle(.secondary)
-                        Button { page = min(sheets.count - 1, page + 1) } label: { Image(systemName: "chevron.forward").frame(width: 30, height: 30) }.disabled(page == sheets.count - 1).accessibilityLabel("الصفحة التالية")
+                        Button { page = max(0, page - 1) } label: { Image(systemName: "chevron.backward").frame(width: 30, height: 30) }.disabled(page == 0).accessibilityLabel(L("الصفحة السابقة"))
+                        Text(L("%1$@ من %2$@", digits(page + 1), digits(sheets.count))).font(.footnote).foregroundStyle(.secondary)
+                        Button { page = min(sheets.count - 1, page + 1) } label: { Image(systemName: "chevron.forward").frame(width: 30, height: 30) }.disabled(page == sheets.count - 1).accessibilityLabel(L("الصفحة التالية"))
                     }
                     Spacer()
-                    if !(mine[page] ?? []).isEmpty { Button("تراجع عن آخر تغطية") { mine[page]?.removeLast() }.font(.footnote) }
+                    if !(mine[page] ?? []).isEmpty { Button(L("تراجع عن آخر تغطية")) { mine[page]?.removeLast() }.font(.footnote) }
                 }
             }
         } else {
@@ -246,7 +246,7 @@ struct ProtectedCopy: View {
     }
 
     private func share() {
-        let l = sheets, b = Dictionary(uniqueKeysWithValues: l.indices.map { ($0, boxes($0)) }), s = stamp, name = "نسخة " + doc.name + ".pdf"
+        let l = sheets, b = Dictionary(uniqueKeysWithValues: l.indices.map { ($0, boxes($0)) }), s = stamp, name = L("نسخة %@.pdf", doc.name)
         busy = true
         Task {
             let d = await Task.detached(priority: .userInitiated) { Paper.pdf(l.enumerated().map { Sheet(image: Redact.flatten($1.image, boxes: b[$0] ?? [], stamp: s), mm: $1.mm) }) }.value
@@ -262,7 +262,7 @@ struct OneFile: View {
     @EnvironmentObject private var vault: Vault
     @Environment(\.dismiss) private var dismiss
     @State var chosen: [UUID] = []
-    var title = "وثائقي"
+    var title = L("وثائقي")
     @AppStorage("stamp-tongue") private var tongue = Stamp.Tongue.it
     @State private var name = ""
     @State private var stamped = false
@@ -287,11 +287,11 @@ struct OneFile: View {
                         }
                         .onMove { chosen.move(fromOffsets: $0, toOffset: $1) }
                         .onDelete { chosen.remove(atOffsets: $0) }
-                    } header: { Text("بهذا الترتيب") } footer: { Text("اسحب لتغيير الترتيب.") }
+                    } header: { Text(L("بهذا الترتيب")) } footer: { Text(L("اسحب لتغيير الترتيب.")) }
                 }
                 let rest = vault.docs.filter { !chosen.contains($0.id) }
                 if !rest.isEmpty {
-                    Section(picked.isEmpty ? "اختر الوثائق" : "أضف") {
+                    Section(picked.isEmpty ? L("اختر الوثائق") : L("أضف")) {
                         ForEach(rest) { d in
                             Button { withAnimation { chosen.append(d.id) } } label: {
                                 HStack(spacing: 13) {
@@ -306,33 +306,33 @@ struct OneFile: View {
                     }
                 }
                 Section {
-                    TextField("اسم الملف", text: $name, prompt: Text(title))
-                    Toggle("اكتب عليها لمن هذه النسخة", isOn: $stamped.animation())
+                    TextField(L("اسم الملف"), text: $name, prompt: Text(title))
+                    Toggle(L("اكتب عليها لمن هذه النسخة"), isOn: $stamped.animation())
                     if stamped {
-                        TextField("لمن؟", text: $to)
-                        Picker("لغة الكتابة", selection: $tongue) { ForEach(Stamp.Tongue.allCases) { Text($0.name).tag($0) } }
+                        TextField(L("لمن؟"), text: $to)
+                        Picker(L("لغة الكتابة"), selection: $tongue) { ForEach(Stamp.Tongue.allCases) { Text($0.name).tag($0) } }
                     }
-                } footer: { Text("ملف على ورق عادي. الجواز والبطاقات بحجمها الحقيقي، والوجه والظهر في ورقة واحدة.") }
+                } footer: { Text(L("ملف على ورق عادي. الجواز والبطاقات بحجمها الحقيقي، والوجه والظهر في ورقة واحدة.")) }
             }
             .environment(\.editMode, .constant(.active))
             .bottomButton {
-                Button { Task { await make() } } label: { Label("اصنع الملف", systemImage: "doc.badge.plus").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
+                Button { Task { await make() } } label: { Label(L("اصنع الملف"), systemImage: "doc.badge.plus").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
                     .glassyMain()
                     .disabled(picked.isEmpty || busy).padding(.horizontal, 16).padding(.bottom, 8)
             }
             .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
-            .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
-            .navigationTitle("ملف واحد").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
+            .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
+            .navigationTitle(L("ملف واحد")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("إغلاق")) { dismiss() } } }
         }
     }
 
     private func make() async {
-        if picked.contains(where: \.sensitive), await FaceGate.ask("لجمع وثائق مقفلة في ملف واحد") != .ok { return }
+        if picked.contains(where: \.sensitive), await FaceGate.ask(L("لجمع وثائق مقفلة في ملف واحد")) != .ok { return }
         busy = true
         defer { busy = false }
         let files = picked.compactMap { try? Data(contentsOf: vault.url($0)) }
-        guard files.count == picked.count else { note = "إحدى الوثائق لا تُقرأ. افتحها وتأكد من ملفها."; return }
+        guard files.count == picked.count else { note = L("إحدى الوثائق لا تُقرأ. افتحها وتأكد من ملفها."); return }
         let s = stamped ? Stamp(to: to, tongue: tongue) : nil
         let d = await Task.detached(priority: .userInitiated) {
             Paper.a4(files.map { f in Paper.sheets(f).map { s == nil ? $0 : Sheet(image: Redact.flatten($0.image, boxes: [], stamp: s), mm: $0.mm) } })

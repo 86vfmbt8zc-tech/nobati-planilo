@@ -20,6 +20,9 @@ enum Curtain {
         window = w
     }
 
+    /// زر على الباب حين لا تنجح البصمة. بلا فعل: يختفي
+    static func handle(_ go: (() -> Void)?) { (window?.rootViewController as? Doors)?.handle(go) }
+
     static func lift() {
         guard let w = window else { return }
         window = nil
@@ -44,9 +47,35 @@ private final class Doors: UIViewController {
         view.backgroundColor = .clear
         view.semanticContentAttribute = .forceLeftToRight
         view.isAccessibilityElement = true
-        view.accessibilityLabel = "خزنة مقفلة"
+        view.accessibilityLabel = L("خزنة مقفلة")
         view.accessibilityIdentifier = "curtain"
         for side in [left, right] { view.addSubview(side) }
+    }
+
+    private var knob: UIButton?
+    func handle(_ go: (() -> Void)?) {
+        knob?.removeFromSuperview()
+        knob = nil
+        view.isAccessibilityElement = go == nil
+        guard let go else { return }
+        var c = UIButton.Configuration.filled()
+        c.title = L("المس للدخول")
+        c.image = UIImage(systemName: "faceid")
+        c.imagePadding = 10
+        c.cornerStyle = .capsule
+        c.baseBackgroundColor = UIColor(Ink.gilt)
+        c.baseForegroundColor = UIColor(Ink.wine)
+        c.contentInsets = NSDirectionalEdgeInsets(top: 15, leading: 26, bottom: 15, trailing: 26)
+        c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { var a = $0; a.font = .preferredFont(forTextStyle: .headline); return a }
+        let b = UIButton(configuration: c, primaryAction: UIAction { _ in tap(.light); go() })
+        b.semanticContentAttribute = Lingo.arabic ? .forceRightToLeft : .forceLeftToRight
+        b.accessibilityIdentifier = "door-open"
+        b.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(b)
+        NSLayoutConstraint.activate([b.centerXAnchor.constraint(equalTo: view.centerXAnchor), b.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -46)])
+        b.alpha = 0
+        UIView.animate(withDuration: 0.25) { b.alpha = 1 }
+        knob = b
     }
 
     override func viewDidLayoutSubviews() {

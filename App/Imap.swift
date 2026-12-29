@@ -13,10 +13,10 @@ actor Imap {
         case password, appPassword, refused(String), cut
         var errorDescription: String? {
             switch self {
-            case .password: return "كلمة السر غير صحيحة. انسخها من صفحة قوقل كما هي، ستة عشر حرفًا."
-            case .appPassword: return "هذه كلمة سر حسابك. قوقل تطلب كلمة سر خاصة بالتطبيق، من الصفحة التي في الخطوة الأولى."
-            case .refused(let s): return "رفض خادم البريد الطلب: " + s
-            case .cut: return "انقطع الاتصال بالبريد. تأكد من الإنترنت ثم أعد المحاولة."
+            case .password: return L("كلمة السر غير صحيحة. انسخها من صفحة قوقل كما هي، ستة عشر حرفًا.")
+            case .appPassword: return L("هذه كلمة سر حسابك. قوقل تطلب كلمة سر خاصة بالتطبيق، من الصفحة التي في الخطوة الأولى.")
+            case .refused(let s): return L("رفض خادم البريد الطلب: %@", s)
+            case .cut: return L("انقطع الاتصال بالبريد. تأكد من الإنترنت ثم أعد المحاولة.")
             }
         }
     }

@@ -30,15 +30,15 @@ struct Flight: Codable, Hashable {
     /// «بعد 19 يومًا»، «بعد 3 ساعات»، «في الجو»
     func status(_ now: Date = Date()) -> String? {
         guard let d = depart else { return nil }
-        if let p = progress(now) { return p >= 1 ? "انتهت الرحلة" : "في الجو" }
-        if now >= d { return over ? "انتهت الرحلة" : "أقلعت" }
+        if let p = progress(now) { return p >= 1 ? L("انتهت الرحلة") : L("في الجو") }
+        if now >= d { return over ? L("انتهت الرحلة") : L("أقلعت") }
         var c = Calendar(identifier: .gregorian)
         c.timeZone = start?.tz ?? .current
         let days = c.dateComponents([.day], from: c.startOfDay(for: now), to: c.startOfDay(for: d)).day ?? 0
-        if days > 1 { return "باقي " + spanText(days: days) }
+        if days > 1 { return L("باقي %@", spanText(days: days)) }
         let m = Int(d.timeIntervalSince(now) / 60)
-        if m >= 60 { return (days == 1 ? "غدًا، بعد " : "اليوم، بعد ") + hoursText(m / 60) }
-        return "تقلع بعد " + digits(max(1, m)) + " دقيقة"
+        if m >= 60 { let h = hoursText(m / 60); return days == 1 ? L("غدًا، بعد %@", h) : L("اليوم، بعد %@", h) }
+        return L("تقلع بعد %@ دقيقة", digits(max(1, m)))
     }
 }
 
@@ -47,9 +47,11 @@ struct Airport: Hashable {
     let lat: Double
     let lon: Double
     let tz: TimeZone
-    let city: String
+    let home: String            // كما كتبناه: العربي للمعروف، واللاتيني لغيره
+    let latin: String?
+    var city: String { Lingo.arabic ? home : latin ?? home }
     /// مكتوبة بالعربية عندنا، فهي من المطارات التي نثق أن رمزها ليس كلمة عادية
-    var known: Bool { city.unicodeScalars.contains { (0x0600...0x06FF).contains(Int($0.value)) } }
+    var known: Bool { home.unicodeScalars.contains { (0x0600...0x06FF).contains(Int($0.value)) } }
 }
 
 enum Airports {
@@ -60,16 +62,16 @@ enum Airports {
         return (z.map { TimeZone(identifier: $0) ?? .gmt }, a)
     }()
     static func get(_ code: String) -> Airport? {
-        guard code.count == 3, let r = table.rows[code.uppercased()], r.count == 4,
+        guard code.count == 3, let r = table.rows[code.uppercased()], r.count >= 4,
               let lat = r[0] as? Double, let lon = r[1] as? Double, let t = r[2] as? Int, let c = r[3] as? String else { return nil }
-        return Airport(code: code.uppercased(), lat: lat, lon: lon, tz: table.tz[t], city: c)
+        return Airport(code: code.uppercased(), lat: lat, lon: lon, tz: table.tz[t], home: c, latin: r.count > 4 ? r[4] as? String : nil)
     }
     static func search(_ q: String) -> [Airport] {
         let q = q.trimmingCharacters(in: .whitespaces)
         let all = table.rows.keys.compactMap(get)
         if q.isEmpty { return all.filter(\.known).sorted { $0.city < $1.city } }
         let f = Find.fold(q)
-        return Array(all.filter { $0.code.lowercased().hasPrefix(f) || Find.fold($0.city).contains(f) }
+        return Array(all.filter { $0.code.lowercased().hasPrefix(f) || Find.fold($0.home).contains(f) || Find.fold($0.city).contains(f) }
             .sorted { ($0.known ? 0 : 1, $0.city) < ($1.known ? 0 : 1, $1.city) }.prefix(60))
     }
 }
@@ -84,7 +86,16 @@ enum Airlines {
         "SV": "السعودية", "XY": "طيران ناس", "F3": "طيران أديل", "EK": "طيران الإمارات", "FZ": "فلاي دبي", "EY": "الاتحاد", "G9": "العربية للطيران", "QR": "القطرية", "KU": "الكويتية", "GF": "طيران الخليج", "WY": "الطيران العُماني",
         "ET": "الإثيوبية", "DL": "دلتا", "UA": "يونايتد", "AA": "أمريكان", "AC": "طيران كندا"
     ]
-    static func name(_ number: String) -> String { names[String(number.prefix(2)).uppercased()] ?? "" }
+    private static let latin = [
+        "BJ": "Nouvelair", "TU": "Tunisair", "UG": "Tunisair Express", "AH": "Air Algérie", "SF": "Tassili Airlines", "AT": "Royal Air Maroc", "3O": "Air Arabia Maroc", "LN": "Libyan Airlines",
+        "AZ": "ITA Airways", "NO": "Neos", "FR": "Ryanair", "RK": "Ryanair", "U2": "easyJet", "EC": "easyJet", "DS": "easyJet", "W6": "Wizz Air", "W4": "Wizz Air", "W9": "Wizz Air", "VY": "Vueling", "V7": "Volotea",
+        "AF": "Air France", "TO": "Transavia", "HV": "Transavia", "SS": "Corsair", "LH": "Lufthansa", "EN": "Air Dolomiti", "EW": "Eurowings", "DE": "Condor", "X3": "TUI fly", "OS": "Austrian Airlines", "LX": "SWISS", "WK": "Edelweiss",
+        "KL": "KLM", "SN": "Brussels Airlines", "LG": "Luxair", "BA": "British Airways", "EI": "Aer Lingus", "IB": "Iberia", "UX": "Air Europa", "TP": "TAP Air Portugal", "SK": "SAS", "DY": "Norwegian", "AY": "Finnair", "LO": "LOT",
+        "A3": "Aegean", "KM": "KM Malta Airlines", "JU": "Air Serbia", "RO": "TAROM", "TK": "Turkish Airlines", "PC": "Pegasus", "XQ": "SunExpress", "MS": "EgyptAir", "RJ": "Royal Jordanian", "ME": "Middle East Airlines",
+        "SV": "Saudia", "XY": "flynas", "F3": "flyadeal", "EK": "Emirates", "FZ": "flydubai", "EY": "Etihad Airways", "G9": "Air Arabia", "QR": "Qatar Airways", "KU": "Kuwait Airways", "GF": "Gulf Air", "WY": "Oman Air",
+        "ET": "Ethiopian Airlines", "DL": "Delta", "UA": "United", "AA": "American Airlines", "AC": "Air Canada"
+    ]
+    static func name(_ number: String) -> String { (Lingo.arabic ? names : latin)[String(number.prefix(2)).uppercased()] ?? "" }
     static func has(_ code: String) -> Bool { names[code] != nil }
 }
 

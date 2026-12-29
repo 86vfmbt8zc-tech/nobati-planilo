@@ -12,8 +12,8 @@ struct Backup: Codable {
         case notOurs, wrongPassword
         var errorDescription: String? {
             switch self {
-            case .notOurs: return "هذا الملف ليس نسخة احتياطية من خزنة."
-            case .wrongPassword: return "كلمة السر غير صحيحة، أو الملف تالف."
+            case .notOurs: return L("هذا الملف ليس نسخة احتياطية من خزنة.")
+            case .wrongPassword: return L("كلمة السر غير صحيحة، أو الملف تالف.")
             }
         }
     }

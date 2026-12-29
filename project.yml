@@ -28,7 +28,7 @@ targets:
       properties:
         CFBundleDisplayName: خزنة
         CFBundleDevelopmentRegion: ar
-        CFBundleLocalizations: [ar]
+        CFBundleLocalizations: [ar, en, fr, it, de, es, tr, pt, ru, zh-Hans]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [KhaznaKufi.ttf]
@@ -75,12 +75,13 @@ targets:
   KhaznaWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared]
+    sources: [Widget, Shared, Resources/Lang]
     info:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: خزنة
         CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, en, fr, it, de, es, tr, pt, ru, zh-Hans]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -120,3 +121,5 @@ schemes:
         KhaznaUITests: [test]
     test:
       targets: [KhaznaTests, KhaznaUITests]
+      language: ar        # التجارب تقارن نصوصًا عربية
+      region: TN

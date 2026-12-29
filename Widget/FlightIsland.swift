@@ -20,10 +20,10 @@ struct FlightIsland: Widget {
             return DynamicIsland {
                 // جانبا الكاميرا: رقم الرحلة والمقعد
                 DynamicIslandExpandedRegion(.leading) { side(ltr(c.attributes.facts.number)) }
-                DynamicIslandExpandedRegion(.trailing) { side(s.seat.isEmpty ? "" : "المقعد " + ltr(digits(s.seat))) }
+                DynamicIslandExpandedRegion(.trailing) { side(s.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(s.seat)))) }
                 DynamicIslandExpandedRegion(.bottom) { FlightCard(a: c.attributes.facts, s: s, island: true).padding(.horizontal, 6).padding(.top, 2) }
             } compactLeading: {
-                Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt).padding(.horizontal, 5)
+                Image(systemName: now.icon).environment(\.layoutDirection, Lingo.flow).foregroundStyle(gilt).padding(.horizontal, 5)
             } compactTrailing: {
                 Group {
                     if gate { GateMark(gate: s.gate, size: 15) }
@@ -32,7 +32,7 @@ struct FlightIsland: Widget {
                 .padding(.horizontal, 5)
             } minimal: {
                 if gate { Text(digits(s.gate)).font(.system(size: 14, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(gilt) }
-                else { Image(systemName: now.icon).environment(\.layoutDirection, .rightToLeft).foregroundStyle(gilt) }
+                else { Image(systemName: now.icon).environment(\.layoutDirection, Lingo.flow).foregroundStyle(gilt) }
             }
             .widgetURL(link(c.attributes))
             .keylineTint(gilt)
@@ -48,11 +48,11 @@ private struct FlightRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "airplane")
-            Text(a.from + " إلى " + a.to)
+            Text(L("%1$@ إلى %2$@", a.from, a.to))
             Spacer(minLength: 6)
             Text(hourText(s.depart, TimeZone(identifier: a.fromZone))).monospacedDigit()
         }
-        .font(.footnote.weight(.medium)).foregroundStyle(gilt).environment(\.layoutDirection, .rightToLeft)
+        .font(.footnote.weight(.medium)).foregroundStyle(gilt).environment(\.layoutDirection, Lingo.flow)
     }
 }
 
@@ -90,11 +90,11 @@ private struct NoteCard: View {
                 }
             }
             if !a.place.isEmpty, let u = Maps.link(a.place) {
-                Link(destination: u) { Label("افتح الطريق", systemImage: "arrow.triangle.turn.up.right.diamond.fill").font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).background(gilt.opacity(0.16), in: Capsule()) }
+                Link(destination: u) { Label(L("افتح الطريق"), systemImage: "arrow.triangle.turn.up.right.diamond.fill").font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).background(gilt.opacity(0.16), in: Capsule()) }
             }
         }
         .foregroundStyle(gilt)
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, Lingo.flow)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
@@ -126,7 +126,7 @@ private struct ReadCard: View {
             HStack(spacing: 12) {
                 Image(systemName: s.done ? "checkmark" : s.failed ? "exclamationmark" : "doc.viewfinder").font(.system(size: 20, weight: .semibold)).frame(width: 42, height: 42).background(gilt.opacity(0.16), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(s.done ? "البطاقة جاهزة" : s.failed ? "لم تكتمل القراءة" : "أقرأ وثيقتك").font(.headline)
+                    Text(s.done ? L("البطاقة جاهزة") : s.failed ? L("لم تكتمل القراءة") : L("أقرأ وثيقتك")).font(.headline)
                     Text(s.text).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
@@ -135,6 +135,6 @@ private struct ReadCard: View {
                 HStack(spacing: 5) { ForEach(0..<ReadActivity.steps, id: \.self) { i in Capsule().fill(gilt.opacity(i < s.step || s.done ? 1 : i == s.step ? 0.55 : 0.2)).frame(height: 4) } }
             }
         }
-        .foregroundStyle(gilt).environment(\.layoutDirection, .rightToLeft).dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .foregroundStyle(gilt).environment(\.layoutDirection, Lingo.flow).dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }

@@ -19,10 +19,10 @@ struct SettingsView: View {
     /// حال ذكاء أبل في هذا الهاتف
     private var smart: (String, String) {
         switch Smart.state {
-        case .on: return ("مع ذكاء أبل", "خزنة تقرأ بنفسها، وتستعين بذكاء أبل داخل الهاتف للوثائق التي لا تعرفها.")
-        case .off: return ("بلا ذكاء أبل", "شغّل ذكاء أبل من إعدادات الهاتف لتفهم خزنة أيضًا الوثائق التي لا تعرفها. القراءة تبقى داخل الهاتف.")
-        case .loading: return ("ذكاء أبل يُنزَّل", "سيعمل وحده عندما يكتمل تنزيله.")
-        case .no: return ("داخل الهاتف", "خزنة تقرأ الجوازات والبطاقات والتذاكر والحجوزات بنفسها.")
+        case .on: return (L("مع ذكاء أبل"), L("خزنة تقرأ بنفسها، وتستعين بذكاء أبل داخل الهاتف للوثائق التي لا تعرفها."))
+        case .off: return (L("بلا ذكاء أبل"), L("شغّل ذكاء أبل من إعدادات الهاتف لتفهم خزنة أيضًا الوثائق التي لا تعرفها. القراءة تبقى داخل الهاتف."))
+        case .loading: return (L("ذكاء أبل يُنزَّل"), L("سيعمل وحده عندما يكتمل تنزيله."))
+        case .no: return (L("داخل الهاتف"), L("خزنة تقرأ الجوازات والبطاقات والتذاكر والحجوزات بنفسها."))
         }
     }
 
@@ -54,24 +54,24 @@ struct SettingsView: View {
                 try? await Task.sleep(for: .seconds(0.7))       // حتى تستقر الشاشة، ثم تظهر الملفات فوقها
                 await pick()
             }
-            .navigationTitle("الإعدادات")
+            .navigationTitle(L("الإعدادات"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }     // الاسم على القماش، فلا يتكرر فوقه
                 ToolbarItem(placement: .confirmationAction) { done }
             }
             .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
-            .alert("كلمة سر للنسخة", isPresented: $exporting) {
-                SecureField("ستة أحرف على الأقل", text: $password)
-                Button("حفظ") { Task { await export() } }
-                Button("إلغاء", role: .cancel) {}
+            .alert(L("كلمة سر للنسخة"), isPresented: $exporting) {
+                SecureField(L("ستة أحرف على الأقل"), text: $password)
+                Button(L("حفظ")) { Task { await export() } }
+                Button(L("إلغاء"), role: .cancel) {}
             }
-            .alert("كلمة سر النسخة", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
-                SecureField("كلمة السر", text: $password)
-                Button("استرجاع") { if let d = restoring { Task { await bring(d) } } }
-                Button("إلغاء", role: .cancel) {}
+            .alert(L("كلمة سر النسخة"), isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
+                SecureField(L("كلمة السر"), text: $password)
+                Button(L("استرجاع")) { if let d = restoring { Task { await bring(d) } } }
+                Button(L("إلغاء"), role: .cancel) {}
             }
-            .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+            .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
         }
     }
 
@@ -80,40 +80,40 @@ struct SettingsView: View {
         let open = u.startAccessingSecurityScopedResource()
         defer { if open { u.stopAccessingSecurityScopedResource() } }
         password = ""
-        if let d = try? Data(contentsOf: u) { restoring = d } else { note = "تعذّر فتح الملف." }
+        if let d = try? Data(contentsOf: u) { restoring = d } else { note = L("تعذّر فتح الملف.") }
     }
 
     @ViewBuilder private var done: some View {
-        if #available(iOS 26.0, *) { Button("تم") { dismiss() } }
-        else { Button { dismiss() } label: { Text("تم").foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 6).background(Ink.wine, in: Capsule()).overlay { Capsule().strokeBorder(Ink.gilt.opacity(0.6), lineWidth: 1) } } }
+        if #available(iOS 26.0, *) { Button(L("تم")) { dismiss() } }
+        else { Button { dismiss() } label: { Text(L("تم")).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 6).background(Ink.wine, in: Capsule()).overlay { Capsule().strokeBorder(Ink.gilt.opacity(0.6), lineWidth: 1) } } }
     }
 
     // MARK: التبويبات
 
-    private var state: (String, Color) { copy.plan == nil ? ("متوقف", .secondary) : copy.plan?.trouble == nil ? ("يعمل", .green) : ("توقّف", .orange) }
+    private var state: (String, Color) { copy.plan == nil ? (L("متوقف"), .secondary) : copy.plan?.trouble == nil ? (L("يعمل"), .green) : (L("توقّف"), .orange) }
 
     private var services: some View {
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             GridRow {
-                PortalTile(icon: "hand.tap", title: "الجواز بنقرتين", line: "على ظهر الهاتف") {
-                    GuidePage(title: "الجواز بنقرتين", steps: [
-                        "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «اللمس».",
-                        "في آخر الصفحة اختر «النقر على الخلف»، ثم «نقر مزدوج».",
-                        "اختر اختصار «افتح الجواز». إن لم تجده، أضفه أولًا من تطبيق الاختصارات."
-                    ], foot: "«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة.")
+                PortalTile(icon: "hand.tap", title: L("الجواز بنقرتين"), line: L("على ظهر الهاتف")) {
+                    GuidePage(title: L("الجواز بنقرتين"), steps: [
+                        L("افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «اللمس»."),
+                        L("في آخر الصفحة اختر «النقر على الخلف»، ثم «نقر مزدوج»."),
+                        L("اختر اختصار «افتح الجواز». إن لم تجده، أضفه أولًا من تطبيق الاختصارات.")
+                    ], foot: L("«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة."))
                 }
                 .accessibilityIdentifier("tile-tap")
-                PortalTile(icon: "lock.iphone", title: "وضع التسليم", line: "سلّم هاتفك وهو مقفل") {
-                    GuidePage(title: "وضع التسليم", steps: [
-                        "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «الوصول الموجه»، وشغّله.",
-                        "افتح وضع التسليم، ثم اضغط الزر الجانبي ثلاث مرات وابدأ الجلسة. لا يخرج أحد من خزنة حتى تنهيها أنت."
-                    ], foot: "تجده داخل كل وثيقة مفتوحة. وحده يقفل خزنة على وثيقة واحدة، لكن من يمسك الهاتف يستطيع الرجوع إلى الشاشة الرئيسية. هاتان الخطوتان تمنعان ذلك أيضًا.")
+                PortalTile(icon: "lock.iphone", title: L("وضع التسليم"), line: L("سلّم هاتفك وهو مقفل")) {
+                    GuidePage(title: L("وضع التسليم"), steps: [
+                        L("افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «الوصول الموجه»، وشغّله."),
+                        L("افتح وضع التسليم، ثم اضغط الزر الجانبي ثلاث مرات وابدأ الجلسة. لا يخرج أحد من خزنة حتى تنهيها أنت.")
+                    ], foot: L("تجده داخل كل وثيقة مفتوحة. وحده يقفل خزنة على وثيقة واحدة، لكن من يمسك الهاتف يستطيع الرجوع إلى الشاشة الرئيسية. هاتان الخطوتان تمنعان ذلك أيضًا."))
                 }
                 .accessibilityIdentifier("tile-hand")
             }
             GridRow {
-                PortalTile(icon: "arrow.triangle.2.circlepath", title: "النسخ التلقائي", line: state.0, tint: state.1) { AutoCopyView() }.accessibilityIdentifier("tile-copy")
-                PortalTile(icon: "square.grid.2x2", title: "أداة الشاشة", line: "الرئيسية وشاشة القفل") { WidgetPage(data: Summary.make(vault.docs)) }.accessibilityIdentifier("tile-widget")
+                PortalTile(icon: "arrow.triangle.2.circlepath", title: L("النسخ التلقائي"), line: state.0, tint: state.1) { AutoCopyView() }.accessibilityIdentifier("tile-copy")
+                PortalTile(icon: "square.grid.2x2", title: L("أداة الشاشة"), line: L("الرئيسية وشاشة القفل")) { WidgetPage(data: Summary.make(vault.docs)) }.accessibilityIdentifier("tile-widget")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -121,24 +121,26 @@ struct SettingsView: View {
 
     private var copies: some View {
         group {
-            NavigationLink { AutoCopyView() } label: { PortalRow(icon: "arrow.triangle.2.circlepath", title: "النسخ التلقائي") { Text(state.0).foregroundStyle(state.1); PortalMore() } }.accessibilityIdentifier("auto-copy")
+            NavigationLink { AutoCopyView() } label: { PortalRow(icon: "arrow.triangle.2.circlepath", title: L("النسخ التلقائي")) { Text(state.0).foregroundStyle(state.1); PortalMore() } }.accessibilityIdentifier("auto-copy")
             rule
-            Button { password = ""; exporting = true } label: { PortalRow(icon: "arrow.up.doc", title: "احفظ نسخة احتياطية") { PortalMore() } }.disabled(vault.docs.isEmpty).opacity(vault.docs.isEmpty ? 0.45 : 1)
+            Button { password = ""; exporting = true } label: { PortalRow(icon: "arrow.up.doc", title: L("احفظ نسخة احتياطية")) { PortalMore() } }.disabled(vault.docs.isEmpty).opacity(vault.docs.isEmpty ? 0.45 : 1)
             rule
-            Button { Task { await pick() } } label: { PortalRow(icon: "arrow.down.doc", title: "استرجع من نسخة") { PortalMore() } }
-        } note: { "ملف واحد مشفّر بكلمة سر تختارها، ولا يفتحه أحد بدونها. حذف خزنة يحذف وثائقك معها، فشغّل النسخ التلقائي." }
+            Button { Task { await pick() } } label: { PortalRow(icon: "arrow.down.doc", title: L("استرجع من نسخة")) { PortalMore() } }
+        } note: { L("ملف واحد مشفّر بكلمة سر تختارها، ولا يفتحه أحد بدونها. حذف خزنة يحذف وثائقك معها، فشغّل النسخ التلقائي.") }
     }
 
     private var tastes: some View {
         group {
-            Toggle(isOn: $reminders) { HStack(spacing: 13) { PortalBadge(icon: "bell"); Text("نبّهني قبل انتهاء الصلاحية") } }
+            Toggle(isOn: $reminders) { HStack(spacing: 13) { PortalBadge(icon: "bell"); Text(L("نبّهني قبل انتهاء الصلاحية")) } }
                 .tint(.green).padding(.horizontal, 14).padding(.vertical, 10)
                 .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
             rule
-            PortalRow(icon: "text.viewfinder", title: "القارئ") { Text(smart.0).foregroundStyle(.secondary) }
+            NavigationLink { TonguePage() } label: { PortalRow(icon: "globe", title: L("اللغة")) { Text(Lingo.all.first { $0.id == Lingo.code }?.name ?? "").foregroundStyle(.secondary); PortalMore() } }.accessibilityIdentifier("tongue")
+            rule
+            PortalRow(icon: "text.viewfinder", title: L("القارئ")) { Text(smart.0).foregroundStyle(.secondary) }
             if let u = inbox.user {
                 rule
-                PortalRow(icon: "envelope", title: u) { Button("افصل", role: .destructive) { inbox.unlink() }.buttonStyle(.borderless).foregroundStyle(.red) }.lineLimit(1)
+                PortalRow(icon: "envelope", title: u) { Button(L("افصل"), role: .destructive) { inbox.unlink() }.buttonStyle(.borderless).foregroundStyle(.red) }.lineLimit(1)
             }
         } note: { smart.1 }
     }
@@ -148,7 +150,7 @@ struct SettingsView: View {
             group {
                 HStack(alignment: .top, spacing: 13) {
                     PortalBadge(icon: "lock.shield")
-                    Text("لا حساب ولا خادم وسيط. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت، أو شغّلت النسخ التلقائي فتخرج مشفّرة إلى مجلدك. الإنترنت فقط لما تطلبه: رابط تفتحه، بريدك إذا ربطته، ولوحة المطار يوم رحلتك.").frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L("لا حساب ولا خادم وسيط. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت، أو شغّلت النسخ التلقائي فتخرج مشفّرة إلى مجلدك. الإنترنت فقط لما تطلبه: رابط تفتحه، بريدك إذا ربطته، ولوحة المطار يوم رحلتك.")).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(14)
             } note: { nil }
@@ -161,9 +163,9 @@ struct SettingsView: View {
     private var foot: some View {
         VStack(spacing: 3) {
             Image("Ministry").resizable().scaledToFit().frame(width: 112, height: 112).padding(.bottom, 6).accessibilityHidden(true)
-            Text("وزارة البرمجة والتعريب").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-            Text("خزنة، الإصدار " + ltr(digits(MakerView.version))).accessibilityIdentifier("version")
-            Text("تطبيق خاص، لا يتبع أي جهة حكومية")
+            Text(L("وزارة البرمجة والتعريب")).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+            Text(L("خزنة، الإصدار %@", ltr(digits(MakerView.version)))).accessibilityIdentifier("version")
+            Text(L("تطبيق خاص، لا يتبع أي جهة حكومية"))
         }
         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         .frame(maxWidth: .infinity).padding(.top, 34).padding(.bottom, 30)
@@ -178,14 +180,14 @@ struct SettingsView: View {
     }
 
     private func export() async {
-        guard password.count >= 6 else { note = "كلمة السر قصيرة. اكتب ستة أحرف على الأقل."; return }
-        guard await FaceGate.ask("لحفظ نسخة من وثائقك") == .ok else { return }
+        guard password.count >= 6 else { note = L("كلمة السر قصيرة. اكتب ستة أحرف على الأقل."); return }
+        guard await FaceGate.ask(L("لحفظ نسخة من وثائقك")) == .ok else { return }
         busy = true
         defer { busy = false }
         do {
             let d = try await vault.makeBackup(password: password)
-            Native.share(d, name: "نسخة خزنة.khazna")
-        } catch { note = "تعذّر حفظ النسخة: إحدى الوثائق لا تُقرأ." }
+            Native.share(d, name: L("نسخة خزنة.khazna"))
+        } catch { note = L("تعذّر حفظ النسخة: إحدى الوثائق لا تُقرأ.") }
         password = ""
     }
 
@@ -195,7 +197,7 @@ struct SettingsView: View {
         do {
             let n = try await vault.restore(d, password: password)
             haptic(.success)
-            note = n == 0 ? "لا توجد وثائق في هذه النسخة." : "تم الاسترجاع. عدد الوثائق: " + digits(n)
+            note = n == 0 ? L("لا توجد وثائق في هذه النسخة.") : L("تم الاسترجاع. عدد الوثائق: %@", digits(n))
         } catch { note = error.localizedDescription }
         password = ""
     }

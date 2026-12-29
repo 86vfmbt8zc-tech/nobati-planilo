@@ -17,7 +17,7 @@ final class WalletUITests: XCTestCase {
     private func unlock() {
         let m = app.descendants(matching: .any)["open-mark"].firstMatch
         XCTAssertTrue(m.waitForExistence(timeout: 10))
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'اسحب'"), object: m)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'اسحب' OR label CONTAINS 'Swipe'"), object: m)
         XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 12), .completed)
         m.tap()
     }
@@ -784,6 +784,106 @@ final class WalletUITests: XCTestCase {
         open("-few", "-dark")
         settings()
         shot("157-portal-dark")
+    }
+
+    private func speak(_ code: String, _ extra: String...) { app.launchArguments = ["-demo", "-AppleLanguages", "(\(code))", "-AppleLocale", code == "en" ? "en_GB" : code] + extra; app.launch() }
+
+    /// باب التطبيق: بصمة عند الدخول. الأولى لا تنجح فيظهر الزر، ثم الخروج والرجوع يقفلانه من جديد
+    func test1Door() {
+        open("-few", "-door", "-moving", "-stranger")
+        XCTAssertTrue(any("door-open").waitForExistence(timeout: 25))
+        sleep(1)
+        shot("160-door-failed")
+        any("door-open").tap()
+        XCTAssertTrue(app.buttons["card-passport"].waitForExistence(timeout: 15))
+        sleep(2)
+        XCTAssertTrue(app.buttons["card-passport"].isHittable)
+        shot("161-door-in")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        usleep(700_000)
+        shot("162-door-again")
+        sleep(4)
+        XCTAssertTrue(app.buttons["card-passport"].isHittable)
+    }
+
+    /// خزنة بالإنجليزية: من اليسار إلى اليمين، ثم نبدّلها من التفضيلات ونحن فيها
+    func test1Tongue() {
+        speak("en", "-light")
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 25))
+        sleep(2)
+        shot("170-en-list")
+        app.buttons["card-passport"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        sleep(4)
+        shot("171-en-ready")
+        unlock()
+        XCTAssertTrue(any("page").waitForExistence(timeout: 15))
+        sleep(2)
+        shot("172-en-passport")
+        app.swipeUp()
+        sleep(1)
+        shot("173-en-doors")
+        app.terminate()
+        speak("en", "-few", "-light")
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 25))
+        sleep(1)
+        any("add").tap()
+        sleep(2)
+        shot("174-en-add")
+        app.buttons["Cancel"].firstMatch.tap()
+        sleep(1)
+        app.buttons["More"].tap()
+        app.buttons["Settings"].tap()
+        sleep(2)
+        shot("175-en-settings")
+        any("tile-widget").tap()
+        sleep(2)
+        shot("176-en-widgets")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        any("part-tastes").tap()
+        sleep(1)
+        shot("177-en-tastes")
+        any("tongue").tap()
+        sleep(1)
+        shot("178-en-tongues")
+        any("tongue-it").tap()
+        sleep(3)
+        shot("179-it-list")
+        settings2()
+        any("part-tastes").tap()
+        any("tongue").tap()
+        sleep(1)
+        any("tongue-ar").tap()
+        sleep(3)
+        shot("180-ar-list")
+        app.buttons["المزيد"].tap()
+        app.buttons["الإعدادات"].tap()
+        sleep(2)
+        shot("181-ar-settings")
+        any("part-tastes").tap()
+        any("tongue").tap()
+        sleep(1)
+        shot("182-ar-tongues")
+        any("tongue-phone").tap()
+        sleep(2)
+    }
+    private func settings2() { app.buttons.matching(NSPredicate(format: "label IN %@", ["Altro", "More"])).firstMatch.tap(); sleep(1); app.buttons.matching(NSPredicate(format: "label IN %@", ["Impostazioni", "Settings"])).firstMatch.tap(); sleep(2) }
+
+    /// التذكرة ويوم السفر بلغة أخرى
+    func test7TongueTicket() {
+        speak("en", "-light")
+        let t = app.buttons["card-ticket"].firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: 25))
+        sleep(2)
+        shot("185-en-all")
+        t.tap()
+        sleep(6)
+        shot("186-en-ticket")
+        app.swipeUp()
+        sleep(1)
+        shot("187-en-ticket-doors")
     }
 
     /// المطوّر: صفّه في آخر الإعدادات، ثم بطاقته

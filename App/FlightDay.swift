@@ -50,18 +50,18 @@ struct Live: Codable, Equatable {
 
     /// ما يستحق أن يهتز له الهاتف، والأهم أولًا
     static func news(_ old: FlightState, _ new: FlightState, _ a: FlightFacts) -> (title: String, body: String)? {
-        let gate = new.gate.isEmpty ? "" : "البوابة " + ltr(digits(new.gate)), zone = TimeZone(identifier: a.fromZone)
+        let gate = new.gate.isEmpty ? "" : L("البوابة %@", ltr(digits(new.gate))), zone = TimeZone(identifier: a.fromZone)
         if new.said != old.said {
             switch new.said {
-            case .off: return ("أُلغيت رحلتك إلى " + a.to, "راجع شركة الطيران.")
-            case .last: return ("النداء الأخير لرحلتك", gate.isEmpty ? "الإقلاع " + hourText(new.depart, zone) : gate)
-            case .boarding: return ("بدأ الصعود إلى الطائرة", gate.isEmpty ? "جهّز جوازك وبطاقة الصعود." : gate)
+            case .off: return (L("أُلغيت رحلتك إلى %@", a.to), L("راجع شركة الطيران."))
+            case .last: return (L("النداء الأخير لرحلتك"), gate.isEmpty ? L("الإقلاع %@", hourText(new.depart, zone)) : gate)
+            case .boarding: return (L("بدأ الصعود إلى الطائرة"), gate.isEmpty ? L("جهّز جوازك وبطاقة الصعود.") : gate)
             default: break
             }
         }
-        if !new.gate.isEmpty, new.gate != old.gate { return (old.gate.isEmpty ? gate : "تغيّرت البوابة: " + ltr(digits(new.gate)), "الصعود " + hourText(new.board, zone)) }
-        if abs(new.depart.timeIntervalSince(old.depart)) >= 5 * 60, new.said != .left { return ("تغيّر موعد رحلتك إلى " + a.to, "الإقلاع " + hourText(new.depart, zone)) }
-        if !new.desks.isEmpty, old.desks.isEmpty { return ("فُتح التسجيل لرحلتك", "المكاتب " + ltr(digits(new.desks))) }
+        if !new.gate.isEmpty, new.gate != old.gate { return (old.gate.isEmpty ? gate : L("تغيّرت البوابة: %@", ltr(digits(new.gate))), L("الصعود %@", hourText(new.board, zone))) }
+        if abs(new.depart.timeIntervalSince(old.depart)) >= 5 * 60, new.said != .left { return (L("تغيّر موعد رحلتك إلى %@", a.to), L("الإقلاع %@", hourText(new.depart, zone))) }
+        if !new.desks.isEmpty, old.desks.isEmpty { return (L("فُتح التسجيل لرحلتك"), L("المكاتب %@", ltr(digits(new.desks)))) }
         return nil
     }
 }
@@ -69,7 +69,7 @@ struct Live: Codable, Equatable {
 enum Ride: String, CaseIterable, Identifiable {
     case car, transit
     var id: String { rawValue }
-    var name: String { self == .car ? "بالسيارة" : "بالقطار أو الحافلة" }
+    var name: String { self == .car ? L("بالسيارة") : L("بالقطار أو الحافلة") }
 }
 
 /// يرافقك يوم السفر: يسأل المطار عن البوابة، ويعرف وصولك إليه، ويحدّث الجزيرة

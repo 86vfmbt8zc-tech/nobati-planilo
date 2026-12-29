@@ -22,6 +22,8 @@ struct Nation: Decodable, Identifiable, Hashable {
     let scene: String           // منظرها على الغلاف: معالمها وأرضها
     let tile: String            // نقشة بلاطها خلفه
 
+    /// اسم البلد كما يُعرض. والمحفوظ في الوثيقة يبقى اسمه العربي
+    var label: String { Lingo.arabic ? name : Lingo.locale.localizedString(forRegionCode: id) ?? en }
     var she: String { he + "ة" }
     var flag: String { "Nations/flag-" + id }
     var map: String { "Nations/map-" + id }
@@ -170,10 +172,11 @@ extension Doc {
     /// اسمها كما يُقال: «رخصة سياقة إيطالية»، «بطاقة تعريف تونسية»
     var formal: String {
         guard Nation.kinds.contains(kind), let n = Nation.named(country) else { return kind.name }
+        guard Lingo.arabic else { return kind.name + " · " + n.label }
         switch kind {
         case .passport: return kind.name + " " + n.he
-        case .identity: return (["TN", "DZ", "MA"].contains(n.id) ? "بطاقة تعريف" : kind.name) + " " + n.she
-        case .car: return "أوراق سيارة " + n.she
+        case .identity: return (["TN", "DZ", "MA"].contains(n.id) ? L("بطاقة تعريف") : kind.name) + " " + n.she
+        case .car: return L("أوراق سيارة %@", n.she)
         default: return kind.name + " " + n.she
         }
     }

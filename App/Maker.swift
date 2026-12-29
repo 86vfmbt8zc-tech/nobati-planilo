@@ -5,10 +5,10 @@ struct MakerView: View {
     @Environment(\.openURL) private var openURL
     private struct Way: Identifiable { let id: String; let icon: String; let link: String }
     private let ways = [
-        Way(id: "الموقع الشخصي", icon: "globe", link: "https://dh4hr1.com"),
-        Way(id: "الظاهري هولدينغز", icon: "building.2", link: "https://dhahriholdings.com"),
-        Way(id: "إنستغرام", icon: "camera", link: "https://www.instagram.com/dh4hr1/"),
-        Way(id: "راسلني", icon: "envelope", link: "mailto:contact@dhahriholdings.com")
+        Way(id: L("الموقع الشخصي"), icon: "globe", link: "https://dh4hr1.com"),
+        Way(id: L("الظاهري هولدينغز"), icon: "building.2", link: "https://dhahriholdings.com"),
+        Way(id: L("إنستغرام"), icon: "camera", link: "https://www.instagram.com/dh4hr1/"),
+        Way(id: L("راسلني"), icon: "envelope", link: "mailto:contact@dhahriholdings.com")
     ]
     private let night = Color(red: 0.16, green: 0.008, blue: 0.018)
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
@@ -33,12 +33,12 @@ struct MakerView: View {
                     }
                 }
                 .panel()
-                Text("خزنة، الإصدار " + ltr(digits(Self.version))).font(.footnote).foregroundStyle(.secondary)
+                Text(L("خزنة، الإصدار %@", ltr(digits(Self.version)))).font(.footnote).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 20).padding(.vertical, 16)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("المطوّر").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(L("المطوّر")).navigationBarTitleDisplayMode(.inline)
     }
 
     private var card: some View {
@@ -51,9 +51,9 @@ struct MakerView: View {
                     Image("Amine").resizable().scaledToFit().padding(.bottom, 82)
                     LinearGradient(stops: [.init(color: night.opacity(0), location: 0.60), .init(color: night.opacity(0.80), location: 0.72), .init(color: night, location: 0.81)], startPoint: .top, endPoint: .bottom)
                     VStack(spacing: 5) {
-                        Text("أمين الظاهري").font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
-                        Text("مهندس برمجيات").font(.headline).foregroundStyle(.white)
-                        Text("المؤسّس والمدير التنفيذي، الظاهري هولدينغز").font(.footnote).foregroundStyle(.white.opacity(0.78))
+                        Text(L("أمين الظاهري")).font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
+                        Text(L("مهندس برمجيات")).font(.headline).foregroundStyle(.white)
+                        Text(L("المؤسّس والمدير التنفيذي، الظاهري هولدينغز")).font(.footnote).foregroundStyle(.white.opacity(0.78))
                     }
                     .multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 20)
                 }
@@ -75,8 +75,8 @@ struct MakerRow: View {
                 .overlay { Circle().strokeBorder(Ink.gilt.opacity(0.8), lineWidth: 1.2) }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("هذا التطبيق من المطوّر أمين").font(.body.weight(.medium))
-                Text("مهندس برمجيات").font(.subheadline).foregroundStyle(.secondary)
+                Text(L("هذا التطبيق من المطوّر أمين")).font(.body.weight(.medium))
+                Text(L("مهندس برمجيات")).font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)

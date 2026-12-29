@@ -28,11 +28,12 @@ enum Packing {
         guard d.kind == .ticket, let f = d.flights?.first, let go = f.depart, go > now else { return nil }
         let l = left(d), c = Calendar.current
         guard !l.isEmpty, let eve = c.date(byAdding: .day, value: -1, to: go), let at = c.date(bySettingHour: 19, minute: 0, second: 0, of: eve), at > now else { return nil }
-        let names = l.prefix(3).map(\.title).joined(separator: "، ")
-        return (at, "حقيبتك إلى " + f.toCity, "باقي " + things(l.count) + ": " + names + (l.count > 3 ? " وغيرها" : "") + ".")
+        let names = l.prefix(3).map { L($0.title) }.joined(separator: L("، "))
+        return (at, L("حقيبتك إلى %@", f.toCity), L("باقي %1$@: %2$@%3$@.", things(l.count), names, (l.count > 3 ? L(" وغيرها") : "")))
     }
     static func things(_ n: Int) -> String {
-        n == 1 ? "غرض واحد" : n == 2 ? "غرضان" : digits(n) + ((3...10).contains(n % 100) ? " أغراض" : " غرضًا")
+        guard Lingo.arabic else { return digits(n) }
+        return n == 1 ? "غرض واحد" : n == 2 ? "غرضان" : digits(n) + ((3...10).contains(n % 100) ? " أغراض" : " غرضًا")
     }
 }
 
@@ -56,17 +57,17 @@ struct PackingView: View {
                             .onDelete { i in change(habit: true) { $0.remove(atOffsets: i) } }
                             .onMove { a, b in change(habit: true) { $0.move(fromOffsets: a, toOffset: b) } }
                         HStack {
-                            TextField("أضف غرضًا", text: $new).focused($typing).submitLabel(.done).onSubmit(add).accessibilityIdentifier("pack-new")
-                            if !new.isEmpty { Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.borderless).accessibilityLabel("أضف") }
+                            TextField(L("أضف غرضًا"), text: $new).focused($typing).submitLabel(.done).onSubmit(add).accessibilityIdentifier("pack-new")
+                            if !new.isEmpty { Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.borderless).accessibilityLabel(L("أضف")) }
                         }
-                    } footer: { Text("اسحب الغرض جانبًا لتحذفه، واضغط عليه مطوّلًا لتغيّر مكانه. ما تغيّره هنا يبقى لرحلتك القادمة.") }
+                    } footer: { Text(L("اسحب الغرض جانبًا لتحذفه، واضغط عليه مطوّلًا لتغيّر مكانه. ما تغيّره هنا يبقى لرحلتك القادمة.")) }
                     if n.ready > 0 {
-                        Section { Button("ابدأ من جديد") { change(habit: false) { l in for i in l.indices { l[i].done = false } } } }
+                        Section { Button(L("ابدأ من جديد")) { change(habit: false) { l in for i in l.indices { l[i].done = false } } } }
                     }
                 }
             }
-            .navigationTitle("قائمة السفر").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .navigationTitle(L("قائمة السفر")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
         }
         // القائمة تُحفظ مع التذكرة من أول فتح، فلا تتبدّل إذا تغيّرت عاداتك بعدها
         .task { if doc?.packing == nil { change(habit: false) { _ in } } }
@@ -82,8 +83,8 @@ struct PackingView: View {
             }
             .frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 3) {
-                Text(done ? "حقيبتك جاهزة" : "جاهز " + digits(n.ready) + " من " + digits(n.all)).font(.title3.weight(.semibold)).monospacedDigit()
-                if let f = doc?.nextFlight, let s = f.status() { Text("رحلة " + f.toCity + "، " + s).font(.subheadline).foregroundStyle(.secondary) }
+                Text(done ? L("حقيبتك جاهزة") : L("جاهز %1$@ من %2$@", digits(n.ready), digits(n.all))).font(.title3.weight(.semibold)).monospacedDigit()
+                if let f = doc?.nextFlight, let s = f.status() { Text(L("رحلة %1$@، %2$@", f.toCity, s)).font(.subheadline).foregroundStyle(.secondary) }
             }
         }
         .padding(.vertical, 6)
@@ -95,13 +96,13 @@ struct PackingView: View {
         Button { change(habit: false) { l in if let i = l.firstIndex(where: { $0.id == p.id || $0.title == p.title }) { l[i].done.toggle() } }; tap(.light) } label: {
             HStack(spacing: 13) {
                 Image(systemName: p.done ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(p.done ? Color.green : Color(.tertiaryLabel)).contentTransition(.symbolEffect(.replace))
-                Text(p.title).foregroundStyle(p.done ? .secondary : .primary).strikethrough(p.done, color: .secondary)
+                Text(L(p.title)).foregroundStyle(p.done ? .secondary : .primary).strikethrough(p.done, color: .secondary)
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(p.done ? "جاهز" : "ناقص")
+        .accessibilityValue(p.done ? L("جاهز") : L("ناقص"))
     }
 
     private func add() {

@@ -34,6 +34,8 @@ enum Demo {
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let sway = ProcessInfo.processInfo.arguments.contains("-sway")
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
+    /// باب التطبيق في التجارب: مقفل فقط حين نجرّبه هو
+    static let door = on && ProcessInfo.processInfo.arguments.contains("-door")
     /// أول بصمة لا تنجح، لتصوير العلامة الحمراء
     static var stranger = ProcessInfo.processInfo.arguments.contains("-stranger")
     static let wire: (() async throws -> Wire)? = on ? { DemoMail() } : nil
@@ -212,6 +214,7 @@ enum Demo {
     #else
     static let on = false
     static let still = false
+    static let door = false
     static let pace = 1.0
     static let dark = false
     static let sway = false

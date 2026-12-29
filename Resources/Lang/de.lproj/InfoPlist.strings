@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "Khazna";
+"NSFaceIDUsageDescription" = "Um deine gesperrten Dokumente mit deinem Gesicht zu öffnen.";
+"NSCameraUsageDescription" = "Um deine Dokumente und die Abflugtafel am Flughafen zu fotografieren.";
+"NSLocationWhenInUseUsageDescription" = "Um am Reisetag zu wissen, wann du am Flughafen bist, dir dein Gate zu nennen und zu berechnen, wann du losmusst.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Um am Reisetag auch bei geschlossener App zu wissen, wann du am Flughafen bist, dir Gate und Boardingzeit zu nennen und zu berechnen, wann du losmusst.";
+"افتح الجواز" = "Reisepass öffnen";
+"أضف وثيقة" = "Dokument hinzufügen";

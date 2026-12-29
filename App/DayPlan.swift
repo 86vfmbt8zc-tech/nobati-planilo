@@ -20,7 +20,7 @@ struct DayPlan: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("يوم السفر").font(.headline).padding(.horizontal, 4)
+            Text(L("يوم السفر")).font(.headline).padding(.horizontal, 4)
             if left < Island.lead, state.arrive > Date() {
                 TimelineView(.periodic(from: .now, by: 30)) { t in
                     FlightCard(a: up.facts, s: state, t: t.date).padding(16)
@@ -30,7 +30,7 @@ struct DayPlan: View {
             }
             if Terminal.has(up.flight.from), left > 0 { AirportMapCard(up: up) }
             if mine, left < Island.lead, left > 0, Island.allowed, !Island.running {
-                Button { Task { await day.showAgain() } } label: { Label("أظهرها في الجزيرة", systemImage: "sparkles.rectangle.stack").frame(maxWidth: .infinity, minHeight: 34) }
+                Button { Task { await day.showAgain() } } label: { Label(L("أظهرها في الجزيرة"), systemImage: "sparkles.rectangle.stack").frame(maxWidth: .infinity, minHeight: 34) }
                     .glassy()
             }
             VStack(spacing: 0) {
@@ -43,12 +43,12 @@ struct DayPlan: View {
             if mine, left < 86400, left > 0 { gate }
             company
         }
-        .alert("رقم البوابة", isPresented: $typing) {
-            TextField("مثال: 12", text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
-            Button("حفظ") { let g = String(typed.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(5)); if !g.isEmpty { put(Board.Row(gate: g)) } }
-            Button("إلغاء", role: .cancel) {}
+        .alert(L("رقم البوابة"), isPresented: $typing) {
+            TextField(L("مثال: 12"), text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
+            Button(L("حفظ")) { let g = String(typed.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(5)); if !g.isEmpty { put(Board.Row(gate: g)) } }
+            Button(L("إلغاء"), role: .cancel) {}
         }
-        .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+        .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
         .photosPicker(isPresented: $gallery, selection: $photo, matching: .images)
         .onChange(of: photo) { _, p in
             guard let p else { return }
@@ -62,12 +62,12 @@ struct DayPlan: View {
     private struct Step { var icon: String; var name: String; var at: Date; var zone: TimeZone? }
     private var steps: [Step] {
         let s = state, z = up.flight.start?.tz
-        var l = [Step(icon: "sparkles.rectangle.stack", name: "تظهر الرحلة في الجزيرة", at: s.depart.addingTimeInterval(-Island.lead), zone: z)]
-        if mine, let g = s.leave, day.follow { l.append(Step(icon: day.ride == .car ? "car.fill" : "tram.fill", name: "انطلق إلى المطار", at: g, zone: nil)) }
-        l.append(Step(icon: "suitcase.rolling.fill", name: "كن في المطار", at: s.depart.addingTimeInterval(-FlightNow.ahead), zone: z))
-        l.append(Step(icon: "figure.walk", name: s.gate.isEmpty ? "امشِ إلى البوابة" : "امشِ إلى البوابة " + ltr(digits(s.gate)), at: s.board.addingTimeInterval(-FlightNow.walk), zone: z))
-        l.append(Step(icon: "door.right.hand.open", name: "الصعود إلى الطائرة", at: s.board, zone: z))
-        l.append(Step(icon: "airplane.departure", name: "الإقلاع", at: s.depart, zone: z))
+        var l = [Step(icon: "sparkles.rectangle.stack", name: L("تظهر الرحلة في الجزيرة"), at: s.depart.addingTimeInterval(-Island.lead), zone: z)]
+        if mine, let g = s.leave, day.follow { l.append(Step(icon: day.ride == .car ? "car.fill" : "tram.fill", name: L("انطلق إلى المطار"), at: g, zone: nil)) }
+        l.append(Step(icon: "suitcase.rolling.fill", name: L("كن في المطار"), at: s.depart.addingTimeInterval(-FlightNow.ahead), zone: z))
+        l.append(Step(icon: "figure.walk", name: s.gate.isEmpty ? L("امشِ إلى البوابة") : L("امشِ إلى البوابة %@", ltr(digits(s.gate))), at: s.board.addingTimeInterval(-FlightNow.walk), zone: z))
+        l.append(Step(icon: "door.right.hand.open", name: L("الصعود إلى الطائرة"), at: s.board, zone: z))
+        l.append(Step(icon: "airplane.departure", name: L("الإقلاع"), at: s.depart, zone: z))
         return l.sorted { $0.at < $1.at }
     }
     private func row(_ s: Step) -> some View {
@@ -90,7 +90,7 @@ struct DayPlan: View {
             HStack(spacing: 14) {
                 Image(systemName: "signpost.right.fill").foregroundStyle(Color.accentColor).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.gate.isEmpty ? "البوابة لم تُعلن بعد" : "البوابة " + ltr(digits(state.gate)))
+                    Text(state.gate.isEmpty ? L("البوابة لم تُعلن بعد") : L("البوابة %@", ltr(digits(state.gate))))
                     Text(source).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
@@ -99,19 +99,19 @@ struct DayPlan: View {
             .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 58)
             Divider().padding(.leading, 56)
             Menu {
-                if Native.canShoot { Button("بالكاميرا", systemImage: "camera") { Task { if let im = await Native.shoot() { await look(im) } } } }
-                Button("من الصور", systemImage: "photo") { gallery = true }
-            } label: { action("اقرأ شاشة المطار", "text.viewfinder") }
+                if Native.canShoot { Button(L("بالكاميرا"), systemImage: "camera") { Task { if let im = await Native.shoot() { await look(im) } } } }
+                Button(L("من الصور"), systemImage: "photo") { gallery = true }
+            } label: { action(L("اقرأ شاشة المطار"), "text.viewfinder") }
             Divider().padding(.leading, 56)
-            Button { typed = state.gate; typing = true } label: { action("اكتب رقم البوابة", "keyboard") }
+            Button { typed = state.gate; typing = true } label: { action(L("اكتب رقم البوابة"), "keyboard") }
         }
         .buttonStyle(.plain)
         .panel(16)
     }
     private var source: String {
-        if day.missed { return "رحلتك ليست في لوحة المطار بعد" }
-        if let t = state.at { return "تتحدّث وحدها، آخر مرة " + hourText(t, nil) }
-        return Board.has(up.flight.from) ? "نسأل المطار عنها وحدنا يوم السفر" : "صوّر شاشة المغادرة ونجد رحلتك فيها"
+        if day.missed { return L("رحلتك ليست في لوحة المطار بعد") }
+        if let t = state.at { return L("تتحدّث وحدها، آخر مرة %@", hourText(t, nil)) }
+        return Board.has(up.flight.from) ? L("نسأل المطار عنها وحدنا يوم السفر") : L("صوّر شاشة المغادرة ونجد رحلتك فيها")
     }
     private func action(_ t: String, _ icon: String) -> some View {
         HStack(spacing: 14) { Image(systemName: icon).frame(width: 28); Text(t); Spacer() }
@@ -122,7 +122,7 @@ struct DayPlan: View {
         reading = true
         defer { reading = false }
         let l = await DocReader.boxes(im)
-        guard let r = Board.photo(l, up.flight), !r.gate.isEmpty else { note = "لم نجد رحلتك " + ltr(up.flight.number) + " وبوابتها في هذه الصورة. صوّر الشاشة من قريب بحيث يظهر سطرها كاملًا."; return }
+        guard let r = Board.photo(l, up.flight), !r.gate.isEmpty else { note = L("لم نجد رحلتك %@ وبوابتها في هذه الصورة. صوّر الشاشة من قريب بحيث يظهر سطرها كاملًا.", ltr(up.flight.number)); return }
         put(r)
     }
 
@@ -132,24 +132,24 @@ struct DayPlan: View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(spacing: 0) {
                 Toggle(isOn: Binding(get: { day.follow && !day.denied }, set: { on in if on, day.denied { openURL(URL(string: UIApplication.openSettingsURLString)!) } else { day.setFollow(on) } })) {
-                    HStack(spacing: 14) { Image(systemName: "location.fill").foregroundStyle(Color.accentColor).frame(width: 28); Text("رافقني إلى البوابة") }
+                    HStack(spacing: 14) { Image(systemName: "location.fill").foregroundStyle(Color.accentColor).frame(width: 28); Text(L("رافقني إلى البوابة")) }
                 }
                 .padding(.horizontal, 14).frame(minHeight: 54)
                 .accessibilityIdentifier("follow")
                 if day.follow, day.allowed {
                     Divider().padding(.leading, 56)
                     HStack {
-                        Text("إلى المطار").padding(.leading, 42)
+                        Text(L("إلى المطار")).padding(.leading, 42)
                         Spacer()
-                        Picker("إلى المطار", selection: $day.ride) { ForEach(Ride.allCases) { Text($0.name).tag($0) } }.labelsHidden()
+                        Picker(L("إلى المطار"), selection: $day.ride) { ForEach(Ride.allCases) { Text($0.name).tag($0) } }.labelsHidden()
                     }
                     .padding(.horizontal, 14).frame(minHeight: 50)
                 }
             }
             .panel(16)
-            Text(day.denied ? "الموقع مقفل لتطبيق خزنة. شغّله من إعدادات الهاتف." : Board.has(up.flight.from)
-                 ? "يعرف التطبيق وصولك إلى المطار فيقول لك بوابتك، ومتى يبدأ الصعود، وكل تغيير في الموعد. يعمل يوم السفر فقط. موقعك يبقى في هاتفك، وخرائط أبل وحدها تحسب به الطريق."
-                 : "يعرف التطبيق وصولك إلى المطار ويذكّرك بالبوابة والصعود. يعمل يوم السفر فقط. موقعك يبقى في هاتفك، وخرائط أبل وحدها تحسب به الطريق.")
+            Text(day.denied ? L("الموقع مقفل لتطبيق خزنة. شغّله من إعدادات الهاتف.") : Board.has(up.flight.from)
+                 ? L("يعرف التطبيق وصولك إلى المطار فيقول لك بوابتك، ومتى يبدأ الصعود، وكل تغيير في الموعد. يعمل يوم السفر فقط. موقعك يبقى في هاتفك، وخرائط أبل وحدها تحسب به الطريق.")
+                 : L("يعرف التطبيق وصولك إلى المطار ويذكّرك بالبوابة والصعود. يعمل يوم السفر فقط. موقعك يبقى في هاتفك، وخرائط أبل وحدها تحسب به الطريق."))
                 .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 14)
         }
     }

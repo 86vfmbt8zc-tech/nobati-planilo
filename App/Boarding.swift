@@ -13,27 +13,27 @@ struct BoardingAdder: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog("بطاقة الصعود", isPresented: $shown, titleVisibility: .visible) {
-                if Native.canScan { Button("صوّرها بالكاميرا") { Task { if let im = await Native.scan().first { await read(images: [im], file: nil) } } } }
-                Button("من الصور") { gallery = true }
-                Button("من الملفات") { Task { if let u = await Native.file([.pdf, .image]) { await read(file: u) } } }
-                Button("إلغاء", role: .cancel) {}
-            } message: { Text("تأخذها من شركة الطيران بعد التسجيل للرحلة.") }
+            .confirmationDialog(L("بطاقة الصعود"), isPresented: $shown, titleVisibility: .visible) {
+                if Native.canScan { Button(L("صوّرها بالكاميرا")) { Task { if let im = await Native.scan().first { await read(images: [im], file: nil) } } } }
+                Button(L("من الصور")) { gallery = true }
+                Button(L("من الملفات")) { Task { if let u = await Native.file([.pdf, .image]) { await read(file: u) } } }
+                Button(L("إلغاء"), role: .cancel) {}
+            } message: { Text(L("تأخذها من شركة الطيران بعد التسجيل للرحلة.")) }
             .photosPicker(isPresented: $gallery, selection: $photo, matching: .images)
             .onChange(of: photo) { _, p in
                 guard let p else { return }
                 photo = nil
-                Task { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { await read(images: [im], file: nil) } else { note = "تعذّرت قراءة الصورة." } }
+                Task { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { await read(images: [im], file: nil) } else { note = L("تعذّرت قراءة الصورة.") } }
             }
             .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
-            .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+            .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
     }
 
     private func read(file u: URL) async {
         let open = u.startAccessingSecurityScopedResource()
         let d = try? Data(contentsOf: u)
         if open { u.stopAccessingSecurityScopedResource() }
-        guard let d else { note = "تعذّر فتح الملف."; return }
+        guard let d else { note = L("تعذّر فتح الملف."); return }
         if let im = UIImage(data: d) { await read(images: [im], file: nil) } else { await read(images: Paper.images(d, limit: 4, side: 2400), file: d) }
     }
 
@@ -43,8 +43,8 @@ struct BoardingAdder: ViewModifier {
         let r = await DocReader.read(images, hint: .ticket, text: file.map(Paper.text) ?? [])
         guard var d = vault.docs.first(where: { $0.id == id }) else { return }
         switch Boarding.merge(r, into: &d) {
-        case .none: note = "لم نجد رمز بطاقة الصعود في هذه الصورة. جرّب صورة أوضح يظهر فيها الرمز كاملًا."
-        case .some(false): note = "هذه بطاقة صعود لرحلة أخرى، لا لهذه التذكرة."
+        case .none: note = L("لم نجد رمز بطاقة الصعود في هذه الصورة. جرّب صورة أوضح يظهر فيها الرمز كاملًا.")
+        case .some(false): note = L("هذه بطاقة صعود لرحلة أخرى، لا لهذه التذكرة.")
         case .some(true):
             let extra = file ?? Paper.pdf(images)
             let all = (try? Data(contentsOf: vault.url(d))).flatMap { Paper.merge($0, extra) }

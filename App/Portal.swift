@@ -6,13 +6,13 @@ import SwiftUI
 private struct House: Identifiable {
     let id: String, name: String, line: String, top: Color, low: Color
     static func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
-    static let all = [
-        House(id: "HouseMinistry", name: "وزارة البرمجة والتعريب", line: "برامج تتكلم العربية", top: c(18, 104, 76), low: c(7, 56, 42)),
-        House(id: "HouseHolding", name: "الظاهري هولدينغز", line: "سيارات، عقارات، أصول رقمية", top: c(31, 53, 154), low: c(15, 26, 98)),
-        House(id: "HouseAlpha", name: "ألفا", line: "تطبيقات صُنعت باليد", top: c(142, 22, 28), low: c(77, 3, 7)),
-        House(id: "HouseMiqat", name: "ميقات", line: "نوبات العمل والراتب", top: c(19, 105, 126), low: c(8, 53, 67)),
-        House(id: "HouseHisn", name: "حصن", line: "الحاسوب من هاتفك", top: c(96, 64, 38), low: c(44, 28, 16))
-    ]
+    static var all: [House] { [
+        House(id: "HouseMinistry", name: L("وزارة البرمجة والتعريب"), line: L("برامج تتكلم العربية"), top: c(18, 104, 76), low: c(7, 56, 42)),
+        House(id: "HouseHolding", name: L("الظاهري هولدينغز"), line: L("سيارات، عقارات، أصول رقمية"), top: c(31, 53, 154), low: c(15, 26, 98)),
+        House(id: "HouseAlpha", name: L("ألفا"), line: L("تطبيقات صُنعت باليد"), top: c(142, 22, 28), low: c(77, 3, 7)),
+        House(id: "HouseMiqat", name: L("ميقات"), line: L("نوبات العمل والراتب"), top: c(19, 105, 126), low: c(8, 53, 67)),
+        House(id: "HouseHisn", name: L("حصن"), line: L("الحاسوب من هاتفك"), top: c(96, 64, 38), low: c(44, 28, 16))
+    ] }
 }
 
 /// الشريط: البطاقات تمر من اليسار إلى اليمين بلا توقف. البطاقات نفسها لا يُعاد رسمها، يتغيّر مكانها فقط
@@ -33,7 +33,7 @@ struct Ribbon: View {
             .clipped()
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(House.all.map(\.name).joined(separator: "، ")).accessibilityIdentifier("ribbon")
+            .accessibilityLabel(House.all.map(\.name).joined(separator: L("، "))).accessibilityIdentifier("ribbon")
     }
     private func place(_ d: Date) -> CGFloat {
         let lap = Double(Self.wide + Self.gap) * Double(House.all.count)
@@ -63,7 +63,7 @@ struct Ribbon: View {
             .background(LinearGradient(colors: [h.top, h.low], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ink.gilt.opacity(0.4), lineWidth: 1) }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .environment(\.layoutDirection, .rightToLeft)
+            .environment(\.layoutDirection, Lingo.flow)
         }
     }
 }
@@ -73,8 +73,8 @@ struct PortalHead: View {
     var body: some View {
         VStack(spacing: 1) {
             Image("Crest").resizable().scaledToFit().frame(width: 112, height: 112).accessibilityHidden(true)
-            Text("خزنة").font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
-            Text("الخدمات والإعدادات").font(.subheadline).foregroundStyle(.white.opacity(0.9))
+            Text(L("خزنة")).font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
+            Text(L("الخدمات والإعدادات")).font(.subheadline).foregroundStyle(.white.opacity(0.9))
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .frame(maxWidth: .infinity).padding(.top, -38).padding(.bottom, 18)
@@ -99,7 +99,7 @@ struct PortalTabs: View {
             ForEach(PortalPart.allCases, id: \.self) { p in
                 let on = p == part
                 Button { tap(.light); withAnimation(.snappy(duration: 0.28)) { part = p } } label: {
-                    Text(p.rawValue).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? .primary : .secondary)
+                    Text(L(p.rawValue)).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? .primary : .secondary)
                         .lineLimit(1).minimumScaleFactor(0.65)
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .overlay(alignment: .bottom) { if on { Capsule().fill(Color.accentColor).frame(height: 3).padding(.horizontal, 12).matchedGeometryEffect(id: "line", in: line) } }
@@ -191,11 +191,11 @@ struct WidgetPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
-                Text("اضغط مطوّلًا على الشاشة الرئيسية أو شاشة القفل، ثم أضف أداة واختر خزنة. تعرض الأسماء والتواريخ فقط.").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                named("متوسطة") { tile(SummaryView(data: data, now: Date(), wide: true), 330, 158) }
-                named("كبيرة") { tile(SummaryLarge(data: data, now: Date()), 330, 330) }
-                named("صغيرة") { tile(SummaryView(data: data, now: Date(), wide: false), 158, 158) }
-                named("شاشة القفل") {
+                Text(L("اضغط مطوّلًا على الشاشة الرئيسية أو شاشة القفل، ثم أضف أداة واختر خزنة. تعرض الأسماء والتواريخ فقط.")).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                named(L("متوسطة")) { tile(SummaryView(data: data, now: Date(), wide: true), 330, 158) }
+                named(L("كبيرة")) { tile(SummaryLarge(data: data, now: Date()), 330, 330) }
+                named(L("صغيرة")) { tile(SummaryView(data: data, now: Date(), wide: false), 158, 158) }
+                named(L("شاشة القفل")) {
                     HStack(spacing: 14) {
                         SummaryLockRound(data: data, now: Date()).frame(width: 62, height: 62)
                         SummaryLockWide(data: data, now: Date()).frame(width: 160)
@@ -207,7 +207,7 @@ struct WidgetPage: View {
             .padding(20)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("أداة الشاشة").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(L("أداة الشاشة")).navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("widget-preview")
     }
     private func named(_ name: String, @ViewBuilder _ v: () -> some View) -> some View {

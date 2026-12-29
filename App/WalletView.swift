@@ -43,8 +43,7 @@ struct WalletView: View {
     @State private var piled = false        // بقية البطاقات متجمعة في الأسفل
     @State private var opened = false       // الوثيقة مفتوحة، فتختفي الكومة أيضًا
     @State private var sheet: Sheet?
-    @State private var hold = false         // رجعت وأنت تعدّل وثيقة مقفلة: نطلب بصمة الوجه
-    @State private var asking = false
+    @ObservedObject private var door = Door.shared
 
     private let strip: CGFloat = 62         // ما يظهر من كل بطاقة تحت التي فوقها
 
@@ -77,7 +76,7 @@ struct WalletView: View {
             case .link: AddView(path: [.link])
             case .settings: SettingsView()
             case .restore: SettingsView(restore: true)
-            case .copy: NavigationStack { AutoCopyView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { sheet = nil } } } }
+            case .copy: NavigationStack { AutoCopyView().toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { sheet = nil } } } }
             case .search: SearchView { d, page, word in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d, page: page, word: word) } }
             case .bundle: OneFile()
             case .trip(let i): TripView(id: i)
@@ -85,11 +84,12 @@ struct WalletView: View {
         }
         .onChange(of: router.target, initial: true) { _, _ in follow() }
         .onChange(of: vault.loaded) { _, _ in follow() }
-        .onChange(of: hand.on) { _, on in if !on { follow() } }
+        .onChange(of: hand.on) { _, on in if !on { Task { await door.come() }; follow() } }
+        .onChange(of: door.shut) { _, s in if !s { follow() } }
         .onChange(of: phase) { _, p in guardScreen(p) }
         .task(id: phase) { if phase == .active { await inbox.scan(force: false) } }
-        .alert("خزنة", isPresented: Binding(get: { vault.problem != nil }, set: { if !$0 { vault.problem = nil } })) {
-            Button("حسنًا") {}
+        .alert(L("خزنة"), isPresented: Binding(get: { vault.problem != nil }, set: { if !$0 { vault.problem = nil } })) {
+            Button(L("حسنًا")) {}
         } message: { Text(vault.problem ?? "") }
     }
 
@@ -101,18 +101,14 @@ struct WalletView: View {
             Curtain.drop()
         case .background:
             Curtain.drop(force: true)
+            Door.shared.leave()
             guard let s = shown, vault.docs.first(where: { $0.id == s.id })?.sensitive == true else { return }
-            if case .edit = sheet { hold = true } else { Native.closePreview(); hide(false) }
+            // تعديل لم تحفظه يبقى مكانه: الباب وحده يكفيه
+            if case .edit = sheet { if FaceGate.ready { return }; sheet = nil }
+            Native.closePreview()
+            hide(false)
         case .active:
-            if hold {
-                hold = false
-                asking = true
-                Task {
-                    if await FaceGate.ask("للرجوع إلى تعديل الوثيقة") != .ok { sheet = nil; hide(false) }
-                    asking = false
-                    Curtain.lift()
-                }
-            } else if !asking { Curtain.lift() }
+            Task { await door.come() }
         @unknown default: break
         }
     }
@@ -148,7 +144,7 @@ struct WalletView: View {
                     AlertBar(doc: u) { jump(u) }.padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
                 if copy.plan?.trouble != nil {
-                    NoticeBar(icon: "externaldrive.badge.exclamationmark", title: "النسخ التلقائي توقّف", line: "المس لإصلاحه", tint: NoticeBar.amber) { sheet = .copy }
+                    NoticeBar(icon: "externaldrive.badge.exclamationmark", title: L("النسخ التلقائي توقّف"), line: L("المس لإصلاحه"), tint: NoticeBar.amber) { sheet = .copy }
                         .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
               }
@@ -189,8 +185,8 @@ struct WalletView: View {
             .offset(y: y)
             .opacity(out || (piled && depth > 2) ? 0 : 1)
             .zIndex(mine != nil ? 1000 : Double(i))
-            .accessibilityAction(named: "انقلها إلى الأعلى") { move(d, by: -1) }
-            .accessibilityAction(named: "انقلها إلى الأسفل") { move(d, by: 1) }
+            .accessibilityAction(named: L("انقلها إلى الأعلى")) { move(d, by: -1) }
+            .accessibilityAction(named: L("انقلها إلى الأسفل")) { move(d, by: 1) }
     }
     /// البطاقة التي أمام هذه في القائمة: كم تبعد عنها، وأين تنتظر في الكومة أسفل الشاشة
     private func ahead(_ d: Doc, _ size: CGSize, _ bottom: CGFloat) -> (gap: CGFloat, pile: CGFloat) {
@@ -253,21 +249,21 @@ struct WalletView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Text("خزنة").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+            Text(L("خزنة")).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             Spacer()
             GlassGroup {
                 HStack(spacing: 10) {
                     if !vault.docs.isEmpty {
                         Button { sheet = .search } label: { Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).frame(width: 24, height: 24) }
-                            .accessibilityLabel("بحث")
+                            .accessibilityLabel(L("بحث"))
                     }
                     Menu {
-                        Button("ملف واحد من عدة وثائق", systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
-                        Button("الإعدادات", systemImage: "gearshape") { sheet = .settings }
+                        Button(L("ملف واحد من عدة وثائق"), systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
+                        Button(L("الإعدادات"), systemImage: "gearshape") { sheet = .settings }
                     } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
-                        .accessibilityLabel("المزيد")
+                        .accessibilityLabel(L("المزيد"))
                     Button { sheet = .add(nil) } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
-                        .accessibilityLabel("أضف وثيقة").accessibilityIdentifier("add")
+                        .accessibilityLabel(L("أضف وثيقة")).accessibilityIdentifier("add")
                 }
             }
         }
@@ -282,16 +278,16 @@ struct WalletView: View {
             CardFace(doc: Doc(kind: .passport))
                 .shadow(color: .black.opacity(0.22), radius: 16, y: 9)
                 .padding(.horizontal, 16)
-            Text("ابدأ بجوازك").font(.title2.bold()).padding(.top, 34)
-            Text("صوّره مرة واحدة، ثم افتحه بوجهك متى احتجته. كل شيء يبقى داخل هاتفك.")
+            Text(L("ابدأ بجوازك")).font(.title2.bold()).padding(.top, 34)
+            Text(L("صوّره مرة واحدة، ثم افتحه بوجهك متى احتجته. كل شيء يبقى داخل هاتفك."))
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .padding(.horizontal, 36).padding(.top, 8)
             Spacer(minLength: 20)
             VStack(spacing: 12) {
-                Button { sheet = .add(.passport) } label: { Text("أضف الجواز").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
+                Button { sheet = .add(.passport) } label: { Text(L("أضف الجواز")).font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
                     .glassyMain()
-                Button("وثيقة أخرى") { sheet = .add(nil) }.frame(minHeight: 44)
-                Button("استرجع من نسخة احتياطية") { sheet = .restore }.frame(minHeight: 44)
+                Button(L("وثيقة أخرى")) { sheet = .add(nil) }.frame(minHeight: 44)
+                Button(L("استرجع من نسخة احتياطية")) { sheet = .restore }.frame(minHeight: 44)
             }
             .padding(.horizontal, 16).padding(.bottom, 12)
         }
@@ -321,12 +317,14 @@ struct WalletView: View {
 
     private func follow() {
         // في وضع التسليم لا يفتح تنبيه ولا اختصار وثيقة أخرى. ينتظر حتى تخرج أنت
-        guard vault.loaded, !hand.on, let t = router.target else { return }
+        guard vault.loaded, !hand.on, !door.shut, let t = router.target else { return }
         router.target = nil
         switch t {
         case .passport:
+            door.guide()
             if let d = vault.docs.first(where: { $0.kind == .passport }) { jump(d) } else { sheet = .add(.passport) }
         case .doc(let id):
+            door.guide()
             if let d = vault.docs.first(where: { $0.id == id }) { jump(d) }
         case .trip(let id):
             if vault.docs.contains(where: { $0.id == id }) { hide(false); sheet = .trip(id) }
@@ -360,9 +358,9 @@ struct AlertBar: View {
     private var expired: Bool { (doc.daysLeft ?? 0) < 0 }
     private var line: String {
         guard let n = doc.daysLeft else { return "" }
-        if n < 0 { return "انتهت صلاحيتها" }
-        if n == 0 { return "تنتهي صلاحيتها اليوم" }
-        return "تنتهي صلاحيتها بعد " + spanText(days: n)
+        if n < 0 { return L("انتهت صلاحيتها") }
+        if n == 0 { return L("تنتهي صلاحيتها اليوم") }
+        return L("تنتهي صلاحيتها بعد %@", spanText(days: n))
     }
     private var tint: Color {
         expired ? Color(red: 0.62, green: 0.14, blue: 0.12) : NoticeBar.amber
@@ -402,7 +400,7 @@ struct NoticeBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title + "، " + line)
+        .accessibilityLabel(L("%1$@، %2$@", title, line))
     }
 }
 
@@ -518,7 +516,7 @@ private struct Incoming: View {
     var body: some View {
         if let given { AddView(path: [.agent(AddView.Job(given))]) }
         else if failed {
-            ContentUnavailableView { Label("تعذّر فتح الملف", systemImage: "doc.questionmark") } description: { Text("احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك.") } actions: { Button("حسنًا") { dismiss() } }
+            ContentUnavailableView { Label(L("تعذّر فتح الملف"), systemImage: "doc.questionmark") } description: { Text(L("احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك.")) } actions: { Button(L("حسنًا")) { dismiss() } }
         } else {
             ProgressView().controlSize(.large).task {
                 if let (d, n) = await Native.load(url) {

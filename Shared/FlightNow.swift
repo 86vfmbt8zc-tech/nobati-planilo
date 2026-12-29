@@ -54,29 +54,29 @@ enum FlightNow: Equatable {
     func title(_ a: FlightFacts, _ s: FlightState, _ t: Date = Date()) -> String {
         let gate = s.gate.isEmpty ? "" : " " + ltr(digits(s.gate))
         switch self {
-        case .early: return s.leave.map { $0 > t } == true ? "انطلق إلى المطار " + hour(s.leave!) : "رحلتك اليوم إلى " + a.to
-        case .airport: return s.desks.isEmpty ? "الحقيبة ثم التفتيش" : "التسجيل " + ltr(digits(s.desks))
-        case .gate: return gate.isEmpty ? "امشِ إلى بوابتك" : "امشِ إلى البوابة" + gate
-        case .boarding: return gate.isEmpty ? "وقت الصعود" : "الصعود من البوابة" + gate
-        case .closing: return gate.isEmpty ? "البوابة تغلق" : "البوابة" + gate + " تغلق"
-        case .air: return "في الطريق إلى " + a.to
-        case .landed: return "الحمد لله على السلامة"
-        case .off: return "أُلغيت الرحلة"
+        case .early: return s.leave.map { $0 > t } == true ? L("انطلق إلى المطار %@", hour(s.leave!)) : L("رحلتك اليوم إلى %@", a.to)
+        case .airport: return s.desks.isEmpty ? L("الحقيبة ثم التفتيش") : L("التسجيل %@", ltr(digits(s.desks)))
+        case .gate: return gate.isEmpty ? L("امشِ إلى بوابتك") : L("امشِ إلى البوابة%@", gate)
+        case .boarding: return gate.isEmpty ? L("وقت الصعود") : L("الصعود من البوابة%@", gate)
+        case .closing: return gate.isEmpty ? L("البوابة تغلق") : L("البوابة%@ تغلق", gate)
+        case .air: return L("في الطريق إلى %@", a.to)
+        case .landed: return L("الحمد لله على السلامة")
+        case .off: return L("أُلغيت الرحلة")
         }
     }
     /// والسطر الصغير تحتها
     func line(_ a: FlightFacts, _ s: FlightState) -> String {
-        let seat = s.seat.isEmpty ? "" : "المقعد " + ltr(digits(s.seat))
+        let seat = s.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(s.seat)))
         switch self {
         case .early, .airport, .gate:
-            if s.late != nil { return "تغيّر الموعد: الإقلاع " + hour(s.depart, a.fromZone) }
-            if self == .early { return "كن في المطار " + hour(s.depart.addingTimeInterval(-FlightNow.ahead), a.fromZone) }
-            if self == .airport, s.gate.isEmpty, a.live { return "ننبّهك حين تُعلن البوابة" }
-            return [self == .airport && !s.gate.isEmpty ? "البوابة " + ltr(digits(s.gate)) : "", "الصعود " + hour(s.board, a.fromZone), self == .airport ? "" : seat].filter { !$0.isEmpty }.joined(separator: "، ")
-        case .boarding, .closing: return seat.isEmpty ? "جهّز جوازك وبطاقة الصعود" : seat + "، جهّز جوازك"
-        case .air: return "الوصول " + hour(s.arrive, a.toZone)
-        case .landed: return "موعد الوصول إلى " + a.to + " " + hour(s.arrive, a.toZone)
-        case .off: return "راجع شركة الطيران"
+            if s.late != nil { return L("تغيّر الموعد: الإقلاع %@", hour(s.depart, a.fromZone)) }
+            if self == .early { return L("كن في المطار %@", hour(s.depart.addingTimeInterval(-FlightNow.ahead), a.fromZone)) }
+            if self == .airport, s.gate.isEmpty, a.live { return L("ننبّهك حين تُعلن البوابة") }
+            return [self == .airport && !s.gate.isEmpty ? L("البوابة %@", ltr(digits(s.gate))) : "", L("الصعود %@", hour(s.board, a.fromZone)), self == .airport ? "" : seat].filter { !$0.isEmpty }.joined(separator: L("، "))
+        case .boarding, .closing: return seat.isEmpty ? L("جهّز جوازك وبطاقة الصعود") : L("%@، جهّز جوازك", seat)
+        case .air: return L("الوصول %@", hour(s.arrive, a.toZone))
+        case .landed: return L("موعد الوصول إلى %1$@ %2$@", a.to, hour(s.arrive, a.toZone))
+        case .off: return L("راجع شركة الطيران")
         }
     }
     private func hour(_ d: Date, _ z: String? = nil) -> String { hourText(d, z.flatMap(TimeZone.init(identifier:))) }
@@ -89,7 +89,7 @@ enum FlightNow: Equatable {
         default: return s.depart
         }
     }
-    var goalText: String { self == .air ? "حتى الوصول" : "حتى الإقلاع" }
+    var goalText: String { self == .air ? L("حتى الوصول") : L("حتى الإقلاع") }
 
     var icon: String {
         switch self {

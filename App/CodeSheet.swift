@@ -12,10 +12,10 @@ struct CodeSheet: View {
     private var items: [Item] {
         var l: [Item] = []
         for (i, c) in (doc.codes ?? []).enumerated() {
-            l.append(Item(name: (doc.codes?.count ?? 0) > 1 ? "الأصلي " + digits(i + 1) : "الأصلي", code: c, note: "الرمز المطبوع على الوثيقة نفسها."))
+            l.append(Item(name: (doc.codes?.count ?? 0) > 1 ? L("الأصلي %@", digits(i + 1)) : L("الأصلي"), code: c, note: L("الرمز المطبوع على الوثيقة نفسها.")))
         }
-        if let c = CodeArt.card(doc) { l.append(Item(name: "بياناتي", code: c, note: "الاسم والرقم والصلاحية. أي هاتف يقرؤها بالكاميرا.")) }
-        if let c = CodeArt.bars(doc) { l.append(Item(name: "الرقم", code: c, note: "الرقم وحده، لقارئ الخطوط.")) }
+        if let c = CodeArt.card(doc) { l.append(Item(name: L("بياناتي"), code: c, note: L("الاسم والرقم والصلاحية. أي هاتف يقرؤها بالكاميرا."))) }
+        if let c = CodeArt.bars(doc) { l.append(Item(name: L("الرقم"), code: c, note: L("الرقم وحده، لقارئ الخطوط."))) }
         return l
     }
     static func has(_ d: Doc) -> Bool { d.codes?.isEmpty == false || CodeArt.card(d) != nil }
@@ -24,7 +24,7 @@ struct CodeSheet: View {
         NavigationStack {
             VStack(spacing: 22) {
                 if items.count > 1 {
-                    Picker("الرمز", selection: $pick) { ForEach(items.indices, id: \.self) { Text(items[$0].name).tag($0) } }.pickerStyle(.segmented)
+                    Picker(L("الرمز"), selection: $pick) { ForEach(items.indices, id: \.self) { Text(items[$0].name).tag($0) } }.pickerStyle(.segmented)
                 }
                 Spacer(minLength: 0)
                 if items.indices.contains(pick) {
@@ -34,16 +34,16 @@ struct CodeSheet: View {
                             .frame(maxWidth: 300, maxHeight: it.code.shape == .bars || it.code.shape == .pdf417 ? 150 : 300)
                             .padding(22)
                             .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .accessibilityLabel("رمز " + it.name).accessibilityIdentifier("code")
-                    } else { ContentUnavailableView("تعذّر رسم الرمز", systemImage: "qrcode") }
+                            .accessibilityLabel(L("رمز %@", it.name)).accessibilityIdentifier("code")
+                    } else { ContentUnavailableView(L("تعذّر رسم الرمز"), systemImage: "qrcode") }
                     Text(it.note).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 Spacer(minLength: 0)
-                Text("للتعبئة السريعة فقط. لا يحل محل الوثيقة نفسها.").font(.footnote).foregroundStyle(.secondary)
+                Text(L("للتعبئة السريعة فقط. لا يحل محل الوثيقة نفسها.")).font(.footnote).foregroundStyle(.secondary)
             }
             .padding(20)
             .navigationTitle(doc.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
         }
         .presentationDetents([.large])
         .onAppear { bright(true) }

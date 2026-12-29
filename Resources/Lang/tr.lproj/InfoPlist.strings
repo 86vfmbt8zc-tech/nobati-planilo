@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "Khazna";
+"NSFaceIDUsageDescription" = "Kilitli belgelerini yüzünle açmak için.";
+"NSCameraUsageDescription" = "Belgelerini ve havalimanındaki kalkış ekranını fotoğraflamak için.";
+"NSLocationWhenInUseUsageDescription" = "Yolculuk günü havalimanına vardığını bilmek, kapını söylemek ve ne zaman yola çıkacağını hesaplamak için.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Yolculuk günü uygulama kapalıyken bile havalimanına vardığını bilmek, kapını ve biniş saatini söylemek ve ne zaman yola çıkacağını hesaplamak için.";
+"افتح الجواز" = "Pasaportu aç";
+"أضف وثيقة" = "Belge ekle";

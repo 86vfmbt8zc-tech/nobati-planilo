@@ -56,7 +56,7 @@ struct CardFace: View, Equatable {
             .drawingGroup()
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([doc.name, doc.validity?.text ?? "", doc.sensitive ? "مقفلة" : ""].filter { !$0.isEmpty }.joined(separator: "، "))
+            .accessibilityLabel([doc.name, doc.validity?.text ?? "", doc.sensitive ? L("مقفلة") : ""].filter { !$0.isEmpty }.joined(separator: L("، ")))
     }
 
     private var amber: Color { Color(red: 1, green: 0.80, blue: 0.45) }
@@ -111,7 +111,7 @@ struct CardFace: View, Equatable {
     @ViewBuilder private var warning: some View {
         if isPicture, let v = doc.validity, v.warn {
             let left = doc.daysLeft ?? 0
-            Label(left > 0 ? "باقي " + spanText(days: left) : v.text, systemImage: "exclamationmark.triangle.fill")
+            Label(left > 0 ? L("باقي %@", spanText(days: left)) : v.text, systemImage: "exclamationmark.triangle.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.black)
                 .padding(.horizontal, 10).padding(.vertical, 5)
@@ -213,10 +213,10 @@ struct PassportLeaf: View {
             // هالة هادئة، فتُقرأ الكلمات فوق النقشة
             EllipticalGradient(stops: [.init(color: Ink.paper, location: 0.35), .init(color: Ink.paper.opacity(0), location: 1)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.46)
             VStack(spacing: 0) {
-                Text("الجواز الإلكتروني").font(.kufi(33, relativeTo: .title))
+                Text(L("الجواز الإلكتروني")).font(.kufi(33, relativeTo: .title))
                 Text("E-PASSPORT").font(.system(size: 21, weight: .semibold)).tracking(7).offset(x: 3.5).padding(.top, 2)
                 Rectangle().fill(color.opacity(0.5)).frame(width: 54, height: 1).padding(.vertical, 13)
-                Text("نسخة رقمية من الجواز الأصلي").font(.system(size: 13, weight: .medium))
+                Text(L("نسخة رقمية من الجواز الأصلي")).font(.system(size: 13, weight: .medium))
                 Text("Digital copy of the original").font(.system(size: 12)).opacity(0.75).padding(.top, 2)
             }
             .foregroundStyle(color)

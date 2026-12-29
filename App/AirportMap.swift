@@ -42,9 +42,9 @@ struct AirportMap: View {
                 if !ready { ProgressView().tint(Gold.ink).controlSize(.large) }
             }
             .ignoresSafeArea()
-            .navigationTitle("مطار " + up.flight.fromCity).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(L("مطار %@", up.flight.fromCity)).navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
         }
         .preferredColorScheme(.dark)
         .task { await day.refresh() }
@@ -113,8 +113,8 @@ struct AirportMapCard: View {
                 Image("Terminal").resizable().scaledToFill().frame(height: 168).frame(maxWidth: .infinity).clipped()
                 LinearGradient(colors: [.clear, Color(red: 58 / 255, green: 4 / 255, blue: 10 / 255).opacity(0.92)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("طريقك في المطار").font(.headline).foregroundStyle(Gold.ink)
-                    Text("من الباب إلى البوابة خطوة بخطوة").font(.subheadline).foregroundStyle(.white.opacity(0.82))
+                    Text(L("طريقك في المطار")).font(.headline).foregroundStyle(Gold.ink)
+                    Text(L("من الباب إلى البوابة خطوة بخطوة")).font(.subheadline).foregroundStyle(.white.opacity(0.82))
                 }
                 .padding(16)
             }

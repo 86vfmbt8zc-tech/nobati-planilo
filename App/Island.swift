@@ -90,8 +90,8 @@ enum Island {
             if new != nil { _ = first(u.key + stage.rawValue) }
         }
         let go = hourText(s.depart, TimeZone(identifier: facts.fromZone))
-        await later(.day, begin, walk, "رحلتك اليوم إلى " + facts.to, "الإقلاع " + go)
-        await later(.gate, walk, s.depart, s.gate.isEmpty ? "امشِ إلى بوابتك" : "امشِ إلى البوابة " + ltr(digits(s.gate)), "الصعود " + hourText(s.board, TimeZone(identifier: facts.fromZone)))
+        await later(.day, begin, walk, L("رحلتك اليوم إلى %@", facts.to), L("الإقلاع %@", go))
+        await later(.gate, walk, s.depart, s.gate.isEmpty ? L("امشِ إلى بوابتك") : L("امشِ إلى البوابة %@", ltr(digits(s.gate))), L("الصعود %@", hourText(s.board, TimeZone(identifier: facts.fromZone))))
     }
 
     // MARK: مواعيد الوثائق الأخرى
@@ -106,15 +106,15 @@ enum Island {
         for d in docs {
             if let t = d.start, d.flights?.isEmpty ?? true {
                 let c = cal.dateComponents([.hour, .minute], from: t)
-                let (word, line, lead, tail): (String, String, Double, Double) = d.kind == .hotel ? ("حتى الدخول", "الدخول من ", 4, 4) : d.kind == .ticket ? ("حتى الانطلاق", "الانطلاق ", 3, 0.4) : ("حتى الموعد", "موعدك ", 3, 1)
+                let (word, line, lead, tail): (String, String, Double, Double) = d.kind == .hotel ? (L("حتى الدخول"), L("الدخول من %@"), 4, 4) : d.kind == .ticket ? (L("حتى الانطلاق"), L("الانطلاق %@"), 3, 0.4) : (L("حتى الموعد"), L("موعدك %@"), 3, 1)
                 // يوم بلا ساعة: يظهر من الثامنة صباحًا بلا عدّ
-                if c.hour == 0, c.minute == 0 { out.append(Note(doc: d.id, icon: d.kind.icon, from: at(t, 8), to: at(t, 21), state: .init(title: d.name, line: "اليوم"), place: d.place ?? "")) }
-                else { out.append(Note(doc: d.id, icon: d.kind.icon, from: t.addingTimeInterval(-lead * 3600), to: t.addingTimeInterval(tail * 3600), state: .init(title: d.name, line: line + hourText(t, nil), goal: t, word: word), place: d.place ?? "")) }
+                if c.hour == 0, c.minute == 0 { out.append(Note(doc: d.id, icon: d.kind.icon, from: at(t, 8), to: at(t, 21), state: .init(title: d.name, line: L("اليوم")), place: d.place ?? "")) }
+                else { out.append(Note(doc: d.id, icon: d.kind.icon, from: t.addingTimeInterval(-lead * 3600), to: t.addingTimeInterval(tail * 3600), state: .init(title: d.name, line: String(format: line, hourText(t, nil)), goal: t, word: word), place: d.place ?? "")) }
             }
             guard let e = d.expiry, d.kind != .hotel, d.kind != .ticket else { continue }
-            out.append(Note(doc: d.id, icon: d.kind.icon, from: at(e, 9), to: at(e, 21), state: .init(title: "تنتهي الصلاحية اليوم", line: d.name)))
+            out.append(Note(doc: d.id, icon: d.kind.icon, from: at(e, 9), to: at(e, 21), state: .init(title: L("تنتهي الصلاحية اليوم"), line: d.name)))
             if d.kind == .residence, let l = cal.date(byAdding: .day, value: -60, to: e) {
-                out.append(Note(doc: d.id, icon: d.kind.icon, from: at(l, 9), to: at(l, 21), state: .init(title: "آخر يوم لطلب التجديد", line: d.name + " تنتهي " + dateText(e))))
+                out.append(Note(doc: d.id, icon: d.kind.icon, from: at(l, 9), to: at(l, 21), state: .init(title: L("آخر يوم لطلب التجديد"), line: L("%1$@ تنتهي %2$@", d.name, dateText(e)))))
             }
         }
         return out.sorted { $0.from < $1.from }

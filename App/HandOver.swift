@@ -104,7 +104,7 @@ private struct HandView: View {
             if hand.pages.isEmpty { shut } else { paper.ignoresSafeArea() }
             VStack(spacing: 0) {
                 if hand.pages.count > 1 {
-                    Text(digits(page + 1) + " من " + digits(hand.pages.count)).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, edge.top + 10)
+                    Text(L("%1$@ من %2$@", digits(page + 1), digits(hand.pages.count))).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, edge.top + 10)
                 }
                 Spacer()
                 controls
@@ -113,7 +113,7 @@ private struct HandView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all)
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, Lingo.flow)
         .task {
             try? await Task.sleep(for: .seconds(5))
             withAnimation(.easeOut(duration: 0.4)) { hint = false }
@@ -124,7 +124,7 @@ private struct HandView: View {
         TabView(selection: $page) {
             ForEach(hand.pages.indices, id: \.self) { i in
                 ZoomPage(image: hand.pages[i], turned: turned, edge: edge).tag(i)
-                    .accessibilityElement().accessibilityLabel("صورة الوثيقة").accessibilityIdentifier("hand-page")
+                    .accessibilityElement().accessibilityLabel(L("صورة الوثيقة")).accessibilityIdentifier("hand-page")
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
@@ -132,21 +132,21 @@ private struct HandView: View {
     private var shut: some View {
         VStack(spacing: 14) {
             Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(Color.accentColor)
-            Text("خزنة مقفلة").font(.title3.weight(.semibold))
+            Text(L("خزنة مقفلة")).font(.title3.weight(.semibold))
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("hand-shut")
     }
 
     private var controls: some View {
         VStack(spacing: 14) {
-            if no { Text("لم نتعرّف عليك.").foregroundStyle(.red).transition(.opacity) }
-            else if hint, !hand.pages.isEmpty { Text("لا يظهر غير هذه الوثيقة، والخروج ببصمة وجهك.").foregroundStyle(.secondary).transition(.opacity) }
+            if no { Text(L("لم نتعرّف عليك.")).foregroundStyle(.red).transition(.opacity) }
+            else if hint, !hand.pages.isEmpty { Text(L("لا يظهر غير هذه الوثيقة، والخروج ببصمة وجهك.")).foregroundStyle(.secondary).transition(.opacity) }
             GlassGroup(spacing: 10) {
                 HStack(spacing: 10) {
                     exit
                     if !hand.pages.isEmpty {
                         Button { tap(.light); turned.toggle() } label: { Image(systemName: "rotate.right").font(.system(size: 17, weight: .semibold)).frame(width: 28, height: 36) }
-                            .glassy(.circle).accessibilityLabel("تدوير")
+                            .glassy(.circle).accessibilityLabel(L("تدوير"))
                     }
                 }
             }
@@ -158,7 +158,7 @@ private struct HandView: View {
 
     /// ضغطة طويلة، فلا تُطلب بصمتك كلما لمس أحد الشاشة
     private var exit: some View {
-        Label("المس مطوّلًا للخروج", systemImage: "lock.fill").font(.body.weight(.semibold))
+        Label(L("المس مطوّلًا للخروج"), systemImage: "lock.fill").font(.body.weight(.semibold))
             .padding(.horizontal, 24).frame(height: 50)
             .background { Capsule().fill(Color.accentColor.opacity(0.28)).mask { Rectangle().scaleEffect(x: fill) } }
             .glassTile(radius: 25, old: 25)
@@ -175,7 +175,7 @@ private struct HandView: View {
         asking = true
         tap(.medium)
         Task {
-            switch await FaceGate.ask("للخروج من وضع التسليم") {
+            switch await FaceGate.ask(L("للخروج من وضع التسليم")) {
             case .ok: haptic(.success); hand.finish()
             case .cancelled: break
             case .failed:

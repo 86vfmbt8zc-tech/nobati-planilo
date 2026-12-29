@@ -8,18 +8,18 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .passport: return "جواز سفر"
-        case .ticket: return "تذكرة سفر"
-        case .hotel: return "حجز إقامة"
-        case .residence: return "بطاقة إقامة"
-        case .identity: return "بطاقة هوية"
-        case .license: return "رخصة سياقة"
-        case .car: return "أوراق السيارة"
-        case .bank: return "بطاقة بنك"
-        case .insurance: return "تأمين"
-        case .certificate: return "شهادة"
-        case .contract: return "عقد"
-        case .other: return "وثيقة"
+        case .passport: return L("جواز سفر")
+        case .ticket: return L("تذكرة سفر")
+        case .hotel: return L("حجز إقامة")
+        case .residence: return L("بطاقة إقامة")
+        case .identity: return L("بطاقة هوية")
+        case .license: return L("رخصة سياقة")
+        case .car: return L("أوراق السيارة")
+        case .bank: return L("بطاقة بنك")
+        case .insurance: return L("تأمين")
+        case .certificate: return L("شهادة")
+        case .contract: return L("عقد")
+        case .other: return L("وثيقة")
         }
     }
     /// تذكرة أو حجز: له يوم ويمضي، فمكانه وحده أسفل المحفظة
@@ -27,15 +27,15 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
     /// كما تُقال في جملة: «اسحب للأعلى لفتح الجواز»
     var short: String {
         switch self {
-        case .passport: return "الجواز"
-        case .ticket: return "التذكرة"
-        case .hotel: return "الحجز"
-        case .license: return "الرخصة"
-        case .car: return "الأوراق"
-        case .residence, .identity, .bank: return "البطاقة"
-        case .insurance, .other: return "الوثيقة"
-        case .certificate: return "الشهادة"
-        case .contract: return "العقد"
+        case .passport: return L("الجواز")
+        case .ticket: return L("التذكرة")
+        case .hotel: return L("الحجز")
+        case .license: return L("الرخصة")
+        case .car: return L("الأوراق")
+        case .residence, .identity, .bank: return L("البطاقة")
+        case .insurance, .other: return L("الوثيقة")
+        case .certificate: return L("الشهادة")
+        case .contract: return L("العقد")
         }
     }
     var icon: String {
@@ -115,8 +115,8 @@ struct Doc: Codable, Identifiable, Hashable {
     var upcoming: Date? { flights?.first { !$0.over }?.depart }
 
     var name: String {
-        if !title.isEmpty { return title }
-        if kind == .ticket, let f = flights?.first, !f.from.isEmpty, !f.to.isEmpty { return "من " + f.fromCity + " إلى " + f.toCity }
+        if !title.isEmpty { return L(title) }
+        if kind == .ticket, let f = flights?.first, !f.from.isEmpty, !f.to.isEmpty { return L("من %1$@ إلى %2$@", f.fromCity, f.toCity) }
         return formal
     }
     var rgb: [Double] { tint ?? tone }
@@ -129,11 +129,11 @@ struct Doc: Codable, Identifiable, Hashable {
     /// سطر الصلاحية، وهل يستحق الانتباه
     var validity: (text: String, warn: Bool)? {
         guard let n = daysLeft, let e = expiry else { return nil }
-        if n < 0 { return ("انتهت الصلاحية", true) }
-        if n == 0 { return ("تنتهي الصلاحية اليوم", true) }
+        if n < 0 { return (L("انتهت الصلاحية"), true) }
+        if n == 0 { return (L("تنتهي الصلاحية اليوم"), true) }
         // دول كثيرة تطلب جوازًا صالحًا ستة أشهر على الأقل
-        if n <= (kind == .passport ? 180 : 90) { return ("تنتهي الصلاحية بعد " + spanText(days: n), true) }
-        return ("الصلاحية حتى " + dateText(e), false)
+        if n <= (kind == .passport ? 180 : 90) { return (L("تنتهي الصلاحية بعد %@", spanText(days: n)), true) }
+        return (L("الصلاحية حتى %@", dateText(e)), false)
     }
 }
 

@@ -47,7 +47,7 @@ final class Vault: ObservableObject {
         if FileManager.default.fileExists(atPath: index.path) {
             guard let d = try? Data(contentsOf: index) else { return }     // الهاتف ما زال مقفلًا
             guard let list = try? JSONDecoder().decode([Doc].self, from: d) else {
-                problem = "تعذّرت قراءة قائمة وثائقك. ملفاتها ما زالت محفوظة، فلا تحذف التطبيق."
+                problem = L("تعذّرت قراءة قائمة وثائقك. ملفاتها ما زالت محفوظة، فلا تحذف التطبيق.")
                 return
             }
             docs = list
@@ -182,7 +182,7 @@ final class Vault: ObservableObject {
         do {
             let d = try JSONEncoder().encode(docs)
             try d.write(to: index, options: [.atomic, .completeFileProtection])
-        } catch { problem = "تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف." }
+        } catch { problem = L("تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف.") }
         publish()
         if !quiet { Task { await readTexts(); await recognize() }; AutoCopy.shared.changed() }
         guard !quiet, !Demo.on else { return }
@@ -245,7 +245,7 @@ final class Vault: ObservableObject {
                 try? fm.removeItem(at: coverURL(new))
             }
         } catch {
-            problem = "تعذّر حفظ الوثيقة. تأكد من وجود مساحة فارغة في الهاتف."
+            problem = L("تعذّر حفظ الوثيقة. تأكد من وجود مساحة فارغة في الهاتف.")
             return false
         }
         if let i = docs.firstIndex(where: { $0.id == new.id }) { docs[i] = new } else { docs.append(new) }
@@ -326,8 +326,8 @@ final class Vault: ObservableObject {
         let items = docs.map { d -> CSSearchableItem in
             let a = CSSearchableItemAttributeSet(contentType: .pdf)
             a.title = d.name
-            a.contentDescription = d.kind.name + " في خزنة"
-            a.keywords = [d.name, d.kind.name, "خزنة"]
+            a.contentDescription = L("%@ في خزنة", d.kind.name)
+            a.keywords = [d.name, d.kind.name, L("خزنة")]
             return CSSearchableItem(uniqueIdentifier: d.id.uuidString, domainIdentifier: "docs", attributeSet: a)
         }
         let s = CSSearchableIndex.default()
@@ -396,8 +396,8 @@ enum Reminders {
             for f in d.flights ?? [] {
                 guard let go = f.depart else { continue }
                 let c = clock(go, f.start?.tz), time = c.time + (c.mark.isEmpty ? "" : " " + c.mark)
-                for (h, title, body) in [(24.0, "غدًا رحلتك إلى " + f.toCity, "الإقلاع " + time + ". سجّل للرحلة إن لم تفعل، وأضف بطاقة الصعود إلى التذكرة."),
-                                         (3.0, "رحلتك إلى " + f.toCity + " بعد 3 ساعات".westernIfNeeded, "الإقلاع " + time + ". التذكرة والجواز جاهزان في خزنة.")] {
+                for (h, title, body) in [(24.0, L("غدًا رحلتك إلى %@", f.toCity), L("الإقلاع %@. سجّل للرحلة إن لم تفعل، وأضف بطاقة الصعود إلى التذكرة.", time)),
+                                         (3.0, L("رحلتك إلى %@ بعد 3 ساعات", f.toCity), L("الإقلاع %@. التذكرة والجواز جاهزان في خزنة.", time))] {
                     let at = go.addingTimeInterval(-h * 3600)
                     // الجزيرة تنبّهك بنفسها قبلها
                     guard at > Date(), h > 3 || !island else { continue }
@@ -412,8 +412,8 @@ enum Reminders {
             }
             if let t = d.start, d.flights?.isEmpty ?? true, let at = Calendar.current.date(byAdding: .day, value: -1, to: t), at > Date() {
                 let n = UNMutableNotificationContent()
-                n.title = "غدًا: " + d.name
-                n.body = (d.kind == .hotel ? "الدخول من " : d.kind == .ticket ? "الانطلاق " : "الموعد ") + hourText(t, nil) + (d.place.map { $0.isEmpty ? "" : "، " + $0 } ?? "")
+                n.title = L("غدًا: %@", d.name)
+                n.body = (d.kind == .hotel ? L("الدخول من %@", hourText(t, nil)) : d.kind == .ticket ? L("الانطلاق %@", hourText(t, nil)) : L("الموعد %@", hourText(t, nil))) + (d.place.map { $0.isEmpty ? "" : L("، %@", $0) } ?? "")
                 n.sound = .default
                 n.userInfo = ["doc": d.id.uuidString]
                 list.append((at, UNNotificationRequest(identifier: "\(d.id)-start", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false))))
@@ -424,7 +424,7 @@ enum Reminders {
                       let at = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: day), at > Date() else { continue }
                 let n = UNMutableNotificationContent()
                 n.title = d.name
-                n.body = "تنتهي الصلاحية بعد " + spanText(days: before) + (before == 180 ? "، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر." : d.kind == .residence && before >= 60 ? ". هذا وقت طلب التجديد، وملفه جاهز في خزنة." : Renewal.applies(d.kind) && before >= 30 ? ". ملف التجديد في خزنة يقول لك ما ينقص." : ".")
+                n.body = L("تنتهي الصلاحية بعد %1$@%2$@", spanText(days: before), (before == 180 ? L("، ودول كثيرة تطلب جوازًا صالحًا ستة أشهر.") : d.kind == .residence && before >= 60 ? L(". هذا وقت طلب التجديد، وملفه جاهز في خزنة.") : Renewal.applies(d.kind) && before >= 30 ? L(". ملف التجديد في خزنة يقول لك ما ينقص.") : "."))
                 n.sound = .default
                 n.userInfo = ["doc": d.id.uuidString]
                 let t = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)
@@ -443,11 +443,11 @@ enum Reminders {
         guard on, let u = day.next else { return }
         let s = day.live.state(u)
         var l: [(String, Date, String, String)] = []
-        if day.follow, !s.here, let t = s.leave { l.append(("go-leave", t, "انطلق الآن إلى المطار", "لتكون هناك قبل الإقلاع بساعتين.")) }
+        if day.follow, !s.here, let t = s.leave { l.append(("go-leave", t, L("انطلق الآن إلى المطار"), L("لتكون هناك قبل الإقلاع بساعتين."))) }
         // إذا أعلن المطار الصعود قبل موعده فقد قلناه
         if FlightNow(s, Date()) != .off, ![.boarding, .last, .closed, .left].contains(s.said) {
-            let where_ = [s.gate.isEmpty ? "" : "البوابة " + ltr(digits(s.gate)), s.seat.isEmpty ? "" : "المقعد " + ltr(digits(s.seat))].filter { !$0.isEmpty }
-            l.append(("go-board", s.board, "موعد الصعود إلى الطائرة", where_.isEmpty ? "جهّز جوازك وبطاقة الصعود." : where_.joined(separator: "، ")))
+            let where_ = [s.gate.isEmpty ? "" : L("البوابة %@", ltr(digits(s.gate))), s.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(s.seat)))].filter { !$0.isEmpty }
+            l.append(("go-board", s.board, L("موعد الصعود إلى الطائرة"), where_.isEmpty ? L("جهّز جوازك وبطاقة الصعود.") : where_.joined(separator: L("، "))))
         }
         for (id, at, title, body) in l where at > Date().addingTimeInterval(5) {
             let n = UNMutableNotificationContent()

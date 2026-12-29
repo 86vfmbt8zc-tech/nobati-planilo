@@ -18,8 +18,8 @@ final class Agent: ObservableObject {
     enum Step: Int, CaseIterable, Identifiable {
         case read, grasp, build, lock, place
         var id: Int { rawValue }
-        var doing: String { ["أقرأ", "أفهم ما فيها", "أركّب البطاقة", "أقفلها", "أضعها في مكانها"][rawValue] }
-        var did: String { ["قرأتها", "فهمتها", "ركّبت البطاقة", "قفلتها", "وضعتها في خزنة"][rawValue] }
+        var doing: String { [L("أقرأ"), L("أفهم ما فيها"), L("أركّب البطاقة"), L("أقفلها"), L("أضعها في مكانها")][rawValue] }
+        var did: String { [L("قرأتها"), L("فهمتها"), L("ركّبت البطاقة"), L("قفلتها"), L("وضعتها في خزنة")][rawValue] }
     }
     @Published private(set) var now: Step? = .read
     @Published private(set) var said: [Step: String] = [:]
@@ -44,30 +44,30 @@ final class Agent: ObservableObject {
         defer { Task { await live.finish(self.made, self.problem); job.end() } }
         let t = Date()
         var l = await drafts(g)
-        guard !l.isEmpty else { return fail("لم أجد في هذا وثيقة أقرؤها. جرّب صورة أوضح، أو أعطني الملف نفسه.") }
+        guard !l.isEmpty else { return fail(L("لم أجد في هذا وثيقة أقرؤها. جرّب صورة أوضح، أو أعطني الملف نفسه.")) }
         await finish(.read, nil, since: t)
 
         // ٢. الفهم
         unsure = l.contains { !$0.kinds }
-        let names = l.map { d in d.kinds ? (d.doc.title.isEmpty ? d.doc.kind.name + (d.doc.kind == .ticket ? " " + route(d.doc) : "") : d.doc.title) : "وثيقة لم أعرف نوعها" }
-        await finish(.grasp, names.prefix(2).joined(separator: "، و") + (names.count > 2 ? "، وغيرهما" : ""))
+        let names = l.map { d in d.kinds ? (d.doc.title.isEmpty ? d.doc.kind.name + (d.doc.kind == .ticket ? " " + route(d.doc) : "") : L(d.doc.title)) : L("وثيقة لم أعرف نوعها") }
+        await finish(.grasp, names.prefix(2).joined(separator: L("، و")) + (names.count > 2 ? L("، وغيرهما") : ""))
 
         // ٣. التركيب
-        await finish(.build, l.count == 1 ? parts(l[0].doc) : digits(l.count) + (l.count == 2 ? " بطاقتان" : " بطاقات"))
+        await finish(.build, l.count == 1 ? parts(l[0].doc) : countText(l.count, two: " بطاقتان", many: " بطاقات", other: "البطاقات: %@"))
 
         // ٤. القفل
         for i in l.indices where !l[i].kinds { l[i].doc.sensitive = true }     // ما لا نعرفه نقفله احتياطًا
         let locked = l.filter(\.doc.sensitive).count
         open = locked == 0
-        said[.lock] = !open ? "لا تُفتح إلا ببصمة وجهك" : l[0].doc.kind == .ticket ? "لتفتحها بسرعة في المطار" : "تقفلها متى شئت من التعديل"
+        said[.lock] = !open ? L("لا تُفتح إلا ببصمة وجهك") : l[0].doc.kind == .ticket ? L("لتفتحها بسرعة في المطار") : L("تقفلها متى شئت من التعديل")
         await finish(.lock, nil)
 
         // ٥. المكان
         var out: [Doc] = [], note = ""
         for d in l { let (x, n) = put(d, vault); if let x { out.append(x); vault.keep(passes: d.passes, of: x) }; if !n.isEmpty { note = n } }
-        guard !out.isEmpty else { return fail(vault.problem ?? "تعذّر حفظ الوثيقة.") }
+        guard !out.isEmpty else { return fail(vault.problem ?? L("تعذّر حفظ الوثيقة.")) }
         withAnimation(.spring(duration: 0.55, bounce: 0.18)) { made = out }
-        await finish(.place, note.isEmpty ? "مع بطاقاتك" : note)
+        await finish(.place, note.isEmpty ? L("مع بطاقاتك") : note)
         haptic(.success)
     }
 
@@ -85,15 +85,15 @@ final class Agent: ObservableObject {
         if UIApplication.shared.applicationState == .active { tap(.soft) }
     }
 
-    private func route(_ d: Doc) -> String { d.flights?.first.map { "من " + $0.fromCity + " إلى " + $0.toCity } ?? "" }
+    private func route(_ d: Doc) -> String { d.flights?.first.map { L("من %1$@ إلى %2$@", $0.fromCity, $0.toCity) } ?? "" }
     private func parts(_ d: Doc) -> String {
         var l: [String] = []
-        if !d.holder.isEmpty { l.append("الاسم") }
-        if !d.number.isEmpty { l.append(d.kind == .ticket || d.kind == .hotel ? "رقم الحجز" : "الرقم") }
-        if d.flights?.first?.depart != nil || d.start != nil { l.append("الموعد") }
-        if d.expiry != nil, d.kind != .ticket { l.append(d.kind == .hotel ? "المغادرة" : "الصلاحية") }
-        if d.codes?.isEmpty == false { l.append("الرمز") }
-        return l.isEmpty ? "بلا بيانات مقروءة، أكملها من التعديل" : l.joined(separator: "، ")
+        if !d.holder.isEmpty { l.append(L("الاسم")) }
+        if !d.number.isEmpty { l.append(d.kind == .ticket || d.kind == .hotel ? L("رقم الحجز") : L("الرقم")) }
+        if d.flights?.first?.depart != nil || d.start != nil { l.append(L("الموعد")) }
+        if d.expiry != nil, d.kind != .ticket { l.append(d.kind == .hotel ? L("المغادرة") : L("الصلاحية")) }
+        if d.codes?.isEmpty == false { l.append(L("الرمز")) }
+        return l.isEmpty ? L("بلا بيانات مقروءة، أكملها من التعديل") : l.joined(separator: L("، "))
     }
 
     // MARK: القراءة
@@ -112,7 +112,7 @@ final class Agent: ObservableObject {
 
     private func images(_ l: [UIImage], _ flat: Bool) async -> [Draft] {
         show(l.first)
-        said[.read] = l.count == 1 ? "صورة واحدة" : digits(l.count) + (l.count == 2 ? " صورتان" : " صور")
+        said[.read] = l.count == 1 ? L("صورة واحدة") : countText(l.count, two: " صورتان", many: " صور", other: "الصور: %@")
         var sheets: [Sheet] = [], pages: [DocReader.Page] = []
         for im in l {
             let s = await Task.detached(priority: .userInitiated) { Straighten.run(im, kind: nil, scanned: flat) }.value
@@ -159,7 +159,7 @@ final class Agent: ObservableObject {
     private func text(_ s: String) async -> [Draft] {
         let lines = s.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard s.count > 12 else { return [] }
-        said[.read] = "النص الذي نسخته"
+        said[.read] = L("النص الذي نسخته")
         var r = Booking.text(lines) ?? Reading()
         if r.kind == nil { r = await DocReader.grasp([], hint: nil, text: lines) }
         guard r.kind != nil || !r.isEmpty else { return [] }
@@ -172,14 +172,14 @@ final class Agent: ObservableObject {
         let ext = (name as NSString).pathExtension.lowercased(), base = (name as NSString).deletingPathExtension
         if ext == "pkpass" || d.starts(with: [0x50, 0x4B, 3, 4]) {
             guard let r = Pass.read(d) else { return [] }
-            said[.read] = "بطاقة من محفظة"
+            said[.read] = L("بطاقة من محفظة")
             let doc = Doc(r)
             return [Draft(doc: doc, pdf: Paper.note([doc.name, doc.holder, doc.number, doc.flights?.first?.number ?? ""].filter { !$0.isEmpty }), passes: [d])]
         }
         if ext == "eml" { return await mail([Mail(raw: d)], nil) }
         if let im = UIImage(data: d) { return await images([im], EditDoc.isScreenshot(d, im)) }
         guard let p = PDFDocument(data: d), p.pageCount > 0 else { return [] }
-        if p.isLocked { said[.read] = "ملف محمي بكلمة سر"; return [] }
+        if p.isLocked { said[.read] = L("ملف محمي بكلمة سر"); return [] }
         said[.read] = pagesText(p.pageCount)
         show(await Task.detached { Paper.images(d, limit: 1, side: 1400).first }.value)
         let fit = await Task.detached(priority: .userInitiated) { Straighten.refit(d, .other) }.value ?? d
@@ -201,7 +201,7 @@ final class Agent: ObservableObject {
     private func mail(_ l: [Mail], _ known: Doc?) async -> [Draft] {
         guard let first = l.first else { return [] }
         let files = l.flatMap(\.files).filter { Mail.isPDF($0) || Pass.fits($0) }
-        said[.read] = (l.count == 1 ? "الرسالة" : "الرسائل") + (files.isEmpty ? "" : files.count == 1 ? " ومرفقها" : " ومرفقاتها")
+        said[.read] = (l.count == 1 ? L("الرسالة") : L("الرسائل")) + (files.isEmpty ? "" : files.count == 1 ? L(" ومرفقها") : L(" ومرفقاتها"))
         // الرسالة نفسها على ورق
         var pdf = Data(), seen: Html?
         if !first.html.isEmpty {
@@ -249,7 +249,7 @@ final class Agent: ObservableObject {
     }
 
     private func web(_ h: Html, _ pdf: Data?, _ u: URL) async -> [Draft] {
-        said[.read] = "صفحة من الإنترنت"
+        said[.read] = L("صفحة من الإنترنت")
         let paper = pdf ?? Paper.note([h.title] + h.lines.prefix(30))
         show(await Task.detached { Paper.images(paper, limit: 1, side: 1400).first }.value)
         var l = Booking.read(h)
@@ -272,11 +272,11 @@ final class Agent: ObservableObject {
         guard let old = v.docs.first(where: { d.doc.same(as: $0) }) else { return (v.put(d.doc, pdf: d.pdf, cover: nil) ? v.docs.first { $0.id == d.doc.id } : nil, "") }
         var o = old
         o.absorb(d.doc)
-        if o == old, old.kind == .ticket || old.kind == .hotel { return (old, "هي عندك من قبل، ولا جديد فيها") }
+        if o == old, old.kind == .ticket || old.kind == .hotel { return (old, L("هي عندك من قبل، ولا جديد فيها")) }
         // صورة أحدث للبطاقة نفسها تأتي أولًا، والقديمة تبقى بعدها
         let now = try? Data(contentsOf: v.url(old))
         let all = old.kind.shape == .sheet ? Paper.merge(now, d.pdf) : now.flatMap { Paper.merge(d.pdf, $0) }
-        return (v.put(o, pdf: all ?? d.pdf, cover: nil) ? v.docs.first { $0.id == o.id } : nil, old.kind == .ticket ? "أضفت الجديد إلى تذكرتك الموجودة" : "حدّثت بطاقتك الموجودة")
+        return (v.put(o, pdf: all ?? d.pdf, cover: nil) ? v.docs.first { $0.id == o.id } : nil, old.kind == .ticket ? L("أضفت الجديد إلى تذكرتك الموجودة") : L("حدّثت بطاقتك الموجودة"))
     }
 }
 
@@ -314,7 +314,7 @@ final class ReadLive {
 
     init() {
         guard Island.allowed else { return }
-        a = try? Activity.request(attributes: ReadActivity(began: Date()), content: ActivityContent(state: .init(text: "لحظات وتصير بطاقة"), staleDate: Date().addingTimeInterval(180), relevanceScore: 80))
+        a = try? Activity.request(attributes: ReadActivity(began: Date()), content: ActivityContent(state: .init(text: L("لحظات وتصير بطاقة")), staleDate: Date().addingTimeInterval(180), relevanceScore: 80))
     }
     func show(_ n: Int, _ text: String) {
         step = n
@@ -324,10 +324,10 @@ final class ReadLive {
     /// أنت خارج التطبيق: نقول النتيجة لحظات ثم تختفي
     func finish(_ made: [Doc], _ problem: String?) async {
         guard let a else { return }
-        guard UIApplication.shared.applicationState == .background, let text = problem == nil ? made.first?.name : "افتح خزنة وجرّب مصدرًا آخر" else { await a.end(nil, dismissalPolicy: .immediate); return }
+        guard UIApplication.shared.applicationState == .background, let text = problem == nil ? made.first?.name : L("افتح خزنة وجرّب مصدرًا آخر") else { await a.end(nil, dismissalPolicy: .immediate); return }
         let ok = problem == nil
         let c = ActivityContent(state: ReadActivity.ContentState(step: ok ? ReadActivity.steps : step, text: text, done: ok, failed: !ok), staleDate: nil, relevanceScore: 80)
-        await a.update(c, alertConfiguration: AlertConfiguration(title: ok ? "البطاقة جاهزة" : "لم تكتمل القراءة", body: LocalizedStringResource(stringLiteral: text), sound: .default))
+        await a.update(c, alertConfiguration: AlertConfiguration(title: LocalizedStringResource(stringLiteral: ok ? L("البطاقة جاهزة") : L("لم تكتمل القراءة")), body: LocalizedStringResource(stringLiteral: text), sound: .default))
         try? await Task.sleep(for: .seconds(7))
         await a.end(c, dismissalPolicy: .after(Date().addingTimeInterval(600)))
     }

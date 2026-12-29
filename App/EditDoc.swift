@@ -37,7 +37,7 @@ struct EditDoc: View {
             Form {
                 if chooseKind || !isNew {
                     Section {
-                        Picker("النوع", selection: Binding(get: { doc.kind }, set: { doc.kind = $0; chosen = true })) {
+                        Picker(L("النوع"), selection: Binding(get: { doc.kind }, set: { doc.kind = $0; chosen = true })) {
                             ForEach(DocKind.allCases) { k in Label(k.name, systemImage: k.icon).tag(k) }
                         }
                         .onChange(of: doc.kind) { _, k in
@@ -50,36 +50,36 @@ struct EditDoc: View {
                 if doc.kind == .ticket { FlightsEditor(flights: $flights) }
                 Section {
                     TextField(doc.formal, text: $doc.title)
-                    TextField("الاسم الكامل", text: $doc.holder).textContentType(.name)
-                    TextField(doc.kind == .ticket || doc.kind == .hotel ? "رقم الحجز" : "الرقم", text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
+                    TextField(L("الاسم الكامل"), text: $doc.holder).textContentType(.name)
+                    TextField(doc.kind == .ticket || doc.kind == .hotel ? L("رقم الحجز") : L("الرقم"), text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
                     if Nation.kinds.contains(doc.kind) { nationPicker }
-                    if doc.kind != .ticket { Toggle(doc.kind == .hotel ? "له تاريخ مغادرة" : "لها تاريخ انتهاء", isOn: $hasExpiry.animation()) }
+                    if doc.kind != .ticket { Toggle(doc.kind == .hotel ? L("له تاريخ مغادرة") : L("لها تاريخ انتهاء"), isOn: $hasExpiry.animation()) }
                     if hasExpiry, doc.kind != .ticket {
-                        DatePicker("تنتهي في", selection: $expiry, displayedComponents: .date)
+                        DatePicker(L("تنتهي في"), selection: $expiry, displayedComponents: .date)
                             .environment(\.calendar, Calendar(identifier: .gregorian))
                     }
-                } header: { Text("البيانات") } footer: {
-                    if unread { Text("لم نتمكن من قراءة البيانات من هذه الصورة. اكتبها بنفسك، أو جرّب صورة أوضح.") }
-                    if readNote { Text("قرأنا هذه البيانات من صورة الوثيقة داخل هاتفك. تأكد منها قبل الحفظ.") }
+                } header: { Text(L("البيانات")) } footer: {
+                    if unread { Text(L("لم نتمكن من قراءة البيانات من هذه الصورة. اكتبها بنفسك، أو جرّب صورة أوضح.")) }
+                    if readNote { Text(L("قرأنا هذه البيانات من صورة الوثيقة داخل هاتفك. تأكد منها قبل الحفظ.")) }
                 }
                 Section {
-                    Toggle(isOn: $doc.sensitive) { Label("تُفتح ببصمة الوجه", systemImage: "faceid") }
+                    Toggle(isOn: $doc.sensitive) { Label(L("تُفتح ببصمة الوجه"), systemImage: "faceid") }
                 } footer: {
-                    Text(doc.sensitive ? "تبقى داخل خزنة فقط، ولا تظهر في تطبيق الملفات." : "تظهر أيضًا في تطبيق الملفات، داخل مجلد خزنة.")
+                    Text(doc.sensitive ? L("تبقى داخل خزنة فقط، ولا تظهر في تطبيق الملفات.") : L("تظهر أيضًا في تطبيق الملفات، داخل مجلد خزنة."))
                 }
                 coverSection
                 contactSection
             }
-            .navigationTitle(isNew ? (chooseKind ? "وثيقة جديدة" : doc.kind.name) : "تعديل")
+            .navigationTitle(isNew ? (chooseKind ? L("وثيقة جديدة") : doc.kind.name) : L("تعديل"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("إلغاء")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("حفظ", action: save).disabled(busy || (isNew && pdf == nil && !typed)).fontWeight(.semibold)
+                    Button(L("حفظ"), action: save).disabled(busy || (isNew && pdf == nil && !typed)).fontWeight(.semibold)
                 }
             }
-            .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text("نقرأ الوثيقة…").font(.footnote) } }.padding(26).glassPlate() } }
-            .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+            .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text(L("نقرأ الوثيقة…")).font(.footnote) } }.padding(26).glassPlate() } }
+            .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
             .onChange(of: photos) { _, l in
                 guard !l.isEmpty else { return }
                 photos = []
@@ -104,11 +104,11 @@ struct EditDoc: View {
     }
 
     private var nationPicker: some View {
-        Picker("الدولة", selection: Binding(get: { Nation.named(doc.country)?.name ?? doc.country }, set: { doc.country = $0; chosen = true })) {
-            Text("غير محددة").tag("")
+        Picker(L("الدولة"), selection: Binding(get: { Nation.named(doc.country)?.name ?? doc.country }, set: { doc.country = $0; chosen = true })) {
+            Text(L("غير محددة")).tag("")
             if !doc.country.isEmpty, Nation.named(doc.country) == nil { Text(doc.country).tag(doc.country) }
             ForEach(Nation.all) { n in
-                HStack(spacing: 12) { FlagBadge(nation: n, size: 26); Text(n.name) }.tag(n.name)
+                HStack(spacing: 12) { FlagBadge(nation: n, size: 26); Text(n.label) }.tag(n.name)
             }
         }
         .pickerStyle(.navigationLink)
@@ -167,7 +167,7 @@ struct EditDoc: View {
                                 .overlay(alignment: .topTrailing) {
                                     if thumbs.count > 1 {
                                         Button { remove(i) } label: { Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).font(.title3).padding(6) }
-                                            .buttonStyle(.plain).accessibilityLabel("احذف الصفحة \(digits(i + 1))")
+                                            .buttonStyle(.plain).accessibilityLabel(L("احذف الصفحة %@", digits(i + 1)))
                                     }
                                 }
                         }
@@ -177,16 +177,16 @@ struct EditDoc: View {
                 .scrollIndicators(.hidden)
             }
             if photo, !busy {
-                Button { take(); adjusting = raw != nil } label: { Label("ضبط الصورة", systemImage: "slider.horizontal.3") }.accessibilityIdentifier("adjust")
+                Button { take(); adjusting = raw != nil } label: { Label(L("ضبط الصورة"), systemImage: "slider.horizontal.3") }.accessibilityIdentifier("adjust")
             }
             if Native.canScan {
-                Button { Task { await append(images: Native.scan(), scanned: true) } } label: { Label(thumbs.isEmpty ? "امسح بالكاميرا" : "امسح صفحة أخرى", systemImage: "doc.viewfinder") }
+                Button { Task { await append(images: Native.scan(), scanned: true) } } label: { Label(thumbs.isEmpty ? L("امسح بالكاميرا") : L("امسح صفحة أخرى"), systemImage: "doc.viewfinder") }
             }
-            Button { Task { if let u = await Native.file([.pdf, .image]) { await add(files: [u]) } } } label: { Label("من الملفات", systemImage: "folder") }
-            PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label("من الصور", systemImage: "photo.on.rectangle") }
-        } header: { Text(thumbs.isEmpty ? "الوثيقة" : pagesText(thumbs.count)) } footer: {
-            if thumbs.isEmpty, doc.kind == .passport { Text("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.".westernIfNeeded) }
-            else if looks.contains(where: { $0 != .raw }) { Text("أزلنا الظل وصفرة الضوء وما حول الصفحة. الأصل محفوظ، وترجع إليه من «ضبط الصورة».") }
+            Button { Task { if let u = await Native.file([.pdf, .image]) { await add(files: [u]) } } } label: { Label(L("من الملفات"), systemImage: "folder") }
+            PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label(L("من الصور"), systemImage: "photo.on.rectangle") }
+        } header: { Text(thumbs.isEmpty ? L("الوثيقة") : pagesText(thumbs.count)) } footer: {
+            if thumbs.isEmpty, doc.kind == .passport { Text(L("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.").westernIfNeeded) }
+            else if looks.contains(where: { $0 != .raw }) { Text(L("أزلنا الظل وصفرة الضوء وما حول الصفحة. الأصل محفوظ، وترجع إليه من «ضبط الصورة».")) }
         }
     }
 
@@ -205,7 +205,7 @@ struct EditDoc: View {
         take()
         let base = raw, first = base == nil
         let all = await Task.detached(priority: .userInitiated) { Paper.merge(base, data) }.value
-        guard let all else { note = "تعذّرت قراءة هذا الملف. إذا كان محميًا بكلمة سر، فأزلها ثم أعد المحاولة."; return }
+        guard let all else { note = L("تعذّرت قراءة هذا الملف. إذا كان محميًا بكلمة سر، فأزلها ثم أعد المحاولة."); return }
         raw = all
         let old = looks.count
         looks += [Look](repeating: .raw, count: max(0, Develop.pages(all) - old))
@@ -221,7 +221,7 @@ struct EditDoc: View {
             let open = u.startAccessingSecurityScopedResource()
             let d = await Task.detached { try? Data(contentsOf: u) }.value
             if open { u.stopAccessingSecurityScopedResource() }
-            guard let d else { note = "تعذّر فتح الملف."; continue }
+            guard let d else { note = L("تعذّر فتح الملف."); continue }
             if let im = UIImage(data: d) { await append(images: [im], scanned: EditDoc.isScreenshot(d, im)) } else { let cut = await refit(d, doc.kind); await append(cut ?? d, shot: cut != nil) }
             if pdf != nil, isNew, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
         }
@@ -232,7 +232,7 @@ struct EditDoc: View {
         defer { busy = false }
         var ims: [UIImage] = [], flat = true
         for p in l { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im); flat = flat && EditDoc.isScreenshot(d, im) } }
-        if ims.isEmpty { note = "تعذّرت قراءة الصور المختارة." } else { await append(images: ims, scanned: flat) }
+        if ims.isEmpty { note = L("تعذّرت قراءة الصور المختارة.") } else { await append(images: ims, scanned: flat) }
     }
     /// لقطة شاشة: مستقيمة أصلًا، والقص يضيع نصفها
     static func isScreenshot(_ d: Data, _ im: UIImage) -> Bool { d.starts(with: [0x89, 0x50, 0x4E, 0x47]) || im.size.height / max(im.size.width, 1) > 1.95 }
@@ -285,20 +285,20 @@ struct EditDoc: View {
         Section {
             CardFace(doc: doc, cover: newCover ?? (doc.hasCover ? cover : nil))
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-            PhotosPicker(selection: $coverPhoto, matching: .images) { Label("غلاف من الصور", systemImage: "photo") }
+            PhotosPicker(selection: $coverPhoto, matching: .images) { Label(L("غلاف من الصور"), systemImage: "photo") }
             if Native.canScan {
                 Button {
                     Task { if let im = await Native.scan().first { apply(cover: im) } }
-                } label: { Label("صوّر الغلاف الحقيقي", systemImage: "camera") }
+                } label: { Label(L("صوّر الغلاف الحقيقي"), systemImage: "camera") }
             }
             if newCover != nil || doc.hasCover {
-                Button("ارجع إلى الغلاف الأصلي", role: .destructive) { newCover = nil; doc.hasCover = false; doc.tint = nil }
+                Button(L("ارجع إلى الغلاف الأصلي"), role: .destructive) { newCover = nil; doc.hasCover = false; doc.tint = nil }
             }
-        } header: { Text("الغلاف") }
+        } header: { Text(L("الغلاف")) }
     }
 
     private func setCover(_ p: PhotosPickerItem) async {
-        guard let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) else { note = "تعذّرت قراءة الصورة."; return }
+        guard let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) else { note = L("تعذّرت قراءة الصورة."); return }
         apply(cover: await Task.detached { Paper.cropped(im) ?? im }.value)
     }
     private func apply(cover im: UIImage) {
@@ -313,21 +313,21 @@ struct EditDoc: View {
                 HStack {
                     Label(n, systemImage: "person.crop.circle")
                     Spacer()
-                    Button("إزالة", role: .destructive) { doc.contactName = nil; doc.contactPhone = nil }.buttonStyle(.borderless)
+                    Button(L("إزالة"), role: .destructive) { doc.contactName = nil; doc.contactPhone = nil }.buttonStyle(.borderless)
                 }
             } else {
                 Button {
                     Task { if let c = await Native.contact() { doc.contactName = c.name; doc.contactPhone = c.phone } }
-                } label: { Label("اربط بجهة اتصال", systemImage: "person.crop.circle.badge.plus") }
+                } label: { Label(L("اربط بجهة اتصال"), systemImage: "person.crop.circle.badge.plus") }
             }
-        } footer: { Text("رقم تحتاجه مع هذه الوثيقة: القنصلية، شركة التأمين، البنك.") }
+        } footer: { Text(L("رقم تحتاجه مع هذه الوثيقة: القنصلية، شركة التأمين، البنك.")) }
     }
 
     private func save() {
         doc.expiry = hasExpiry && doc.kind != .ticket ? expiry : nil
         doc.flights = doc.kind == .ticket ? flights.filter { !$0.isEmpty } : nil
         if pdf == nil, isNew, let f = flights.first {
-            pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { dayText($0, f.start?.tz) + "، " + clock($0, f.start?.tz).time } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
+            pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { L("%1$@، %2$@", dayText($0, f.start?.tz), clock($0, f.start?.tz).time) } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
         // ما عرفناه أو اخترته أنت لا يُراجَع بعد الآن
@@ -347,28 +347,28 @@ struct FlightsEditor: View {
         ForEach(flights.indices, id: \.self) { i in
             if flights.indices.contains(i) { one($flights[i], i) }
         }
-        Section { Button { withAnimation { flights.append(back) } } label: { Label(flights.count == 1 ? "أضف رحلة العودة" : "أضف رحلة", systemImage: "plus") } }
+        Section { Button { withAnimation { flights.append(back) } } label: { Label(flights.count == 1 ? L("أضف رحلة العودة") : L("أضف رحلة"), systemImage: "plus") } }
     }
     private var back: Flight { flights.last.map { Flight(from: $0.to, to: $0.from) } ?? Flight() }
 
     private func one(_ f: Binding<Flight>, _ i: Int) -> some View {
         Section {
-            pick("من", f.from)
-            pick("إلى", f.to)
-            TextField("رقم الرحلة", text: f.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
-            time("الإقلاع", f.depart, f.wrappedValue.start, Date())
-            time("الوصول", f.arrive, f.wrappedValue.end, f.wrappedValue.depart?.addingTimeInterval(7200) ?? Date())
-            time("الصعود إلى الطائرة", f.boarding, f.wrappedValue.start, f.wrappedValue.depart?.addingTimeInterval(-2400) ?? Date())
-            HStack { TextField("المقعد", text: f.seat).textInputAutocapitalization(.characters); Divider(); TextField("البوابة", text: f.gate).textInputAutocapitalization(.characters) }
-            if flights.count > 1 { Button("احذف هذه الرحلة", role: .destructive) { withAnimation { _ = flights.remove(at: i) } } }
-        } header: { Text(flights.count == 1 ? "الرحلة" : "رحلة " + digits(i + 1)) } footer: { if i == 0 { Text("كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة.") } }
+            pick(L("من"), f.from)
+            pick(L("إلى"), f.to)
+            TextField(L("رقم الرحلة"), text: f.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
+            time(L("الإقلاع"), f.depart, f.wrappedValue.start, Date())
+            time(L("الوصول"), f.arrive, f.wrappedValue.end, f.wrappedValue.depart?.addingTimeInterval(7200) ?? Date())
+            time(L("الصعود إلى الطائرة"), f.boarding, f.wrappedValue.start, f.wrappedValue.depart?.addingTimeInterval(-2400) ?? Date())
+            HStack { TextField(L("المقعد"), text: f.seat).textInputAutocapitalization(.characters); Divider(); TextField(L("البوابة"), text: f.gate).textInputAutocapitalization(.characters) }
+            if flights.count > 1 { Button(L("احذف هذه الرحلة"), role: .destructive) { withAnimation { _ = flights.remove(at: i) } } }
+        } header: { Text(flights.count == 1 ? L("الرحلة") : L("رحلة %@", digits(i + 1))) } footer: { if i == 0 { Text(L("كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة.")) } }
     }
     private func pick(_ t: String, _ code: Binding<String>) -> some View {
         NavigationLink { AirportPicker(code: code) } label: {
             HStack {
                 Text(t)
                 Spacer()
-                if let a = Airports.get(code.wrappedValue) { Text(a.city + " " + ltr(a.code)).foregroundStyle(.secondary) } else { Text("اختر").foregroundStyle(.tertiary) }
+                if let a = Airports.get(code.wrappedValue) { Text(a.city + " " + ltr(a.code)).foregroundStyle(.secondary) } else { Text(L("اختر")).foregroundStyle(.tertiary) }
             }
         }
     }
@@ -377,9 +377,9 @@ struct FlightsEditor: View {
             HStack {
                 DatePicker(t, selection: Binding(get: { d.wrappedValue ?? start }, set: { d.wrappedValue = $0 }))
                     .environment(\.timeZone, a?.tz ?? .current).environment(\.calendar, Calendar(identifier: .gregorian))
-                Button { d.wrappedValue = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.buttonStyle(.borderless).accessibilityLabel("امسح " + t)
+                Button { d.wrappedValue = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.buttonStyle(.borderless).accessibilityLabel(L("امسح %@", t))
             }
-        } else { Button { d.wrappedValue = start } label: { HStack { Text(t).foregroundStyle(.primary); Spacer(); Text("أضف") } } }
+        } else { Button { d.wrappedValue = start } label: { HStack { Text(t).foregroundStyle(.primary); Spacer(); Text(L("أضف")) } } }
     }
 }
 
@@ -393,7 +393,7 @@ struct AirportPicker: View {
                 HStack { Text(a.city).foregroundStyle(.primary); Spacer(); Text(a.code).foregroundStyle(.secondary).monospaced(); if a.code == code { Image(systemName: "checkmark") } }
             }
         }
-        .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "المدينة أو رمز المطار")
-        .navigationTitle("المطار").navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: L("المدينة أو رمز المطار"))
+        .navigationTitle(L("المطار")).navigationBarTitleDisplayMode(.inline)
     }
 }

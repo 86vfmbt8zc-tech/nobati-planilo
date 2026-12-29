@@ -20,7 +20,7 @@ struct SearchView: View {
                             Text(h.doc.name).foregroundStyle(.primary)
                             if !h.text.isEmpty { Text(SearchView.lit(h.text, q)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
                             if h.page > 0 {
-                                Text((h.doc.sensitive ? "وثيقة مقفلة، " : "") + "صفحة " + digits(h.page)).font(.footnote).foregroundStyle(.tertiary)
+                                Text(L("%1$@صفحة %2$@", (h.doc.sensitive ? L("وثيقة مقفلة، ") : ""), digits(h.page))).font(.footnote).foregroundStyle(.tertiary)
                             }
                         }
                     }
@@ -29,13 +29,13 @@ struct SearchView: View {
             }
             .overlay {
                 if hits.isEmpty {
-                    if Find.fold(q).count < 2 { ContentUnavailableView("ابحث داخل وثائقك", systemImage: "text.magnifyingglass", description: Text("اكتب كلمة من عقد أو تأمين أو أي ورقة، ويظهر لك أين هي.")) }
-                    else { ContentUnavailableView("لا نتائج", systemImage: "magnifyingglass", description: Text(vault.reading ? "ما زلنا نقرأ بعض الوثائق. جرّب بعد قليل." : "جرّب كلمة أخرى أو بلغة الوثيقة نفسها.")) }
+                    if Find.fold(q).count < 2 { ContentUnavailableView(L("ابحث داخل وثائقك"), systemImage: "text.magnifyingglass", description: Text(L("اكتب كلمة من عقد أو تأمين أو أي ورقة، ويظهر لك أين هي."))) }
+                    else { ContentUnavailableView(L("لا نتائج"), systemImage: "magnifyingglass", description: Text(vault.reading ? L("ما زلنا نقرأ بعض الوثائق. جرّب بعد قليل.") : L("جرّب كلمة أخرى أو بلغة الوثيقة نفسها."))) }
                 }
             }
-            .searchable(text: $q, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always), prompt: "كلمة داخل الوثائق")
-            .navigationTitle("بحث").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
+            .searchable(text: $q, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always), prompt: L("كلمة داخل الوثائق"))
+            .navigationTitle(L("بحث")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("إغلاق")) { dismiss() } } }
         }
     }
 

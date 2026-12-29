@@ -935,4 +935,26 @@ private extension UIImage {
         c?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return p
     }
+
+    /// كل لغة لها جدولها كاملًا، والقيم تدخل في مكانها
+    func testTongues() {
+        defer { Lingo.code = "ar" }
+        XCTAssertEqual(Lingo.match(["nl-NL", "it-IT"]), "it")
+        XCTAssertEqual(Lingo.match(["zh-Hans-CN"]), "zh-Hans")
+        XCTAssertEqual(Lingo.match(["ja-JP"]), "en")
+        for t in Lingo.all where t.id != "ar" {
+            Lingo.code = t.id
+            XCTAssertNotEqual(L("إلغاء"), "إلغاء", t.id)
+            for s in [L("%1$@ من %2$@", "3", "7"), L("تنتهي الصلاحية بعد %@", spanText(days: 45)), dateText(Date()), dayText(Date(), nil), hoursText(5), spanText(days: 400), dayWordText(5), Summary.span(1)] {
+                XCTAssertFalse(s.isEmpty || s.contains("%") || s.contains { ("\u{0600}"..."\u{06FF}").contains($0) }, t.id + ": " + s)
+            }
+        }
+        Lingo.code = "en"
+        XCTAssertEqual(spanText(days: 45), "45 days")
+        XCTAssertEqual(dayWordText(5), "days")
+        XCTAssertEqual(Airports.get("FCO")?.city, "Rome")
+        Lingo.code = "ar"
+        XCTAssertEqual(Airports.get("FCO")?.city, "روما")
+        XCTAssertEqual(L("باقي %@", "5"), "باقي 5")
+    }
 }

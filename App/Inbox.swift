@@ -47,7 +47,7 @@ final class Inbox: ObservableObject {
             try await i.login(full, password)
             await i.close()
         } catch { problem = error.localizedDescription; return false }
-        guard Keys.write(Inbox.service, user: full, secret: password) else { problem = "تعذّر حفظ كلمة السر في هذا الهاتف."; return false }
+        guard Keys.write(Inbox.service, user: full, secret: password) else { problem = L("تعذّر حفظ كلمة السر في هذا الهاتف."); return false }
         saved = Saved()
         user = full
         return true
@@ -145,8 +145,8 @@ final class Inbox: ObservableObject {
         await scan(force: false)
         for f in found where !old.contains(Inbox.name(f.doc)) {
             let n = UNMutableNotificationContent()
-            n.title = "وصل حجز جديد: " + f.doc.name
-            n.body = [MailView.line(f.doc), "افتح خزنة لتضيفه."].filter { !$0.isEmpty }.joined(separator: "\n")
+            n.title = L("وصل حجز جديد: %@", f.doc.name)
+            n.body = [MailView.line(f.doc), L("افتح خزنة لتضيفه.")].filter { !$0.isEmpty }.joined(separator: "\n")
             n.sound = .default
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "mail-" + Inbox.name(f.doc), content: n, trigger: nil))
         }

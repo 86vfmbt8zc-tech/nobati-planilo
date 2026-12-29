@@ -4,17 +4,6 @@ import SwiftUI
 enum MarkStyle: Int, CaseIterable, Identifiable {
     case finger = 10, pocket, cover, light, dial, touch
     var id: Int { rawValue }
-
-    var name: String {
-        switch self {
-        case .finger: return "إصبع يسحب"
-        case .pocket: return "بطاقة من الجيب"
-        case .cover: return "غلاف يُفتح"
-        case .light: return "ضوء يصعد"
-        case .dial: return "قرص الخزنة"
-        case .touch: return "لمسة"
-        }
-    }
 }
 
 struct OpenMark: View {

@@ -29,28 +29,28 @@ struct AddView: View {
                 VStack(spacing: 12) {
                     if Native.canScan || Demo.on { hero }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                        tile("الصور", "صورة أو لقطة شاشة", "photo.on.rectangle", "add-photos") { picking = true }
-                        tile("الملفات", "ملف من هاتفك", "folder", "add-files") { Task { await pickFile() } }
-                        tile("رابط", "صفحة حجز أو تذكرة", "link", "add-link") { path.append(.link) }
-                        tile("جيميل", inbox.user == nil ? "تذاكرك من بريدك" : fresh == 0 ? "ابحث في بريدك" : "وجدت " + digits(fresh) + " لم تضفها", "envelope", "add-mail") { path.append(.mail) }
+                        tile(L("الصور"), L("صورة أو لقطة شاشة"), "photo.on.rectangle", "add-photos") { picking = true }
+                        tile(L("الملفات"), L("ملف من هاتفك"), "folder", "add-files") { Task { await pickFile() } }
+                        tile(L("رابط"), L("صفحة حجز أو تذكرة"), "link", "add-link") { path.append(.link) }
+                        tile(L("جيميل"), inbox.user == nil ? L("تذاكرك من بريدك") : fresh == 0 ? L("ابحث في بريدك") : L("وجدت %@ لم تضفها", digits(fresh)), "envelope", "add-mail") { path.append(.mail) }
                     }
                     HStack {
-                        Text("نسخت نصًا أو صورة؟").foregroundStyle(.secondary)
+                        Text(L("نسخت نصًا أو صورة؟")).foregroundStyle(.secondary)
                         Spacer()
                         PasteButton(supportedContentTypes: [.pdf, .image, .url, .plainText]) { l in Task { await paste(l) } }
                             .buttonBorderShape(.capsule).labelStyle(.titleAndIcon)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 58)
                     .panel(18)
-                    Text("خزنة تقرأ ما تعطيها، وتعرف نوعه، وتركّب بطاقته وتقفلها. القراءة كلها داخل هاتفك.")
+                    Text(L("خزنة تقرأ ما تعطيها، وتعرف نوعه، وتركّب بطاقته وتقفلها. القراءة كلها داخل هاتفك."))
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.top, 4)
-                    Button("اكتبها بنفسك") { typing = true }.frame(minHeight: 44).accessibilityIdentifier("add-type")
+                    Button(L("اكتبها بنفسك")) { typing = true }.frame(minHeight: 44).accessibilityIdentifier("add-type")
                 }
                 .padding(16)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("أضف وثيقة").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } } }
+            .navigationTitle(L("أضف وثيقة")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("إلغاء")) { dismiss() } } }
             .navigationDestination(for: Stop.self) { s in
                 switch s {
                 case .link: LinkView(got: take)
@@ -67,7 +67,7 @@ struct AddView: View {
             Task { await load(l) }
         }
         .sheet(isPresented: $typing) { EditDoc(doc: Doc(kind: .other), isNew: true, chooseKind: true, saved: { _ in dismiss() }) }
-        .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+        .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
     }
 
     private var fresh: Int { inbox.fresh(vault.docs).count }
@@ -79,8 +79,8 @@ struct AddView: View {
                 Image(systemName: "viewfinder").font(.system(size: 40, weight: .light))
                     .overlay { Image(systemName: "doc.text").font(.system(size: 15, weight: .medium)) }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("صوّرها").font(.title2.bold())
-                    Text("جواز، بطاقة، عقد، أي ورقة").font(.subheadline).opacity(0.85)
+                    Text(L("صوّرها")).font(.title2.bold())
+                    Text(L("جواز، بطاقة، عقد، أي ورقة")).font(.subheadline).opacity(0.85)
                 }
                 Spacer(minLength: 0)
             }
@@ -113,7 +113,7 @@ struct AddView: View {
 
     private func pickFile() async {
         guard let u = await Native.file([.pdf, .image, .emailMessage] + [UTType("com.apple.pkpass")].compactMap { $0 }) else { return }
-        guard let (d, n) = await Native.load(u) else { note = "تعذّر فتح الملف."; return }
+        guard let (d, n) = await Native.load(u) else { note = L("تعذّر فتح الملف."); return }
         take(.file(d, n))
     }
 
@@ -122,7 +122,7 @@ struct AddView: View {
         defer { busy = false }
         var ims: [UIImage] = [], flat = true
         for p in l { if let d = try? await p.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im); flat = flat && EditDoc.isScreenshot(d, im) } }
-        if ims.isEmpty { note = "تعذّرت قراءة الصور المختارة." } else { take(.images(ims, flat: flat)) }
+        if ims.isEmpty { note = L("تعذّرت قراءة الصور المختارة.") } else { take(.images(ims, flat: flat)) }
     }
 
     private func paste(_ l: [NSItemProvider]) async {
@@ -136,7 +136,7 @@ struct AddView: View {
         }
         var s = p.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) ? await p.data(.plainText).flatMap { String(data: $0, encoding: .utf8) } : nil
         if s == nil, p.hasItemConformingToTypeIdentifier(UTType.url.identifier) { s = await p.link() }
-        guard let s else { note = "لا شيء يُقرأ في ما نسخته."; return }
+        guard let s else { note = L("لا شيء يُقرأ في ما نسخته."); return }
         // رابط وحده: نفتحه. وإلا فهو نص رسالة
         if let u = Links.first(in: s), s.trimmingCharacters(in: .whitespacesAndNewlines).count < u.absoluteString.count + 12 { LinkView.waiting = u; path.append(.link) } else { take(.text(s)) }
     }
@@ -181,7 +181,7 @@ struct AgentView: View {
         }
         .padding(.horizontal, 22).padding(.bottom, 12)
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(agent.problem != nil ? "لم تكتمل" : agent.now == nil ? "جاهزة" : "أقرأ…").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(agent.problem != nil ? L("لم تكتمل") : agent.now == nil ? L("جاهزة") : L("أقرأ…")).navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .interactiveDismissDisabled(agent.now != nil)
         .task { await agent.run(given, vault) }
@@ -233,7 +233,7 @@ struct AgentView: View {
             }
             .frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 1) {
-                Text(did ? (s == .lock && agent.open ? "تركتها بلا قفل" : s.did) : s.doing).fontWeight(did || on ? .semibold : .regular)
+                Text(did ? (s == .lock && agent.open ? L("تركتها بلا قفل") : s.did) : s.doing).fontWeight(did || on ? .semibold : .regular)
                     .foregroundStyle(did || on ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                 if did || on, let t = agent.said[s] { Text(t).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }
@@ -247,16 +247,16 @@ struct AgentView: View {
         if let p = agent.problem {
             VStack(spacing: 14) {
                 Text(p).multilineTextAlignment(.center).foregroundStyle(.secondary)
-                big("جرّب مصدرًا آخر", again)
+                big(L("جرّب مصدرًا آخر"), again)
             }
         } else if agent.now == nil {
             VStack(spacing: 6) {
                 if agent.unsure, let d = made.first {
-                    big("اختر نوعها") { editing = d }
-                    Button("تم", action: close).frame(minHeight: 44)
+                    big(L("اختر نوعها")) { editing = d }
+                    Button(L("تم"), action: close).frame(minHeight: 44)
                 } else {
-                    big("تم", close)
-                    if let d = made.last { Button("تعديل البيانات") { editing = d }.frame(minHeight: 44) }
+                    big(L("تم"), close)
+                    if let d = made.last { Button(L("تعديل البيانات")) { editing = d }.frame(minHeight: 44) }
                 }
             }
             .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -284,7 +284,7 @@ struct LinkView: View {
     var body: some View {
         Group { if opened { browser } else { ask } }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(opened ? "صفحة الرابط" : "من رابط").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(opened ? L("صفحة الرابط") : L("من رابط")).navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 page.gotFile = { d, n in got(.file(d, n)) }
                 page.settled = { Task { await read(auto: true) } }
@@ -294,20 +294,20 @@ struct LinkView: View {
 
     private var ask: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("رابط التذكرة أو الحجز أو الملف").font(.headline)
+            Text(L("رابط التذكرة أو الحجز أو الملف")).font(.headline)
             HStack(spacing: 10) {
-                TextField("الصق الرابط هنا", text: $text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(L("الصق الرابط هنا"), text: $text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .environment(\.layoutDirection, .leftToRight).focused($typing).submitLabel(.go).onSubmit(start)
                     .accessibilityIdentifier("link-field")
                 if text.isEmpty {
                     PasteButton(payloadType: String.self) { l in Task { @MainActor in text = l.first.flatMap(Links.first)?.absoluteString ?? l.first ?? ""; start() } }
                         .buttonBorderShape(.capsule).labelStyle(.titleOnly)
-                } else { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.accessibilityLabel("امسح") }
+                } else { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.accessibilityLabel(L("امسح")) }
             }
             .padding(.horizontal, 16).frame(minHeight: 56)
             .panel(16)
-            Text(note ?? "في رسالة شركة الطيران أو الفندق رابط اسمه «تذكرتك» أو «حجزك». انسخه وألصقه هنا.").font(.footnote).foregroundStyle(note == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-            Button(action: start) { Text("افتحه واقرأه").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
+            Text(note ?? L("في رسالة شركة الطيران أو الفندق رابط اسمه «تذكرتك» أو «حجزك». انسخه وألصقه هنا.")).font(.footnote).foregroundStyle(note == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+            Button(action: start) { Text(L("افتحه واقرأه")).font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
                 .glassyMain()
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("link-go")
             Spacer()
@@ -318,15 +318,15 @@ struct LinkView: View {
     private var browser: some View {
         WebFrame(page: page)
             .ignoresSafeArea(edges: .bottom)
-            .overlay { if page.failed { ContentUnavailableView("تعذّر فتح الصفحة", systemImage: "wifi.exclamationmark", description: Text("تأكد من الرابط ومن الإنترنت.")).background(Color(.systemGroupedBackground)) } }
+            .overlay { if page.failed { ContentUnavailableView(L("تعذّر فتح الصفحة"), systemImage: "wifi.exclamationmark", description: Text(L("تأكد من الرابط ومن الإنترنت."))).background(Color(.systemGroupedBackground)) } }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
                         if page.loading || reading { ProgressView() }
-                        Text(page.loading ? "تُفتح الصفحة…" : reading ? "أقرأ الصفحة…" : tried ? "لم أجد وثيقة بعد. افتح التذكرة أو سجّل دخولك، ثم اضغط اقرأ." : "الصفحة جاهزة").font(.subheadline).foregroundStyle(.secondary)
+                        Text(page.loading ? L("تُفتح الصفحة…") : reading ? L("أقرأ الصفحة…") : tried ? L("لم أجد وثيقة بعد. افتح التذكرة أو سجّل دخولك، ثم اضغط اقرأ.") : L("الصفحة جاهزة")).font(.subheadline).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                     }
-                    Button { Task { await read(auto: false) } } label: { Text("اقرأ هذه الصفحة").font(.headline).frame(maxWidth: .infinity, minHeight: 34) }
+                    Button { Task { await read(auto: false) } } label: { Text(L("اقرأ هذه الصفحة")).font(.headline).frame(maxWidth: .infinity, minHeight: 34) }
                         .glassyMain()
                         .disabled(page.loading || reading).accessibilityIdentifier("link-read")
                 }
@@ -335,7 +335,7 @@ struct LinkView: View {
     }
 
     private func start() {
-        guard let u = Links.first(in: text) else { note = "هذا ليس رابطًا. انسخ الرابط كاملًا من الرسالة."; return }
+        guard let u = Links.first(in: text) else { note = L("هذا ليس رابطًا. انسخ الرابط كاملًا من الرسالة."); return }
         go(u)
     }
     private func go(_ u: URL) { typing = false; note = nil; opened = true; page.open(u) }

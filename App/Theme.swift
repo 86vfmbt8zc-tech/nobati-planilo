@@ -11,7 +11,7 @@ enum Ink {
 extension Font {
     /// خط العناوين على الأغلفة فقط. النصوص الأخرى بخط النظام
     static func kufi(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font {
-        .custom("KhaznaKufi-SemiBold", size: size, relativeTo: style)
+        Lingo.arabic ? .custom("KhaznaKufi-SemiBold", size: size, relativeTo: style) : .system(size: size * 0.86, weight: .semibold, design: .serif)
     }
 }
 

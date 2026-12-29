@@ -68,13 +68,13 @@ enum Booking {
             let a = string(dict(f["departureStation"] ?? f["departureBusStop"])["name"]) ?? "", b = string(dict(f["arrivalStation"] ?? f["arrivalBusStop"])["name"]) ?? ""
             guard !a.isEmpty, !b.isEmpty else { return [] }
             r.kind = .ticket
-            r.title = (type == "TrainReservation" ? "قطار من " : "حافلة من ") + a + " إلى " + b
+            r.title = type == "TrainReservation" ? L("قطار من %1$@ إلى %2$@", a, b) : L("حافلة من %1$@ إلى %2$@", a, b)
             r.start = stamp(f["departureTime"], nil)
             r.expiry = stamp(f["arrivalTime"], nil)
         case "EventReservation":
             r.kind = .ticket
             r.title = string(f["name"]) ?? ""
-            r.place = [string(dict(f["location"])["name"]) ?? "", address(dict(f["location"])["address"])].filter { !$0.isEmpty }.joined(separator: "، ")
+            r.place = [string(dict(f["location"])["name"]) ?? "", address(dict(f["location"])["address"])].filter { !$0.isEmpty }.joined(separator: L("، "))
             r.start = stamp(f["startDate"], nil)
             guard !r.title.isEmpty else { return [] }
         default: return []

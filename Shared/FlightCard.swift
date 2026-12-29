@@ -15,7 +15,7 @@ struct GateMark: View {
         Text(digits(gate)).font(.system(size: size, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1)
             .foregroundStyle(ground).padding(.horizontal, size * 0.42).frame(minWidth: size * 1.7, minHeight: size * 1.5)
             .background(gilt, in: RoundedRectangle(cornerRadius: size * 0.4, style: .continuous))
-            .accessibilityLabel("البوابة " + gate)
+            .accessibilityLabel(L("البوابة %@", gate))
     }
 }
 
@@ -58,7 +58,7 @@ struct FlightCard: View {
             if !island, a.live, now.showsGate, let t = s.at { source(t) }
         }
         .foregroundStyle(gilt)
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, Lingo.flow)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
@@ -83,6 +83,6 @@ struct FlightCard: View {
     }
     /// من أين عرفنا ومتى. يتحدّث وحده
     private func source(_ t: Date) -> some View {
-        Text("من لوحة المطار، " + hourText(t, nil)).font(.caption2).opacity(0.75).frame(maxWidth: .infinity, alignment: .leading)
+        Text(L("من لوحة المطار، %@", hourText(t, nil))).font(.caption2).opacity(0.75).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

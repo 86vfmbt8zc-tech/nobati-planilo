@@ -123,7 +123,7 @@ extension WebPage: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename n: String, completionHandler: @escaping (URL?) -> Void) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let u = dir.appendingPathComponent(n.isEmpty ? "ملف" : n)
+        let u = dir.appendingPathComponent(n.isEmpty ? L("ملف") : n)
         saving[ObjectIdentifier(d)] = u
         completionHandler(u)
     }

@@ -1,8 +1,9 @@
 import SwiftUI
 
 private extension DocKind {
-    var renewed: String { [.passport: "الجواز", .residence: "الإقامة", .license: "الرخصة", .identity: "البطاقة"][self] ?? short }
-    var ends: String { self == .passport ? " ينتهي " : " تنتهي " }
+    var renewed: String { [.passport: L("الجواز"), .residence: L("الإقامة"), .license: L("الرخصة"), .identity: L("البطاقة")][self] ?? short }
+    /// «الجواز ينتهي 3 مايو»
+    func ends(_ d: String) -> String { self == .passport ? L("%1$@ ينتهي %2$@", renewed, d) : L("%1$@ تنتهي %2$@", renewed, d) }
 }
 
 /// ملف التجديد: ما هو جاهز وما ينقص، ومتى آخر أجل
@@ -42,9 +43,9 @@ struct Renewal: View {
     /// كم يومًا قبل الانتهاء نبدأ، ولماذا
     static func lead(_ k: DocKind) -> (days: Int, why: String) {
         switch k {
-        case .passport: return (210, "دول كثيرة لا تقبل جوازًا بقي له أقل من ستة أشهر، فابدأ قبلها بشهر.")
-        case .residence: return (60, "في إيطاليا يُطلب التجديد قبل ستين يومًا على الأقل من انتهاء الإقامة.")
-        default: return (60, "شهران يكفيان للموعد والأوراق.")
+        case .passport: return (210, L("دول كثيرة لا تقبل جوازًا بقي له أقل من ستة أشهر، فابدأ قبلها بشهر."))
+        case .residence: return (60, L("في إيطاليا يُطلب التجديد قبل ستين يومًا على الأقل من انتهاء الإقامة."))
+        default: return (60, L("شهران يكفيان للموعد والأوراق."))
         }
     }
 
@@ -58,25 +59,25 @@ struct Renewal: View {
                         ForEach(Renewal.needs(doc)) { need in row(need, doc) }
                             .onDelete { i in change { $0.remove(atOffsets: i) } }
                         HStack {
-                            TextField("أضف ورقة أخرى", text: $new).onSubmit(add)
-                            if !new.isEmpty { Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.borderless).accessibilityLabel("أضف") }
+                            TextField(L("أضف ورقة أخرى"), text: $new).onSubmit(add)
+                            if !new.isEmpty { Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.borderless).accessibilityLabel(L("أضف")) }
                         }
-                    } header: { Text("جاهز " + digits(n.0) + " من " + digits(n.1)) } footer: {
-                        Text("قائمة للبداية، عدّلها كما تحب. " + (doc.kind == .passport ? "الأوراق تختلف من قنصلية إلى أخرى، فتأكد منها من قنصليتك قبل الموعد." : doc.kind == .residence ? "الأوراق المطلوبة تختلف حسب نوع الإقامة، فتأكد منها من مكتب البريد أو مكتب الهجرة." : "الأوراق تختلف من بلد إلى آخر، فتأكد منها من المكتب الذي يصدرها."))
+                    } header: { Text(L("جاهز %1$@ من %2$@", digits(n.0), digits(n.1))) } footer: {
+                        Text(L("قائمة للبداية، عدّلها كما تحب. %@", (doc.kind == .passport ? L("الأوراق تختلف من قنصلية إلى أخرى، فتأكد منها من قنصليتك قبل الموعد.") : doc.kind == .residence ? L("الأوراق المطلوبة تختلف حسب نوع الإقامة، فتأكد منها من مكتب البريد أو مكتب الهجرة.") : L("الأوراق تختلف من بلد إلى آخر، فتأكد منها من المكتب الذي يصدرها."))))
                     }
                     Section {
-                        Button { bundle = true } label: { Label("اجمع الجاهز في ملف واحد", systemImage: "doc.on.doc") }
+                        Button { bundle = true } label: { Label(L("اجمع الجاهز في ملف واحد"), systemImage: "doc.on.doc") }
                             .disabled(Renewal.needs(doc).allSatisfy { Renewal.match($0, doc, vault.docs) == nil })
                     }
                 }
             }
-            .navigationTitle("ملف التجديد").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .navigationTitle(L("ملف التجديد")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
         }
         .sheet(isPresented: $bundle) {
             if let doc {
                 let l = Renewal.needs(doc).compactMap { Renewal.match($0, doc, vault.docs)?.id }
-                OneFile(chosen: l.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }, title: "ملف تجديد " + doc.kind.renewed)
+                OneFile(chosen: l.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }, title: L("ملف تجديد %@", doc.kind.renewed))
             }
         }
     }
@@ -84,11 +85,11 @@ struct Renewal: View {
     private func deadline(_ e: Date, _ k: DocKind) -> some View {
         let lead = Renewal.lead(k), last = Calendar.current.date(byAdding: .day, value: -lead.days, to: e) ?? e
         let left = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: last)).day ?? 0
-        let must = k == .residence, name = k.renewed
+        let must = k == .residence
         return Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(left < 0 ? (must ? "قدّم الطلب الآن" : "ابدأ التجديد الآن") : (must ? "قدّم الطلب قبل " : "ابدأ التجديد قبل ") + dateText(last)).font(.title3.weight(.semibold)).foregroundStyle(left < 30 ? Color.orange : .primary)
-                Text((left > 0 ? "باقي " + spanText(days: left) + "، و" : "") + name + k.ends + dateText(e)).font(.subheadline).foregroundStyle(.secondary)
+                Text(left < 0 ? (must ? L("قدّم الطلب الآن") : L("ابدأ التجديد الآن")) : (must ? L("قدّم الطلب قبل %@", dateText(last)) : L("ابدأ التجديد قبل %@", dateText(last)))).font(.title3.weight(.semibold)).foregroundStyle(left < 30 ? Color.orange : .primary)
+                Text(left > 0 ? L("باقي %1$@، و%2$@", spanText(days: left), k.ends(dateText(e))) : k.ends(dateText(e))).font(.subheadline).foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         } footer: { Text(lead.why) }
@@ -100,9 +101,9 @@ struct Renewal: View {
             Button { change { l in if let i = l.firstIndex(where: { $0.id == n.id || $0.title == n.title }) { l[i].done.toggle() } } } label: {
                 Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(ok ? Color.green : Color(.tertiaryLabel)).contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(.borderless).disabled(m != nil).accessibilityLabel(ok ? "جاهزة" : "ناقصة")
+            .buttonStyle(.borderless).disabled(m != nil).accessibilityLabel(ok ? L("جاهزة") : L("ناقصة"))
             VStack(alignment: .leading, spacing: 2) {
-                Text(n.title)
+                Text(L(n.title))
                 if let m, m.name != n.title { Text(m.name).font(.footnote).foregroundStyle(.secondary) }
             }
             Spacer()
@@ -111,7 +112,7 @@ struct Renewal: View {
                     ForEach(vault.docs.filter { $0.kind != .ticket }) { x in
                         Button(x.name, systemImage: x.kind.icon) { change { l in if let i = l.firstIndex(where: { $0.id == n.id || $0.title == n.title }) { l[i].doc = x.id } } }
                     }
-                } label: { Image(systemName: "link").frame(width: 34, height: 34) }.accessibilityLabel("اربطها بوثيقة")
+                } label: { Image(systemName: "link").frame(width: 34, height: 34) }.accessibilityLabel(L("اربطها بوثيقة"))
             }
         }
     }

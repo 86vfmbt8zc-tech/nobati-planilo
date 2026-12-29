@@ -68,10 +68,10 @@ struct Adjust: View {
 
     private var look: Look { looks.indices.contains(page) ? looks[page] : .raw }
     private var styles: [(name: String, look: Look)] {
-        [("إلكترونية", .ready(kind)), ("أوضح", .strong(kind)), ("أبيض وأسود", .gray(kind)), ("الأصل", .raw)]
+        [(L("إلكترونية"), .ready(kind)), (L("أوضح"), .strong(kind)), (L("أبيض وأسود"), .gray(kind)), (L("الأصل"), .raw)]
     }
     private static let knobs: [(name: String, key: WritableKeyPath<Look, Double>, low: Double)] = [
-        ("إزالة الظل", \.clean, 0), ("بياض الورق", \.white, 0), ("الإضاءة", \.light, -1), ("التباين", \.contrast, -1), ("الألوان", \.color, -1), ("الحدّة", \.sharp, 0)
+        (L("إزالة الظل"), \.clean, 0), (L("بياض الورق"), \.white, 0), (L("الإضاءة"), \.light, -1), (L("التباين"), \.contrast, -1), (L("الألوان"), \.color, -1), (L("الحدّة"), \.sharp, 0)
     ]
 
     var body: some View {
@@ -82,7 +82,7 @@ struct Adjust: View {
                         stage(geo.size)
                         presets
                         sliders
-                        Text("الضبط للضوء والألوان والهامش الفارغ، ولا يغيّر حرفًا ولا رقمًا. الأصل يبقى محفوظًا.")
+                        Text(L("الضبط للضوء والألوان والهامش الفارغ، ولا يغيّر حرفًا ولا رقمًا. الأصل يبقى محفوظًا."))
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
                     }
                     .padding(.top, 8).padding(.bottom, 28)
@@ -90,14 +90,14 @@ struct Adjust: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("ضبط الصورة").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(L("ضبط الصورة")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("إلغاء")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if saving { ProgressView() } else { Button("حفظ") { Task { await save() } }.fontWeight(.semibold).disabled(looks == before) }
+                    if saving { ProgressView() } else { Button(L("حفظ")) { Task { await save() } }.fontWeight(.semibold).disabled(looks == before) }
                 }
             }
-            .alert("خزنة", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("حسنًا") {} } message: { Text(note ?? "") }
+            .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
         }
         .interactiveDismissDisabled(looks != first && !first.isEmpty)
         .task {
@@ -121,7 +121,7 @@ struct Adjust: View {
         let w = min(s.width - 32, s.height * 0.46 * r), h = w / r
         return VStack(spacing: 10) {
             if room.failed {
-                ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark").frame(height: h)
+                ContentUnavailableView(L("تعذّر فتح الملف"), systemImage: "doc.questionmark").frame(height: h)
             } else if room.pages.isEmpty {
                 ProgressView().frame(width: w, height: h)
             } else {
@@ -130,7 +130,7 @@ struct Adjust: View {
                         Image(uiImage: bare ? room.pages[i] : room.shown[i] ?? room.pages[i]).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.primary.opacity(0.10), lineWidth: 0.5) }
-                            .overlay(alignment: .top) { if bare { Text("الأصل").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).glassPlate(radius: 16, old: 16).padding(10) } }
+                            .overlay(alignment: .top) { if bare { Text(L("الأصل")).font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).glassPlate(radius: 16, old: 16).padding(10) } }
                             .frame(maxWidth: w, maxHeight: h)
                             .tag(i)
                     }
@@ -141,13 +141,13 @@ struct Adjust: View {
                     hold?.cancel()
                     if down { hold = Task { try? await Task.sleep(for: .milliseconds(140)); if !Task.isCancelled { bare = true } } } else { bare = false }
                 }
-                .accessibilityElement().accessibilityLabel("الصفحة بعد الضبط").accessibilityIdentifier("adjust-page")
+                .accessibilityElement().accessibilityLabel(L("الصفحة بعد الضبط")).accessibilityIdentifier("adjust-page")
             }
             HStack(spacing: 14) {
-                Text(room.pages.count > 1 ? "صفحة " + digits(page + 1) + " من " + digits(room.pages.count) : "اضغط على الصفحة مطولًا لترى الأصل")
+                Text(room.pages.count > 1 ? L("صفحة %1$@ من %2$@", digits(page + 1), digits(room.pages.count)) : L("اضغط على الصفحة مطولًا لترى الأصل"))
                     .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 if room.pages.count > 1, Set(looks).count > 1 {
-                    Button("طبّقه على كل الصفحات") { let l = look; looks = looks.map { _ in l }; for i in looks.indices { room.draw(i, l) }; tap(.light) }.font(.footnote.weight(.medium))
+                    Button(L("طبّقه على كل الصفحات")) { let l = look; looks = looks.map { _ in l }; for i in looks.indices { room.draw(i, l) }; tap(.light) }.font(.footnote.weight(.medium))
                 }
             }
             .frame(minHeight: 24)
@@ -198,7 +198,7 @@ struct Adjust: View {
                 .padding(.horizontal, 16).frame(minHeight: 45)
             }
             Divider().padding(.leading, 16)
-            Toggle("إزالة الإصبع والحواف", isOn: Binding(get: { look.edges }, set: { if looks.indices.contains(page) { looks[page].edges = $0 } }))
+            Toggle(L("إزالة الإصبع والحواف"), isOn: Binding(get: { look.edges }, set: { if looks.indices.contains(page) { looks[page].edges = $0 } }))
                 .padding(.horizontal, 16).frame(minHeight: 48).accessibilityIdentifier("edges")
         }
         .panel(14)
@@ -210,7 +210,7 @@ struct Adjust: View {
         saving = true
         defer { saving = false }
         let (r, l) = (raw, looks)
-        guard let out = await Task.detached(priority: .userInitiated, operation: { Develop.pdf(r, l) }).value else { note = "تعذّر ضبط هذه الصورة. الأصل لم يتغيّر."; return }
-        if done(l, out) { haptic(.success); dismiss() } else { note = "تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف." }
+        guard let out = await Task.detached(priority: .userInitiated, operation: { Develop.pdf(r, l) }).value else { note = L("تعذّر ضبط هذه الصورة. الأصل لم يتغيّر."); return }
+        if done(l, out) { haptic(.success); dismiss() } else { note = L("تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف.") }
     }
 }

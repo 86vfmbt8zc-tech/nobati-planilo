@@ -7,7 +7,7 @@ enum TicketInk: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     static let store = "ticket-ink"
 
-    var name: String { ["الملكي", "الليل", "الورق", "البحر"][rawValue] }
+    var name: String { [L("الملكي"), L("الليل"), L("الورق"), L("البحر")][rawValue] }
     /// عمق البحر، وسطه، اليابسة، الخطوط، الكتابة، الجزء السفلي
     private var hex: [UInt32] {
         switch self {
@@ -343,7 +343,7 @@ struct TicketView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text(flight.airline.isEmpty ? "تذكرة سفر" : flight.airline).font(.system(size: 15 * k, weight: .semibold))
+                Text(flight.airline.isEmpty ? L("تذكرة سفر") : flight.airline).font(.system(size: 15 * k, weight: .semibold))
                 Spacer()
                 if let d = flight.depart { Text(dayText(d, flight.start?.tz)).font(.system(size: 14 * k, weight: .medium)).opacity(0.9) }
             }
@@ -353,7 +353,7 @@ struct TicketView: View {
     }
 
     private func city(_ t: String, _ d: Date?, _ p: Airport?, _ l: RouteMap.Label) -> some View {
-        name(t, d, p, l.side == .right ? .trailing : l.side == .left ? .leading : .center).environment(\.layoutDirection, .rightToLeft)
+        name(t, d, p, l.side == .right ? .trailing : l.side == .left ? .leading : .center).environment(\.layoutDirection, Lingo.flow)
             .shadow(color: ink.halo, radius: 5 * k).shadow(color: ink.halo, radius: 2 * k)
             .frame(width: l.rect.width, height: l.rect.height, alignment: l.side == .right ? .topLeading : l.side == .left ? .topTrailing : .top)
             .position(x: l.rect.midX, y: l.rect.midY)
@@ -378,12 +378,12 @@ struct TicketView: View {
 
     private var cells: [(String, String)] {
         var l: [(String, String)] = []
-        if !flight.number.isEmpty { l.append(("الرحلة", ltr(digits(flight.number)))) }
-        if let b = flight.boarding { l.append(("الصعود", ltr(clock(b, flight.start?.tz).time))) }
-        if !flight.gate.isEmpty { l.append(("البوابة", ltr(digits(flight.gate)))) }
-        if !flight.seat.isEmpty { l.append(("المقعد", ltr(digits(flight.seat)))) }
-        if l.count < 4, let a = flight.depart, let b = flight.arrive { l.append(("المدة", ltr(lengthText(a, b)))) }
-        if l.count < 4, !booking.isEmpty { l.append(("الحجز", ltr(digits(booking)))) }
+        if !flight.number.isEmpty { l.append((L("الرحلة"), ltr(digits(flight.number)))) }
+        if let b = flight.boarding { l.append((L("الصعود"), ltr(clock(b, flight.start?.tz).time))) }
+        if !flight.gate.isEmpty { l.append((L("البوابة"), ltr(digits(flight.gate)))) }
+        if !flight.seat.isEmpty { l.append((L("المقعد"), ltr(digits(flight.seat)))) }
+        if l.count < 4, let a = flight.depart, let b = flight.arrive { l.append((L("المدة"), ltr(lengthText(a, b)))) }
+        if l.count < 4, !booking.isEmpty { l.append((L("الحجز"), ltr(digits(booking)))) }
         return l
     }
 
@@ -404,7 +404,7 @@ struct TicketView: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2 * k) {
                     if !holder.isEmpty {
-                        Text("المسافر").font(.system(size: 12.5 * k)).opacity(0.66)
+                        Text(L("المسافر")).font(.system(size: 12.5 * k)).opacity(0.66)
                         Text(holder).font(.system(size: 17.5 * k, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
                     }
                     if let s = flight.status() { Text(s).font(.system(size: 13 * k)).opacity(0.72) }
@@ -427,19 +427,19 @@ struct TicketView: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 12 * k, style: .continuous))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("رمز بطاقة الصعود. المس ليكبر").accessibilityIdentifier("ticket-code")
+            .accessibilityLabel(L("رمز بطاقة الصعود. المس ليكبر")).accessibilityIdentifier("ticket-code")
         } else if let addCode {
             Button(action: addCode) {
                 VStack(spacing: 6 * k) {
                     Image(systemName: "plus.viewfinder").font(.system(size: 24 * k, weight: .regular))
-                    Text("بطاقة الصعود").font(.system(size: 12 * k, weight: .medium))
+                    Text(L("بطاقة الصعود")).font(.system(size: 12 * k, weight: .medium))
                 }
                 .frame(width: 94 * k, height: 94 * k)
                 .overlay { RoundedRectangle(cornerRadius: 12 * k, style: .continuous).strokeBorder(ink.line.opacity(0.6), style: StrokeStyle(lineWidth: 1.4 * k, dash: [5 * k, 4 * k])) }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("أضفها بعد التسجيل للرحلة").accessibilityIdentifier("add-boarding")
+            .accessibilityHint(L("أضفها بعد التسجيل للرحلة")).accessibilityIdentifier("add-boarding")
         }
     }
 
@@ -449,7 +449,7 @@ struct TicketView: View {
             ZStack {
                 ink.base
                 VStack(spacing: 20 * k) {
-                    Text("من " + flight.fromCity + " إلى " + flight.toCity).font(.system(size: 17 * k, weight: .semibold))
+                    Text(L("من %1$@ إلى %2$@", flight.fromCity, flight.toCity)).font(.system(size: 17 * k, weight: .semibold))
                     Image(uiImage: im).interpolation(.none).resizable().scaledToFit()
                         .frame(width: 285 * k, height: (wide ? 120 : 285) * k)
                         .padding(20 * k)
@@ -466,7 +466,7 @@ struct TicketView: View {
             .onTapGesture { withAnimation(.spring(duration: 0.36, bounce: 0.05)) { zoomed = false } }
             .transition(.scale(scale: 0.3, anchor: UnitPoint(x: 0.17, y: 0.9)).combined(with: .opacity))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("رمز بطاقة الصعود. المس لإغلاقه").accessibilityAddTraits(.isButton).accessibilityIdentifier("ticket-code-big")
+            .accessibilityLabel(L("رمز بطاقة الصعود. المس لإغلاقه")).accessibilityAddTraits(.isButton).accessibilityIdentifier("ticket-code-big")
         }
     }
 }

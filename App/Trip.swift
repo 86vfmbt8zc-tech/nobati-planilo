@@ -3,6 +3,7 @@ import SwiftUI
 extension Summary {
     static func make(_ docs: [Doc]) -> Summary {
         var s = Summary()
+        s.tongue = Lingo.code
         s.items = docs.compactMap { d in d.expiry.map { Item(name: d.name, icon: d.kind.icon, ends: $0) } }.filter { $0.ends > Date().addingTimeInterval(-86400) }.sorted { $0.ends < $1.ends }
         s.items = Array(s.items.prefix(4))
         if let f = docs.flatMap({ $0.flights ?? [] }).filter({ ($0.depart ?? .distantPast) > Date() }).min(by: { $0.depart! < $1.depart! }) {
@@ -53,17 +54,17 @@ struct TravelBar: View {
                     Text(step.title(up.facts, s, now)).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                     Text(step.line(up.facts, s)).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
                 } else {
-                    Text("رحلة " + f.toCity).font(.headline)
+                    Text(L("رحلة %@", f.toCity)).font(.headline)
                     Text(f.status(now) ?? "").font(.subheadline).opacity(0.85)
                 }
             }
             Spacer(minLength: 6)
             if let s, step?.showsGate == true, !s.gate.isEmpty {
-                VStack(spacing: 0) { Text("البوابة").font(.caption).opacity(0.8); Text(digits(s.gate)).font(.title2.bold()).monospacedDigit() }
+                VStack(spacing: 0) { Text(L("البوابة")).font(.caption).opacity(0.8); Text(digits(s.gate)).font(.title2.bold()).monospacedDigit() }
             } else if TravelBar.today(doc), let d = s?.depart ?? f.boarding ?? f.depart {
                 let c = clock(d, f.start?.tz)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(s != nil || f.boarding == nil ? "الإقلاع" : "الصعود").font(.caption).opacity(0.8)
+                    Text(s != nil || f.boarding == nil ? L("الإقلاع") : L("الصعود")).font(.caption).opacity(0.8)
                     Text(c.time).font(.title2.bold()).monospacedDigit()
                 }
             } else { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).opacity(0.7) }
@@ -100,7 +101,7 @@ struct TripView: View {
                             if let u = day.current(doc) { DayPlan(up: u) }
                             suitcase(doc)
                             pack(doc)
-                            Button { bundle = true } label: { Label("كل وثائق الرحلة في ملف واحد", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
+                            Button { bundle = true } label: { Label(L("كل وثائق الرحلة في ملف واحد"), systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
                                 .glassy()
                         }
                         .padding(16)
@@ -109,15 +110,15 @@ struct TripView: View {
                 .scrollIndicators(.hidden)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(doc?.nextFlight.map { "رحلة " + $0.toCity } ?? "رحلة").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .navigationTitle(doc?.nextFlight.map { L("رحلة %@", $0.toCity) } ?? L("رحلة")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
         }
         .modifier(FullBright(on: zoomed))
         .onAppear { if let d = doc { leg = d.flights?.firstIndex { !$0.over } ?? 0 } }
         .sheet(item: $adding) { k in EditDoc(doc: Doc(kind: k), isNew: true, saved: link) }
         .sheet(isPresented: $picking) { picker }
         .sheet(isPresented: $bag) { PackingView(id: id) }
-        .sheet(isPresented: $bundle) { if let doc { OneFile(chosen: Trips.pack(doc, vault.docs).map(\.id) + [doc.id], title: "وثائق رحلة " + (doc.nextFlight?.toCity ?? "")) } }
+        .sheet(isPresented: $bundle) { if let doc { OneFile(chosen: Trips.pack(doc, vault.docs).map(\.id) + [doc.id], title: L("وثائق رحلة %@", (doc.nextFlight?.toCity ?? ""))) } }
         .modifier(BoardingAdder(shown: $boarding, id: id))
         .onChange(of: vault.docs.contains { $0.id == id }) { _, here in if !here { dismiss() } }
     }
@@ -130,9 +131,9 @@ struct TripView: View {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 14) {
                     Image(systemName: done ? "suitcase.fill" : "suitcase").foregroundStyle(done ? Color.green : Color.accentColor).frame(width: 28)
-                    Text("قائمة السفر").fontWeight(.medium)
+                    Text(L("قائمة السفر")).fontWeight(.medium)
                     Spacer()
-                    Text(done ? "جاهزة" : digits(n.ready) + " من " + digits(n.all)).foregroundStyle(.secondary).monospacedDigit()
+                    Text(done ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all))).foregroundStyle(.secondary).monospacedDigit()
                     Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
                 ProgressView(value: Double(n.ready), total: Double(max(1, n.all))).tint(done ? .green : .accentColor)
@@ -150,7 +151,7 @@ struct TripView: View {
         let all = Trips.pack(t, vault.docs)
         let missing = [DocKind.passport, .hotel, .insurance].filter { k in !all.contains { $0.kind == k } }
         return VStack(alignment: .leading, spacing: 8) {
-            Text("معك في هذه الرحلة").font(.headline).padding(.horizontal, 4)
+            Text(L("معك في هذه الرحلة")).font(.headline).padding(.horizontal, 4)
             VStack(spacing: 0) {
                 ForEach(Array(all.enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Divider().padding(.leading, 56) }
@@ -163,7 +164,7 @@ struct TripView: View {
                             Image(systemName: k.icon).foregroundStyle(.tertiary).frame(width: 28)
                             Text(k.name).foregroundStyle(.secondary)
                             Spacer()
-                            Text("أضف").foregroundStyle(Color.accentColor)
+                            Text(L("أضف")).foregroundStyle(Color.accentColor)
                         }
                         .padding(.horizontal, 14).frame(minHeight: 54).contentShape(Rectangle())
                     }
@@ -171,7 +172,7 @@ struct TripView: View {
                 }
                 Divider().padding(.leading, 56)
                 Button { picking = true } label: {
-                    HStack(spacing: 14) { Image(systemName: "plus").frame(width: 28); Text("وثيقة أخرى"); Spacer() }
+                    HStack(spacing: 14) { Image(systemName: "plus").frame(width: 28); Text(L("وثيقة أخرى")); Spacer() }
                         .foregroundStyle(Color.accentColor).padding(.horizontal, 14).frame(minHeight: 54).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -196,7 +197,7 @@ struct TripView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("trip-" + d.kind.rawValue)
-        .contextMenu { if t.with?.contains(d.id) == true { Button("أخرجها من الرحلة", systemImage: "minus.circle") { unlink(d) } } }
+        .contextMenu { if t.with?.contains(d.id) == true { Button(L("أخرجها من الرحلة"), systemImage: "minus.circle") { unlink(d) } } }
     }
 
     private var picker: some View {
@@ -206,11 +207,11 @@ struct TripView: View {
             List(rest) { d in
                 Button { link(d); picking = false } label: { Label(d.name, systemImage: d.kind.icon) }.foregroundStyle(.primary)
             }
-            .overlay { if rest.isEmpty { ContentUnavailableView("كل وثائقك في الرحلة", systemImage: "checkmark.circle") } }
-            .navigationTitle("أضف إلى الرحلة").navigationBarTitleDisplayMode(.inline)
+            .overlay { if rest.isEmpty { ContentUnavailableView(L("كل وثائقك في الرحلة"), systemImage: "checkmark.circle") } }
+            .navigationTitle(L("أضف إلى الرحلة")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { picking = false } }
-                ToolbarItem(placement: .confirmationAction) { Button("وثيقة جديدة") { picking = false; Task { try? await Task.sleep(for: .seconds(0.5)); adding = .other } } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("إغلاق")) { picking = false } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("وثيقة جديدة")) { picking = false; Task { try? await Task.sleep(for: .seconds(0.5)); adding = .other } } }
             }
         }
         .presentationDetents([.medium, .large])
@@ -251,9 +252,9 @@ enum Trips {
     static func state(_ d: Doc, on day: Date?) -> (text: String, bad: Bool) {
         guard let e = d.expiry else { return ("", false) }
         let day = day ?? Date()
-        if e < day { return ("تنتهي الصلاحية قبل السفر", true) }
-        if d.kind == .passport, e < day.addingTimeInterval(180 * 86400) { return ("أقل من ستة أشهر بعد السفر، ودول كثيرة لا تقبله", true) }
-        return ("الصلاحية حتى " + dateText(e), false)
+        if e < day { return (L("تنتهي الصلاحية قبل السفر"), true) }
+        if d.kind == .passport, e < day.addingTimeInterval(180 * 86400) { return (L("أقل من ستة أشهر بعد السفر، ودول كثيرة لا تقبله"), true) }
+        return (L("الصلاحية حتى %@", dateText(e)), false)
     }
 }
 
@@ -277,7 +278,7 @@ struct TicketPager: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(width: width, height: width * TicketView.ratio)
             if l.count > 1 {
-                Picker("الرحلة", selection: $leg.animation()) { ForEach(l.indices, id: \.self) { i in Text(l.count == 2 ? ["الذهاب", "العودة"][i] : "رحلة " + digits(i + 1)).tag(i) } }
+                Picker(L("الرحلة"), selection: $leg.animation()) { ForEach(l.indices, id: \.self) { i in Text(l.count == 2 ? [L("الذهاب"), L("العودة")][i] : L("رحلة %@", digits(i + 1))).tag(i) } }
                     .pickerStyle(.segmented).frame(maxWidth: 260)
             }
         }
@@ -302,7 +303,7 @@ struct InkPicker: View {
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("لون " + t.name).accessibilityAddTraits(ink == t ? .isSelected : []).accessibilityIdentifier("ink-\(t.rawValue)")
+                .accessibilityLabel(L("لون %@", t.name)).accessibilityAddTraits(ink == t ? .isSelected : []).accessibilityIdentifier("ink-\(t.rawValue)")
             }
         }
     }

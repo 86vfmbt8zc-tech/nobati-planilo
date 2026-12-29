@@ -9,13 +9,15 @@ struct KhaznaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var vault = Vault.shared
     @StateObject private var router = Router.shared
+    @AppStorage(Lingo.slot) private var tongue = ""
 
     var body: some Scene {
         WindowGroup {
             Root(open: open)
+                .id(tongue)                                 // لغة أخرى: كل شيء يُبنى من جديد بها
                 .environmentObject(vault)
                 .environmentObject(router)
-                .environment(\.layoutDirection, .rightToLeft)
+                .environment(\.layoutDirection, Lingo.flow)
                 .preferredColorScheme(Demo.dark ? .dark : nil)
         }
     }
@@ -52,9 +54,9 @@ private struct Root: View {
                     }
                     // الباب ينفتح عند الإقلاع أيضًا، من حيث تركته شاشة الإقلاع
                     .onAppear {
-                        guard !Demo.still else { return }
+                        guard !Demo.still || Demo.door else { return }
                         Curtain.drop(force: true)
-                        Task { try? await Task.sleep(for: .seconds(0.5)); if UIApplication.shared.applicationState == .active { Curtain.lift() } }
+                        Task { try? await Task.sleep(for: .seconds(0.5)); if UIApplication.shared.applicationState == .active { await Door.shared.come() } }
                     }
                     .task { if Demo.on { await Demo.fill(vault) } else { vault.load() } }
             }
@@ -71,6 +73,7 @@ private struct Root: View {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        Lingo.turn()
         Demo.meter
         BGTaskScheduler.shared.register(forTaskWithIdentifier: FlightDay.task, using: nil) { t in
             let job = Task { @MainActor in

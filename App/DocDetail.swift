@@ -128,12 +128,12 @@ struct DocDetail: View {
             }
         }
         .onChange(of: vault.edits[doc.id]) { _, _ in Task { await reload() } }
-        .alert("وضع التسليم", isPresented: $stuck) { Button("حسنًا") {} } message: { Text("فعّل رمز الدخول في هاتفك أولًا، فبه أو ببصمة وجهك تخرج من هذا الوضع.") }
+        .alert(L("وضع التسليم"), isPresented: $stuck) { Button(L("حسنًا")) {} } message: { Text(L("فعّل رمز الدخول في هاتفك أولًا، فبه أو ببصمة وجهك تخرج من هذا الوضع.")) }
         .modifier(FullBright(on: zoomed))
         .modifier(BoardingAdder(shown: $boarding, id: doc.id))
-        .confirmationDialog("تُحذف «\(doc.name)» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", isPresented: $deleting, titleVisibility: .visible) {
-            Button("حذف الوثيقة", role: .destructive) { close(false); vault.remove(doc) }
-            Button("إلغاء", role: .cancel) {}
+        .confirmationDialog(L("تُحذف «%@» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", doc.name), isPresented: $deleting, titleVisibility: .visible) {
+            Button(L("حذف الوثيقة"), role: .destructive) { close(false); vault.remove(doc) }
+            Button(L("إلغاء"), role: .cancel) {}
         }
     }
 
@@ -204,7 +204,8 @@ struct DocDetail: View {
     private func ask() async {
         guard step == .shut, up else { return }
         withAnimation(.easeOut(duration: 0.2)) { step = .asking; note = nil; failed = false }
-        switch await FaceGate.ask("لفتح «\(doc.name)»") {
+        let answer: FaceGate.Answer = await Door.shared.used() ? .ok : FaceGate.ask(L("لفتح «%@»", doc.name))
+        switch answer {
         case .ok:
             Task { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) }       // مع اكتمال علامة النجاح
             withAnimation(.spring(duration: 0.3)) { step = .done }
@@ -290,11 +291,11 @@ struct DocDetail: View {
             Spacer()
             if isOpen {
                 Menu {
-                    Button("تعديل", systemImage: "pencil", action: edit)
-                    Button("حذف", systemImage: "trash", role: .destructive) { deleting = true }
+                    Button(L("تعديل"), systemImage: "pencil", action: edit)
+                    Button(L("حذف"), systemImage: "trash", role: .destructive) { deleting = true }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).frame(width: 20, height: 20) }
                     .glassy(.circle)
-                    .accessibilityLabel("خيارات")
+                    .accessibilityLabel(L("خيارات"))
                     .transition(.opacity)
             }
         }
@@ -304,7 +305,7 @@ struct DocDetail: View {
             // لا يُرى: تسحب منه إلى الأسفل فتُغلق، وبه يغلقها من يسمع الشاشة ولا يراها
             Rectangle().fill(.primary.opacity(0.001)).frame(width: 130, height: bar - 4)
                 .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 60 { leave() } }, including: isOpen ? .all : .none)
-                .accessibilityElement().accessibilityLabel("إغلاق").accessibilityAddTraits(.isButton).accessibilityIdentifier("grabber")
+                .accessibilityElement().accessibilityLabel(L("إغلاق")).accessibilityAddTraits(.isButton).accessibilityIdentifier("grabber")
                 .accessibilityAction { leave() }
         }
         // شفاف فوق الخلفية المصنفرة، ولا يظهر زجاجه إلا حين تمر الصفحة تحته
@@ -354,7 +355,7 @@ struct DocDetail: View {
     private var scan: some View {
         Group {
             if pages.isEmpty {
-                ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
+                ContentUnavailableView(L("تعذّر فتح الملف"), systemImage: "doc.questionmark", description: Text(L("ربما نُقل أو حُذف من تطبيق الملفات.")))
             } else if pages.count == 1 {
                 Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(nation: doc.foil, rest: moving)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
             } else {
@@ -372,7 +373,7 @@ struct DocDetail: View {
         .contentShape(Rectangle())
         .onTapGesture { if isOpen, !pages.isEmpty { Native.preview(vault.url(doc), title: doc.name) } }
         .accessibilityElement()
-        .accessibilityLabel(pages.isEmpty ? "تعذّر فتح الملف" : "صورة الوثيقة. المس مرتين للتكبير")
+        .accessibilityLabel(pages.isEmpty ? L("تعذّر فتح الملف") : L("صورة الوثيقة. المس مرتين للتكبير"))
         .accessibilityIdentifier("page")
     }
 
@@ -381,8 +382,8 @@ struct DocDetail: View {
             VStack(spacing: 18) {
                 if isTicket { InkPicker(ink: $ink).padding(.top, -6) }
                 if pages.count > 1, !isTicket {
-                    Text(digits(page + 1) + " من " + digits(max(doc.pages, pages.count))).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-                    if doc.pages > pages.count { Text("بقية الصفحات في المعاينة.").font(.footnote).foregroundStyle(.secondary) }
+                    Text(L("%1$@ من %2$@", digits(page + 1), digits(max(doc.pages, pages.count)))).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    if doc.pages > pages.count { Text(L("بقية الصفحات في المعاينة.")).font(.footnote).foregroundStyle(.secondary) }
                 }
                 if asks { origin }
                 // زجاج واحد مشترك لكل الصفوف، فيُحسب ما خلفها مرة لا مرات
@@ -394,7 +395,7 @@ struct DocDetail: View {
         } else if doc.sensitive {
             VStack(spacing: 18) {
                 OpenMark(style: .finger, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 82)
-                SwapText(text: step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
+                SwapText(text: step == .done ? L("تم") : step == .asking ? L("انظر إلى الهاتف") : step == .ready ? L("اسحب للأعلى لفتح %@", doc.kind.short) : failed ? L("المس للمحاولة مرة أخرى") : L("المس لفتح %@ بوجهك", doc.kind.short))
                     .font(.body.weight(.medium)).foregroundStyle(.primary)
                 if let note {
                     Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 40)
@@ -422,14 +423,14 @@ struct DocDetail: View {
                 .frame(maxWidth: .infinity).contentShape(Rectangle())
         }
         return VStack(alignment: .leading, spacing: 14) {
-            Text("من أي دولة \(doc.kind.short)؟").fontWeight(.semibold)
+            Text(L("من أي دولة %@؟", doc.kind.short)).fontWeight(.semibold)
             HStack(spacing: 8) {
                 ForEach(near) { n in
-                    Button { belongs(n) } label: { choice(n.name, FlagBadge(nation: n, size: 44)) }.buttonStyle(.plain).accessibilityIdentifier("from-" + n.id)
+                    Button { belongs(n) } label: { choice(n.label, FlagBadge(nation: n, size: 44)) }.buttonStyle(.plain).accessibilityIdentifier("from-" + n.id)
                 }
                 Menu {
-                    ForEach(Nation.all) { n in Button(n.name) { belongs(n) } }
-                } label: { choice("دولة أخرى", Image(systemName: "ellipsis").foregroundStyle(Color.accentColor).frame(width: 44, height: 44).background(Color.accentColor.opacity(0.14), in: Circle())) }
+                    ForEach(Nation.all) { n in Button(n.label) { belongs(n) } }
+                } label: { choice(L("دولة أخرى"), Image(systemName: "ellipsis").foregroundStyle(Color.accentColor).frame(width: 44, height: 44).background(Color.accentColor.opacity(0.14), in: Circle())) }
             }
         }
         .padding(16)
@@ -447,11 +448,11 @@ struct DocDetail: View {
 
     /// باب إلى وضع السفر أو ملف التجديد
     @ViewBuilder private var more: some View {
-        if !cards.isEmpty || Demo.pass { door("أضف إلى محفظة أبل", "wallet.pass", kept ? "هي فيها" : "", "wallet") { tap(); Native.wallet(cards) } }
-        if isTicket { door("وثائق الرحلة", "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
-        if isTicket { let n = Packing.count(doc); door("قائمة السفر", "checklist", n.ready == n.all ? "جاهزة" : digits(n.ready) + " من " + digits(n.all), "bag") { extra = .bag } }
-        if !isTicket, !pages.isEmpty { door("وضع التسليم", "lock.iphone", "هذه الوثيقة فقط", "hand") { handOver() } }
-        if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door("ملف التجديد", "checklist", digits(n.0) + " من " + digits(n.1), "renewal") { extra = .renewal } }
+        if !cards.isEmpty || Demo.pass { door(L("أضف إلى محفظة أبل"), "wallet.pass", kept ? L("هي فيها") : "", "wallet") { tap(); Native.wallet(cards) } }
+        if isTicket { door(L("وثائق الرحلة"), "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
+        if isTicket { let n = Packing.count(doc); door(L("قائمة السفر"), "checklist", n.ready == n.all ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all)), "bag") { extra = .bag } }
+        if !isTicket, !pages.isEmpty { door(L("وضع التسليم"), "lock.iphone", L("هذه الوثيقة فقط"), "hand") { handOver() } }
+        if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door(L("ملف التجديد"), "checklist", L("%1$@ من %2$@", digits(n.0), digits(n.1)), "renewal") { extra = .renewal } }
     }
     /// تعطي هاتفك لموظف الاستقبال: لا يرى غير هذه الوثيقة
     private func handOver() {
@@ -477,9 +478,9 @@ struct DocDetail: View {
 
     private var rows: [(String, String, Bool)] {
         var l: [(String, String, Bool)] = []
-        if !doc.holder.isEmpty, portrait == nil { l.append(("الاسم", doc.holder, false)) }
-        if !doc.number.isEmpty { l.append((doc.kind == .ticket || doc.kind == .hotel ? "رقم الحجز" : "الرقم", ltr(digits(doc.number)), true)) }
-        if let v = doc.validity { l.append(("الصلاحية", v.text.replacingOccurrences(of: "الصلاحية", with: "").split(separator: " ").joined(separator: " "), false)) }
+        if !doc.holder.isEmpty, portrait == nil { l.append((L("الاسم"), doc.holder, false)) }
+        if !doc.number.isEmpty { l.append((doc.kind == .ticket || doc.kind == .hotel ? L("رقم الحجز") : L("الرقم"), ltr(digits(doc.number)), true)) }
+        if let v = doc.validity { l.append((L("الصلاحية"), v.text.replacingOccurrences(of: L("الصلاحية"), with: "").split(separator: " ").joined(separator: " "), false)) }
         return l
     }
 
@@ -488,10 +489,10 @@ struct DocDetail: View {
         HStack(spacing: 14) {
             Image(uiImage: im).resizable().scaledToFill().frame(width: 58, height: 74)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityLabel("الصورة الشخصية")
+                .accessibilityLabel(L("الصورة الشخصية"))
             VStack(alignment: .leading, spacing: 4) {
                 Text(doc.holder.isEmpty ? doc.name : doc.holder).font(.title3.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                Text(doc.nation != nil ? doc.formal : doc.country.isEmpty ? doc.kind.name : doc.kind.name + "، " + doc.country).font(.subheadline).foregroundStyle(.secondary)
+                Text(doc.nation != nil ? doc.formal : doc.country.isEmpty ? doc.kind.name : L("%1$@، %2$@", doc.kind.name, doc.country)).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -508,10 +509,10 @@ struct DocDetail: View {
                         Text(r.0).foregroundStyle(.secondary)
                         Spacer(minLength: 12)
                         Text(r.1).fontWeight(.medium).multilineTextAlignment(.trailing)
-                            .foregroundStyle(r.0 == "الصلاحية" && doc.validity?.warn == true ? Color.orange : .primary)
+                            .foregroundStyle(r.0 == L("الصلاحية") && doc.validity?.warn == true ? Color.orange : .primary)
                         if r.2 {
                             Button(action: copyNumber) { Image(systemName: copied ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)).frame(width: 30, height: 30) }
-                                .accessibilityLabel(copied ? "نُسخ الرقم" : "انسخ الرقم")
+                                .accessibilityLabel(copied ? L("نُسخ الرقم") : L("انسخ الرقم"))
                         }
                     }
                     .padding(.horizontal, 16).frame(minHeight: 50)
@@ -525,7 +526,7 @@ struct DocDetail: View {
                         HStack {
                             Text(doc.contactName ?? "").foregroundStyle(.primary)
                             Spacer(minLength: 12)
-                            Label("اتصال", systemImage: "phone.fill")
+                            Label(L("اتصال"), systemImage: "phone.fill")
                         }
                         .padding(.horizontal, 16).frame(minHeight: 50).contentShape(Rectangle())
                     }
@@ -538,13 +539,13 @@ struct DocDetail: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            if CodeSheet.has(doc), !isTicket { action("رمز", "qrcode") { extra = .code } }
-            if photo { action("ضبط", "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } } }
-            action("معاينة", "eye") { Native.preview(vault.url(doc), title: doc.name) }
+            if CodeSheet.has(doc), !isTicket { action(L("رمز"), "qrcode") { extra = .code } }
+            if photo { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } } }
+            action(L("معاينة"), "eye") { Native.preview(vault.url(doc), title: doc.name) }
             Menu {
-                Button("نسخة محمية", systemImage: "checkmark.shield") { extra = .copy }
-                Button("الملف كما هو", systemImage: "doc") { if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") } }
-            } label: { face("مشاركة", "square.and.arrow.up") }
+                Button(L("نسخة محمية"), systemImage: "checkmark.shield") { extra = .copy }
+                Button(L("الملف كما هو"), systemImage: "doc") { if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") } }
+            } label: { face(L("مشاركة"), "square.and.arrow.up") }
                 .glassy(.roundedRectangle(radius: 22))
         }
         .disabled(pages.isEmpty)

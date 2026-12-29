@@ -74,25 +74,25 @@ struct TamperBlock: View {
             VStack(spacing: 22) {
                 Spacer()
                 Image(systemName: "exclamationmark.shield.fill").font(.system(size: 66)).foregroundStyle(Ink.gilt)
-                Text("هذا التطبيق تم تعديله").font(.title.weight(.bold)).foregroundStyle(.white)
+                Text(L("هذا التطبيق تم تعديله")).font(.title.weight(.bold)).foregroundStyle(.white)
                 VStack(spacing: 14) {
-                    Text("نسخة خزنة هذه ليست كما نُشرت: أُضيف إليها ما ليس منها. حمايةً لوثائقك، أوقفنا التطبيق ولم نفتح أيًّا منها.")
-                    Text("أعد تثبيت نسخة نظيفة من خزنة، أو أزل التعديل، فيعمل كل شيء كالمعتاد. وثائقك المحفوظة لا تُمسّ.")
+                    Text(L("نسخة خزنة هذه ليست كما نُشرت: أُضيف إليها ما ليس منها. حمايةً لوثائقك، أوقفنا التطبيق ولم نفتح أيًّا منها."))
+                    Text(L("أعد تثبيت نسخة نظيفة من خزنة، أو أزل التعديل، فيعمل كل شيء كالمعتاد. وثائقك المحفوظة لا تُمسّ."))
                 }
                 .font(.body).foregroundStyle(.white.opacity(0.9)).multilineTextAlignment(.center)
                 .frame(maxWidth: 330).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 VStack(spacing: 6) {
-                    Text("للمساعدة، تواصل مع:").font(.footnote).foregroundStyle(.white.opacity(0.7))
+                    Text(L("للمساعدة، تواصل مع:")).font(.footnote).foregroundStyle(.white.opacity(0.7))
                     Text(ltr("dh4hr1.com")).font(.callout.weight(.semibold)).foregroundStyle(Ink.gilt)
                 }
                 .padding(.bottom, 24)
             }
             .padding(.horizontal, 28)
         }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, Lingo.flow)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("هذا التطبيق تم تعديله. أعد تثبيت نسخة نظيفة من خزنة ليعمل كالمعتاد.")
+        .accessibilityLabel(L("هذا التطبيق تم تعديله. أعد تثبيت نسخة نظيفة من خزنة ليعمل كالمعتاد."))
         .accessibilityIdentifier("tamper")
     }
 }

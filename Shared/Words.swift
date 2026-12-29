@@ -2,11 +2,12 @@ import Foundation
 
 // MARK: الأرقام: شكلها يتبع إعداد الهاتف (123 أو ١٢٣)
 
-let phoneUsesArabicDigits: Bool = {
+private let arabicDigits: Bool = {
     let f = NumberFormatter()
     f.locale = .current
     return (f.string(from: 1) ?? "1") != "1"
 }()
+var phoneUsesArabicDigits: Bool { arabicDigits && Lingo.arabic }
 
 func digits(_ s: String) -> String {
     guard phoneUsesArabicDigits else { return s }
@@ -29,20 +30,46 @@ func ltr(_ s: String) -> String { "\u{2066}" + s + "\u{2069}" }
 let months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 private let gregorian = Calendar(identifier: .gregorian)
 
+/// تاريخ أو مدة بلغة غير العربية: النظام يعرف ترتيبها وجموعها
+private func foreign(_ d: Date, _ parts: String, _ tz: TimeZone = .current) -> String {
+    let f = DateFormatter()
+    f.calendar = gregorian
+    f.locale = Lingo.locale
+    f.timeZone = tz
+    f.setLocalizedDateFormatFromTemplate(parts)
+    return f.string(from: d)
+}
+private func foreign(_ c: DateComponents, _ u: NSCalendar.Unit) -> String {
+    let f = DateComponentsFormatter()
+    var k = gregorian
+    k.locale = Lingo.locale
+    f.calendar = k
+    f.unitsStyle = .full
+    f.allowedUnits = u
+    return f.string(from: c) ?? ""
+}
+
 func dateText(_ d: Date) -> String {
+    guard Lingo.arabic else { return foreign(d, "dMMMMy") }
     let c = gregorian.dateComponents([.day, .month, .year], from: d)
     return digits(c.day ?? 1) + " " + months[(c.month ?? 1) - 1] + " " + digits(c.year ?? 2000)
 }
 
 /// 45 يومًا، 3 أشهر، سنتين
 func spanText(days n: Int) -> String {
+    guard Lingo.arabic else { return n < 60 ? foreign(DateComponents(day: n), .day) : n / 30 < 24 ? foreign(DateComponents(month: n / 30), .month) : foreign(DateComponents(year: n / 365), .year) }
     if n < 60 { return counted(n, one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا", hundred: "يوم") }
     let m = n / 30
     if m < 24 { return counted(m, one: "شهر", two: "شهرين", few: "أشهر", many: "شهرًا", hundred: "شهر") }
     return counted(n / 365, one: "سنة", two: "سنتين", few: "سنوات", many: "سنة", hundred: "سنة")
 }
-func hoursText(_ n: Int) -> String { counted(n, one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة", hundred: "ساعة") }
+/// «days» وحدها، والرقم كبير بجانبها
+func dayWordText(_ n: Int) -> String { foreign(DateComponents(day: n), .day).filter { $0.isLetter || $0 == " " }.trimmingCharacters(in: .whitespaces) }
+func hoursText(_ n: Int) -> String { !Lingo.arabic ? foreign(DateComponents(hour: n), .hour) : counted(n, one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة", hundred: "ساعة") }
+/// «بطاقتان، 5 بطاقات» في العربية. وفي غيرها «Cards: 5»، فلكل لغة جمعها
+func countText(_ n: Int, two: String, many: String, other: String) -> String { Lingo.arabic ? digits(n) + (n == 2 ? two : many) : L(other, digits(n)) }
 func pagesText(_ n: Int) -> String {
+    guard Lingo.arabic else { return L("الصفحات: %@", digits(n)) }
     counted(n, one: "صفحة واحدة", two: "صفحتان", few: "صفحات", many: "صفحة", hundred: "صفحة")
 }
 private func counted(_ n: Int, one: String, two: String, few: String, many: String, hundred: String) -> String {
@@ -61,10 +88,11 @@ func clock(_ d: Date, _ tz: TimeZone?) -> (time: String, mark: String) {
     let h = c.component(.hour, from: d), m = c.component(.minute, from: d)
     let half = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current)?.contains("a") ?? false
     let hour = half ? (h % 12 == 0 ? 12 : h % 12) : h
-    return (digits(half ? "\(hour)" : String(format: "%02d", hour)) + ":" + digits(String(format: "%02d", m)), half ? (h < 12 ? "ص" : "م") : "")
+    return (digits(half ? "\(hour)" : String(format: "%02d", hour)) + ":" + digits(String(format: "%02d", m)), half ? (h < 12 ? L("ص") : L("م")) : "")
 }
 /// «الإثنين 11 يناير»
 func dayText(_ d: Date, _ tz: TimeZone?) -> String {
+    guard Lingo.arabic else { return foreign(d, "EEEEdMMMM", tz ?? .current) }
     let f = DateFormatter()
     f.calendar = Calendar(identifier: .gregorian)
     f.locale = Locale(identifier: "ar_TN@numbers=latn")

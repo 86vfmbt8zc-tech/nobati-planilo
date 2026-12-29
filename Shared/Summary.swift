@@ -8,6 +8,7 @@ struct Summary: Codable, Equatable {
     struct Trip: Codable, Equatable { var from: String; var to: String; var depart: Date; var zone: String; var left: Int? }     // left: ما بقي في قائمة السفر
     var items: [Item] = []
     var trip: Trip?
+    var tongue: String?         // لغة التطبيق، فتتبعها الأداة
 
     static let kind = "com.dh4hr1.khazna.summary"
 
