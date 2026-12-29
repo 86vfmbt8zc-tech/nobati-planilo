@@ -255,10 +255,10 @@ final class Vault: ObservableObject {
     }
 
     /// مظهر وثيقة واحدة: شكلها ولونها ورمزها واسمها. الملف نفسه لا يُمس
-    func wear(_ d: Doc) {
+    func wear(_ d: Doc, since old: Doc) {
         guard loaded, let i = docs.firstIndex(where: { $0.id == d.id }) else { return }
         var new = docs[i]
-        new.wear(d)
+        new.wear(d, since: old)
         guard new != docs[i] else { return }
         docs[i] = new
         save()

@@ -36,10 +36,13 @@ extension Doc {
         case .page: return [0.24, 0.34, 0.46]
         }
     }
-    /// المظهر وحده من نسخة أخرى للوثيقة نفسها
-    mutating func wear(_ o: Doc) {
-        guise = o.guise; tint = o.tint; mark = o.mark; line = o.line
-        if title != o.title { title = o.title; titled = o.titled }
+    /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
+    mutating func wear(_ o: Doc, since old: Doc) {
+        if o.guise != old.guise { guise = o.guise }
+        if o.tint != old.tint { tint = o.tint }
+        if o.mark != old.mark { mark = o.mark }
+        if o.line != old.line { line = o.line }
+        if o.title != old.title { title = o.title; titled = o.titled }
     }
 }
 
@@ -105,7 +108,7 @@ struct GuiseFace: View {
         if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }
         if !doc.number.isEmpty { l.append((L("الرقم"), ltr(digits(doc.number)))) }
         if let s = doc.line, !s.isEmpty { l.append((L("الجهة"), s)) }
-        if l.count < 3 { l.append((L("النوع"), doc.kind.name)) }
+        if l.count < 3, doc.kind != .other { l.append((L("النوع"), doc.kind.name)) }
         if l.count < 3 { l.append((L("الصفحات"), digits(max(1, doc.pages)))) }
         return Array(l.prefix(3))
     }
@@ -201,8 +204,7 @@ struct GuiseFace: View {
             }
             .padding(.horizontal, 10).padding(.top, 5).padding(.bottom, 9)
             .frame(width: 196)
-            .background(Color(red: 0.965, green: 0.945, blue: 0.894), in: RoundedRectangle(cornerRadius: 2))
-            .shadow(color: .black.opacity(0.35), radius: 1.1, y: 1)
+            .background { RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.965, green: 0.945, blue: 0.894)).shadow(color: .black.opacity(0.35), radius: 1.1, y: 1) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 18).padding(.top, 78)
             HStack(spacing: 6) { Text(when).font(.system(size: 12, weight: .medium)); Spacer(); lock }
                 .foregroundStyle(ink).padding(.horizontal, 18).padding(.bottom, 9).frame(maxHeight: .infinity, alignment: .bottom)
@@ -536,7 +538,7 @@ struct Unseal<Back: View>: View, Animatable {
     }
 
     var body: some View {
-        let p = min(1, max(0, angle / 180)), rtl = side == .rightToLeft
+        let p = min(1, max(0, angle / 180))
         GeometryReader { g in
             let h = g.size.height, w = g.size.width
             switch doc.outfit {
@@ -549,7 +551,8 @@ struct Unseal<Back: View>: View, Animatable {
                     back.scaleEffect(x: -1).opacity(angle < 90 ? 0.001 : 1)
                 }
                 .overlay { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).fill(.black.opacity(0.30 * sin(p * .pi))).allowsHitTesting(false) }
-                .rotation3DEffect(.degrees((rtl ? 1 : -1) * angle), axis: (x: 0, y: 1, z: 0), anchor: rtl ? UnitPoint(x: 1, y: 0.5) : UnitPoint(x: 0, y: 0.5), perspective: 0.4)
+                // النظام يعكس الدوران مع اتجاه الكتابة: كعب الكتاب العربي على اليمين
+                .rotation3DEffect(.degrees(-angle), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.4)
                 .opacity(1 - smooth(0.60, 0.95, p))
             case .folder:
                 // الملف ينزل، وتخرج منه الورقة
@@ -584,15 +587,16 @@ struct Unseal<Back: View>: View, Animatable {
     }
 }
 
-/// ورقة الملف: مخفية وهو مغلق، ثم ترتفع منه إلى مكانها
+/// ورقة الملف: مخفية وهو مغلق، ثم ترتفع منه إلى مكانها. وفي «من الوثيقة» تنتظر حتى تصل صورتها المصغّرة إليها
 struct Drawn: ViewModifier, Animatable {
     var angle: Double
-    let on: Bool
+    let outfit: Guise
     var animatableData: Double {
         get { angle }
         set { angle = newValue }
     }
     func body(content: Content) -> some View {
-        content.offset(y: on ? 34 * (1 - smooth(0, 0.5, angle / 180)) : 0).opacity(on ? smooth(0, 0.07, angle / 180) : 1)
+        let p = angle / 180
+        content.offset(y: outfit == .folder ? 34 * (1 - smooth(0, 0.5, p)) : 0).opacity(outfit == .folder ? smooth(0, 0.07, p) : outfit == .page ? smooth(0.80, 0.92, p) : 1)
     }
 }

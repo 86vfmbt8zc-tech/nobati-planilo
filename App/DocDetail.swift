@@ -121,7 +121,7 @@ struct DocDetail: View {
             case .wallet: if let f = doc.nextFlight { WalletGuide(doc: doc, flight: f) }
             case .renewal: Renewal(id: doc.id)
             case .bag: PackingView(id: doc.id)
-            case .studio: Studio(doc: doc, cover: cover) { vault.wear($0) }
+            case .studio: Studio(given: doc, cover: cover) { vault.wear($0, since: $1) }
             case .adjust:
                 let r = raw ?? vault.origin(doc) ?? Data()
                 Adjust(kind: doc.kind, raw: r, looks: doc.looks ?? [], done: { apply($0, $1, r) })
@@ -140,7 +140,7 @@ struct DocDetail: View {
     /// الصفحة تحت الغلاف قبل أن ينفتح
     private var pageThere: Bool { isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) }
     private var inner: some View {
-        sheet.modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, on: doc.outfit == .folder)).accessibilityHidden(!isOpen)
+        sheet.modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, outfit: doc.outfit)).accessibilityHidden(!isOpen)
     }
     /// الغلاف. وهو مقفل يميل قليلًا مع إصبعك
     @ViewBuilder private var front: some View {
@@ -419,7 +419,8 @@ struct DocDetail: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 30)
             .offset(y: -min(pull, 120) * 0.2)
-            .opacity(up ? 1 : 0)
+            // الأغلفة التي تنزل أو تكبر تمر من هنا، فتفسح لها الكلمة المكان
+            .opacity(up ? doc.outfit == .seal ? 1 : 1 - Double(min(pull, 64)) / 64 : 0)
             .contentShape(Rectangle())
             .onTapGesture { if waiting { Task { await act(on: step) } } }
             .accessibilityElement(children: .combine)

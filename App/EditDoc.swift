@@ -328,7 +328,7 @@ struct EditDoc: View {
                 Button(L("ارجع إلى الغلاف الأصلي"), role: .destructive) { newCover = nil; doc.hasCover = false; doc.tint = nil }
             }
         } header: { Text(L("الغلاف")) }
-        .sheet(isPresented: $studio) { Studio(doc: doc, cover: newCover ?? (doc.hasCover ? cover : nil)) { doc.wear($0) } }
+        .sheet(isPresented: $studio) { Studio(given: doc, cover: newCover ?? (doc.hasCover ? cover : nil)) { doc.wear($0, since: $1) } }
     }
 
     private func setCover(_ p: PhotosPickerItem) async {

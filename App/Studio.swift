@@ -3,10 +3,22 @@ import SwiftUI
 /// شكل البطاقة: الشكل واللون والرمز والاسم، وتراها تتبدّل أمامك
 struct Studio: View {
     @Environment(\.dismiss) private var dismiss
-    @State var doc: Doc
+    let given: Doc
     let cover: UIImage?
-    let change: (Doc) -> Void
+    /// ما صار، وما كان: فلا نمس إلا ما بدّلته
+    let change: (Doc, Doc) -> Void
+    @State private var doc: Doc
+    @State private var sent: Doc
     @State private var late: Task<Void, Never>?
+
+    init(given: Doc, cover: UIImage?, change: @escaping (Doc, Doc) -> Void) {
+        self.given = given
+        self.cover = cover
+        self.change = change
+        _doc = State(initialValue: given)
+        _sent = State(initialValue: given)
+    }
+    private func send() { late?.cancel(); if doc != sent { change(doc, sent); sent = doc } }
 
     private static let paints: [[Double]] = [[0.43, 0.07, 0.10], [0.10, 0.17, 0.36], [0.04, 0.33, 0.36], [0.08, 0.30, 0.19], [0.31, 0.17, 0.45], [0.87, 0.66, 0.40], [0.89, 0.84, 0.73], [0.16, 0.17, 0.19]]
     private static let marks = ["doc.fill", "atom", "briefcase.fill", "building.2.fill", "building.columns.fill", "graduationcap.fill", "cross.case.fill", "house.fill", "car.fill", "signature", "scalemass.fill", "banknote.fill", "bolt.fill", "wifi", "shield.fill", "key.fill", "star.fill", "crown.fill", "heart.fill", "globe"]
@@ -17,6 +29,7 @@ struct Studio: View {
                 VStack(alignment: .leading, spacing: 26) {
                     ZStack { CardFace(doc: doc, cover: cover).id(doc.outfit).transition(.turned) }
                         .shadow(color: .black.opacity(0.28), radius: 14, y: 8)
+                        .padding(.horizontal, 20)
                         .accessibilityIdentifier("studio-card")
                     part(L("الشكل")) { shapes }
                     part(L("اللون")) { paints }
@@ -32,11 +45,17 @@ struct Studio: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() }.fontWeight(.semibold) } }
         }
         // يُحفظ وأنت تختار. الكتابة تنتظر لحظة حتى تنتهي
-        .onChange(of: doc) { _, d in
+        .onChange(of: doc) { _, _ in
             late?.cancel()
-            late = Task { try? await Task.sleep(for: .seconds(0.4)); if !Task.isCancelled { change(d) } }
+            late = Task { try? await Task.sleep(for: .seconds(0.4)); if !Task.isCancelled { send() } }
         }
-        .onDisappear { late?.cancel(); change(doc) }
+        // التطبيق عرف لونها واسمها وأنت هنا: يظهران، وما بدّلته يبقى
+        .onChange(of: given.groomed) { _, _ in
+            var d = given
+            d.wear(doc, since: sent)
+            (doc, sent) = (d, given)
+        }
+        .onDisappear { send() }
     }
 
     private func part(_ t: String, @ViewBuilder _ c: () -> some View) -> some View {
@@ -148,7 +167,7 @@ private struct Mini: View {
         Color.clear.aspectRatio(CardFace.ratio, contentMode: .fit)
             .overlay {
                 GeometryReader { g in
-                    CardFace(doc: doc, cover: cover).frame(width: 361).scaleEffect(g.size.width / 361).frame(width: g.size.width, height: g.size.height)
+                    CardFace(doc: doc, cover: cover).frame(width: 361, height: 361 / CardFace.ratio).scaleEffect(g.size.width / 361).frame(width: g.size.width, height: g.size.height)
                 }
             }
             .allowsHitTesting(false).accessibilityHidden(true)

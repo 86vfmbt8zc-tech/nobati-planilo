@@ -349,8 +349,10 @@ final class DayTests: XCTestCase {
         // المظهر وحده ينتقل
         var a = Doc(kind: .other, holder: "Lucia Verdi"), b = a
         b.guise = 4; b.tint = [0.1, 0.2, 0.3]; b.mark = "atom"; b.holder = "X"
-        a.wear(b)
-        XCTAssertEqual(a.outfit, .envelope); XCTAssertEqual(a.sign, "atom"); XCTAssertEqual(a.holder, "Lucia Verdi")
+        let old = a
+        a.title = "تقرير"                       // رتّبه التطبيق وصفحة الأشكال مفتوحة
+        a.wear(b, since: old)
+        XCTAssertEqual(a.outfit, .envelope); XCTAssertEqual(a.sign, "atom"); XCTAssertEqual(a.holder, "Lucia Verdi"); XCTAssertEqual(a.title, "تقرير")
         for g in Guise.allCases { XCTAssertTrue(Shade.lum(Shade.up(Shade.down(a.paint(g), 0.62), 0.16)) > 0.15) }
         for n in ["leather", "paper", "gilt", "wax", "worn"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
         // وثائق حُفظت قبل هذه النسخة تُقرأ كما هي
