@@ -41,9 +41,15 @@ struct Live: Codable, Equatable {
     var up: Date?                   // تركت الأرض
     var down: Date?                 // لمست الأرض
     var fix: SkyFix?                // آخر مكان أكيد في الجو
+    var ground: Date?               // آخر مرة عرفنا أنها ما زالت على الأرض
 
     /// متى أقلعت: قسناه، أو أعلنه المطار، أو بعد الموعد بنصف ربع ساعة كما في العادة
-    func took(_ u: Upcoming) -> Date { up ?? depart(u).addingTimeInterval(row?.said == .left ? 120 : 12 * 60) }
+    func took(_ u: Upcoming) -> Date {
+        if let up { return up }
+        let t = depart(u).addingTimeInterval(row?.said == .left ? 120 : 12 * 60)
+        // تأخرت على المدرج ولا إنترنت يخبرنا: رأيناها واقفة، فلا نطيّرها على الخريطة
+        return ground.map { max(t, $0.addingTimeInterval(180)) } ?? t
+    }
     private func depart(_ u: Upcoming) -> Date { row?.time.flatMap { abs($0.timeIntervalSince(u.go)) < 12 * 3600 ? $0 : nil } ?? u.go }
     /// أين الطائرة. يعمل بلا إنترنت
     func place(_ u: Upcoming, _ t: Date = Date()) -> Airway.Place? { u.flight.way?.place(t, up: took(u), fix: fix) }
@@ -51,6 +57,7 @@ struct Live: Codable, Equatable {
     /// المكان بكلمات، للجزيرة ولصفحة السماء
     func sky(_ u: Upcoming, _ t: Date = Date()) -> Sky? {
         guard let p = place(u, t) else { return nil }
+        if p.phase == .ground { return Sky(lat: p.spot.lat, lon: p.spot.lon, course: p.course.rounded(), name: L("في الطائرة"), line: L("ننتظر الإقلاع"), real: false) }
         // مضاعفات تكفي العين، فلا تتبدل البطاقة لأجل متر
         let h = Int((p.height / 50).rounded()) * 50, v = Int((p.speed / 5).rounded()) * 5
         let line = p.phase == .climb && h < 600 ? L("أقلعت الآن") : L("%1$@ متر، %2$@ كم في الساعة", grouped(h), digits(v))
@@ -74,7 +81,7 @@ struct Live: Codable, Equatable {
         s.rail = u.rail.flatMap { r in r.depart.flatMap { t in r.land.map { RailState(to: r.toCity, go: t, land: $0, coach: r.coach, seat: r.seat, express: f.from == "BLQ" && r.to == Stations.mark + "Bologna") } } }
         s.stamp = Terminal.has(f.from) ? !Terminal(u, s).schengen : nil
         // في الجو: الوصول كما نحسبه من مكانها، لا كما كُتب في التذكرة
-        if let d = down { s.arrive = d } else if up != nil || fix != nil, let w = f.way {
+        if let d = down { s.arrive = d } else if up != nil || fix != nil || took(u) > go.addingTimeInterval(15 * 60), let w = f.way {
             let e = w.place(go, up: took(u), fix: fix).lands.timeIntervalSince1970
             s.arrive = Date(timeIntervalSince1970: (e / 60).rounded() * 60)
         }
@@ -362,7 +369,11 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         e.startRelativeAltitudeUpdates(to: .main) { [weak self] _, _ in MainActor.assumeIsolated { self?.ear?.stopRelativeAltitudeUpdates(); self?.ear = nil; self?.arm() } }
     }
     private func pressure(_ p: Double) {
-        guard let u = next, let w = u.flight.way, let n = cabin.read(p, Date(), flying: live.up != nil) else { return }
+        guard let u = next, let w = u.flight.way else { return }
+        guard let n = cabin.read(p, Date(), flying: live.up != nil) else {
+            if live.up == nil, cabin.base - p < 1, Date() > u.go { stay(Date()) }
+            return
+        }
         switch n {
         case .up(let t):
             guard live.up == nil, t > live.state(u).depart.addingTimeInterval(-20 * 60) else { return }
@@ -377,6 +388,13 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task { await Island.flight(u, live) }
     }
 
+    /// ما زالت على الأرض بعد موعدها
+    private func stay(_ t: Date) {
+        guard live.ground.map({ t.timeIntervalSince($0) > 50 }) ?? true else { return }
+        live.ground = t
+        keep()
+    }
+
     private var drawn = Date.distantPast
     /// قراءة من قمر الملاحة والرحلة قريبة أو في الجو
     private func fly(_ p: CLLocation) async {
@@ -385,7 +403,10 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         // قريبة من طريقها. أبعد من ذلك فأنت لست على هذه الرحلة
         guard abs(w.side(x)) < 450, f > -0.3, f < 1.3 else { return }
         if live.up == nil {
-            guard v > 68 else { return }                    // 245 كم في الساعة: لا يبلغها إلا الإقلاع
+            guard v > 68 else {                             // 245 كم في الساعة: لا يبلغها إلا الإقلاع
+                if now > live.state(u).depart, Airway.km(x, w.a) < 9 { stay(now) }
+                return
+            }
             live.up = f < 0.02 ? now.addingTimeInterval(-15) : now.addingTimeInterval(-w.minutes(f) * 60)
         }
         if v < 42, Airway.km(x, w.b) < 14 {

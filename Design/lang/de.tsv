@@ -674,3 +674,171 @@
 673	Öffnet Khazna direkt auf deinem Pass.
 674	Deine nächste Reise und das Dokument, das als Nächstes abläuft.
 675	Flug %@
+676	Geh jetzt zu deinem Gate
+677	Geh jetzt zu Gate %@
+678	Zugticket
+679	Zug
+680	Wagen
+681	Ticketcode. Tippen zum Vergrößern
+682	Ticketcode. Tippen zum Schließen
+683	Gerade abgehoben
+684	%1$@ m, %2$@ km/h
+685	Du hast %1$@ um %2$@ erreicht
+686	Fahr jetzt zum Bahnhof los
+687	Dein Zug nach %1$@, %2$@
+688	Wagen %@
+689	Dein Zug nach %@ fährt in 15 Minuten ab
+690	Das Ticket ist in Khazna bereit.
+691	Titel
+692	Datum und Uhrzeit
+693	Check-in auf der Website oder in der App der Airline.
+694	Wenn du einen Pass für Apple Wallet bekommst, teile ihn mit Khazna.
+695	Hier erscheint „Zu Apple Wallet hinzufügen“, und eine Kopie bleibt bei dir.
+696	Der Pass der Airline selbst
+697	Apple akzeptiert nur einen Pass, den die Airline signiert hat, also kann keine App ihn ersetzen.
+698	Öffne Wallet, tippe auf + und dann „Pass erstellen“, und wähle, ihn von Hand mit der Vorlage Ereignis zu erstellen.
+699	Kopiere diese Felder hinein:
+700	Kopieren
+701	Wallet liest den Code mit der Kamera: Zeig ihn auf einem anderen Bildschirm oder drucke ihn aus und scanne ihn dann.
+702	Bordkartencode
+703	Code an anderen Bildschirm senden
+704	Der Bordkartencode kommt nach dem Check-in. Füge ihn zuerst dem Ticket hinzu.
+705	Wallet öffnen
+706	Oder erstelle ihn selbst, ab iOS 27
+707	Ein selbst erstellter Pass aktualisiert sich nicht, wenn sich das Gate ändert. Deine Karte in Khazna bleibt die aktuelle.
+708	Apple Wallet
+709	Nicht Teil dieser Reise
+710	Bus
+711	Flug
+712	Unterwegs
+713	Der Zug ist abgefahren
+714	Abfahrt in %@ Min.
+715	Verkehrsmittel
+716	Teil deiner Reise vom %@
+717	Anhand von Datum und Stadt mit dem Flug verknüpft.
+718	Zugnummer
+719	Abfahrt
+720	In Karten suchen
+721	Dieser Bahnhof wurde nicht gefunden.
+722	Bahnhofsname
+723	Bahnhof
+724	Wecker aus
+725	Einstellungen öffnen
+726	Erlaube Khazna in den Telefoneinstellungen, Wecker zu stellen.
+727	Fahr zum Bahnhof %@
+728	Zug nach %@
+729	Ankunft in %@
+730	Reisewecker
+731	Klingelt um %@
+732	Ein Tipp, eine Stunde vor der Abfahrt
+733	Wann er klingelt
+734	Berechnen, wann ich losfahre
+735	Die Abfahrtszeit ist eine Schätzung von deinem aktuellen Standort. Sie aktualisiert sich am Reisetag selbst, und der Wecker folgt ihr.
+736	Ändert sich die Strecke oder die Zeit, verschiebt sich der Wecker mit.
+737	Zum Bahnhof
+738	Gepäck abgeben
+739	Schalter %1$@ bis %2$@, Reihe %3$@
+740	Schalter %1$@, Reihe %2$@
+741	Reihe %@
+742	Um dich: eine Apotheke, ein Geldautomat und ein Café, das nie schließt.
+743	Rolltreppe hoch
+744	Rein und die Rolltreppe hoch
+745	Die Rolltreppe in den ersten Stock
+746	Die Schalter erscheinen hier, sobald der Flughafen sie ansagt
+747	Neben der Rolltreppe oben: Geldwechsel.
+748	Sicherheit
+749	Entlang der Fassade zu den Sicherheitskontrollen
+750	Halte den Bordkartencode bereit: Er öffnet die automatischen Schranken.
+751	Rechts halten zur Passkontrolle
+752	Links geht es zu Flügen nach Europa, nicht dein Weg
+753	Halte Reisepass und Bordkarte zusammen bereit.
+754	Links nach der Kontrolle
+755	Nach der Kontrolle geradeaus
+756	Zwischen den Läden durch, das Gate ist links
+757	In dieser Halle: Duty-free, Restaurants und Ladestationen.
+758	In dieser Halle: Läden, Ladestationen und eine Familienecke bei Gate %@.
+759	Den Schildern nach der Passkontrolle folgen
+760	Dein Gate liegt zwischen %1$@ und %2$@
+761	Es leuchtet hier auf, sobald der Flughafen es ansagt
+762	Nicht dein Weg
+763	Gates %1$@ bis %2$@
+764	Eingang
+765	Check-in
+766	24-Stunden-Café
+767	Passkontrolle
+768	Läden und Essen
+769	Business-Lounge
+770	Dein Weg von der Tür zum Gate
+771	Etwa %@ Min. zu Fuß, ohne Warteschlangen. Grau ist nicht dein Weg.
+772	Von der Schwebebahn führt ein überdachter Gang in den ersten Stock. Gepäckabgabe ist im Erdgeschoss.
+773	Start
+774	Ganzer Flughafen
+775	Weiter
+776	Route und Möblierung in den Hallen sind ungefähr. Gebäude © OpenStreetMap
+777	So fügst du es hinzu
+778	Flugzeug verfolgen
+779	Offline
+780	Halbe Stunde vorher
+781	Eine Stunde vorher
+782	Anderthalb Stunden vorher
+783	Zwei Stunden vorher
+784	Bei Abfahrt
+785	Zeit, dich fertig zu machen
+786	Stopp
+787	Über %@
+788	Über dem Meer
+789	Nahe %@
+790	Über Land
+791	unter dir
+792	rechts
+793	links
+794	Am Boden
+795	Noch %@ km
+796	Zurück zum Flugzeug
+797	Ganze Strecke
+798	Nahe am Flugzeug
+799	Höhe
+800	%@ m
+801	Tempo
+802	%@ km/h
+803	Noch
+804	%@ km
+805	Erreicht: %@
+806	Das ist dein Flug von Anfang bis Ende
+807	In der Luft siehst du ihn hier auf der Karte, auch im Flugmodus.
+808	In %1$@ %2$@: %3$@
+809	(aus deinem Fenster)
+810	Sinkflug nach %@ beginnt
+811	Demo
+812	Aufnahme
+813	Aktuelle Position
+814	Nach Zeit berechnet
+815	Von Anfang an
+816	Demo beenden
+817	Flug wie geflogen zeigen
+818	Ausprobieren
+819	Wir berechnen die Position aus der Startzeit. Halte das Handy kurz ans Fenster, dann bekommen wir deine echte Position.
+820	Flugzeug am Himmel verfolgen
+821	Du weißt, wo du bist und was unter dir liegt, auch offline. Jetzt ausprobieren.
+822	Angekommen
+823	In %@ angekommen
+824	Fahr um %@ zum Bahnhof los
+825	Im Zug nach %@
+826	Unterwegs zum Flughafen
+827	Dein Gate: %@
+828	Boarding an Gate %@
+829	Gate %@ schließt gleich
+830	Ankunft um %@
+831	Dann die Schwebebahn zum Flughafen, 8 Min.
+832	Dann zum Flughafen, sei um %@ da
+833	Marconi Express vom Bahnhof, 8 Min.
+834	Geh um %@, nach der Passkontrolle
+835	Geh um %@ dorthin
+836	bis zur Abfahrt
+837	bis zum Zug
+838	bis zum Flughafen
+839	bis zum Losgehen
+840	bis zum Boarding
+841	bis das Gate schließt
+842	An Bord
+843	Warten auf den Start

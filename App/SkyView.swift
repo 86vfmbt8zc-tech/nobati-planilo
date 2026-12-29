@@ -183,6 +183,7 @@ struct SkyView: View {
     }
     private func under(_ p: Airway.Place, _ t: Date) -> String {
         if p.phase == .down { return mode == .live ? L("الحمد لله على السلامة") : L("هذه رحلتك من أولها إلى آخرها") }
+        if p.phase == .ground, flying(t) { return L("ننتظر الإقلاع") }
         if mode == .live, !flying(t) { return L("في الجو تراها هنا على الخريطة، حتى في وضع الطيران.") }
         // ما ستراه من النافذة بعد قليل
         if let s = sights.first(where: { $0.minute > p.minute + 0.4 }) {

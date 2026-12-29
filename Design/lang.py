@@ -12,6 +12,18 @@ PLIST = {
     'ru': ('Чтобы открывать ваши защищённые документы по лицу.', 'Чтобы снимать ваши документы и табло вылета в аэропорту.', 'Чтобы в день поездки знать, когда вы прибыли в аэропорт, сообщить ваш выход и рассчитать время выезда.', 'Чтобы в день поездки знать, когда вы прибыли в аэропорт, даже если приложение закрыто, сообщить выход и время посадки и рассчитать время выезда.', 'Открыть паспорт', 'Добавить документ'),
     'zh-Hans': ('用于通过面容打开你锁定的文件。', '用于拍摄你的文件和机场的出发信息屏。', '用于在出行当天得知你已到达机场，告诉你登机口，并计算出发时间。', '用于在出行当天即使 App 已关闭也能得知你已到达机场，告诉你登机口和登机时间，并计算出发时间。', '打开护照', '添加文件'),
 }
+# إذن الحركة، وإذن المنبه، وجملة تُضاف إلى إذن الموقع
+MORE = {
+    'en': ('To tell from the air pressure when the plane takes off and starts to land, and follow your flight offline.', 'So the travel alarm wakes you on time, even when the phone is silent.', ' And to show you where the plane is in the air.'),
+    'fr': ('Pour savoir, grâce à la pression de l’air, quand l’avion décolle et commence à descendre, et suivre votre vol hors ligne.', 'Pour que l’alarme de voyage vous réveille à l’heure, même en mode silencieux.', ' Et pour vous montrer où se trouve l’avion en vol.'),
+    'it': ('Per capire dalla pressione dell’aria quando l’aereo decolla e inizia a scendere, e seguire il volo senza internet.', 'Perché la sveglia di viaggio suoni in orario, anche con il telefono silenzioso.', ' E per mostrarti dove si trova l’aereo in volo.'),
+    'de': ('Um am Luftdruck zu erkennen, wann das Flugzeug startet und zu sinken beginnt, und deinem Flug offline zu folgen.', 'Damit dich der Reisewecker pünktlich weckt, auch wenn das Telefon lautlos ist.', ' Und um dir zu zeigen, wo das Flugzeug in der Luft ist.'),
+    'es': ('Para saber por la presión del aire cuándo despega el avión y empieza a descender, y seguir tu vuelo sin internet.', 'Para que la alarma de viaje te despierte a tiempo, aunque el teléfono esté en silencio.', ' Y para mostrarte dónde está el avión en el aire.'),
+    'tr': ('Uçağın ne zaman kalktığını ve alçalmaya başladığını hava basıncından anlayıp uçuşunu internetsiz izlemek için.', 'Telefon sessizde olsa bile yolculuk alarmının seni zamanında uyandırması için.', ' Ve uçağın havada nerede olduğunu göstermek için.'),
+    'pt': ('Para saber pela pressão do ar quando o avião decola e começa a descer, e acompanhar seu voo sem internet.', 'Para que o alarme de viagem acorde você na hora, mesmo com o telefone no silencioso.', ' E para mostrar onde o avião está no ar.'),
+    'ru': ('Чтобы по давлению воздуха понять, когда самолёт взлетел и начал снижаться, и следить за рейсом без интернета.', 'Чтобы дорожный будильник разбудил вас вовремя, даже в беззвучном режиме.', ' И чтобы показывать, где самолёт в воздухе.'),
+    'zh-Hans': ('用于通过气压判断飞机何时起飞和开始下降，离线跟踪你的航班。', '让出行闹钟准时叫醒你，即使手机处于静音状态。', '并显示飞机在空中的位置。'),
+}
 Q = lambda s: '"' + s.replace('\\n', '\n').replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Resources', 'Lang')
 def put(c, name, rows):
@@ -24,4 +36,4 @@ if __name__ == '__main__':
         if not os.path.exists(f): f = os.path.join(sys.argv[2], 'en.tsv'); print(c, 'missing, English for now')
         t = dict(x.rstrip('\n').split('\t') for x in open(f) if x.strip()); assert len(t) == len(keys), (c, len(t))
         put(c, 'Localizable.strings', [(k, t[str(i)].replace('␣', ' ')) for i, k in enumerate(keys)])
-        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة'), ('Khazna',) + p[:4] + (t['623'], t['13']))))
+        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة', 'NSMotionUsageDescription', 'NSAlarmKitUsageDescription'), ('Khazna',) + p[:2] + (p[2] + MORE[c][2], p[3] + MORE[c][2]) + (t['623'], t['13']) + MORE[c][:2])))

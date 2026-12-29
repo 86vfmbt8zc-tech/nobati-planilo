@@ -302,13 +302,13 @@ struct TicketView: View {
     }
     /// في الجهة الخالية من الأسماء والطريق
     private var place: CGPoint {
-        let spots = [CGPoint(x: width * 0.77, y: cut * 0.42), CGPoint(x: width * 0.23, y: cut * 0.42), CGPoint(x: width * 0.77, y: cut * 0.72), CGPoint(x: width * 0.23, y: cut * 0.72)]
-        guard let m = map else { return spots[2] }
+        guard let m = map else { return CGPoint(x: width * 0.77, y: cut * 0.7) }
+        let spots = [0.5, 0.6, 0.42, 0.7, 0.35, 0.78].flatMap { y in [0.79, 0.21, 0.72, 0.28].map { x in CGPoint(x: width * x, y: cut * y) } }
         func cost(_ p: CGPoint) -> CGFloat {
-            let r = CGRect(x: p.x - 60 * k, y: p.y - 60 * k, width: 120 * k, height: 120 * k)
+            let r = CGRect(x: p.x - 68 * k, y: p.y - 68 * k, width: 136 * k, height: 136 * k)
             var c: CGFloat = 0
             for l in [m.labelA.rect, m.labelB.rect] { let x = l.intersection(r); if !x.isNull { c += x.width * x.height } }
-            for q in [m.a, m.b, CGPoint(x: (m.a.x + m.bend.x) / 2, y: (m.a.y + m.bend.y) / 2), CGPoint(x: (m.b.x + m.bend.x) / 2, y: (m.b.y + m.bend.y) / 2)] where r.contains(q) { c += 900 }
+            for i in 0...20 { let q = m.path.trimmedPath(from: 0, to: max(0.01, CGFloat(i) / 20)).currentPoint ?? m.a; if r.insetBy(dx: 8 * k, dy: 8 * k).contains(q) { c += 260 } }
             return c
         }
         return spots.min { cost($0) < cost($1) }!

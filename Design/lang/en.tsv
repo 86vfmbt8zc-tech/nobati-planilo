@@ -674,3 +674,171 @@
 673	Opens Khazna straight on your passport.
 674	Your next trip, and the document that expires soonest.
 675	Flight %@
+676	Walk to your gate now
+677	Walk to gate %@ now
+678	Train ticket
+679	Train
+680	Coach
+681	Ticket code. Tap to enlarge
+682	Ticket code. Tap to close
+683	Just took off
+684	%1$@ m, %2$@ km/h
+685	You reached %1$@ at %2$@
+686	Leave for the station now
+687	Your train to %1$@, %2$@
+688	Coach %@
+689	Your train to %@ leaves in 15 minutes
+690	The ticket is ready in Khazna.
+691	Title
+692	Date and time
+693	Check in on the airline’s site or app.
+694	If it gives you a pass for Apple Wallet, share it to Khazna.
+695	An “Add to Apple Wallet” button appears here, and a copy stays with you.
+696	The airline’s own pass
+697	Apple only accepts a pass signed by the airline, so no app can make it in its place.
+698	Open Wallet, tap + then “Create a Pass”, and choose to make it manually with the Event template.
+699	Copy these fields into it:
+700	Copy
+701	Wallet reads the code with the camera: open it on another screen or print it, then scan it.
+702	Boarding pass code
+703	Send the code to another screen
+704	The boarding pass code comes after check-in. Add it to the ticket first.
+705	Open Wallet
+706	Or make it yourself, from iOS 27
+707	A pass you make by hand does not update itself if the gate changes. Your card in Khazna stays the up-to-date one.
+708	Apple Wallet
+709	Not part of this trip
+710	Bus
+711	Flight
+712	On the way
+713	The train has left
+714	Leaves in %@ minutes
+715	Means of travel
+716	Part of your %@ trip
+717	Linked to the flight by date and city.
+718	Train number
+719	Departure
+720	Search in Maps
+721	We could not find this station.
+722	Station name
+723	Station
+724	Alarm is off
+725	Open Settings
+726	Allow Khazna to set alarms in the phone’s settings.
+727	Leave for %@ station
+728	Train to %@
+729	Arrive in %@
+730	Travel alarm
+731	Rings at %@
+732	One tap, one hour before you leave
+733	When it rings
+734	Work out when I should leave
+735	The leaving time is an estimate from where you are now. It updates by itself on travel day, and the alarm follows it.
+736	If the road or the time changes, the alarm moves with it.
+737	To the station
+738	Drop your bag
+739	Desks %1$@ to %2$@, row %3$@
+740	Desk %1$@, row %2$@
+741	Row %@
+742	Around you: a pharmacy, a cash machine and a café that never closes.
+743	Go up the escalator
+744	Go in and up the escalator
+745	The escalator to the first floor
+746	The desks appear here once the airport announces them
+747	Next to the escalator, upstairs: currency exchange.
+748	Security
+749	Walk along the front to the security lanes
+750	Have your boarding pass code ready: it opens the automatic gates.
+751	Keep right for passport control
+752	Left is for flights in Europe, not your way
+753	Have your passport and boarding pass ready together.
+754	Turn left after security
+755	Straight ahead after security
+756	Go between the shops, the gate is on your left
+757	In this hall: duty free, restaurants and charging points.
+758	In this hall: shops, charging points, and a family corner at gate %@.
+759	Follow the signs to it after passport control
+760	Your gate is between %1$@ and %2$@
+761	It lights up here once the airport announces it
+762	Not your way
+763	Gates %1$@ to %2$@
+764	Entrance
+765	Check-in
+766	24-hour café
+767	Passport control
+768	Shops and food
+769	Business lounge
+770	Your way from the door to the gate
+771	About %@ minutes on foot, without queues. Grey is not your way.
+772	From the monorail, a covered walkway takes you to the first floor. Bag drop is on the ground floor.
+773	Start
+774	Whole airport
+775	Next
+776	The route and furniture are approximate inside the halls. Building © OpenStreetMap
+777	How to add it
+778	Track the plane
+779	Offline
+780	Half an hour before
+781	An hour before
+782	An hour and a half before
+783	Two hours before
+784	When I leave
+785	Time to get ready
+786	Stop
+787	Over %@
+788	Over the sea
+789	Near %@
+790	Over land
+791	below you
+792	on your right
+793	on your left
+794	On the ground
+795	%@ km left
+796	Back to the plane
+797	Whole route
+798	Close to the plane
+799	Altitude
+800	%@ m
+801	Speed
+802	%@ km/h
+803	Left
+804	%@ km
+805	You reached %@
+806	This is your flight from start to finish
+807	Once in the air you see it here on the map, even in airplane mode.
+808	In %1$@ %2$@: %3$@
+809	(from your window)
+810	Starting descent to %@
+811	Demo
+812	Recorded
+813	Your position now
+814	Worked out by time
+815	From the start
+816	End the demo
+817	Replay your flight as it flew
+818	Try it now
+819	We work out the position from the take-off time. Hold the phone near the window for a moment and we get your real position.
+820	Track the plane in the sky
+821	Know where you are and what is below you, offline. Try it now.
+822	Arrived
+823	Arrived in %@
+824	Leave for the station at %@
+825	On the train to %@
+826	On the way to the airport
+827	Your gate: %@
+828	Boarding at gate %@
+829	Gate %@ is closing
+830	Arrives at %@
+831	Then the monorail to the airport, 8 minutes
+832	Then the airport, be there by %@
+833	Marconi Express from the station, 8 minutes
+834	Walk at %@, after passports
+835	Walk to it at %@
+836	until you leave
+837	until the train
+838	until airport time
+839	until you walk to it
+840	until boarding
+841	until the gate closes
+842	On board
+843	Waiting for take-off

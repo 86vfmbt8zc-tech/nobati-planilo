@@ -1,11 +1,8 @@
-KhaznaTests/DayTests/testStages
-KhaznaTests/DayTests/testStagesWithTrain
-KhaznaTests/DayTests/testAirway
 KhaznaTests/DayTests/testPlace
-KhaznaTests/DayTests/testCabin
-KhaznaTests/DayTests/testRail
-KhaznaTests/DayTests/testRailLinks
-KhaznaTests/DayTests/testRailPhoto
+KhaznaTests/DayTests/testStagesWithTrain
+KhaznaTests/DayTests/testTerminal
+KhaznaTests/KhaznaTests/testTongues
 KhaznaUITests/WalletUITests/test9Sky
 KhaznaUITests/WalletUITests/test9Stamp
 KhaznaUITests/WalletUITests/test9Island
+KhaznaUITests/WalletUITests/test9Map

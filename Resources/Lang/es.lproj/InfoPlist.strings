@@ -1,7 +1,9 @@
 "CFBundleDisplayName" = "Khazna";
 "NSFaceIDUsageDescription" = "Para abrir tus documentos bloqueados con tu cara.";
 "NSCameraUsageDescription" = "Para fotografiar tus documentos y la pantalla de salidas del aeropuerto.";
-"NSLocationWhenInUseUsageDescription" = "Para saber cuándo llegas al aeropuerto el día del viaje, decirte tu puerta y calcular cuándo salir.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Para saber cuándo llegas al aeropuerto el día del viaje, aunque la app esté cerrada, decirte tu puerta y cuándo empieza el embarque, y calcular cuándo salir.";
+"NSLocationWhenInUseUsageDescription" = "Para saber cuándo llegas al aeropuerto el día del viaje, decirte tu puerta y calcular cuándo salir. Y para mostrarte dónde está el avión en el aire.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Para saber cuándo llegas al aeropuerto el día del viaje, aunque la app esté cerrada, decirte tu puerta y cuándo empieza el embarque, y calcular cuándo salir. Y para mostrarte dónde está el avión en el aire.";
 "افتح الجواز" = "Abrir pasaporte";
 "أضف وثيقة" = "Añadir documento";
+"NSMotionUsageDescription" = "Para saber por la presión del aire cuándo despega el avión y empieza a descender, y seguir tu vuelo sin internet.";
+"NSAlarmKitUsageDescription" = "Para que la alarma de viaje te despierte a tiempo, aunque el teléfono esté en silencio.";

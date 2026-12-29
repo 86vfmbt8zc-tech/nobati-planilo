@@ -200,6 +200,13 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(l.sky(u, t(30))?.line, "9800 متر، 790 كم في الساعة")
         l.down = t(80)
         XCTAssertEqual(FlightNow(l.state(u), t(81)), .landed)
+        // تأخرت على المدرج بلا إنترنت: تبقى على الأرض في الخريطة، والوصول يتأخر معها
+        var g = Live()
+        g.ground = flight.depart!.addingTimeInterval(40 * 60)
+        let late = flight.depart!.addingTimeInterval(41 * 60)
+        XCTAssertEqual(g.place(u, late)?.phase, .ground)
+        XCTAssertEqual(g.sky(u, late)?.name, "في الطائرة")
+        XCTAssertGreaterThan(g.state(u).arrive, flight.arrive!)
     }
 
     /// ضغط المقصورة وحده يكفي لنعرف الإقلاع والنزول

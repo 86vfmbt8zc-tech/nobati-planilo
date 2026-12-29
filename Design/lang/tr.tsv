@@ -674,3 +674,171 @@
 673	Doğrudan pasaportunuzda Khazna’yı açar.
 674	Bir sonraki yolculuğunuz ve en yakın sona erecek belge.
 675	Uçuş %@
+676	Şimdi kapına yürü
+677	Şimdi %@ kapısına yürü
+678	Tren bileti
+679	Tren
+680	Vagon
+681	Bilet kodu. Büyütmek için dokun
+682	Bilet kodu. Kapatmak için dokun
+683	Az önce kalktı
+684	%1$@ m, %2$@ km/sa
+685	Ulaşıldı: %1$@, %2$@
+686	Şimdi istasyona çık
+687	Treniniz: %1$@, %2$@
+688	Vagon %@
+689	Tren 15 dakika sonra kalkıyor: %@
+690	Bilet Khazna’da hazır.
+691	Başlık
+692	Tarih ve saat
+693	Havayolunun sitesinden ya da uygulamasından check-in yap.
+694	Apple Wallet kartı verirse onu Khazna’ya paylaş.
+695	Burada «Apple Wallet’a ekle» düğmesi çıkar, bir kopyası sende kalır.
+696	Havayolunun kendi kartı
+697	Apple yalnızca havayolunun imzaladığı kartı kabul eder, bu yüzden hiçbir uygulama onun yerine kart yapamaz.
+698	Wallet’ı aç, + ve «Kart oluştur»a dokun, «Etkinlik» şablonuyla elle yapmayı seç.
+699	Bu alanları kopyala:
+700	Kopyala
+701	Wallet kodu kamerayla okur: başka bir ekranda aç ya da yazdır, sonra tara.
+702	Biniş kartı kodu
+703	Kodu başka bir ekrana gönder
+704	Biniş kartı kodu check-in’den sonra gelir. Önce bileti ona ekle.
+705	Wallet’ı aç
+706	Ya da iOS 27’den itibaren kendin yap
+707	Elle yaptığın kart, kapı değişince kendiliğinden güncellenmez. Khazna’daki kartın güncel kalır.
+708	Apple Wallet
+709	Bu yolculuğun parçası değil
+710	Otobüs
+711	Uçak
+712	Yolda
+713	Tren kalktı
+714	%@ dakika sonra kalkar
+715	Ulaşım türü
+716	%@ yolculuğunun parçası
+717	Tarih ve şehre göre uçuşa bağlandı.
+718	Tren numarası
+719	Kalkış
+720	Haritalarda ara
+721	Bu istasyonu bulamadık.
+722	İstasyon adı
+723	İstasyon
+724	Alarm kapalı
+725	Ayarları aç
+726	Khazna’nın telefon ayarlarından alarm kurmasına izin ver.
+727	Yola çık: %@ istasyonu
+728	Tren: %@
+729	Varış: %@
+730	Yolculuk alarmı
+731	Çalar: %@
+732	Tek dokunuş, çıkıştan bir saat önce
+733	Ne zaman çalar
+734	Ne zaman çıkmalıyım
+735	Kalkış saati, şu an bulunduğun yere göre bir tahmindir. Yolculuk günü kendiliğinden güncellenir, alarm da onu takip eder.
+736	Yol ya da saat değişirse alarm da onunla birlikte kayar.
+737	İstasyona
+738	Valizini bırak
+739	Masalar %1$@–%2$@, sıra %3$@
+740	Masa %1$@, sıra %2$@
+741	Sıra %@
+742	Yakında bir eczane, bir ATM ve hiç kapanmayan bir kafe var.
+743	Yürüyen merdivenden çık
+744	İçeri gir ve yürüyen merdivenden çık
+745	Birinci kata yürüyen merdiven
+746	Masalar, havalimanı duyurunca burada görünür
+747	Yürüyen merdivenin yanında, yukarıda: döviz bürosu.
+748	Güvenlik
+749	Cephe boyunca güvenlik hatlarına yürü
+750	Biniş kartı kodunu hazır tut, otomatik kapıları onunla açar.
+751	Pasaport kontrolü için sağdan git
+752	Soldan Avrupa uçuşları çıkar, senin yolun değil
+753	Pasaportunu ve biniş kartını birlikte hazır tut.
+754	Güvenlikten sonra sola dön
+755	Güvenlikten sonra düz git
+756	Dükkanların arasından geç, kapı solunda
+757	Bu salonda: duty free, restoranlar ve şarj noktaları var.
+758	Bu salonda: dükkanlar, şarj noktaları ve %@ kapısında aile köşesi.
+759	Pasaport kontrolünden sonra tabelaları takip et
+760	Kapın %1$@ ile %2$@ arasında
+761	Havalimanı duyurunca burada yanar
+762	Senin yolun değil
+763	Kapılar %1$@–%2$@
+764	Giriş
+765	Check-in
+766	24 saat açık kafe
+767	Pasaport kontrolü
+768	Dükkanlar ve yemek
+769	İş salonu
+770	Kapıdan kapıya yolun
+771	Kuyruksuz yürüyüşle yaklaşık %@ dakika. Gri senin yolun değil.
+772	Tren hattından kapalı bir geçit seni birinci kata çıkarır. Bagaj teslimi zemin katta.
+773	Başla
+774	Tüm havalimanı
+775	İleri
+776	Salonlardaki yol ve mobilyalar yaklaşıktır. Bina © OpenStreetMap
+777	Nasıl eklenir
+778	Uçağı takip et
+779	Çevrimdışı
+780	30 dakika önce
+781	1 saat önce
+782	1,5 saat önce
+783	2 saat önce
+784	Çıkış saati
+785	Hazırlanma vakti
+786	Durdur
+787	%@ üzerinde
+788	Denizin üzerinde
+789	%@ yakınında
+790	Karanın üzerinde
+791	altında
+792	sağında
+793	solunda
+794	Yerde
+795	%@ km kaldı
+796	Uçağa dön
+797	Tüm rota
+798	Uçağa yakın
+799	Yükseklik
+800	%@ m
+801	Hız
+802	%@ km/sa
+803	Kalan
+804	%@ km
+805	Ulaşıldı: %@
+806	Uçuşunun tamamı bu
+807	Havada bunu burada haritada görürsün, uçuş modunda bile.
+808	%1$@ sonra, %2$@: %3$@
+809	(pencereden)
+810	%@ için alçalma başlıyor
+811	Demo
+812	Kayıtlı
+813	Şu anki konumun
+814	Zamana göre hesaplandı
+815	Baştan
+816	Demoyu bitir
+817	Uçuşunu uçtuğu gibi tekrar oynat
+818	Şimdi dene
+819	Konumu kalkış saatinden hesaplarız. Telefonu bir an pencereye yaklaştır, gerçek yerini alalım.
+820	Uçağı gökyüzünde takip et
+821	Nerede olduğunu ve altında ne olduğunu çevrimdışı bil. Şimdi dene.
+822	Vardı
+823	%@ ulaşıldı
+824	İstasyona çıkış: %@
+825	%@ yönüne tren
+826	Havalimanına giden yolda
+827	Kapın: %@
+828	%@ kapısından biniş
+829	%@ kapısı kapanıyor
+830	Varıyor: %@
+831	Sonra monoray ile havalimanı, 8 dakika
+832	Sonra havalimanı: %@ itibarıyla orada ol
+833	İstasyondan Marconi Express, 8 dakika
+834	Pasaporttan sonra yürü: %@
+835	Yürüme vakti: %@
+836	kalkışa kadar
+837	trene kadar
+838	havalimanına kadar
+839	yürümeye kadar
+840	bindirmeye kadar
+841	kapı kapanana kadar
+842	Uçaktasın
+843	Kalkış bekleniyor

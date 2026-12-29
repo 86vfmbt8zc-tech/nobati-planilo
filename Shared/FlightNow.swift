@@ -127,7 +127,7 @@ enum FlightNow: Equatable {
         case .airport:
             if s.late != nil { return L("تغيّر الموعد: الإقلاع %@", hour(s.depart, a.fromZone)) }
             if s.gate.isEmpty { return a.live ? L("ننبّهك حين تُعلن البوابة") : L("امشِ إلى البوابة %@", hour(s.walk, a.fromZone)) }
-            return s.stamp == true ? L("امشِ إليها %@، وختم الجواز قبلها", hour(s.walk, a.fromZone)) : L("امشِ إليها %@", hour(s.walk, a.fromZone))
+            return s.stamp == true ? L("امشِ إليها %@ بعد الختم", hour(s.walk, a.fromZone)) : L("امشِ إليها %@", hour(s.walk, a.fromZone))
         case .gate:
             if s.late != nil { return L("تغيّر الموعد: الإقلاع %@", hour(s.depart, a.fromZone)) }
             return all(L("الصعود %@", hour(s.board, a.fromZone)), seat)

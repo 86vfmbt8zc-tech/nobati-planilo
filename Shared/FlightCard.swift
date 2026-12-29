@@ -93,24 +93,25 @@ struct FlightCard: View {
     // MARK: في الجو: الخريطة، وما تحتك
 
     private func air(_ w: [Double]) -> some View {
-        HStack(spacing: 13) {
-            SkyMap(way: w, sky: s.sky, size: CGSize(width: island ? 104 : 112, height: island ? 104 : 124))
+        let high: CGFloat = island ? 93 : 124
+        return HStack(spacing: 13) {
+            SkyMap(way: w, sky: s.sky, size: CGSize(width: island ? 100 : 112, height: high))
                 .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(gilt.opacity(0.28), lineWidth: 0.8) }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: island ? 0 : 2) {
                 Text(now.title(a, s, t)).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                Text(now.line(a, s)).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 2)
+                Text(now.line(a, s)).font(island ? .footnote : .subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
                 HStack(alignment: .firstTextBaseline) {
-                    FlightCount(s: s, now: now, align: .leading).font(.title2.weight(.bold)).frame(maxWidth: 96, alignment: .leading)
+                    FlightCount(s: s, now: now, align: .leading).font((island ? Font.title3 : .title2).weight(.bold)).frame(maxWidth: 96, alignment: .leading)
                     Spacer(minLength: 2)
                     Text(now.goalText(s)).font(.caption).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                flow
+                flow.padding(.bottom, 3)
                 HStack { Text(a.from); Spacer(minLength: 4); Text(L("%1$@ %2$@", a.to, hourText(s.arrive, TimeZone(identifier: a.toZone)))) }
                     .font(.caption.weight(.medium)).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(height: island ? 104 : 124)
+            .frame(height: high)
         }
     }
     /// يمتلئ وحده في الجو بلا أي تحديث

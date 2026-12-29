@@ -558,7 +558,7 @@ final class WalletUITests: XCTestCase {
         bar.tap()
         sleep(4)
         shot("191-trip-train")
-        app.buttons["الطائرة"].firstMatch.tap()
+        app.buttons["الذهاب"].firstMatch.tap()
         sleep(3)
         shot("192-trip-plane")
         let card = app.buttons["sky-card"]
@@ -597,7 +597,7 @@ final class WalletUITests: XCTestCase {
         shot("203-stamp")
         app.swipeUp()
         sleep(1)
-        app.buttons["wallet-guide"].tap()
+        app.buttons["door-wallet-guide"].tap()
         sleep(2)
         shot("204-wallet-guide")
     }
