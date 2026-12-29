@@ -41,7 +41,9 @@ final class Waker: ObservableObject {
         }
         let t = leave.addingTimeInterval(-Double(minutes) * 60)
         guard t > Date().addingTimeInterval(30) else { return }
-        guard Demo.on || (await ring(t, u)) else { refused = true; return }
+        var ok = Demo.on
+        if !ok { ok = await ring(t, u) }
+        guard ok else { refused = true; return }
         before = minutes
         at = t
         ud.set(minutes, forKey: "wake")
