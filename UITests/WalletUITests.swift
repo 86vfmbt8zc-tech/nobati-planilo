@@ -692,11 +692,13 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 25))
         sleep(6)
         shot("170-cards")
+        var hinted = false
         func lift() {
             card.tap()
             let m = app.descendants(matching: .any)["open-mark"].firstMatch
             XCTAssertTrue(m.waitForExistence(timeout: 20))
             sleep(3)
+            if !hinted { hinted = true; for i in 0..<5 { shot("169-hint-\(i)") } }
             let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
             a.press(forDuration: 0.05, thenDragTo: b, withVelocity: 220, thenHoldForDuration: 0.4)
         }

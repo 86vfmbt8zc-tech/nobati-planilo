@@ -1,0 +1,3 @@
+<body style="margin:0;background:transparent"><script src=hand.js></script><script>
+window.out=[0,1.1,2.6,5].map(bl=>{const S=4,a=document.createElement('canvas');a.width=100*S;a.height=120*S;const c=a.getContext('2d');c.scale(S,S);c.translate(40,20);hand(c,DARK,S);if(!bl)return a.toDataURL('image/png');
+const b=document.createElement('canvas');b.width=a.width;b.height=a.height;const k=b.getContext('2d');k.filter=`blur(${bl*S}px)`;k.drawImage(a,0,0);return b.toDataURL('image/png')})</script>

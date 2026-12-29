@@ -21,7 +21,9 @@ struct OpenMark: View {
             Lock(face: face, still: calm || Demo.still, side: side).scaleEffect(1 + 0.08 * lift)
             // العلامة السابقة تخرج أولًا، ثم تدخل هذه. لا تلتقيان
             if face == .go {
+                let m = SwipeMark.room, k = side / 100
                 SwipeMark(style: style, lift: lift, still: calm || asleep || Demo.still)
+                    .padding(EdgeInsets(top: -m.top * k, leading: -m.leading * k, bottom: -m.bottom * k, trailing: -m.trailing * k))
                     .transition(.asymmetric(insertion: .scale(scale: 0.72).combined(with: .opacity).animation(.spring(duration: 0.46, bounce: 0.32).delay(0.15)), removal: .opacity.animation(.easeOut(duration: 0.12))))
             }
         }

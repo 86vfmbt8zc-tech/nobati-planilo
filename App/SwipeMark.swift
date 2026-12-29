@@ -1,17 +1,20 @@
 import SwiftUI
 
 /// حركات «اسحب للأعلى». كل واحدة تُرسم في مربع ضلعه مئة، وتدور وحدها ما دمت لم تلمس،
-/// فإذا سحبت تبعت إصبعك
+/// فإذا سحبت تبعت إصبعك. وحول المربع هامش، فلا يُقص ما خرج منه
 struct SwipeMark: View {
     var style: MarkStyle
     var lift: CGFloat
     var still: Bool
     @Environment(\.colorScheme) private var scheme
+    /// الهامش حول المربع: على الجانبين، وفوقه، وتحته حتى الكلام
+    static let room = EdgeInsets(top: 16, leading: 20, bottom: 24, trailing: 20)
     @State private var began = Date()
 
-    /// p: كم صعد السحب. q: ذيل الأثر. k: كم تضغط الإصبع. a: ظهورها. r: دائرة اللمس. w: موجة الضوء
+    /// p: كم صعد السحب. q: ذيل الأثر. k: كم تضغط الإصبع. a: ظهورها. r: دائرة اللمس. w: موجة الضوء.
+    /// come: وصول اليد من أسفل. off: ارتفاعها عن الشاشة بعد السحب. g: لمعة تمر على البطاقة
     private struct Beat {
-        var p = 0.0, q = 0.0, k = 1.0, a = 1.0, r = 1.0, w = 0.5
+        var p = 0.0, q = 0.0, k = 1.0, a = 1.0, r = 1.0, w = 0.5, come = 1.0, off = 0.0, g = 0.0
         static let length = 2.4
         private static func ease(_ t: Double) -> Double { let t = min(1, max(0, t)); return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2 }
         private static func out(_ t: Double) -> Double { 1 - pow(1 - min(1, max(0, t)), 3) }
@@ -22,14 +25,25 @@ struct SwipeMark: View {
                         k: out(span(t, 0.12, 0.36)) - ease(span(t, 1.20, 1.42)), a: out(span(t, 0.02, 0.26)) - ease(span(t, 1.26, 1.52)),
                         r: span(t, 0.30, 0.86), w: time.truncatingRemainder(dividingBy: 1.6) / 1.6)
         }
+        /// يتجاوز مكانه قليلًا ثم يستقر
+        private static func spring(_ t: Double) -> Double { let t = min(1, max(0, t)); return 1 - exp(-6.2 * t) * cos(8.4 * t) * (1 - t * t * t) }
+        /// اليد تأتي، تضغط، تسحب، ثم ترتفع وهي ماضية. والبطاقة تعود وحدها بعدها
+        static func swipe(_ time: Double) -> Beat {
+            let t = time.truncatingRemainder(dividingBy: 2.7)
+            return Beat(p: ease(span(t, 0.52, 1.22)) - spring(span(t, 1.62, 2.42)), k: out(span(t, 0.36, 0.54)) - ease(span(t, 1.20, 1.42)), a: out(span(t, 0.04, 0.36)) - ease(span(t, 1.24, 1.56)),
+                        r: span(t, 0.46, 1.04), come: out(span(t, 0.04, 0.46)), off: ease(span(t, 1.20, 1.60)), g: span(t, 0.70, 1.40))
+        }
     }
 
+    private func beat(_ t: Double) -> Beat { style == .finger ? .swipe(t) : .at(t) }
     private var held: Bool { lift > 0.01 }
     var body: some View {
         TimelineView(.animation(paused: still || held)) { line in
-            let b = held ? Beat(p: Double(lift), w: 0.15 + 0.7 * Double(lift)) : still ? Beat.at(0.95) : Beat.at(max(0, line.date.timeIntervalSince(began)))
+            let b = held ? Beat(p: Double(lift), w: 0.15 + 0.7 * Double(lift), g: Double(lift)) : still ? beat(0.95) : beat(max(0, line.date.timeIntervalSince(began)))
             Canvas { g, size in
-                g.scaleBy(x: size.width / 100, y: size.height / 100)
+                let m = Self.room, k = size.width / (100 + m.leading + m.trailing)
+                g.scaleBy(x: k, y: k)
+                g.translateBy(x: m.leading, y: m.top)
                 draw(&g, b)
             }
         }
@@ -76,42 +90,46 @@ struct SwipeMark: View {
     // MARK: الحركات
 
     private func finger(_ g: inout GraphicsContext, _ b: Beat) {
-        let y = 44 - 26 * b.p
-        card(g, 24, y, 52, 33)
-        ripple(g, 50, y + 27, b.r)
-        hand(g, 50, y + 22 + (1 - b.k) * 7, b)
+        let y = 38 - 26 * b.p, press = 1 - 0.035 * b.k * (1 - min(1, max(0, b.p * 1.2)))
+        var c = g
+        c.translateBy(x: 50, y: y + 16.5)
+        c.scaleBy(x: press, y: press)
+        c.translateBy(x: -50, y: -16.5)
+        card(c, 24, 0, 52, 33)
+        if b.g > 0, b.g < 1 {
+            // لمعة تمر عليها وهي تصعد
+            let x = -10 + 130 * b.g, light = scheme == .dark ? ink : ground
+            var l = c
+            l.clip(to: box(24, 0, 52, 33, 5))
+            l.fill(Path(CGRect(x: 24, y: 0, width: 52, height: 33)), with: .linearGradient(Gradient(colors: [light.opacity(0), light.opacity(0.42 * sin(.pi * b.g)), light.opacity(0)]), startPoint: CGPoint(x: x - 16, y: 0), endPoint: CGPoint(x: x + 16, y: 12)))
+        }
+        ripple(g, 50, y + 26, b.r)
+        guard b.a > 0.005 else { return }
+        var h = g
+        h.opacity = min(1, b.a)
+        melt(h) { i, l in
+            l.translateBy(x: 50 + 3 * (1 - b.come) + 2.5 * b.off, y: y + 20 + 16 * (1 - b.come) + 3 * (1 - b.k) - 7 * b.off)
+            let near = 1.10 - 0.10 * b.k
+            l.scaleBy(x: near, y: near)
+            l.rotate(by: .radians(-0.10 - 0.10 * min(1, max(0, b.p)) + 0.10 * (1 - b.come)))
+            l.draw(Image("Cards/hand-\(i)"), in: CGRect(x: -40, y: -20, width: 100, height: 120))
+        }
     }
-    /// يد تشير بسبابتها، وطرف السبابة عند النقطة
-    private func hand(_ canvas: GraphicsContext, _ x: Double, _ y: Double, _ b: Beat) {
-        guard b.a > 0 else { return }
-        let dark = scheme == .dark
-        let skin = dark ? Color(red: 0.945, green: 0.863, blue: 0.682) : Color(red: 0.49, green: 0.05, blue: 0.085)
-        let line = dark ? Color(red: 0.55, green: 0.42, blue: 0.18) : .white
-        let nail = dark ? Color(red: 1, green: 0.965, blue: 0.875) : Color(red: 0.98, green: 0.87, blue: 0.83)
-        var g = canvas
-        g.opacity = min(1, b.a)
-        g.translateBy(x: x, y: y)
-        g.scaleBy(x: 1.12 - 0.12 * b.k, y: 1.12 - 0.12 * b.k)
-        g.rotate(by: .radians(-0.14))
-        var p = Path()
-        p.move(to: CGPoint(x: -6.5, y: 6.5))
-        p.addArc(center: CGPoint(x: 0, y: 6.5), radius: 6.5, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-        p.addLine(to: CGPoint(x: 6.5, y: 26))
-        func bend(_ a: (Double, Double), _ c: (Double, Double), _ to: (Double, Double)) { p.addCurve(to: CGPoint(x: to.0, y: to.1), control1: CGPoint(x: a.0, y: a.1), control2: CGPoint(x: c.0, y: c.1)) }
-        bend((8, 22.5), (17, 22.5), (18, 28))
-        bend((20, 25), (28, 26), (28.5, 31.5))
-        bend((31, 29.5), (37.5, 31), (37.5, 36.5))
-        bend((38, 48), (36, 56), (31, 64))
-        p.addLine(to: CGPoint(x: 3, y: 64))
-        bend((-3, 57), (-10, 50), (-15.5, 42))
-        bend((-19, 36.5), (-12.5, 31.5), (-6.5, 37.5))
-        p.closeSubpath()
-        // تذوب عند المعصم
-        func fade(_ c: Color, _ at: Double) -> GraphicsContext.Shading { .linearGradient(Gradient(stops: [.init(color: c, location: 0), .init(color: c, location: at), .init(color: c.opacity(0), location: 1)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: 62)) }
-        g.fill(p, with: fade(skin, 0.55))
-        for (x, a, z) in [(6.5, 26.0, 36.0), (18, 28.5, 37), (28.5, 32, 39)] { p.move(to: CGPoint(x: x, y: a)); p.addLine(to: CGPoint(x: x, y: z)) }
-        g.stroke(p, with: fade(line, 0.6), style: pen(1.8))
-        g.fill(box(-3.4, 2.6, 6.8, 8, 3.2), with: .color(nail))
+    /// تذوب نحو الأسفل كحافة القوائم في الآيفون: ضباب يزيد طبقة بعد طبقة، ثم لا شيء قبل الكلام.
+    /// الضباب محسوب من قبل في أربع صور، فلا يُحسب في كل لحظة. مصدرها في Design/hand
+    private func melt(_ g: GraphicsContext, _ draw: (Int, inout GraphicsContext) -> Void) {
+        let from = [(-16.0, -16.0), (74, 88), (84, 98), (94, 109)], top = -16.0, all = 140.0
+        func at(_ y: Double) -> Double { min(1, max(0, (y - top) / all)) }
+        func away(_ y: Double) -> Double { y < 80 ? 1 : y < 96 ? 1 - 0.20 * (y - 80) / 16 : y < 108 ? 0.80 - 0.46 * (y - 96) / 12 : max(0, 0.34 * (120 - y) / 12) }
+        for i in from.indices {
+            let (a, z) = from[i], next = i + 1 < from.count ? from[i + 1].1 : 200
+            func see(_ y: Double) -> Double { (i == 0 ? 1 : min(1, max(0, (y - a) / (z - a)))) * min(1, max(0, 1 - (y - next) / 10)) * away(y) }
+            let stops = stride(from: 70.0, through: 124, by: 3).map { Gradient.Stop(color: .black.opacity(see($0)), location: at($0)) }
+            g.drawLayer { l in
+                l.clipToLayer { m in m.fill(Path(CGRect(x: -20, y: top, width: 140, height: all)), with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: top + all))) }
+                draw(i, &l)
+            }
+        }
     }
 
     private func pocket(_ g: inout GraphicsContext, _ b: Beat) {
