@@ -4,7 +4,7 @@ const load=u=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=
 const S=512
 async function atlas(n){ await document.fonts.load('80px K'); const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,S,S)
   const tint=(im,x,y,w,h,col)=>{const t=document.createElement('canvas');t.width=S;t.height=S;const q=t.getContext('2d');q.drawImage(im,x,y,w,h);q.globalCompositeOperation='source-in';q.fillStyle=col;q.fillRect(0,0,S,S);g.globalCompositeOperation='lighter';g.drawImage(t,0,0)}
-  if(n.map) tint(await load(`../../Resources/Assets.xcassets/Nations/map-${n.map}.imageset/map-${n.map}.png`),0,0,S,S,'#f00')
+  tint(await load(`../../Resources/Assets.xcassets/Shapes/${n.shapes[0]}.imageset/${n.shapes[0]}.png`),0,0,S,S,'#f00')
   for(let i=0;i<4;i++) tint(await load(`../../Resources/Assets.xcassets/Shapes/${n.shapes[i]}.imageset/${n.shapes[i]}.png`),i%2*S/2,(i>>1)*S/2,S/2,S/2,'#0f0')
   const t=document.createElement('canvas');t.width=S;t.height=64;const q=t.getContext('2d');q.fillStyle='#fff';q.textBaseline='middle';q.textAlign='center'
   const put=(s,x,w,f)=>{let z=48;do{q.font=f.replace('SZ',z);if(q.measureText(s).width<=w)break}while(--z>12);q.fillText(s,x,33)}

@@ -26,7 +26,7 @@ struct FoilArt: @unchecked Sendable {
     static let side: CGFloat = 512
     static let plain = ["star12", "laurel", "star5", "olive"]
 
-    /// الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق اسمه و«نسخة رقمية»
+    /// الأحمر رمز البلد كبيرًا، والأخضر أشكاله الأربعة، والأزرق اسمه و«نسخة رقمية»
     static func draw(_ n: Nation?) -> UIImage {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
@@ -37,7 +37,7 @@ struct FoilArt: @unchecked Sendable {
             c.fill(CGRect(x: 0, y: 0, width: side, height: side))
             func put(_ im: UIImage?, _ r: CGRect, _ color: UIColor) { im?.withTintColor(color, renderingMode: .alwaysOriginal).draw(in: r, blendMode: .plusLighter, alpha: 1) }
             let l = n?.shapes ?? plain
-            put(n.flatMap { UIImage(named: $0.map) } ?? UIImage(named: "Shapes/" + l[0]), CGRect(x: 0, y: 0, width: side, height: side), .red)
+            put(UIImage(named: "Shapes/" + l[0]), CGRect(x: 0, y: 0, width: side, height: side), .red)
             for i in 0..<4 { put(UIImage(named: "Shapes/" + l[i]), CGRect(x: CGFloat(i % 2) * side / 2, y: CGFloat(i / 2) * side / 2, width: side / 2, height: side / 2), .green) }
             put(ribbon(n?.short ?? "خزنة"), CGRect(x: 0, y: 0, width: side, height: 64), .blue)
         }

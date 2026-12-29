@@ -50,7 +50,7 @@ final class Tilt {
     }
 }
 
-/// أشكال البلد فوق الصفحة المفتوحة وحدها: تدور وتنقلب مع الميل. مؤقت واحد يحركها، والميل يُقرأ معه، فلا يُعاد رسم شيء مرتين
+/// رمز البلد فوق الصفحة المفتوحة وحدها: ثابت في مكانه ولونه يتبدّل مع الميل. مؤقت واحد يحركها، والميل يُقرأ معه، فلا يُعاد رسم شيء مرتين
 struct Shine: ViewModifier {
     static let store = "shine"
     var nation: Nation?
@@ -82,8 +82,8 @@ struct Shine: ViewModifier {
     }
     private var still: Bool { calm || Demo.still }
 
-    /// تدخل بدورة سريعة تهدأ، ثم دورة كاملة كل نصف دقيقة
-    static func turn(_ t: TimeInterval) -> Double { 0.55 * (1 - exp(-max(0, t) * 1.5)) + max(0, t) * 0.034 }
+    /// ضوء يعبر الصفحة مرة عند الفتح ويهدأ. بعدها لا يتبدّل اللون إلا بيدك
+    static func turn(_ t: TimeInterval) -> Double { -0.9 * exp(-max(0, t) * 1.7) }
 
     private func lean(_ d: Date) -> CGVector {
         let n = calm ? Tilt.rest : Tilt.shared.now
