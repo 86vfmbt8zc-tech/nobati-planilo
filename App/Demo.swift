@@ -11,9 +11,9 @@ private nonisolated(unsafe) var asked = false
 private func watchMain() {
     stallFile = open("/tmp/kz-stalls.txt", O_WRONLY | O_CREAT | O_TRUNC, 0o644)
     signal(SIGUSR2) { _ in
-        withUnsafeTemporaryAllocation(of: UnsafeMutableRawPointer?.self, capacity: 100) { b in
+        withUnsafeTemporaryAllocation(of: UnsafeMutableRawPointer?.self, capacity: 500) { b in
             guard let p = b.baseAddress else { return }
-            let n = frames(p, 100)
+            let n = frames(p, 500)
             _ = write(stallFile, "==\n", 3)
             names(p, n, stallFile)
             asked = false
@@ -62,6 +62,10 @@ enum Demo {
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         l.add(to: .main, forMode: .common)
     }()
+    static func note(_ s: String) {
+        guard ProcessInfo.processInfo.arguments.contains("-meter"), let h = FileHandle(forWritingAtPath: "/tmp/kz-fps.txt") else { return }
+        h.seekToEndOfFile(); h.write(Data("# \(s)\n".utf8)); try? h.close()
+    }
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let sway = ProcessInfo.processInfo.arguments.contains("-sway")
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
@@ -249,6 +253,7 @@ enum Demo {
     static var stranger = false
     static let pass = false
     static let query = ""
+    static func note(_ s: String) {}
     static let meter: Void = ()
     static let wire: (() async throws -> Wire)? = nil
     static let folder: URL? = nil
