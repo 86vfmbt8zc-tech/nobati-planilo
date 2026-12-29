@@ -75,9 +75,7 @@ final class Vault: ObservableObject {
         func lines(_ d: Doc) -> [String] { (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") } }
         // ورقة طويلة تذكر «بطاقة الهوية» في وسطها ليست بطاقة هوية
         func short(_ d: Doc) -> Bool { Nation.kinds.contains(d.kind) || (d.pages <= 2 && lines(d).count < 60) }
-        for d in docs where text[d.id] != nil {
-            if let k = Origin.mistaken(d, lines(d)) { var o = d; o.kind = k; put(o, pdf: nil, cover: nil) }
-        }
+        correct()
         // أولًا ما يكفيه نصه، فتظهر أغلفتها في لحظة ولا تنتظر واحدة صعبة
         for d in docs where waiting(d) && text[d.id] != nil && short(d) {
             let l = lines(d)
@@ -113,6 +111,10 @@ final class Vault: ObservableObject {
             }.value
             adopt(o, over: d, done: done)
         }
+    }
+    /// ما حُفظ جوازًا أو بطاقة وهو ورقة تذكرها يعود إلى نوعه. يكفيه نصه، فيعمل كلما وصل نص جديد
+    private func correct() {
+        for d in docs { if let t = text[d.id], let k = Origin.mistaken(d, t.flatMap({ $0.components(separatedBy: "\n") })) { var o = d; o.kind = k; put(o, pdf: nil, cover: nil) } }
     }
     private func adopt(_ o: Doc, over d: Doc, done: Bool) {
         // ربما عدّلتها أنت في هذه الأثناء
@@ -271,7 +273,9 @@ final class Vault: ObservableObject {
     private var combed: Set<UUID> = []
     /// اسم قصير ورمز ولون لكل وثيقة عادية، من نصها وصورتها
     func groom() async {
-        guard loaded, !grooming else { return }
+        guard loaded else { return }
+        correct()
+        guard !grooming else { return }
         grooming = true
         defer { grooming = false }
         while let d = docs.first(where: { Groom.kinds.contains($0.kind) && ($0.groomed ?? 0) < Groom.version && text[$0.id] != nil && !combed.contains($0.id) }) {

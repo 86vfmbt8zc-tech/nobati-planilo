@@ -515,6 +515,12 @@ final class KhaznaTests: XCTestCase {
         await v.readTexts()
         await v.recognize(deep: false)
         XCTAssertEqual(v.docs.first { $0.kind == .residence }?.name, "بطاقة إقامة إيطالية")
+        // شهادة أسهم حُفظت جوازًا لأنها تذكر رقمه: تعود شهادة، وتأخذ اسمها
+        v.put(Doc(kind: .passport, number: "9900001"), pdf: page(["Share Certificate No. 9900001", "THIS IS TO CERTIFY that", "Mario Rossi, Passport Number X000000", "28 October 2025"]), cover: nil)
+        await v.readTexts()
+        await v.groom()
+        XCTAssertNil(v.docs.first { $0.kind == .passport })
+        XCTAssertEqual(v.docs.first { $0.kind == .certificate }?.title, "شهادة أسهم")
         v.put(Doc(kind: .license, country: "فرنسا", known: Origin.hand), pdf: page(["PATENTE DI GUIDA", "REPUBBLICA ITALIANA"]), cover: nil)
         await v.readTexts()
         await v.recognize()

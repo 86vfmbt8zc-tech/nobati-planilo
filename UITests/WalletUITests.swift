@@ -687,7 +687,7 @@ final class WalletUITests: XCTestCase {
 
     /// ستة أشكال للوثيقة العادية: تُختار وتُفتح، كل واحد بطريقته
     func test9Cards() {
-        open("-cards", "-moving")
+        open("-cards", "-moving", "-dark")
         let card = app.buttons["card-other"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 25))
         sleep(6)
