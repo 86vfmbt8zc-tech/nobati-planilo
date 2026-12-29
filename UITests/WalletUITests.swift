@@ -463,16 +463,18 @@ final class WalletUITests: XCTestCase {
     /// تترك التطبيق فلا يظهر في المبدّل غير الشعار، وترجع فينشقّ البابان
     func test1Curtain() {
         open("-few", "-moving", "-slow")
+        for k in 0..<5 { shot("\(171 + k)-doors") }
         XCTAssertTrue(app.buttons["card-passport"].waitForExistence(timeout: 20))
         sleep(5)
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.998)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)), withVelocity: .slow, thenHoldForDuration: 1.5)
         sleep(1)
         shot("170-switcher")
+        // الرجوع بلا بابين
         app.activate()
-        for k in 0..<5 { shot("\(171 + k)-doors") }
-        sleep(4)
-        shot("176-inside")
+        for k in 0..<2 { shot("\(176 + k)-back") }
+        sleep(2)
+        shot("178-inside")
         XCTAssertTrue(app.buttons["card-passport"].isHittable)
     }
     /// علامة الوجه وهي تتحرك: قفل، فوجه، فعلامة النجاح، ثم الخطأ

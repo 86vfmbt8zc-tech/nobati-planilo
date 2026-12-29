@@ -186,7 +186,8 @@ struct SkyView: View {
         if p.phase == .ground, flying(t) { return L("ننتظر الإقلاع") }
         if mode == .live, !flying(t) { return L("في الجو تراها هنا على الخريطة، حتى في وضع الطيران.") }
         // ما ستراه من النافذة بعد قليل
-        if let s = sights.first(where: { $0.minute > p.minute + 0.4 }) {
+        let now = Below.line(p.spot)
+        if let s = sights.first(where: { $0.minute > p.minute + 0.4 && !now.contains($0.mark.name) }) {
             let m = max(1, Int((s.minute - p.minute).rounded()))
             let line = L("بعد %1$@ %2$@: %3$@", minutesText(m), s.place, s.mark.name)
             return Below.seat(flight.seat) == s.at ? line + " " + L("(من نافذتك)") : line
@@ -356,6 +357,9 @@ private struct SkyCanvas: View, Animatable {
                 g.stroke(past, with: .color(ink.text), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             } else if place.done > 0.002 { g.stroke(road(0, place.done), with: .color(ink.text), style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
 
+            // لا يزاحم الخريطة عنوانها
+            g.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: 134)), with: .linearGradient(Gradient(stops: [.init(color: ink.base.opacity(0.94), location: 0), .init(color: ink.base.opacity(0.86), location: 0.68), .init(color: ink.base.opacity(0), location: 1)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: 134)))
+
             for (c, end) in [(way.a, false), (way.b, true)] {
                 let q = pt(c), r = CGRect(x: q.x - 7, y: q.y - 7, width: 14, height: 14)
                 g.fill(Path(ellipseIn: r.insetBy(dx: -5, dy: -5)), with: .color(ink.text.opacity(0.18)))
@@ -381,7 +385,7 @@ private struct SkyCanvas: View, Animatable {
     /// الأسماء على الخريطة، بعيدة عن الطريق، والأكبر أولًا
     private func names(_ g: inout GraphicsContext, _ size: CGSize, _ z: Double, _ close: Double, _ pt: (Airway.Spot) -> CGPoint) {
         var used: [CGRect] = []
-        let box = CGRect(origin: .zero, size: size).insetBy(dx: 10, dy: 60), deep = z > close * 0.62
+        let box = CGRect(x: 10, y: 118, width: size.width - 20, height: max(0, size.height - 178)), deep = z > close * 0.62
         for m in Below.all.sorted(by: { ($0.see, $0.under) > ($1.see, $1.under) }) {
             let q = pt(m.spot)
             guard box.contains(q) else { continue }

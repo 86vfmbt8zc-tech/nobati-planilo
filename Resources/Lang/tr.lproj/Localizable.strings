@@ -772,7 +772,7 @@
 "نحو %@ دقائق مشيًا دون الطوابير. الرمادي ليس طريقك." = "Kuyruksuz yürüyüşle yaklaşık %@ dakika. Gri senin yolun değil.";
 "من القطار المعلّق يوصلك ممر مغطّى إلى الطابق الأول. تسليم الحقيبة في الطابق الأرضي." = "Tren hattından kapalı bir geçit seni birinci kata çıkarır. Bagaj teslimi zemin katta.";
 "ابدأ" = "Başla";
-"المطار كله" = "Tüm havalimanı";
+"المطار كله" = "Genel görünüm";
 "التالي" = "İleri";
 "الطريق والأثاث تقريبيان داخل القاعات. المبنى © أوبن ستريت ماب" = "Salonlardaki yol ve mobilyalar yaklaşıktır. Bina © OpenStreetMap";
 "كيف تضيفها" = "Nasıl eklenir";
@@ -842,3 +842,5 @@
 "حتى إغلاق البوابة" = "kapı kapanana kadar";
 "في الطائرة" = "Uçaktasın";
 "ننتظر الإقلاع" = "Kalkış bekleniyor";
+"سجل الوثائق الشخصية" = "Kişisel Belge Sicili";
+"ما في هذا السجل ملك لصاحبه، ولا يطّلع عليه أحد إلا بإذنه" = "Bu sicilin içeriği sahibine aittir ve yalnızca onun izniyle görülebilir";

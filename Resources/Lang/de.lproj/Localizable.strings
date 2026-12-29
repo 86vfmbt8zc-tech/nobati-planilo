@@ -772,7 +772,7 @@
 "نحو %@ دقائق مشيًا دون الطوابير. الرمادي ليس طريقك." = "Etwa %@ Min. zu Fuß, ohne Warteschlangen. Grau ist nicht dein Weg.";
 "من القطار المعلّق يوصلك ممر مغطّى إلى الطابق الأول. تسليم الحقيبة في الطابق الأرضي." = "Von der Schwebebahn führt ein überdachter Gang in den ersten Stock. Gepäckabgabe ist im Erdgeschoss.";
 "ابدأ" = "Start";
-"المطار كله" = "Ganzer Flughafen";
+"المطار كله" = "Übersicht";
 "التالي" = "Weiter";
 "الطريق والأثاث تقريبيان داخل القاعات. المبنى © أوبن ستريت ماب" = "Route und Möblierung in den Hallen sind ungefähr. Gebäude © OpenStreetMap";
 "كيف تضيفها" = "So fügst du es hinzu";
@@ -842,3 +842,5 @@
 "حتى إغلاق البوابة" = "bis das Gate schließt";
 "في الطائرة" = "An Bord";
 "ننتظر الإقلاع" = "Warten auf den Start";
+"سجل الوثائق الشخصية" = "Register persönlicher Dokumente";
+"ما في هذا السجل ملك لصاحبه، ولا يطّلع عليه أحد إلا بإذنه" = "Der Inhalt dieses Registers gehört dem Inhaber und darf nur mit seiner Zustimmung eingesehen werden";

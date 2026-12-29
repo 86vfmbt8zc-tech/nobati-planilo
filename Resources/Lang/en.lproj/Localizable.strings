@@ -772,7 +772,7 @@
 "نحو %@ دقائق مشيًا دون الطوابير. الرمادي ليس طريقك." = "About %@ minutes on foot, without queues. Grey is not your way.";
 "من القطار المعلّق يوصلك ممر مغطّى إلى الطابق الأول. تسليم الحقيبة في الطابق الأرضي." = "From the monorail, a covered walkway takes you to the first floor. Bag drop is on the ground floor.";
 "ابدأ" = "Start";
-"المطار كله" = "Whole airport";
+"المطار كله" = "Overview";
 "التالي" = "Next";
 "الطريق والأثاث تقريبيان داخل القاعات. المبنى © أوبن ستريت ماب" = "The route and furniture are approximate inside the halls. Building © OpenStreetMap";
 "كيف تضيفها" = "How to add it";
@@ -842,3 +842,5 @@
 "حتى إغلاق البوابة" = "until the gate closes";
 "في الطائرة" = "On board";
 "ننتظر الإقلاع" = "Waiting for take-off";
+"سجل الوثائق الشخصية" = "Personal Documents Register";
+"ما في هذا السجل ملك لصاحبه، ولا يطّلع عليه أحد إلا بإذنه" = "The contents of this register belong to its holder and may be viewed only with their consent";

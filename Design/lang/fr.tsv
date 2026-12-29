@@ -772,7 +772,7 @@
 771	Environ %@ min à pied, sans file d’attente. Le gris n’est pas votre chemin.
 772	Depuis le monorail, une passerelle couverte vous mène au premier étage. Dépôt des bagages au rez-de-chaussée.
 773	Commencer
-774	Aéroport entier
+774	Vue générale
 775	Suivant
 776	Le tracé et le mobilier sont approximatifs dans les halls. Bâtiment © OpenStreetMap
 777	Comment l’ajouter
@@ -842,3 +842,5 @@
 841	jusqu’à fermeture
 842	À bord
 843	En attente du décollage
+844	Registre des documents personnels
+845	Le contenu de ce registre appartient à son titulaire et n’est consultable qu’avec son accord

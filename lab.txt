@@ -1,8 +1,4 @@
-KhaznaTests/DayTests/testPlace
-KhaznaTests/DayTests/testStagesWithTrain
-KhaznaTests/DayTests/testTerminal
 KhaznaTests/KhaznaTests/testTongues
+KhaznaUITests/WalletUITests/test1Curtain
+KhaznaUITests/WalletUITests/test1Door
 KhaznaUITests/WalletUITests/test9Sky
-KhaznaUITests/WalletUITests/test9Stamp
-KhaznaUITests/WalletUITests/test9Island
-KhaznaUITests/WalletUITests/test9Map
