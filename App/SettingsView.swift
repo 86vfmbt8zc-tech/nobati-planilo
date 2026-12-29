@@ -47,7 +47,7 @@ struct SettingsView: View {
                 } header: { Text("وضع التسليم") } footer: {
                     Text("تجده داخل كل وثيقة مفتوحة. وحده يقفل خزنة على وثيقة واحدة، لكن من يمسك الهاتف يستطيع الرجوع إلى الشاشة الرئيسية. هاتان الخطوتان تمنعان ذلك أيضًا.")
                 }
-                Section { Toggle("رسم يتبدّل لونه فوق الوثيقة المفتوحة", isOn: $shine) } header: { Text("شكل الوثائق") } footer: { Text("رسم من خزنة يظهر داخل التطبيق فقط، ولا يدخل في الملفات التي ترسلها.") }
+                Section { Toggle("رسوم تلمع مع حركة الهاتف فوق الوثيقة المفتوحة", isOn: $shine) } header: { Text("شكل الوثائق") } footer: { Text("رسم من خزنة يظهر داخل التطبيق فقط، ولا يدخل في الملفات التي ترسلها.") }
                 Section {
                     WidgetShelf(data: Summary.make(vault.docs)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 } header: { Text("أداة الشاشة الرئيسية وشاشة القفل") } footer: { Text("اضغط مطوّلًا على الشاشة الرئيسية أو شاشة القفل، ثم أضف أداة واختر خزنة. تعرض الأسماء والتواريخ فقط.") }
