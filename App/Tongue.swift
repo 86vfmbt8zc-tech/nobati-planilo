@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 extension Lingo {
     /// تختار لغة، أو فارغ لتتبع الهاتف. الباب ينزل لحظة، ثم ينفتح على خزنة بلغتها الجديدة
@@ -14,7 +15,10 @@ extension Lingo {
         // ما كُتب من قبل بلغة أخرى: الأداة والتنبيهات
         let docs = Vault.shared.docs
         Summary.make(docs).save()
-        Task { await Reminders.schedule(docs) }
+        Task {
+            guard await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized else { return }
+            await Reminders.schedule(docs)
+        }
     }
     /// أشرطة النظام تتبع لغة الإقلاع. إذا اخترت لغة من الاتجاه الآخر نديرها معها
     @MainActor static func turn() {

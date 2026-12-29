@@ -52,10 +52,10 @@ struct Ribbon: View {
             HStack(spacing: 11) {
                 Image(h.id).resizable().frame(width: 62, height: 62)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(h.name).font(.headline)
-                    Text(h.line).font(.footnote).foregroundStyle(.white.opacity(0.85))
+                    Text(h.name).font(.headline).lineLimit(Lingo.arabic ? 1 : 2)
+                    Text(h.line).font(.footnote).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                 }
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.white).padding(.horizontal, 12)
@@ -101,7 +101,7 @@ struct PortalTabs: View {
                 Button { tap(.light); withAnimation(.snappy(duration: 0.28)) { part = p } } label: {
                     Text(L(p.rawValue)).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? .primary : .secondary)
                         .lineLimit(1).minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 46)
                         .overlay(alignment: .bottom) { if on { Capsule().fill(Color.accentColor).frame(height: 3).padding(.horizontal, 12).matchedGeometryEffect(id: "line", in: line) } }
                         .contentShape(Rectangle())
                 }

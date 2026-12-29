@@ -37,7 +37,7 @@ struct SummaryView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-                Text(name).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(name).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.62)
             }
             Spacer(minLength: 4)
             if n == 0 { Text(L("اليوم")).font(.system(size: 34, weight: .bold)) }

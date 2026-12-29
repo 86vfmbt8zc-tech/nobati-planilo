@@ -463,9 +463,9 @@ struct DocDetail: View {
         Button(action: open) {
             HStack(spacing: 13) {
                 Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 26)
-                Text(t).fontWeight(.medium)
-                Spacer()
-                Text(note).foregroundStyle(.secondary)
+                Text(t).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
+                Spacer(minLength: 4)
+                Text(note).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 16).frame(minHeight: 52)

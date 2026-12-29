@@ -1,4 +1,4 @@
-KhaznaUITests/WalletUITests/test1Door
 KhaznaUITests/WalletUITests/test1Tongue
+KhaznaUITests/WalletUITests/test1Wide
 KhaznaUITests/WalletUITests/test7TongueTicket
 KhaznaTests/KhaznaTests/testTongues

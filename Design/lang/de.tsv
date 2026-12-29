@@ -1,0 +1,676 @@
+0	Fotos
+1	Ein Foto oder Screenshot
+2	Dateien
+3	Eine Datei auf deinem iPhone
+4	Link
+5	Eine Buchungs- oder Ticketseite
+6	Gmail
+7	Deine Tickets aus deinem Postfach
+8	Durchsuche dein Postfach
+9	%@ gefunden, noch nicht hinzugefügt
+10	Etwas Text oder ein Bild kopiert?
+11	Khazna liest, was du ihr gibst, erkennt die Art und baut die Karte und sperrt sie. Das ganze Lesen passiert auf deinem iPhone.
+12	Gib sie selbst ein
+13	Dokument hinzufügen
+14	Abbrechen
+15	Khazna
+16	OK
+17	Scannen
+18	Reisepass, Karte, Vertrag, jedes Blatt
+19	Die Datei konnte nicht geöffnet werden.
+20	Die ausgewählten Fotos konnten nicht gelesen werden.
+21	Im Kopierten gibt es nichts zu lesen.
+22	Nicht abgeschlossen
+23	Fertig
+24	Lese…
+25	Ohne Sperre gelassen
+26	Versuch eine andere Quelle
+27	Art auswählen
+28	Fertig
+29	Angaben bearbeiten
+30	Linkseite
+31	Aus einem Link
+32	Link zu einem Ticket, einer Buchung oder Datei
+33	Füge den Link hier ein
+34	Leeren
+35	In der E-Mail deiner Airline oder deines Hotels gibt es einen Link namens „Dein Ticket“ oder „Deine Buchung“. Kopiere ihn und füge ihn hier ein.
+36	Öffnen und lesen
+37	Die Seite konnte nicht geöffnet werden
+38	Prüfe den Link und deine Internetverbindung.
+39	Seite wird geöffnet…
+40	Seite wird gelesen…
+41	Noch kein Dokument gefunden. Öffne das Ticket oder melde dich an und tippe dann auf Lesen.
+42	Die Seite ist bereit
+43	Diese Seite lesen
+44	Das ist kein Link. Kopiere den vollständigen Link aus der Nachricht.
+45	Digital
+46	Klarer
+47	Schwarzweiß
+48	Original
+49	Schatten entfernen
+50	Papierweiß
+51	Licht
+52	Kontrast
+53	Farbe
+54	Schärfe
+55	Anpassen ändert nur Licht, Farben und leere Ränder. Es ändert nie einen Buchstaben oder eine Zahl. Das Original bleibt erhalten.
+56	Bild anpassen
+57	Sichern
+58	Die Datei konnte nicht geöffnet werden
+59	Seite nach dem Anpassen
+60	Seite %1$@ von %2$@
+61	Halte die Seite gedrückt, um das Original zu sehen
+62	Auf alle Seiten anwenden
+63	Finger und Ränder entfernen
+64	Dieses Bild konnte nicht angepasst werden. Das Original hat sich nicht geändert.
+65	Konnte nicht sichern. Prüfe, ob auf deinem iPhone genug Speicher frei ist.
+66	Lese
+67	Verstehe den Inhalt
+68	Baue die Karte
+69	Sperre sie
+70	Lege sie an ihren Platz
+71	Gelesen
+72	Verstanden
+73	Karte gebaut
+74	Gesperrt
+75	In Khazna abgelegt
+76	Ich habe hier kein Dokument gefunden. Versuch ein schärferes Foto oder gib mir die Datei selbst.
+77	Ein Dokument, dessen Art ich nicht erkannt habe
+78	,␣
+79	,␣und mehr
+80	Öffnet sich nur mit deinem Gesicht
+81	So öffnest du sie schnell am Flughafen
+82	Du kannst sie jederzeit unter Bearbeiten sperren
+83	Das Dokument konnte nicht gespeichert werden.
+84	Mit deinen Karten
+85	%1$@ nach %2$@
+86	Name
+87	Buchungsnummer
+88	Nummer
+89	Datum und Uhrzeit
+90	Abreise
+91	Gültig bis
+92	Code
+93	Keine lesbaren Angaben, vervollständige sie unter Bearbeiten
+94	,␣
+95	Ein Bild
+96	Der kopierte Text
+97	Eine Wallet-Karte
+98	Eine passwortgeschützte Datei
+99	Die Nachricht
+100	Die Nachrichten
+101	␣und ihr Anhang
+102	␣und ihre Anhänge
+103	Eine Webseite
+104	Schon vorhanden, nichts Neues darin
+105	Das Neue zu deinem bestehenden Ticket hinzugefügt
+106	Deine bestehende Karte aktualisiert
+107	Gleich wird daraus eine Karte
+108	Öffne Khazna und probiere eine andere Quelle
+109	Die Karte ist bereit
+110	Lesen nicht abgeschlossen
+111	Flughafen %@
+112	Dein Weg durch den Flughafen
+113	Von der Tür bis zum Gate, Schritt für Schritt
+114	Das ist Khaznas eigener Ordner, er wird mit der App gelöscht. Wähle einen anderen Ordner.
+115	Wir erreichen den Ordner nicht mehr. Er wurde vielleicht gelöscht oder verschoben. Wähle erneut einen Ordner.
+116	Das iPhone erlaubt kein Schreiben in diesen Ordner. Versuch einen anderen Ordner oder speichere die Kopie selbst über die Einstellungen.
+117	Eines deiner Dokumente kann nicht gelesen werden, daher haben wir keine unvollständige Kopie geschrieben. Öffne deine Dokumente und prüfe sie.
+118	Der Sicherungsschlüssel ist nicht auf diesem iPhone. Beende die Sicherung und schalte sie dann wieder ein.
+119	Der Sicherungsschlüssel konnte nicht auf diesem iPhone gespeichert werden.
+120	Khazna-Sicherung %@
+121	Heute
+122	Gestern
+123	Automatische Sicherung
+124	Jede Änderung an deinen Dokumenten wird automatisch gespeichert
+125	Verschlüsselt mit einem Passwort, das nur du kennst
+126	Die letzten drei Kopien bleiben erhalten
+127	Passwort, mindestens sechs Zeichen
+128	Wiederhole es
+129	Passwort
+130	Ohne dieses Passwort kann niemand die Sicherung öffnen, und sie lässt sich nicht wiederherstellen, wenn du es vergisst. Schreib es an einen Ort, dem du vertraust.
+131	Ordner wählen und starten
+132	Wähle einen Ordner in iCloud Drive, dann bleibt die Sicherung erhalten, auch wenn du das iPhone verlierst oder Khazna löschst.
+133	Das Passwort ist zu kurz. Gib mindestens sechs Zeichen ein.
+134	Die beiden Passwörter stimmen nicht überein. Gib das zweite noch einmal ein.
+135	Um die automatische Sicherung zu aktivieren
+136	Sicherung beendet
+137	Wird gerade gesichert
+138	Eine Änderung, die noch nicht gesichert ist
+139	Deine Dokumente sind gesichert
+140	Letzte Sicherung: %@
+141	Ordner
+142	Dokumente in der Sicherung
+143	Die Sicherung liegt in iCloud Drive und bleibt auch erhalten, wenn du das iPhone verlierst.
+144	Liegt dieser Ordner nur auf dem iPhone, geht die Sicherung mit dem iPhone verloren. Ein Ordner in iCloud Drive ist besser.
+145	Jetzt sichern
+146	Ordner ändern
+147	Automatische Sicherung beenden
+148	Neue Sicherungen werden gestoppt. Gespeicherte Sicherungen bleiben in ihrem Ordner.
+149	Beenden
+150	Zum Wiederherstellen: Einstellungen, dann „Aus Sicherung wiederherstellen“, dann dasselbe Passwort.
+151	Um den Sicherungsordner zu ändern
+152	Diese Datei ist keine Khazna-Sicherung.
+153	Das Passwort ist falsch oder die Datei beschädigt.
+154	Bordkarte
+155	Mit der Kamera aufnehmen
+156	Aus Fotos
+157	Aus Dateien
+158	Du bekommst sie nach dem Einchecken von der Airline.
+159	Das Bild konnte nicht gelesen werden.
+160	In diesem Bild wurde kein Bordkartencode gefunden. Versuch ein schärferes Bild, auf dem der ganze Code zu sehen ist.
+161	Diese Bordkarte gehört zu einem anderen Flug, nicht zu diesem Ticket.
+162	Zug von %1$@ nach %2$@
+163	Bus von %1$@ nach %2$@
+164	gesperrt
+165	noch %@
+166	Digitaler Pass
+167	Digitale Kopie des Originalreisepasses
+168	Original %@
+169	Original
+170	Der Code, der auf dem Dokument selbst steht.
+171	Meine Daten
+172	Name, Nummer und Gültigkeit. Jede Handykamera kann ihn lesen.
+173	Nur die Nummer, für Barcode-Leser.
+174	Code: %@
+175	Der Code konnte nicht gezeichnet werden
+176	Nur zum schnellen Ausfüllen. Ersetzt nicht das Dokument selbst.
+177	Italienisch
+178	Deutsch
+179	Französisch
+180	Englisch
+181	Arabisch
+182	Für wen ist diese Kopie? Zum Beispiel der Name des Hotels
+183	Sprache des Textes
+184	Nummer abdecken
+185	Wische mit dem Finger über das Bild, um weitere Stellen abzudecken. Was du abdeckst, wird endgültig aus der Kopie gelöscht. Das Original bleibt unverändert.
+186	Kopie teilen
+187	Geschützte Kopie
+188	Schließen
+189	Vorschau der Kopie
+190	Vorherige Seite
+191	%1$@ von %2$@
+192	Nächste Seite
+193	Letzte Abdeckung rückgängig machen
+194	Kopie von %@.pdf
+195	Meine Dokumente
+196	In dieser Reihenfolge
+197	Zum Ändern der Reihenfolge ziehen.
+198	Dokumente auswählen
+199	Hinzufügen
+200	Dateiname
+201	Schreib darauf, für wen diese Kopie ist
+202	Für wen?
+203	Eine Datei auf normalem Papier. Pass und Karten in echter Größe, Vorder- und Rückseite auf einem Blatt.
+204	Datei erstellen
+205	Einzelne Datei
+206	Um gesperrte Dokumente in einer Datei zu vereinen
+207	Eines der Dokumente kann nicht gelesen werden. Öffne es und prüfe seine Datei.
+208	Khazna ist gesperrt
+209	Zum Öffnen tippen
+210	Reisetag
+211	In der Dynamic Island anzeigen
+212	Gate-Nummer
+213	Beispiel: 12
+214	Die Reise erscheint in der Dynamic Island
+215	Zum Flughafen aufbrechen
+216	Am Flughafen sein
+217	Zum Gate gehen
+218	Zum Gate %@ gehen
+219	Einsteigen
+220	Abflug
+221	Gate noch nicht angesagt
+222	Gate %@
+223	Mit der Kamera
+224	Lies die Flughafenanzeige
+225	Gib die Gate-Nummer ein
+226	Dein Flug steht noch nicht auf der Flughafenanzeige
+227	Aktualisiert sich selbst, zuletzt %@
+228	Wir fragen am Reisetag für dich beim Flughafen nach
+229	Fotografiere die Abflugtafel, dann finden wir deinen Flug
+230	Wir konnten deinen Flug %@ und sein Gate auf diesem Bild nicht finden. Fotografiere die Anzeige aus der Nähe, damit die ganze Zeile zu sehen ist.
+231	Führe mich zum Gate
+232	Zum Flughafen
+233	Standort ist für Khazna ausgeschaltet. Schalte ihn in den Einstellungen des iPhones ein.
+234	Die App erkennt, wann du am Flughafen ankommst, und sagt dir dein Gate, wann das Einsteigen beginnt und jede Zeitänderung. Sie arbeitet nur am Reisetag. Dein Standort bleibt auf deinem iPhone, und nur Apple Karten nutzt ihn, um die Route zu berechnen.
+235	Die App erkennt, wann du am Flughafen ankommst, und erinnert dich an Gate und Einsteigen. Sie arbeitet nur am Reisetag. Dein Standort bleibt auf deinem iPhone, und nur Apple Karten nutzt ihn, um die Route zu berechnen.
+236	Übergabemodus
+237	Aktiviere zuerst den Code deines iPhones. Mit ihm oder mit deinem Gesicht verlässt du diesen Modus.
+238	„%@“ wird endgültig von deinem iPhone gelöscht. Wiederherstellen geht nur aus einer Sicherung.
+239	Dokument löschen
+240	Um „%@“ zu öffnen
+241	Bearbeiten
+242	Löschen
+243	Optionen
+244	Es wurde vielleicht in der Dateien-App verschoben oder gelöscht.
+245	Dokumentbild. Zweimal tippen zum Vergrößern
+246	Die restlichen Seiten sind in der Vorschau.
+247	Schau auf dein iPhone
+248	Zum Öffnen nach oben wischen: %@
+249	Zum erneuten Versuch tippen
+250	Zum Öffnen mit deinem Gesicht tippen: %@
+251	Aus welchem Land stammt es? (%@)
+252	Anderes Land
+253	Zu Apple Wallet hinzufügen
+254	Schon vorhanden
+255	Reisedokumente
+256	Packliste
+257	Nur dieses Dokument
+258	Verlängerungsunterlagen
+259	Passfoto
+260	%1$@, %2$@
+261	Nummer kopiert
+262	Nummer kopieren
+263	Anrufen
+264	Code
+265	Anpassen
+266	Vorschau
+267	Die Datei unverändert
+268	Teilen
+269	Um Khazna zu öffnen
+270	Art
+271	Vollständiger Name
+272	Hat ein Abreisedatum
+273	Hat ein Ablaufdatum
+274	Läuft ab am
+275	Angaben
+276	Wir konnten die Angaben aus diesem Bild nicht lesen. Gib sie selbst ein oder probiere ein schärferes Foto.
+277	Wir haben diese Angaben aus dem Dokumentbild auf deinem iPhone gelesen. Prüfe sie vor dem Speichern.
+278	Öffnet sich mit Face ID
+279	Bleibt nur in Khazna und erscheint nicht in der Dateien-App.
+280	Erscheint auch in der Dateien-App im Ordner Khazna.
+281	Neues Dokument
+282	Dokument wird gelesen…
+283	Land
+284	Nicht festgelegt
+285	Seite %@ löschen
+286	Mit der Kamera scannen
+287	Weitere Seite scannen
+288	Dokument
+289	Fotografiere die Seite mit deinem Bild, so wie sie ist. Sie wird automatisch gerade gerichtet und auf Passformat zugeschnitten, 12,5 × 8,8 cm.
+290	Wir haben den Schatten, den gelben Lichtstich und alles um die Seite entfernt. Das Original bleibt erhalten, du kommst über „Bild anpassen“ dorthin zurück.
+291	Diese Datei konnte nicht gelesen werden. Wenn sie passwortgeschützt ist, entferne das Passwort und versuche es erneut.
+292	Umschlag aus Fotos
+293	Fotografiere den echten Umschlag
+294	Zurück zum Originalumschlag
+295	Umschlag
+296	Entfernen
+297	Mit einem Kontakt verknüpfen
+298	Eine Nummer, die du zu diesem Dokument brauchst: Konsulat, Versicherung, Bank.
+299	Rückflug hinzufügen
+300	Flug hinzufügen
+301	Von
+302	Nach
+303	Flugnummer
+304	Ankunft
+305	Sitz
+306	Gate
+307	Diesen Flug löschen
+308	Flug
+309	Reise nach %@
+310	Jede Zeit gilt in der Ortszeit des Flughafens, wie sie auf dem Ticket steht.
+311	Wählen
+312	%@ leeren
+313	Stadt oder Flughafencode
+314	Flughafen
+315	Wir haben dich nicht erkannt.
+316	iPhone-Code
+317	Aktiviere zuerst den Code deines iPhones. Ohne ihn lassen sich Dokumente nicht sperren.
+318	%1$@Seite %2$@
+319	Gesperrtes Dokument,␣
+320	In deinen Dokumenten suchen
+321	Gib ein Wort aus einem Vertrag, einer Versicherung oder einem anderen Papier ein, und du siehst, wo es steht.
+322	Keine Ergebnisse
+323	Wir lesen noch einige Dokumente. Versuch es gleich nochmal.
+324	Versuch ein anderes Wort oder die Sprache des Dokuments selbst.
+325	Ein Wort in deinen Dokumenten
+326	Suchen
+327	Reise beendet
+328	In der Luft
+329	Abgeflogen
+330	Morgen, in %@
+331	Heute, in %@
+332	Abflug in %@ Min.
+333	Deine Reise nach %@ wurde storniert
+334	Wende dich an die Airline.
+335	Letzter Aufruf für deinen Flug
+336	Abflug %@
+337	Das Einsteigen hat begonnen
+338	Halte deinen Pass und deine Bordkarte bereit.
+339	Gate geändert: %@
+340	Einsteigen %@
+341	Die Zeit deiner Reise nach %@ hat sich geändert
+342	Check-in für deinen Flug ist geöffnet
+343	Schalter %@
+344	Mit dem Auto
+345	Mit Zug oder Bus
+346	Bild des Dokuments
+347	Nur dieses Dokument ist sichtbar. Zum Verlassen brauchst du dein Gesicht.
+348	Drehen
+349	Gedrückt halten zum Beenden
+350	Um den Übergabemodus zu verlassen
+351	Das Passwort ist falsch. Kopiere es genau so von der Google-Seite, sechzehn Zeichen.
+352	Das ist dein Konto-Passwort. Google verlangt ein App-Passwort von der Seite aus Schritt eins.
+353	Der Mailserver hat die Anfrage abgelehnt: %@
+354	Die Verbindung zum Postfach ist abgebrochen. Prüfe dein Internet und versuch es erneut.
+355	Das Passwort konnte auf diesem iPhone nicht gespeichert werden.
+356	Neue Buchung eingegangen: %@
+357	Öffne Khazna, um sie hinzuzufügen.
+358	Diese App wurde verändert
+359	Diese Kopie von Khazna ist nicht die veröffentlichte: Es wurde etwas hinzugefügt. Zum Schutz deiner Dokumente haben wir die App angehalten und keines davon geöffnet.
+360	Installiere eine saubere Kopie von Khazna neu oder entferne die Änderung, dann funktioniert alles wie gewohnt. Deine gespeicherten Dokumente bleiben unberührt.
+361	Hilfe erhältst du unter:
+362	Diese App wurde verändert. Installiere eine saubere Kopie von Khazna neu, damit sie wie gewohnt läuft.
+363	Deine Reise nach %@ ist heute
+364	Geh zu deinem Gate
+365	bis zum Check-in
+366	Check-in ab %@
+367	bis zum Abflug
+368	Abflug %@
+369	bis zum Termin
+370	Dein Termin: %@
+371	Läuft heute ab
+372	Letzter Tag, um den Verlängerungsantrag zu stellen
+373	%1$@ läuft am %2$@ ab
+374	Keine Nachrichten zu dieser Suche
+375	Durchsuche dein Postfach…
+376	Nachrichten werden gelesen: %1$@ von %2$@
+377	Erneut versuchen
+378	Keine anstehenden Buchungen in deinem Postfach.
+379	Deine anstehenden Buchungen
+380	Wir haben sie in den Nachrichten des letzten Jahres gefunden. Tippe „Hinzufügen“, damit daraus eine Karte wird.
+381	Suche nach einer Nachricht: Versicherung, Hotel, Vertrag
+382	Neu suchen
+383	Postfach trennen
+384	Postfach-Optionen
+385	Schon vorhanden
+386	%1$@, %2$@%3$@
+387	Kein Betreff
+388	Diese Nachricht ist nicht mehr in deinem Postfach.
+389	Nur einmal. Danach findet Khazna deine Tickets und Buchungen selbst in deinem Postfach.
+390	Google-Seite für App-Passwörter öffnen
+391	Seite öffnen
+392	Wenn dort steht „Die gesuchte Einstellung ist nicht verfügbar“, aktiviere zuerst die Bestätigung in zwei Schritten und komm dann zurück.
+393	Bestätigung in zwei Schritten aktivieren
+394	Gib Khazna ein, tippe auf Erstellen und kopiere dann die Zeichen, die erscheinen
+395	Komm hierher zurück und füge sie ein
+396	Deine Gmail-Adresse
+397	Die sechzehn Zeichen
+398	Postfach verbinden
+399	Nur lesen. Khazna sendet nie eine Nachricht, löscht keine und markiert keine als gelesen.
+400	Das Passwort bleibt auf diesem iPhone, und du kannst es jederzeit auf derselben Seite widerrufen.
+401	Dein Google-Konto
+402	Erstellen
+403	Kopieren
+404	Deine Bordkarte ist in deinem Postfach eingegangen
+405	In deinem Postfach: %@
+406	Und %@ weitere, nicht hinzugefügt
+407	Nicht mehr daran erinnern
+408	Persönliche Website
+409	Dhahri Holdings
+410	Instagram
+411	Schreib mir
+412	Khazna, Version %@
+413	Entwickler
+414	Amine Dhahri
+415	Softwareentwickler
+416	Gründer und CEO, Dhahri Holdings
+417	Diese App stammt vom Entwickler Amine
+418	Reisepass
+419	Flugticket
+420	Hotelbuchung
+421	Aufenthaltserlaubnis
+422	Personalausweis
+423	Führerschein
+424	Fahrzeugpapiere
+425	Bankkarte
+426	Versicherung
+427	Zertifikat
+428	Vertrag
+429	Dokument
+430	Reisepass
+431	Ticket
+432	Buchung
+433	Lizenz
+434	Papiere
+435	Karte
+436	Zeugnis
+437	Vertrag
+438	Abgelaufen
+439	Läuft ab in %@
+440	Gültig bis %@
+441	Personalausweis
+442	Fahrzeugpapiere %@
+443	Deine Tasche für %@
+444	Noch %1$@: %2$@%3$@.
+445	␣und mehr
+446	Gegenstand hinzufügen
+447	Wische einen Gegenstand zur Seite, um ihn zu löschen, halte ihn gedrückt, um ihn zu verschieben. Was du hier änderst, bleibt für deine nächste Reise.
+448	Neu beginnen
+449	Deine Tasche ist fertig
+450	%1$@ von %2$@ fertig
+451	Reise nach %1$@, %2$@
+452	Fertig
+453	Fehlt
+454	Ministerium für Programmierung und Arabisierung
+455	Software, die Arabisch spricht
+456	Autos, Immobilien, digitale Werte
+457	Alpha
+458	Handgemachte Apps
+459	Miqat
+460	Arbeitsschichten und Gehalt
+461	Hisn
+462	Dein Computer auf deinem iPhone
+463	Dienste und Einstellungen
+464	Halte den Home-Bildschirm oder den Sperrbildschirm gedrückt, füge ein Widget hinzu und wähle Khazna. Es zeigt nur Namen und Daten.
+465	Mittel
+466	Groß
+467	Klein
+468	Sperrbildschirm
+469	Widget
+470	Aufenthaltserlaubnis
+471	%1$@ läuft am %2$@ ab
+472	Viele Länder nehmen einen Pass nicht an, wenn weniger als sechs Monate übrig sind, also fang einen Monat früher an.
+473	In Italien muss der Antrag mindestens sechzig Tage vor Ablauf der Aufenthaltserlaubnis gestellt werden.
+474	Zwei Monate reichen für den Termin und die Unterlagen.
+475	Weitere Unterlage hinzufügen
+476	Eine Liste zum Start. Ändere sie, wie du willst. %@
+477	Die Unterlagen unterscheiden sich je nach Konsulat, prüfe sie also vor dem Termin bei deinem Konsulat.
+478	Die nötigen Unterlagen hängen von der Art der Erlaubnis ab, prüfe sie bei der Post oder der Ausländerbehörde.
+479	Die Unterlagen unterscheiden sich von Land zu Land, prüfe sie bei der Behörde, die sie ausstellt.
+480	Das Fertige in einer Datei zusammenfassen
+481	Verlängerungsdatei: %@
+482	Jetzt beantragen
+483	Verlängerung jetzt starten
+484	Beantragen vor %@
+485	Verlängerung starten vor %@
+486	Noch %1$@. %2$@
+487	Fehlend
+488	Mit einem Dokument verknüpfen
+489	Mit Apple Intelligence
+490	Khazna liest selbst und nutzt Apple Intelligence auf dem iPhone für Dokumente, die sie nicht kennt.
+491	Ohne Apple Intelligence
+492	Aktiviere Apple Intelligence in den Einstellungen deines iPhones, damit Khazna auch Dokumente versteht, die sie nicht kennt. Das Lesen bleibt auf dem iPhone.
+493	Apple Intelligence wird geladen
+494	Es funktioniert von selbst, sobald der Download abgeschlossen ist.
+495	Auf dem iPhone
+496	Khazna liest Pässe, Karten, Tickets und Buchungen selbst.
+497	Einstellungen
+498	Passwort für die Sicherung
+499	Mindestens sechs Zeichen
+500	Sicherungspasswort
+501	Wiederherstellen
+502	Aus
+503	Ein
+504	Angehalten
+505	Pass mit zwei Tippen
+506	Auf der Rückseite des iPhones
+507	Öffne die Einstellungen deines iPhones, dann „Bedienungshilfen“, dann „Tippen“.
+508	Wähle unten auf der Seite „Auf Rückseite tippen“, dann „Doppeltippen“.
+509	Wähle den Kurzbefehl „Pass öffnen“. Findest du ihn nicht, füge ihn zuerst in der App Kurzbefehle hinzu.
+510	„Pass öffnen“ ist auch für die Aktionstaste, das Kontrollzentrum, den Sperrbildschirm und durch langes Drücken auf das Khazna-Symbol verfügbar.
+511	Gib dein iPhone gesperrt weiter
+512	Öffne die Einstellungen deines iPhones, dann „Bedienungshilfen“, dann „Geführter Zugriff“, und aktiviere ihn.
+513	Öffne den Übergabemodus, drücke dann dreimal die Seitentaste und starte die Sitzung. Niemand verlässt Khazna, bis du sie beendest.
+514	Du findest ihn in jedem geöffneten Dokument. Er sperrt Khazna allein auf ein Dokument, aber wer das iPhone hält, kann trotzdem zurück zum Home-Bildschirm. Diese zwei Schritte verhindern das auch.
+515	Home- und Sperrbildschirm
+516	Sicherung speichern
+517	Aus Sicherung wiederherstellen
+518	Eine Datei, verschlüsselt mit einem Passwort deiner Wahl. Ohne es kann sie niemand öffnen. Wenn du Khazna löschst, werden auch deine Dokumente gelöscht, also aktiviere die automatische Sicherung.
+519	Vor Ablauf erinnern
+520	Sprache
+521	Lesegerät
+522	Trennen
+523	Kein Konto und kein Zwischenserver. Deine Dokumente verlassen dein iPhone nur, wenn du sie teilst oder die automatische Sicherung einschaltest, die sie verschlüsselt in deinen Ordner schickt. Das Internet wird nur für das genutzt, was du willst: ein Link, den du öffnest, dein Postfach, falls verbunden, und die Flughafenanzeige am Reisetag.
+524	Eine private App, nicht mit einer Behörde verbunden
+525	Um eine Kopie deiner Dokumente zu speichern
+526	Khazna-Sicherung.khazna
+527	Die Sicherung konnte nicht gespeichert werden: Eines der Dokumente kann nicht gelesen werden.
+528	Diese Sicherung enthält keine Dokumente.
+529	Wiederhergestellt. Dokumente: %@
+530	Königlich
+531	Nacht
+532	Papier
+533	Meer
+534	Einsteigen
+535	Dauer
+536	Passagier
+537	Bordkartencode. Zum Vergrößern tippen
+538	Füge sie nach dem Check-in hinzu
+539	Bordkartencode. Zum Schließen tippen
+540	Wie das iPhone
+541	Deine Dokumente bleiben in ihrer eigenen Sprache. Nur der Text von Khazna ändert sich.
+542	Alle Reisedokumente in einer Datei
+543	Reise
+544	Reisedokumente %@
+545	Bei dir auf dieser Reise
+546	Ein anderes Dokument
+547	Von der Reise entfernen
+548	Alle deine Dokumente sind auf der Reise
+549	Zur Reise hinzufügen
+550	Läuft vor der Reise ab
+551	Weniger als sechs Monate nach der Reise, und viele Länder nehmen sie nicht an
+552	Hinflug
+553	Rückflug
+554	Farbe: %@
+555	Die Liste deiner Dokumente konnte nicht gelesen werden. Die Dateien sind noch gespeichert, also lösche die App nicht.
+556	Das Dokument konnte nicht gespeichert werden. Prüfe, ob auf deinem iPhone genug Speicher frei ist.
+557	%@ in Khazna
+558	Morgen: deine Reise nach %@
+559	Abflug %@. Checke ein, falls noch nicht geschehen, und füge die Bordkarte dem Ticket hinzu.
+560	Deine Reise nach %@ ist in 3 Stunden
+561	Abflug %@. Das Ticket und der Pass sind in Khazna bereit.
+562	Morgen: %@
+563	Termin %@
+564	, %@
+565	Läuft ab in %1$@%2$@
+566	, und viele Länder verlangen einen Pass mit sechs Monaten Gültigkeit.
+567	. Jetzt ist Zeit, die Verlängerung zu beantragen, und die Datei ist in Khazna bereit.
+568	. Die Verlängerungsdatei in Khazna sagt dir, was fehlt.
+569	Jetzt zum Flughafen aufbrechen
+570	Damit du zwei Stunden vor dem Abflug dort bist.
+571	Sitz %@
+572	Zeit zum Einsteigen
+573	Automatische Sicherung beendet
+574	Zum Beheben tippen
+575	Nach oben verschieben
+576	Nach unten verschieben
+577	Eine Datei aus mehreren Dokumenten
+578	Mehr
+579	Fang mit deinem Pass an
+580	Scanne ihn einmal und öffne ihn dann mit deinem Gesicht, wann immer du ihn brauchst. Alles bleibt auf deinem iPhone.
+581	Pass hinzufügen
+582	Aus einer Sicherung wiederherstellen
+583	Ist abgelaufen
+584	Läuft heute ab
+585	Läuft ab in %@
+586	Speichere ihn zuerst in der Dateien-App und füge ihn dann von dort hinzu.
+587	Datei
+588	Von der Flughafenanzeige, %@
+589	Um %@ zum Flughafen aufbrechen
+590	Gepäck, dann Sicherheitskontrolle
+591	Check-in %@
+592	Zum Gate%@ gehen
+593	Einsteigezeit
+594	Einsteigen am Gate%@
+595	Das Gate schließt
+596	Gate%@ schließt
+597	Auf dem Weg nach %@
+598	Willkommen, du bist sicher angekommen
+599	Flug gestrichen
+600	Zeit geändert: Abflug %@
+601	Sei um %@ am Flughafen
+602	Wir sagen dir Bescheid, wenn das Gate angesagt wird
+603	Halte deinen Pass und deine Bordkarte bereit
+604	%@, halte deinen Pass bereit
+605	Ankunft %@
+606	Ankunft in %1$@ um %2$@
+607	Wende dich an die Airline
+608	bis zur Ankunft
+609	bis zum Abflug
+610	bis %@
+611	Öffne die App, damit deine Dokumente hier erscheinen
+612	Nichts läuft bald ab
+613	Morgen
+614	Tasche: noch %@
+615	Tasche fertig
+616	Läuft ab %@
+617	Seiten: %@
+618	AM
+619	PM
+620	%1$@ nach %2$@
+621	Route öffnen
+622	Dein Dokument wird gelesen
+623	Pass öffnen
+624	Karten: %@
+625	Bilder: %@
+626	Dienste
+627	Sicherungen
+628	Präferenzen
+629	Über
+630	Kleidung
+631	Medikamente
+632	Hygieneartikel
+633	Handyladegerät
+634	Powerbank im Handgepäck
+635	Kopfhörer
+636	Bargeld und Bankkarte
+637	Hausschlüssel
+638	Geschenke für die Familie
+639	Steckdosenadapter
+640	Alter Reisepass
+641	Konsularische Anmeldekarte
+642	Aufenthaltserlaubnis
+643	Personalausweis
+644	Passbilder auf weißem Hintergrund, 3,5 × 4,5 cm
+645	Passantrag
+646	Quittung der Gebühr
+647	Aktuelle Fahrerlaubnis
+648	Gültiger Pass oder Personalausweis
+649	Steuernummer
+650	Aktuelles Passbild
+651	Quittung der Führerscheingebühr
+652	Termin zur ärztlichen Untersuchung
+653	Aktuelle Karte
+654	Aktuelle Passbilder
+655	Nachweis der Anschrift
+656	Zahlungsbeleg oder Steuermarke
+657	Gültiger Reisepass
+658	Aktuelle Aufenthaltserlaubnis
+659	Arbeitsvertrag
+660	Wohnsitzbescheinigung
+661	Gehaltsabrechnungen oder Einkommensnachweis
+662	Zahlungsbelege und Steuermarke
+663	Gesundheitskarte
+664	Gehaltsabrechnung
+665	Steuerbescheinigung
+666	Mietvertrag
+667	Kontoauszug
+668	Handelsregisterauszug
+669	Rechnung
+670	Quittung
+671	iCloud Drive
+672	Öffnet Khazna direkt auf deinem Pass, dann fragt nach Face ID.
+673	Öffnet Khazna direkt auf deinem Pass.
+674	Deine nächste Reise und das Dokument, das als Nächstes abläuft.
+675	Flug %@

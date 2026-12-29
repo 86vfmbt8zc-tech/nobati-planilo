@@ -259,9 +259,9 @@ struct WalletView: View {
                     }
                     Menu {
                         Button(L("ملف واحد من عدة وثائق"), systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
-                        Button(L("الإعدادات"), systemImage: "gearshape") { sheet = .settings }
+                        Button(L("الإعدادات"), systemImage: "gearshape") { sheet = .settings }.accessibilityIdentifier("settings")
                     } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
-                        .accessibilityLabel(L("المزيد"))
+                        .accessibilityLabel(L("المزيد")).accessibilityIdentifier("more")
                     Button { sheet = .add(nil) } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
                         .accessibilityLabel(L("أضف وثيقة")).accessibilityIdentifier("add")
                 }

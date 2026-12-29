@@ -83,7 +83,7 @@
 "تقفلها متى شئت من التعديل" = "İstediğiniz zaman Düzenle’den kilitleyebilirsiniz";
 "تعذّر حفظ الوثيقة." = "Belge kaydedilemedi.";
 "مع بطاقاتك" = "Kartlarınızla birlikte";
-"من %1$@ إلى %2$@" = "%1$@ - %2$@";
+"من %1$@ إلى %2$@" = "%1$@ – %2$@";
 "الاسم" = "Ad";
 "رقم الحجز" = "Rezervasyon numarası";
 "الرقم" = "Numara";
@@ -307,7 +307,7 @@
 "البوابة" = "Kapı";
 "احذف هذه الرحلة" = "Bu uçuşu sil";
 "الرحلة" = "Uçuş";
-"رحلة %@" = "%@ uçuşu";
+"رحلة %@" = "%@ yolculuğu";
 "كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة." = "Her saat, biletinde yazdığı gibi, kendi havaalanının yerel saatindedir.";
 "اختر" = "Seç";
 "امسح %@" = "%@ temizle";
@@ -316,7 +316,7 @@
 "لم نتعرّف عليك." = "Sizi tanıyamadık.";
 "رمز الهاتف" = "Telefon parolası";
 "فعّل رمز الدخول في هاتفك أولًا، فبدونه لا يمكن قفل الوثائق." = "Önce telefonunuzda bir parola açın. Parola olmadan belgeler kilitlenemez.";
-"%1$@صفحة %2$@" = "%1$@ sayfa %2$@";
+"%1$@صفحة %2$@" = "%1$@Sayfa %2$@";
 "وثيقة مقفلة، " = "Kilitli belge, ";
 "ابحث داخل وثائقك" = "Belgelerinizin içinde ara";
 "اكتب كلمة من عقد أو تأمين أو أي ورقة، ويظهر لك أين هي." = "Bir sözleşme, sigorta poliçesi ya da herhangi bir kâğıttan bir kelime yazın, nerede olduğunu görün.";
@@ -449,7 +449,7 @@
 "ابدأ من جديد" = "Baştan başla";
 "حقيبتك جاهزة" = "Valiziniz hazır";
 "جاهز %1$@ من %2$@" = "%2$@ içinden %1$@ hazır";
-"رحلة %1$@، %2$@" = "%1$@, %2$@ yolculuğu";
+"رحلة %1$@، %2$@" = "%1$@ yolculuğu, %2$@";
 "جاهز" = "Hazır";
 "ناقص" = "Eksik";
 "وزارة البرمجة والتعريب" = "Programlama ve Arapçalaştırma Bakanlığı";
@@ -604,7 +604,7 @@
 "جهّز جوازك وبطاقة الصعود" = "Pasaportunuzu ve biniş kartınızı hazır tutun";
 "%@، جهّز جوازك" = "%@, pasaportunuzu hazır tutun";
 "الوصول %@" = "Varış %@";
-"موعد الوصول إلى %1$@ %2$@" = "%1$@ %2$@ içinde varması bekleniyor";
+"موعد الوصول إلى %1$@ %2$@" = "%1$@, tahmini varış %2$@";
 "راجع شركة الطيران" = "Havayolu ile iletişime geçin";
 "حتى الوصول" = "varışa kadar";
 "حتى الإقلاع" = "kalkışa kadar";
@@ -618,7 +618,7 @@
 "الصفحات: %@" = "Sayfalar: %@";
 "ص" = "ÖÖ";
 "م" = "ÖS";
-"%1$@ إلى %2$@" = "%1$@ - %2$@";
+"%1$@ إلى %2$@" = "%1$@ – %2$@";
 "افتح الطريق" = "Rotayı aç";
 "أقرأ وثيقتك" = "Belgeniz okunuyor";
 "افتح الجواز" = "Pasaportu aç";
@@ -627,7 +627,7 @@
 "الخدمات" = "Hizmetler";
 "النسخ" = "Yedekler";
 "التفضيلات" = "Tercihler";
-"عن خزنة" = "Khazna hakkında";
+"عن خزنة" = "Hakkında";
 "ملابس" = "Kıyafet";
 "أدوية" = "İlaçlar";
 "أدوات النظافة" = "Tuvalet malzemeleri";
@@ -673,3 +673,4 @@
 "يفتح خزنة على جوازك مباشرة، ثم يطلب بصمة الوجه." = "Doğrudan pasaportunuzda Khazna’yı açar, sonra Face ID ister.";
 "يفتح خزنة على جوازك مباشرة." = "Doğrudan pasaportunuzda Khazna’yı açar.";
 "رحلتك القادمة، وأقرب وثيقة تنتهي صلاحيتها." = "Bir sonraki yolculuğunuz ve en yakın sona erecek belge.";
+"الرحلة %@" = "Uçuş %@";

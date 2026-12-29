@@ -361,7 +361,7 @@ struct FlightsEditor: View {
             time(L("الصعود إلى الطائرة"), f.boarding, f.wrappedValue.start, f.wrappedValue.depart?.addingTimeInterval(-2400) ?? Date())
             HStack { TextField(L("المقعد"), text: f.seat).textInputAutocapitalization(.characters); Divider(); TextField(L("البوابة"), text: f.gate).textInputAutocapitalization(.characters) }
             if flights.count > 1 { Button(L("احذف هذه الرحلة"), role: .destructive) { withAnimation { _ = flights.remove(at: i) } } }
-        } header: { Text(flights.count == 1 ? L("الرحلة") : L("رحلة %@", digits(i + 1))) } footer: { if i == 0 { Text(L("كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة.")) } }
+        } header: { Text(flights.count == 1 ? L("الرحلة") : L("الرحلة %@", digits(i + 1))) } footer: { if i == 0 { Text(L("كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة.")) } }
     }
     private func pick(_ t: String, _ code: Binding<String>) -> some View {
         NavigationLink { AirportPicker(code: code) } label: {

@@ -9,9 +9,11 @@ enum Lingo {
     ]
     static let slot = "tongue"
 
-    static var code = pick() { didSet { book = table(code); locale = Locale(identifier: code) } }
+    static var code = pick() { didSet { book = table(code); locale = place(code) } }
     private static var book = table(code)
-    private(set) static var locale = Locale(identifier: code)
+    private(set) static var locale = place(code)
+    /// اللغة من اختيارك، وترتيب التاريخ من بلد هاتفك
+    private static func place(_ c: String) -> Locale { Locale(identifier: c + (Locale.current.region.map { "_" + $0.identifier } ?? "")) }
     static var arabic: Bool { code == "ar" }
     static var flow: LayoutDirection { arabic ? .rightToLeft : .leftToRight }
 

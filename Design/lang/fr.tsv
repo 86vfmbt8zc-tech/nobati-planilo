@@ -1,0 +1,676 @@
+0	Photos
+1	Une photo ou une capture d’écran
+2	Fichiers
+3	Un fichier sur votre téléphone
+4	Lien
+5	Une page de réservation ou de billet
+6	Gmail
+7	Vos billets dans vos e-mails
+8	Rechercher dans vos e-mails
+9	%@ trouvé, pas encore ajouté
+10	Vous avez copié un texte ou une image ?
+11	Khazna lit ce que vous lui donnez, reconnaît son type, crée sa carte et la verrouille. Toute la lecture se fait sur votre téléphone.
+12	Saisir manuellement
+13	Ajouter un document
+14	Annuler
+15	Khazna
+16	OK
+17	Scanner
+18	Passeport, carte, contrat, tout papier
+19	Impossible d’ouvrir le fichier.
+20	Impossible de lire les photos sélectionnées.
+21	Il n’y a rien à lire dans ce que vous avez copié.
+22	Non terminée
+23	Prête
+24	Lecture…
+25	Laissée déverrouillée
+26	Essayez une autre source
+27	Choisir le type
+28	OK
+29	Modifier les informations
+30	Page du lien
+31	Depuis un lien
+32	Lien vers un billet, une réservation ou un fichier
+33	Collez le lien ici
+34	Effacer
+35	Dans l’e-mail de votre compagnie aérienne ou de votre hôtel, un lien s’intitule « Votre billet » ou « Votre réservation ». Copiez-le et collez-le ici.
+36	Ouvrir et lire
+37	Impossible d’ouvrir la page
+38	Vérifiez le lien et votre connexion Internet.
+39	Ouverture de la page…
+40	Lecture de la page…
+41	Aucun document trouvé pour l’instant. Ouvrez le billet ou connectez-vous, puis touchez Lire.
+42	La page est prête
+43	Lire cette page
+44	Ce n’est pas un lien. Copiez le lien complet depuis le message.
+45	Numérique
+46	Plus net
+47	Noir et blanc
+48	Original
+49	Supprimer l’ombre
+50	Blanc papier
+51	Lumière
+52	Contraste
+53	Couleur
+54	Netteté
+55	Le réglage ne modifie que la lumière, les couleurs et les marges vides. Il ne change jamais une lettre ni un chiffre. L’original est conservé.
+56	Régler l’image
+57	Enregistrer
+58	Impossible d’ouvrir le fichier
+59	Page après réglage
+60	Page %1$@ sur %2$@
+61	Appuyez longuement sur la page pour voir l’original
+62	Appliquer à toutes les pages
+63	Supprimer le doigt et les bords
+64	Impossible de régler cette image. L’original n’a pas changé.
+65	Enregistrement impossible. Vérifiez que votre téléphone a de la place libre.
+66	Lecture
+67	Analyse du document
+68	Création de la carte
+69	Verrouillage
+70	Mise en place
+71	Lu
+72	Compris
+73	Carte créée
+74	Verrouillé
+75	Ajouté à Khazna
+76	Je n’ai trouvé aucun document à lire ici. Essayez une photo plus nette, ou donnez-moi le fichier lui-même.
+77	Un document que je n’ai pas reconnu
+78	,␣
+79	,␣et autres
+80	S’ouvre uniquement avec votre visage
+81	Pour l’ouvrir vite à l’aéroport
+82	Vous pouvez le verrouiller à tout moment depuis Modifier
+83	Impossible d’enregistrer le document.
+84	Avec vos cartes
+85	%1$@ – %2$@
+86	Nom
+87	Numéro de réservation
+88	Numéro
+89	Date et heure
+90	Départ
+91	Validité
+92	Code
+93	Aucune donnée lisible, complétez-les dans Modifier
+94	,␣
+95	Une image
+96	Le texte copié
+97	Une carte Wallet
+98	Un fichier protégé par mot de passe
+99	Le message
+100	Les messages
+101	␣et sa pièce jointe
+102	␣et ses pièces jointes
+103	Une page web
+104	Vous l’avez déjà, rien de nouveau dedans
+105	Nouveautés ajoutées à votre billet existant
+106	Carte existante mise à jour
+107	Ce sera une carte dans un instant
+108	Ouvrez Khazna et essayez une autre source
+109	La carte est prête
+110	Lecture non terminée
+111	Aéroport de %@
+112	Votre parcours dans l’aéroport
+113	De la porte à la porte d’embarquement, étape par étape
+114	C’est le dossier de Khazna, il sera supprimé avec l’app. Choisissez un autre dossier.
+115	Impossible d’accéder au dossier. Il a peut-être été supprimé ou déplacé. Choisissez de nouveau un dossier.
+116	Le téléphone n’autorise pas l’écriture dans ce dossier. Essayez un autre dossier, ou enregistrez une copie vous-même depuis Réglages.
+117	Un de vos documents ne peut pas être lu, donc aucune copie incomplète n’a été écrite. Ouvrez vos documents et vérifiez-les.
+118	La clé de sauvegarde n’est pas sur ce téléphone. Arrêtez la sauvegarde, puis relancez-la.
+119	Impossible d’enregistrer la clé de sauvegarde sur ce téléphone.
+120	Sauvegarde Khazna %@
+121	Aujourd’hui
+122	Hier
+123	Sauvegarde automatique
+124	Chaque modification de vos documents est enregistrée automatiquement
+125	Chiffrée avec un mot de passe que vous seul connaissez
+126	Les trois dernières copies sont conservées
+127	Mot de passe, six caractères minimum
+128	Saisissez-le à nouveau
+129	Mot de passe
+130	Sans lui, personne ne peut ouvrir la sauvegarde, et elle ne peut pas être récupérée si vous l’oubliez. Notez-le à un endroit sûr.
+131	Choisir le dossier et démarrer
+132	Choisissez un dossier dans iCloud Drive pour que la sauvegarde survive en cas de perte du téléphone ou de suppression de Khazna.
+133	Le mot de passe est trop court. Utilisez six caractères minimum.
+134	Les deux mots de passe ne correspondent pas. Saisissez le second à nouveau.
+135	Pour activer la sauvegarde automatique
+136	Sauvegarde arrêtée
+137	Enregistrement en cours
+138	Une modification non enregistrée
+139	Vos documents sont sauvegardés
+140	Dernière sauvegarde : %@
+141	Dossier
+142	Documents dans la sauvegarde
+143	La sauvegarde est dans iCloud Drive, elle reste même si le téléphone est perdu.
+144	Si ce dossier est uniquement sur le téléphone, la sauvegarde est perdue avec lui. Un dossier dans iCloud Drive est préférable.
+145	Sauvegarder maintenant
+146	Changer de dossier
+147	Arrêter la sauvegarde automatique
+148	Les nouvelles sauvegardes s’arrêteront. Les sauvegardes déjà faites restent dans leur dossier.
+149	Arrêter
+150	Pour restaurer : Réglages, puis « Restaurer depuis une sauvegarde », puis le même mot de passe.
+151	Pour changer le dossier de sauvegarde
+152	Ce fichier n’est pas une sauvegarde Khazna.
+153	Le mot de passe est incorrect, ou le fichier est endommagé.
+154	Carte d’embarquement
+155	Prendre une photo
+156	Depuis Photos
+157	Depuis Fichiers
+158	Vous l’obtenez auprès de la compagnie aérienne après l’enregistrement.
+159	Impossible de lire l’image.
+160	Aucun code de carte d’embarquement trouvé dans cette image. Essayez une image plus nette montrant tout le code.
+161	Cette carte d’embarquement est pour un autre vol, pas pour ce billet.
+162	Train de %1$@ à %2$@
+163	Bus de %1$@ à %2$@
+164	verrouillée
+165	Reste %@
+166	Passeport numérique
+167	Copie numérique du passeport original
+168	Original %@
+169	Original
+170	Le code imprimé sur le document lui-même.
+171	Mes informations
+172	Nom, numéro et validité. N’importe quel appareil photo de téléphone peut le lire.
+173	Le numéro seul, pour les lecteurs de codes-barres.
+174	Code : %@
+175	Impossible de générer le code
+176	Uniquement pour remplir rapidement un formulaire. Ne remplace pas le document lui-même.
+177	Italien
+178	Allemand
+179	Français
+180	Anglais
+181	Arabe
+182	Pour qui est cette copie ? Par exemple le nom d’un hôtel
+183	Langue du texte
+184	Masquer le numéro
+185	Glissez le doigt sur l’image pour masquer autre chose. Ce qui est masqué est effacé définitivement de la copie. L’original reste tel quel.
+186	Partager la copie
+187	Copie protégée
+188	Fermer
+189	Aperçu de la copie
+190	Page précédente
+191	%1$@ sur %2$@
+192	Page suivante
+193	Annuler le dernier masquage
+194	Copie de %@.pdf
+195	Mes documents
+196	Dans cet ordre
+197	Glissez pour changer l’ordre.
+198	Choisir des documents
+199	Ajouter
+200	Nom du fichier
+201	Indiquez pour qui est cette copie
+202	Pour qui ?
+203	Un fichier à imprimer sur papier normal. Passeport et cartes en taille réelle, recto et verso sur une même feuille.
+204	Créer le fichier
+205	Fichier unique
+206	Pour regrouper des documents verrouillés dans un seul fichier
+207	Un des documents ne peut pas être lu. Ouvrez-le et vérifiez son fichier.
+208	Khazna est verrouillée
+209	Touchez pour entrer
+210	Jour du voyage
+211	Afficher dans la Dynamic Island
+212	Numéro de porte
+213	Exemple : 12
+214	Le voyage apparaît dans la Dynamic Island
+215	Partez pour l’aéroport
+216	Soyez à l’aéroport
+217	Rendez-vous à la porte
+218	Rendez-vous à la porte %@
+219	Embarquement
+220	Départ
+221	Porte pas encore annoncée
+222	Porte %@
+223	Avec l’appareil photo
+224	Lisez l’écran de l’aéroport
+225	Saisissez le numéro de porte
+226	Votre vol n’est pas encore sur le tableau de l’aéroport
+227	Se met à jour seul, dernière fois %@
+228	Nous interrogeons l’aéroport pour vous le jour du voyage
+229	Photographiez l’écran des départs et nous trouverons votre vol
+230	Nous n’avons pas trouvé votre vol %@ ni sa porte sur cette image. Photographiez l’écran de près pour que toute la ligne soit visible.
+231	Guidez-moi jusqu’à la porte
+232	Vers l’aéroport
+233	La localisation est désactivée pour Khazna. Activez-la dans les Réglages du téléphone.
+234	L’app sait quand vous arrivez à l’aéroport et vous indique votre porte, le début de l’embarquement et chaque changement d’horaire. Elle ne fonctionne que le jour du voyage. Votre position reste sur votre téléphone, et seul Plans l’utilise pour calculer l’itinéraire.
+235	L’app sait quand vous arrivez à l’aéroport et vous rappelle la porte et l’embarquement. Elle ne fonctionne que le jour du voyage. Votre position reste sur votre téléphone, et seul Plans l’utilise pour calculer l’itinéraire.
+236	Mode remise
+237	Activez d’abord le code de votre téléphone. Avec lui ou avec votre visage, vous quittez ce mode.
+238	« %@ » sera supprimé définitivement de votre téléphone. Il ne peut être restauré qu’à partir d’une sauvegarde.
+239	Supprimer le document
+240	Pour ouvrir « %@ »
+241	Modifier
+242	Supprimer
+243	Options
+244	Il a peut-être été déplacé ou supprimé dans l’app Fichiers.
+245	Image du document. Double-tapotez pour zoomer
+246	Les autres pages sont dans l’aperçu.
+247	Regardez le téléphone
+248	Glissez vers le haut pour ouvrir : %@
+249	Touchez pour réessayer
+250	Touchez pour ouvrir %@ avec votre visage
+251	Quel pays l’a délivré ? (%@)
+252	Autre pays
+253	Ajouter à Apple Wallet
+254	Déjà là
+255	Documents du voyage
+256	Liste de bagages
+257	Ce document uniquement
+258	Dossier de renouvellement
+259	Photo d’identité
+260	%1$@, %2$@
+261	Numéro copié
+262	Copier le numéro
+263	Appeler
+264	Code
+265	Ajuster
+266	Aperçu
+267	Le fichier tel quel
+268	Partager
+269	Pour entrer dans Khazna
+270	Type
+271	Nom complet
+272	A une date de départ
+273	A une date d’expiration
+274	Expire le
+275	Détails
+276	Nous n’avons pas pu lire les informations de cette image. Saisissez-les vous-même, ou essayez une photo plus nette.
+277	Nous avons lu ces informations sur l’image du document, dans votre téléphone. Vérifiez-les avant d’enregistrer.
+278	S’ouvre avec Face ID
+279	Reste uniquement dans Khazna et n’apparaît pas dans l’app Fichiers.
+280	Apparaît aussi dans l’app Fichiers, dans le dossier Khazna.
+281	Nouveau document
+282	Lecture du document…
+283	Pays
+284	Non défini
+285	Supprimer la page %@
+286	Scanner avec l’appareil photo
+287	Scanner une autre page
+288	Document
+289	Photographiez la page avec votre photo telle quelle. Elle est redressée et recadrée automatiquement au format passeport, 12,5 × 8,8 cm.
+290	Nous avons supprimé l’ombre, la dominante jaune et ce qui entoure la page. L’original est conservé, et vous pouvez y revenir depuis « Régler l’image ».
+291	Impossible de lire ce fichier. S’il est protégé par un mot de passe, retirez-le puis réessayez.
+292	Couverture depuis Photos
+293	Photographiez la vraie couverture
+294	Revenir à la couverture d’origine
+295	Couverture
+296	Retirer
+297	Lier un contact
+298	Un numéro utile avec ce document : consulat, assurance, banque.
+299	Ajouter le vol retour
+300	Ajouter un vol
+301	De
+302	À
+303	Numéro de vol
+304	Arrivée
+305	Siège
+306	Porte
+307	Supprimer ce vol
+308	Vol
+309	Voyage à %@
+310	Chaque heure est à l’heure locale de son aéroport, comme indiqué sur le billet.
+311	Choisir
+312	Effacer %@
+313	Ville ou code d’aéroport
+314	Aéroport
+315	Nous ne vous avons pas reconnu.
+316	Code du téléphone
+317	Activez d’abord le code de votre téléphone. Sans lui, les documents ne peuvent pas être verrouillés.
+318	%1$@page %2$@
+319	Document verrouillé,␣
+320	Rechercher dans vos documents
+321	Saisissez un mot d’un contrat, d’une police d’assurance ou de tout papier, et voyez où il se trouve.
+322	Aucun résultat
+323	Nous lisons encore certains documents. Réessayez dans un instant.
+324	Essayez un autre mot, ou la langue du document lui-même.
+325	Un mot dans vos documents
+326	Rechercher
+327	Voyage terminé
+328	En vol
+329	Décollé
+330	Demain, dans %@
+331	Aujourd’hui, dans %@
+332	Départ dans %@ min
+333	Votre voyage à %@ a été annulé
+334	Contactez la compagnie aérienne.
+335	Dernier appel pour votre vol
+336	Départ %@
+337	L’embarquement a commencé
+338	Gardez votre passeport et votre carte d’embarquement prêts.
+339	Porte changée : %@
+340	Embarquement %@
+341	L’heure de votre voyage à %@ a changé
+342	L’enregistrement est ouvert pour votre vol
+343	Comptoirs %@
+344	En voiture
+345	En train ou en bus
+346	Image du document
+347	Seul ce document est visible. Pour sortir, il faut votre visage.
+348	Pivoter
+349	Appuyez longuement pour sortir
+350	Pour quitter le mode remise
+351	Le mot de passe est incorrect. Copiez-le depuis la page Google tel quel, seize caractères.
+352	Ceci est le mot de passe de votre compte. Google demande un mot de passe d’application, depuis la page de la première étape.
+353	Le serveur de messagerie a refusé la demande : %@
+354	La connexion à la messagerie a été perdue. Vérifiez votre Internet et réessayez.
+355	Impossible d’enregistrer le mot de passe sur ce téléphone.
+356	Nouvelle réservation reçue : %@
+357	Ouvrez Khazna pour l’ajouter.
+358	Cette app a été modifiée
+359	Cette copie de Khazna n’est pas celle qui a été publiée : quelque chose y a été ajouté. Pour protéger vos documents, nous avons arrêté l’app et n’en avons ouvert aucun.
+360	Réinstallez une copie propre de Khazna ou retirez la modification, et tout fonctionnera normalement. Vos documents enregistrés ne sont pas touchés.
+361	Pour de l’aide, contactez :
+362	Cette app a été modifiée. Réinstallez une copie propre de Khazna pour l’utiliser normalement.
+363	Votre voyage à %@ est aujourd’hui
+364	Rendez-vous à votre porte
+365	jusqu’à l’enregistrement
+366	Enregistrement dès %@
+367	jusqu’au départ
+368	Départ %@
+369	jusqu’au rendez-vous
+370	Votre rendez-vous : %@
+371	Expire aujourd’hui
+372	Dernier jour pour demander le renouvellement
+373	%1$@ expire %2$@
+374	Aucun message pour cette recherche
+375	Recherche dans vos e-mails…
+376	Lecture des messages : %1$@ sur %2$@
+377	Réessayer
+378	Aucune réservation à venir dans vos e-mails.
+379	Vos réservations à venir
+380	Nous les avons trouvées dans les messages de l’année passée. Touchez « Ajouter » pour en faire une carte.
+381	Rechercher un message : assurance, hôtel, contrat
+382	Rechercher à nouveau
+383	Déconnecter la messagerie
+384	Options de messagerie
+385	Vous l’avez
+386	%1$@, %2$@%3$@
+387	Sans objet
+388	Ce message n’est plus dans vos e-mails.
+389	Une seule fois. Ensuite, Khazna trouve seule vos billets et réservations dans vos e-mails.
+390	Ouvrir la page des mots de passe d’application Google
+391	Ouvrir la page
+392	Si elle indique « Le réglage recherché n’est pas disponible », activez d’abord la validation en deux étapes, puis revenez ici.
+393	Activer la validation en deux étapes
+394	Saisissez Khazna, touchez Créer, puis copiez les lettres qui apparaissent
+395	Revenez ici et collez-les
+396	Votre adresse Gmail
+397	Les seize caractères
+398	Connecter la messagerie
+399	Lecture seule. Khazna n’envoie, ne supprime ni ne marque jamais un message comme lu.
+400	Le mot de passe reste sur ce téléphone. Vous pouvez le révoquer depuis la même page à tout moment.
+401	Votre compte Google
+402	Créer
+403	Copier
+404	Votre carte d’embarquement est arrivée dans vos e-mails
+405	Dans vos e-mails : %@
+406	Et %@ autres non ajoutés
+407	Ne plus me le rappeler
+408	Site personnel
+409	Dhahri Holdings
+410	Instagram
+411	Écrivez-moi
+412	Khazna, version %@
+413	Développeur
+414	Amine Dhahri
+415	Ingénieur logiciel
+416	Fondateur et PDG, Dhahri Holdings
+417	Cette app est du développeur Amine
+418	Passeport
+419	Billet de voyage
+420	Réservation d’hôtel
+421	Titre de séjour
+422	Carte d’identité
+423	Permis de conduire
+424	Papiers de voiture
+425	Carte bancaire
+426	Assurance
+427	Certificat
+428	Contrat
+429	Document
+430	Passeport
+431	Billet
+432	Réservation
+433	Permis
+434	Papiers
+435	Carte
+436	Certificat
+437	Contrat
+438	Expiré
+439	Expire dans %@
+440	Valable jusqu’au %@
+441	Carte d’identité
+442	Papiers de voiture %@
+443	Votre valise pour %@
+444	Reste %1$@ : %2$@%3$@.
+445	␣et autres
+446	Ajouter un objet
+447	Glissez un objet pour le supprimer, appuyez longuement pour le déplacer. Ce que vous modifiez ici reste pour votre prochain voyage.
+448	Recommencer
+449	Votre valise est prête
+450	%1$@ sur %2$@ prêt
+451	Voyage à %1$@, %2$@
+452	Prête
+453	Manquant
+454	Ministère de la programmation et de l’arabisation
+455	Des logiciels qui parlent arabe
+456	Voitures, immobilier, actifs numériques
+457	Alpha
+458	Apps faites main
+459	Miqat
+460	Horaires de travail et paie
+461	Hisn
+462	Votre ordinateur depuis votre téléphone
+463	Services et réglages
+464	Appuyez longuement sur l’écran d’accueil ou l’écran verrouillé, puis ajoutez un widget et choisissez Khazna. Il n’affiche que des noms et des dates.
+465	Moyen
+466	Grand
+467	Petit
+468	Écran verrouillé
+469	Widget
+470	Titre de séjour
+471	%1$@ expire %2$@
+472	De nombreux pays refusent un passeport valable moins de six mois, commencez donc un mois avant.
+473	En Italie, la demande doit être faite au moins soixante jours avant l’expiration du titre de séjour.
+474	Deux mois suffisent pour le rendez-vous et les papiers.
+475	Ajouter un autre papier
+476	Une liste de départ. Modifiez-la comme vous voulez. %@
+477	Les papiers varient d’un consulat à l’autre, vérifiez auprès du vôtre avant le rendez-vous.
+478	Les papiers dépendent du type de titre, vérifiez auprès de la préfecture ou de La Poste.
+479	Les papiers varient selon les pays, vérifiez auprès de l’organisme qui le délivre.
+480	Regrouper ce qui est prêt dans un seul fichier
+481	Dossier de renouvellement : %@
+482	Faire la demande maintenant
+483	Commencer le renouvellement maintenant
+484	Faire la demande avant le %@
+485	Commencer le renouvellement avant le %@
+486	Reste %1$@. %2$@
+487	Manquants
+488	Liez-le à un document
+489	Avec Apple Intelligence
+490	Khazna lit seule, et utilise Apple Intelligence sur le téléphone pour les documents qu’elle ne connaît pas.
+491	Sans Apple Intelligence
+492	Activez Apple Intelligence dans les Réglages du téléphone pour que Khazna comprenne aussi les documents qu’elle ne connaît pas. La lecture reste sur le téléphone.
+493	Apple Intelligence se télécharge
+494	Il fonctionnera seul une fois le téléchargement terminé.
+495	Sur le téléphone
+496	Khazna lit seule les passeports, cartes, billets et réservations.
+497	Réglages
+498	Mot de passe de la sauvegarde
+499	Six caractères minimum
+500	Mot de passe de la sauvegarde
+501	Restaurer
+502	Désactivé
+503	Activé
+504	Arrêtée
+505	Le passeport en deux touchers
+506	Au dos du téléphone
+507	Ouvrez les Réglages du téléphone, puis « Accessibilité », puis « Toucher ».
+508	En bas de la page, choisissez « Toucher le dos de l’appareil », puis « Toucher deux fois ».
+509	Choisissez le raccourci « Ouvrir le passeport ». Si vous ne le voyez pas, ajoutez-le d’abord depuis l’app Raccourcis.
+510	« Ouvrir le passeport » est aussi disponible pour le bouton Action, le Centre de contrôle, l’écran verrouillé, et en appuyant longuement sur l’icône de Khazna.
+511	Remettez votre téléphone verrouillé
+512	Ouvrez les Réglages du téléphone, puis « Accessibilité », puis « Accès guidé », et activez-le.
+513	Ouvrez le mode remise, puis appuyez trois fois sur le bouton latéral et lancez la session. Personne ne quitte Khazna tant que vous ne l’avez pas terminée.
+514	Vous le trouvez dans chaque document ouvert. Seul, il verrouille Khazna sur un document, mais la personne qui tient le téléphone peut toujours revenir à l’écran d’accueil. Ces deux étapes l’empêchent aussi.
+515	Écran d’accueil et écran verrouillé
+516	Enregistrer une sauvegarde
+517	Restaurer depuis une sauvegarde
+518	Un seul fichier chiffré avec un mot de passe que vous choisissez. Personne ne peut l’ouvrir sans lui. Supprimer Khazna supprime aussi vos documents, activez donc la sauvegarde automatique.
+519	Me prévenir avant l’expiration
+520	Langue
+521	Lecteur
+522	Déconnecter
+523	Aucun compte ni serveur intermédiaire. Vos documents ne quittent pas votre téléphone sauf si vous les partagez, ou si vous activez la sauvegarde automatique, qui les envoie chiffrés vers votre dossier. Internet n’est utilisé que pour ce que vous demandez : un lien que vous ouvrez, votre messagerie si vous la connectez, et le tableau de l’aéroport le jour de votre voyage.
+524	Une app privée, qui n’appartient à aucune administration
+525	Pour enregistrer une copie de vos documents
+526	Sauvegarde Khazna.khazna
+527	Impossible d’enregistrer la sauvegarde : un des documents ne peut pas être lu.
+528	Cette sauvegarde ne contient aucun document.
+529	Restauré. Documents : %@
+530	Royal
+531	Nuit
+532	Papier
+533	Mer
+534	Embarquement
+535	Durée
+536	Passager
+537	Code de la carte d’embarquement. Touchez pour agrandir
+538	Ajoutez-la après l’enregistrement
+539	Code de la carte d’embarquement. Touchez pour fermer
+540	Comme le téléphone
+541	Vos documents restent dans leur langue. Seul le texte de Khazna change.
+542	Tous les documents du voyage dans un seul fichier
+543	Voyage
+544	Documents du voyage %@
+545	Avec vous pour ce voyage
+546	Un autre document
+547	Retirer du voyage
+548	Tous vos documents sont dans le voyage
+549	Ajouter au voyage
+550	Expire avant le voyage
+551	Moins de six mois après le voyage, et de nombreux pays le refusent
+552	Aller
+553	Retour
+554	Couleur : %@
+555	La liste de vos documents n’a pas pu être lue. Les fichiers sont toujours enregistrés, ne supprimez donc pas l’app.
+556	Impossible d’enregistrer le document. Vérifiez que votre téléphone a de la place libre.
+557	%@ dans Khazna
+558	Demain : votre voyage à %@
+559	Départ %@. Enregistrez-vous si ce n’est pas fait, et ajoutez la carte d’embarquement au billet.
+560	Votre voyage à %@ dans 3 heures
+561	Départ %@. Le billet et le passeport sont prêts dans Khazna.
+562	Demain : %@
+563	Rendez-vous %@
+564	, %@
+565	Expire dans %1$@%2$@
+566	, et de nombreux pays exigent un passeport valable six mois.
+567	. Il est temps de demander le renouvellement, et le dossier est prêt dans Khazna.
+568	. Le dossier de renouvellement dans Khazna indique ce qui manque.
+569	Partez pour l’aéroport maintenant
+570	Pour être là deux heures avant le départ.
+571	Siège %@
+572	C’est l’heure de l’embarquement
+573	La sauvegarde automatique s’est arrêtée
+574	Touchez pour réparer
+575	Déplacer vers le haut
+576	Déplacer vers le bas
+577	Un seul fichier à partir de plusieurs documents
+578	Plus
+579	Commencez par votre passeport
+580	Scannez-le une fois, puis ouvrez-le avec votre visage quand vous en avez besoin. Tout reste sur votre téléphone.
+581	Ajouter le passeport
+582	Restaurer depuis une sauvegarde
+583	A expiré
+584	Expire aujourd’hui
+585	Expire dans %@
+586	Enregistrez-le d’abord dans l’app Fichiers, puis ajoutez-le depuis là.
+587	Fichier
+588	Depuis le tableau de l’aéroport, %@
+589	Partez pour l’aéroport à %@
+590	Bagages, puis sécurité
+591	Enregistrement %@
+592	Rendez-vous à la porte%@
+593	Heure d’embarquement
+594	Embarquement à la porte%@
+595	La porte ferme
+596	La porte%@ ferme
+597	En route vers %@
+598	Bienvenue, vous êtes bien arrivé
+599	Vol annulé
+600	Heure modifiée : départ %@
+601	Soyez à l’aéroport à %@
+602	Nous vous préviendrons quand la porte sera annoncée
+603	Gardez votre passeport et votre carte d’embarquement prêts
+604	%@, préparez votre passeport
+605	Arrivée %@
+606	Arrivée prévue à %1$@ : %2$@
+607	Contactez la compagnie aérienne
+608	jusqu’à l’arrivée
+609	jusqu’au départ
+610	jusqu’à %@
+611	Ouvrez l’app pour voir ici vos documents
+612	Rien n’expire bientôt
+613	Demain
+614	Valise : reste %@
+615	Valise prête
+616	Expire %@
+617	Pages : %@
+618	AM
+619	PM
+620	%1$@ – %2$@
+621	Ouvrir l’itinéraire
+622	Lecture de votre document
+623	Ouvrir le passeport
+624	Cartes : %@
+625	Images : %@
+626	Services
+627	Sauvegardes
+628	Préférences
+629	À propos
+630	Vêtements
+631	Médicaments
+632	Articles de toilette
+633	Chargeur de téléphone
+634	Batterie externe dans le bagage à main
+635	Écouteurs
+636	Espèces et carte bancaire
+637	Clés de la maison
+638	Cadeaux pour la famille
+639	Adaptateur électrique
+640	Ancien passeport
+641	Carte d’inscription consulaire
+642	Titre de séjour
+643	Carte d’identité
+644	Photos d’identité sur fond blanc, 3,5 × 4,5 cm
+645	Formulaire de demande de passeport
+646	Reçu du paiement des frais
+647	Permis actuel
+648	Passeport ou carte d’identité valide
+649	Numéro fiscal
+650	Photo d’identité récente
+651	Reçu des frais du permis
+652	Rendez-vous de visite médicale
+653	Carte actuelle
+654	Photos d’identité récentes
+655	Justificatif de domicile
+656	Reçu de paiement ou timbre fiscal
+657	Passeport valide
+658	Titre de séjour actuel
+659	Contrat de travail
+660	Certificat de résidence
+661	Bulletins de salaire ou avis d’imposition
+662	Reçus de paiement et timbre fiscal
+663	Carte de santé
+664	Bulletin de salaire
+665	Attestation fiscale
+666	Contrat de location
+667	Relevé bancaire
+668	Extrait du registre du commerce
+669	Facture
+670	Reçu
+671	iCloud Drive
+672	Ouvre Khazna directement sur votre passeport, puis demande Face ID.
+673	Ouvre Khazna directement sur votre passeport.
+674	Votre prochain voyage, et le document qui expire le plus tôt.
+675	Vol %@

@@ -83,7 +83,7 @@
 "تقفلها متى شئت من التعديل" = "Puoi bloccarla in qualsiasi momento da Modifica";
 "تعذّر حفظ الوثيقة." = "Impossibile salvare il documento.";
 "مع بطاقاتك" = "Con le tue carte";
-"من %1$@ إلى %2$@" = "Da %1$@ a %2$@";
+"من %1$@ إلى %2$@" = "%1$@ – %2$@";
 "الاسم" = "Nome";
 "رقم الحجز" = "Numero di prenotazione";
 "الرقم" = "Numero";
@@ -307,7 +307,7 @@
 "البوابة" = "Gate";
 "احذف هذه الرحلة" = "Elimina questo volo";
 "الرحلة" = "Volo";
-"رحلة %@" = "Volo %@";
+"رحلة %@" = "Viaggio a %@";
 "كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة." = "Ogni orario è nel fuso locale dell'aeroporto, come scritto sul biglietto.";
 "اختر" = "Scegli";
 "امسح %@" = "Cancella %@";
@@ -587,7 +587,7 @@
 "احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك." = "Salvalo prima nell'app File, poi aggiungilo da lì.";
 "ملف" = "File";
 "من لوحة المطار، %@" = "Dal tabellone dell'aeroporto, %@";
-"انطلق إلى المطار %@" = "Parti per l'aeroporto %@";
+"انطلق إلى المطار %@" = "Parti per l’aeroporto alle %@";
 "الحقيبة ثم التفتيش" = "Bagagli, poi controllo di sicurezza";
 "التسجيل %@" = "Check-in %@";
 "امشِ إلى البوابة%@" = "Vai al gate%@";
@@ -599,12 +599,12 @@
 "الحمد لله على السلامة" = "Benvenuto, sei arrivato sano e salvo";
 "أُلغيت الرحلة" = "Volo cancellato";
 "تغيّر الموعد: الإقلاع %@" = "Orario cambiato: partenza %@";
-"كن في المطار %@" = "Sii in aeroporto %@";
+"كن في المطار %@" = "Sii in aeroporto alle %@";
 "ننبّهك حين تُعلن البوابة" = "Ti avviseremo quando il gate sarà annunciato";
 "جهّز جوازك وبطاقة الصعود" = "Tieni pronti passaporto e carta d'imbarco";
 "%@، جهّز جوازك" = "%@, tieni pronto il passaporto";
 "الوصول %@" = "Arrivo %@";
-"موعد الوصول إلى %1$@ %2$@" = "Arrivo previsto a %1$@ %2$@";
+"موعد الوصول إلى %1$@ %2$@" = "Arrivo previsto a %1$@: %2$@";
 "راجع شركة الطيران" = "Contatta la compagnia aerea";
 "حتى الوصول" = "fino all'arrivo";
 "حتى الإقلاع" = "fino alla partenza";
@@ -618,7 +618,7 @@
 "الصفحات: %@" = "Pagine: %@";
 "ص" = "AM";
 "م" = "PM";
-"%1$@ إلى %2$@" = "Da %1$@ a %2$@";
+"%1$@ إلى %2$@" = "%1$@ – %2$@";
 "افتح الطريق" = "Apri il percorso";
 "أقرأ وثيقتك" = "Lettura del tuo documento";
 "افتح الجواز" = "Apri passaporto";
@@ -627,7 +627,7 @@
 "الخدمات" = "Servizi";
 "النسخ" = "Backup";
 "التفضيلات" = "Preferenze";
-"عن خزنة" = "Info su Khazna";
+"عن خزنة" = "Info";
 "ملابس" = "Vestiti";
 "أدوية" = "Medicine";
 "أدوات النظافة" = "Articoli da toeletta";
@@ -673,3 +673,4 @@
 "يفتح خزنة على جوازك مباشرة، ثم يطلب بصمة الوجه." = "Apre Khazna direttamente sul passaporto, poi chiede Face ID.";
 "يفتح خزنة على جوازك مباشرة." = "Apre Khazna direttamente sul passaporto.";
 "رحلتك القادمة، وأقرب وثيقة تنتهي صلاحيتها." = "Il tuo prossimo viaggio e il documento che scade prima.";
+"الرحلة %@" = "Volo %@";

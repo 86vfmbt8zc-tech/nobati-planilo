@@ -307,7 +307,7 @@
 "البوابة" = "Gate";
 "احذف هذه الرحلة" = "Delete this flight";
 "الرحلة" = "Flight";
-"رحلة %@" = "Flight %@";
+"رحلة %@" = "Trip to %@";
 "كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة." = "Every time is in its airport’s local time, as written on the ticket.";
 "اختر" = "Choose";
 "امسح %@" = "Clear %@";
@@ -587,7 +587,7 @@
 "احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك." = "Save it in the Files app first, then add it from there.";
 "ملف" = "File";
 "من لوحة المطار، %@" = "From the airport board, %@";
-"انطلق إلى المطار %@" = "Leave for the airport %@";
+"انطلق إلى المطار %@" = "Leave for the airport at %@";
 "الحقيبة ثم التفتيش" = "Bags, then security";
 "التسجيل %@" = "Check-in %@";
 "امشِ إلى البوابة%@" = "Walk to gate%@";
@@ -599,12 +599,12 @@
 "الحمد لله على السلامة" = "Welcome, you have arrived safely";
 "أُلغيت الرحلة" = "Flight cancelled";
 "تغيّر الموعد: الإقلاع %@" = "Time changed: departure %@";
-"كن في المطار %@" = "Be at the airport %@";
+"كن في المطار %@" = "Be at the airport at %@";
 "ننبّهك حين تُعلن البوابة" = "We will tell you when the gate is announced";
 "جهّز جوازك وبطاقة الصعود" = "Have your passport and boarding pass ready";
 "%@، جهّز جوازك" = "%@, have your passport ready";
 "الوصول %@" = "Arrival %@";
-"موعد الوصول إلى %1$@ %2$@" = "Due to arrive in %1$@ %2$@";
+"موعد الوصول إلى %1$@ %2$@" = "Due in %1$@ at %2$@";
 "راجع شركة الطيران" = "Contact the airline";
 "حتى الوصول" = "until arrival";
 "حتى الإقلاع" = "until departure";
@@ -627,7 +627,7 @@
 "الخدمات" = "Services";
 "النسخ" = "Backups";
 "التفضيلات" = "Preferences";
-"عن خزنة" = "About Khazna";
+"عن خزنة" = "About";
 "ملابس" = "Clothes";
 "أدوية" = "Medicines";
 "أدوات النظافة" = "Toiletries";
@@ -673,3 +673,4 @@
 "يفتح خزنة على جوازك مباشرة، ثم يطلب بصمة الوجه." = "Opens Khazna straight on your passport, then asks for Face ID.";
 "يفتح خزنة على جوازك مباشرة." = "Opens Khazna straight on your passport.";
 "رحلتك القادمة، وأقرب وثيقة تنتهي صلاحيتها." = "Your next trip, and the document that expires soonest.";
+"الرحلة %@" = "Flight %@";

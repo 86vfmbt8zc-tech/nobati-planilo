@@ -217,7 +217,7 @@ struct PassportLeaf: View {
                 Text("E-PASSPORT").font(.system(size: 21, weight: .semibold)).tracking(7).offset(x: 3.5).padding(.top, 2)
                 Rectangle().fill(color.opacity(0.5)).frame(width: 54, height: 1).padding(.vertical, 13)
                 Text(L("نسخة رقمية من الجواز الأصلي")).font(.system(size: 13, weight: .medium))
-                Text("Digital copy of the original").font(.system(size: 12)).opacity(0.75).padding(.top, 2)
+                if Lingo.code != "en" { Text("Digital copy of the original").font(.system(size: 12)).opacity(0.75).padding(.top, 2) }
             }
             .foregroundStyle(color)
         }

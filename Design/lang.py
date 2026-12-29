@@ -1,4 +1,4 @@
-"""يكتب جداول اللغات في Resources/Lang من ملفات مرقّمة: python3 Design/lang.py KEYS.json DIR
+"""يكتب جداول اللغات في Resources/Lang من ملفات مرقّمة: python3 Design/lang.py Design/lang/keys.json Design/lang
 KEYS: [[النص العربي, الشاشة], …]، وفي DIR ملف لكل لغة: رقم، ثم فاصلة جدول، ثم الترجمة"""
 import json, os, sys
 PLIST = {

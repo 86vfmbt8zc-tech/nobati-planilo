@@ -786,7 +786,7 @@ final class WalletUITests: XCTestCase {
         shot("157-portal-dark")
     }
 
-    private func speak(_ code: String, _ extra: String...) { app.launchArguments = ["-demo", "-AppleLanguages", "(\(code))", "-AppleLocale", code == "en" ? "en_GB" : code] + extra; app.launch() }
+    private func speak(_ code: String, _ extra: String...) { app.launchArguments = ["-demo", "-AppleLanguages", "(\(code))", "-AppleLocale", code + "_IT"] + extra; app.launch() }
 
     /// باب التطبيق: بصمة عند الدخول. الأولى لا تنجح فيظهر الزر، ثم الخروج والرجوع يقفلانه من جديد
     func test1Door() {
@@ -825,7 +825,7 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("173-en-doors")
         app.terminate()
-        speak("en", "-few", "-light")
+        speak("en", "-few", "-light", "-moving")
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 25))
         sleep(1)
         any("add").tap()
@@ -868,6 +868,33 @@ final class WalletUITests: XCTestCase {
         shot("182-ar-tongues")
         any("tongue-phone").tap()
         sleep(2)
+    }
+    /// أطول اللغات وأقصرها: هل يبقى كل شيء في مكانه؟
+    func test1Wide() {
+        for (i, c) in ["de", "ru", "zh-Hans"].enumerated() {
+            speak(c, "-few", "-light")
+            let pass = app.buttons["card-passport"]
+            XCTAssertTrue(pass.waitForExistence(timeout: 25))
+            sleep(2)
+            shot("\(190 + i * 4)-\(c)-list")
+            app.buttons["more"].firstMatch.tap()
+            sleep(1)
+            app.buttons["settings"].firstMatch.tap()
+            sleep(2)
+            shot("\(191 + i * 4)-\(c)-settings")
+            app.swipeDown(velocity: .fast)
+            sleep(2)
+            pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            sleep(5)
+            shot("\(192 + i * 4)-\(c)-ready")
+            any("open-mark").tap()
+            XCTAssertTrue(any("page").waitForExistence(timeout: 15))
+            sleep(2)
+            app.swipeUp()
+            sleep(1)
+            shot("\(193 + i * 4)-\(c)-doors")
+            app.terminate()
+        }
     }
     private func settings2() { app.buttons.matching(NSPredicate(format: "label IN %@", ["Altro", "More"])).firstMatch.tap(); sleep(1); app.buttons.matching(NSPredicate(format: "label IN %@", ["Impostazioni", "Settings"])).firstMatch.tap(); sleep(2) }
 

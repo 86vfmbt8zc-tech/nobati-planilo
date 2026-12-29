@@ -1,0 +1,676 @@
+0	Photos
+1	A photo or screenshot
+2	Files
+3	A file on your phone
+4	Link
+5	A booking or ticket page
+6	Gmail
+7	Your tickets from your mail
+8	Search your mail
+9	%@ found, not added yet
+10	Copied some text or an image?
+11	Khazna reads what you give it, recognises the type, builds its card and locks it. All reading happens on your phone.
+12	Type it yourself
+13	Add document
+14	Cancel
+15	Khazna
+16	OK
+17	Scan it
+18	Passport, card, contract, any paper
+19	The file could not be opened.
+20	The selected photos could not be read.
+21	There is nothing to read in what you copied.
+22	Not completed
+23	Ready
+24	Reading…
+25	Left unlocked
+26	Try another source
+27	Choose the type
+28	Done
+29	Edit details
+30	Link page
+31	From a link
+32	Link to a ticket, booking or file
+33	Paste the link here
+34	Clear
+35	The email from your airline or hotel has a link called “Your ticket” or “Your booking”. Copy it and paste it here.
+36	Open and read it
+37	The page could not be opened
+38	Check the link and your internet connection.
+39	Opening the page…
+40	Reading the page…
+41	No document found yet. Open the ticket or sign in, then tap Read.
+42	The page is ready
+43	Read this page
+44	This is not a link. Copy the full link from the message.
+45	Digital
+46	Clearer
+47	Black and white
+48	Original
+49	Remove shadow
+50	Paper white
+51	Light
+52	Contrast
+53	Colour
+54	Sharpness
+55	Adjusting changes light, colour and empty margins only. It never changes a letter or a number. The original is kept.
+56	Adjust image
+57	Save
+58	The file could not be opened
+59	Page after adjusting
+60	Page %1$@ of %2$@
+61	Press and hold the page to see the original
+62	Apply to all pages
+63	Remove finger and edges
+64	This image could not be adjusted. The original has not changed.
+65	Could not save. Make sure your phone has free space.
+66	Reading
+67	Understanding it
+68	Building the card
+69	Locking it
+70	Putting it in place
+71	Read
+72	Understood
+73	Card built
+74	Locked
+75	Placed in Khazna
+76	I found no document to read here. Try a clearer photo, or give me the file itself.
+77	A document I did not recognise
+78	,␣
+79	,␣and more
+80	Opens only with your face
+81	So you can open it quickly at the airport
+82	You can lock it any time from Edit
+83	The document could not be saved.
+84	With your cards
+85	%1$@ to %2$@
+86	Name
+87	Booking number
+88	Number
+89	Date and time
+90	Check-out
+91	Validity
+92	Code
+93	No readable details, complete them in Edit
+94	,␣
+95	One image
+96	The text you copied
+97	A Wallet card
+98	A password-protected file
+99	The message
+100	The messages
+101	␣and its attachment
+102	␣and the attachments
+103	A web page
+104	You already have it, nothing new in it
+105	Added what is new to your existing ticket
+106	Updated your existing card
+107	It will be a card in a moment
+108	Open Khazna and try another source
+109	The card is ready
+110	Reading not completed
+111	%@ airport
+112	Your way through the airport
+113	From the door to the gate, step by step
+114	This is Khazna’s own folder and it is deleted with the app. Choose another folder.
+115	We can no longer reach the folder. It may have been deleted or moved. Choose a folder again.
+116	The phone did not allow writing to this folder. Try another folder, or save a copy yourself from Settings.
+117	One of your documents cannot be read, so we did not write an incomplete copy. Open your documents and check them.
+118	The backup key is not on this phone. Stop the backup, then turn it on again.
+119	The backup key could not be saved on this phone.
+120	Khazna backup %@
+121	Today
+122	Yesterday
+123	Automatic backup
+124	Every change to your documents is saved by itself
+125	Encrypted with a password only you know
+126	The last three copies are kept
+127	Password, at least six characters
+128	Type it again
+129	Password
+130	Without it no one can open the backup, and it cannot be recovered if you forget it. Write it down somewhere you trust.
+131	Choose folder and start
+132	Choose a folder in iCloud Drive, so the backup survives if the phone is lost or Khazna is deleted.
+133	The password is too short. Use at least six characters.
+134	The two passwords do not match. Type the second one again.
+135	To turn on automatic backup
+136	Backup stopped
+137	Saving now
+138	A change not saved yet
+139	Your documents are backed up
+140	Last backup: %@
+141	Folder
+142	Documents in the backup
+143	The backup is in iCloud Drive, so it stays even if the phone is lost.
+144	If this folder is only on the phone, the backup is lost with the phone. A folder in iCloud Drive is better.
+145	Back up now
+146	Change folder
+147	Stop automatic backup
+148	New backups will stop. Saved backups stay in their folder.
+149	Stop
+150	To restore: Settings, then “Restore from a backup”, then the same password.
+151	To change the backup folder
+152	This file is not a Khazna backup.
+153	The password is wrong, or the file is damaged.
+154	Boarding pass
+155	Take a photo
+156	From Photos
+157	From Files
+158	You get it from the airline after check-in.
+159	The image could not be read.
+160	No boarding pass code was found in this image. Try a clearer one that shows the whole code.
+161	This boarding pass is for another flight, not for this ticket.
+162	Train %1$@ to %2$@
+163	Bus %1$@ to %2$@
+164	locked
+165	%@ left
+166	Digital passport
+167	Digital copy of the original passport
+168	Original %@
+169	Original
+170	The code printed on the document itself.
+171	My details
+172	Name, number and validity. Any phone camera can read it.
+173	The number only, for barcode readers.
+174	Code: %@
+175	The code could not be drawn
+176	For quick form filling only. It does not replace the document itself.
+177	Italian
+178	German
+179	French
+180	English
+181	Arabic
+182	Who is this copy for? For example a hotel name
+183	Language of the text
+184	Cover the number
+185	Drag your finger over the image to cover anything else. What you cover is erased from the copy for good. The original stays as it is.
+186	Share the copy
+187	Protected copy
+188	Close
+189	Preview of the copy
+190	Previous page
+191	%1$@ of %2$@
+192	Next page
+193	Undo last cover
+194	Copy of %@.pdf
+195	My documents
+196	In this order
+197	Drag to change the order.
+198	Choose documents
+199	Add
+200	File name
+201	Write on it who this copy is for
+202	For whom?
+203	A file on normal paper. Passport and cards at real size, front and back on one sheet.
+204	Create the file
+205	Single file
+206	To combine locked documents in one file
+207	One of the documents cannot be read. Open it and check its file.
+208	Khazna is locked
+209	Tap to enter
+210	Travel day
+211	Show it in the Dynamic Island
+212	Gate number
+213	Example: 12
+214	The trip appears in the Dynamic Island
+215	Leave for the airport
+216	Be at the airport
+217	Walk to the gate
+218	Walk to gate %@
+219	Boarding
+220	Departure
+221	Gate not announced yet
+222	Gate %@
+223	With the camera
+224	Read the airport screen
+225	Type the gate number
+226	Your flight is not on the airport board yet
+227	Updates by itself, last time %@
+228	We check with the airport for you on travel day
+229	Photograph the departures screen and we will find your flight
+230	We could not find your flight %@ and its gate in this image. Photograph the screen up close so the whole row is visible.
+231	Guide me to the gate
+232	To the airport
+233	Location is off for Khazna. Turn it on in the phone’s Settings.
+234	The app knows when you reach the airport and tells you your gate, when boarding starts and every change of time. It works on travel day only. Your location stays on your phone, and only Apple Maps uses it to work out the route.
+235	The app knows when you reach the airport and reminds you of the gate and boarding. It works on travel day only. Your location stays on your phone, and only Apple Maps uses it to work out the route.
+236	Handover mode
+237	Turn on a passcode on your phone first. You leave this mode with it or with your face.
+238	“%@” will be deleted from your phone for good. It can only be restored from a backup.
+239	Delete document
+240	To open “%@”
+241	Edit
+242	Delete
+243	Options
+244	It may have been moved or deleted in the Files app.
+245	Document image. Double-tap to zoom
+246	The remaining pages are in the preview.
+247	Look at the phone
+248	Swipe up to open: %@
+249	Tap to try again
+250	Tap to open with your face: %@
+251	Which country issued it? (%@)
+252	Another country
+253	Add to Apple Wallet
+254	Already there
+255	Trip documents
+256	Packing list
+257	This document only
+258	Renewal file
+259	Portrait photo
+260	%1$@, %2$@
+261	Number copied
+262	Copy number
+263	Call
+264	Code
+265	Adjust
+266	Preview
+267	The file as it is
+268	Share
+269	To enter Khazna
+270	Type
+271	Full name
+272	Has a check-out date
+273	Has an expiry date
+274	Expires on
+275	Details
+276	We could not read the details from this image. Type them yourself, or try a clearer photo.
+277	We read these details from the document image on your phone. Check them before saving.
+278	Opens with Face ID
+279	Stays inside Khazna only and does not appear in the Files app.
+280	Also appears in the Files app, in the Khazna folder.
+281	New document
+282	Reading the document…
+283	Country
+284	Not set
+285	Delete page %@
+286	Scan with the camera
+287	Scan another page
+288	Document
+289	Photograph the page with your picture just as it is. It is straightened and cropped to passport size by itself, 12.5 × 8.8 cm.
+290	We removed the shadow, the yellow light and what is around the page. The original is kept, and you can go back to it from “Adjust image”.
+291	This file could not be read. If it is password-protected, remove the password and try again.
+292	Cover from Photos
+293	Photograph the real cover
+294	Back to the original cover
+295	Cover
+296	Remove
+297	Link a contact
+298	A number you need with this document: consulate, insurance, bank.
+299	Add return flight
+300	Add flight
+301	From
+302	To
+303	Flight number
+304	Arrival
+305	Seat
+306	Gate
+307	Delete this flight
+308	Flight
+309	Trip to %@
+310	Every time is in its airport’s local time, as written on the ticket.
+311	Choose
+312	Clear %@
+313	City or airport code
+314	Airport
+315	We did not recognise you.
+316	Phone passcode
+317	Turn on a passcode on your phone first. Documents cannot be locked without it.
+318	%1$@page %2$@
+319	Locked document,␣
+320	Search inside your documents
+321	Type a word from a contract, an insurance policy or any paper, and see where it is.
+322	No results
+323	We are still reading some documents. Try again shortly.
+324	Try another word, or the language of the document itself.
+325	A word inside your documents
+326	Search
+327	Trip completed
+328	In the air
+329	Departed
+330	Tomorrow, in %@
+331	Today, in %@
+332	Departs in %@ min
+333	Your trip to %@ was cancelled
+334	Contact the airline.
+335	Last call for your flight
+336	Departure %@
+337	Boarding has started
+338	Have your passport and boarding pass ready.
+339	Gate changed: %@
+340	Boarding %@
+341	The time of your trip to %@ has changed
+342	Check-in is open for your flight
+343	Desks %@
+344	By car
+345	By train or bus
+346	Document image
+347	Only this document is visible. Leaving needs your face.
+348	Rotate
+349	Press and hold to exit
+350	To leave handover mode
+351	The password is wrong. Copy it from the Google page exactly as it is, sixteen letters.
+352	This is your account password. Google asks for an app password, from the page in step one.
+353	The mail server refused the request: %@
+354	The mail connection was lost. Check your internet and try again.
+355	The password could not be saved on this phone.
+356	New booking arrived: %@
+357	Open Khazna to add it.
+358	This app has been modified
+359	This copy of Khazna is not the one that was published: something was added to it. To protect your documents, we stopped the app and opened none of them.
+360	Reinstall a clean copy of Khazna, or remove the modification, and everything will work as usual. Your saved documents are untouched.
+361	For help, contact:
+362	This app has been modified. Reinstall a clean copy of Khazna to use it as usual.
+363	Your trip to %@ is today
+364	Walk to your gate
+365	until check-in
+366	Check-in from %@
+367	until departure
+368	Departure %@
+369	until the appointment
+370	Your appointment: %@
+371	Expires today
+372	Last day to apply for renewal
+373	%1$@ expires %2$@
+374	No messages for this search
+375	Searching your mail…
+376	Reading messages: %1$@ of %2$@
+377	Try again
+378	No upcoming bookings in your mail.
+379	Your upcoming bookings
+380	We found them in the past year’s messages. Tap “Add” to turn one into a card.
+381	Search for a message: insurance, hotel, contract
+382	Search again
+383	Disconnect mail
+384	Mail options
+385	You have it
+386	%1$@, %2$@%3$@
+387	No subject
+388	This message is no longer in your mail.
+389	Only once. After that Khazna finds the tickets and bookings in your mail by itself.
+390	Open Google’s app passwords page
+391	Open the page
+392	If it says “The setting you are looking for is not available”, turn on 2-Step Verification first, then come back to it.
+393	Turn on 2-Step Verification
+394	Type Khazna, tap Create, then copy the letters that appear
+395	Come back here and paste them
+396	Your Gmail address
+397	The sixteen letters
+398	Connect mail
+399	Read only. Khazna never sends, deletes or marks a message as read.
+400	The password stays on this phone. You can revoke it from the same page at any time.
+401	Your Google account
+402	Create
+403	Copy
+404	Your boarding pass arrived in your mail
+405	In your mail: %@
+406	And %@ more not added
+407	Do not remind me of this
+408	Personal website
+409	Dhahri Holdings
+410	Instagram
+411	Message me
+412	Khazna, version %@
+413	Developer
+414	Amine Dhahri
+415	Software engineer
+416	Founder and CEO, Dhahri Holdings
+417	This app is by developer Amine
+418	Passport
+419	Travel ticket
+420	Hotel booking
+421	Residence permit
+422	Identity card
+423	Driving licence
+424	Car papers
+425	Bank card
+426	Insurance
+427	Certificate
+428	Contract
+429	Document
+430	Passport
+431	Ticket
+432	Booking
+433	Licence
+434	Papers
+435	Card
+436	Certificate
+437	Contract
+438	Expired
+439	Expires in %@
+440	Valid until %@
+441	Identity card
+442	Car papers %@
+443	Your bag for %@
+444	%1$@ left: %2$@%3$@.
+445	␣and more
+446	Add an item
+447	Swipe an item to delete it, press and hold to move it. What you change here stays for your next trip.
+448	Start over
+449	Your bag is ready
+450	%1$@ of %2$@ ready
+451	Trip to %1$@, %2$@
+452	Ready
+453	Missing
+454	Ministry of Programming and Arabization
+455	Software that speaks Arabic
+456	Cars, real estate, digital assets
+457	Alpha
+458	Handmade apps
+459	Miqat
+460	Work shifts and pay
+461	Hisn
+462	Your computer from your phone
+463	Services and settings
+464	Press and hold the Home Screen or Lock Screen, then add a widget and choose Khazna. It shows names and dates only.
+465	Medium
+466	Large
+467	Small
+468	Lock Screen
+469	Widget
+470	Residence permit
+471	%1$@ expires %2$@
+472	Many countries refuse a passport with less than six months left, so start one month before that.
+473	In Italy you must apply at least sixty days before the permit expires.
+474	Two months are enough for the appointment and the papers.
+475	Add another paper
+476	A list to start with. Change it as you like. %@
+477	Papers differ from one consulate to another, so check with yours before the appointment.
+478	The papers depend on the type of permit, so check with the post office or the immigration office.
+479	Papers differ from country to country, so check with the office that issues it.
+480	Combine what is ready in one file
+481	Renewal file: %@
+482	Apply now
+483	Start the renewal now
+484	Apply before %@
+485	Start the renewal before %@
+486	%1$@ left. %2$@
+487	Missing
+488	Link it to a document
+489	With Apple Intelligence
+490	Khazna reads by itself, and uses Apple Intelligence on the phone for documents it does not know.
+491	Without Apple Intelligence
+492	Turn on Apple Intelligence in the phone’s Settings so Khazna also understands documents it does not know. Reading stays on the phone.
+493	Apple Intelligence is downloading
+494	It will work by itself once the download is complete.
+495	On the phone
+496	Khazna reads passports, cards, tickets and bookings by itself.
+497	Settings
+498	Password for the backup
+499	At least six characters
+500	Backup password
+501	Restore
+502	Off
+503	On
+504	Stopped
+505	Passport in two taps
+506	On the back of the phone
+507	Open the phone’s Settings, then “Accessibility”, then “Touch”.
+508	At the bottom of the page choose “Back Tap”, then “Double Tap”.
+509	Choose the “Open passport” shortcut. If you do not see it, add it first from the Shortcuts app.
+510	“Open passport” is also available for the Action button, Control Center, the Lock Screen, and by pressing and holding the Khazna icon.
+511	Hand over your phone locked
+512	Open the phone’s Settings, then “Accessibility”, then “Guided Access”, and turn it on.
+513	Open handover mode, then press the side button three times and start the session. No one leaves Khazna until you end it.
+514	You find it inside every open document. By itself it locks Khazna on one document, but whoever holds the phone can still go back to the Home Screen. These two steps prevent that too.
+515	Home and Lock Screen
+516	Save a backup
+517	Restore from a backup
+518	One file encrypted with a password you choose. No one can open it without it. Deleting Khazna deletes your documents too, so turn on automatic backup.
+519	Remind me before expiry
+520	Language
+521	Reader
+522	Disconnect
+523	No account and no server in between. Your documents never leave your phone unless you share them, or turn on automatic backup, which sends them encrypted to your folder. The internet is used only for what you ask: a link you open, your mail if you connect it, and the airport board on travel day.
+524	A private app, not affiliated with any government body
+525	To save a copy of your documents
+526	Khazna backup.khazna
+527	The backup could not be saved: one of the documents cannot be read.
+528	There are no documents in this backup.
+529	Restored. Documents: %@
+530	Royal
+531	Night
+532	Paper
+533	Sea
+534	Boarding
+535	Duration
+536	Passenger
+537	Boarding pass code. Tap to enlarge
+538	Add it after check-in
+539	Boarding pass code. Tap to close
+540	Same as the phone
+541	Your documents stay in their own language. Only Khazna’s own text changes.
+542	All trip documents in one file
+543	Trip
+544	Trip documents %@
+545	With you on this trip
+546	Another document
+547	Remove from the trip
+548	All your documents are in the trip
+549	Add to the trip
+550	Expires before the trip
+551	Less than six months after the trip, and many countries refuse it
+552	Outbound
+553	Return
+554	Colour: %@
+555	The list of your documents could not be read. The files are still saved, so do not delete the app.
+556	The document could not be saved. Make sure your phone has free space.
+557	%@ in Khazna
+558	Tomorrow: your trip to %@
+559	Departure %@. Check in if you have not yet, and add the boarding pass to the ticket.
+560	Your trip to %@ is in 3 hours
+561	Departure %@. The ticket and passport are ready in Khazna.
+562	Tomorrow: %@
+563	Appointment %@
+564	, %@
+565	Expires in %1$@%2$@
+566	, and many countries ask for a passport valid for six months.
+567	. It is time to apply for renewal, and the file is ready in Khazna.
+568	. The renewal file in Khazna tells you what is missing.
+569	Leave for the airport now
+570	So you are there two hours before departure.
+571	Seat %@
+572	Time to board
+573	Automatic backup stopped
+574	Tap to fix it
+575	Move it up
+576	Move it down
+577	One file from several documents
+578	More
+579	Start with your passport
+580	Scan it once, then open it with your face whenever you need it. Everything stays on your phone.
+581	Add passport
+582	Restore from a backup
+583	Has expired
+584	Expires today
+585	Expires in %@
+586	Save it in the Files app first, then add it from there.
+587	File
+588	From the airport board, %@
+589	Leave for the airport at %@
+590	Bags, then security
+591	Check-in %@
+592	Walk to gate%@
+593	Boarding time
+594	Boarding at gate%@
+595	The gate is closing
+596	Gate%@ is closing
+597	On the way to %@
+598	Welcome, you have arrived safely
+599	Flight cancelled
+600	Time changed: departure %@
+601	Be at the airport at %@
+602	We will tell you when the gate is announced
+603	Have your passport and boarding pass ready
+604	%@, have your passport ready
+605	Arrival %@
+606	Due in %1$@ at %2$@
+607	Contact the airline
+608	until arrival
+609	until departure
+610	until %@
+611	Open the app to see your documents here
+612	Nothing expires soon
+613	Tomorrow
+614	Bag: %@ left
+615	Bag ready
+616	Expires %@
+617	Pages: %@
+618	AM
+619	PM
+620	%1$@ to %2$@
+621	Open the route
+622	Reading your document
+623	Open passport
+624	Cards: %@
+625	Images: %@
+626	Services
+627	Backups
+628	Preferences
+629	About
+630	Clothes
+631	Medicines
+632	Toiletries
+633	Phone charger
+634	Power bank in the hand luggage
+635	Headphones
+636	Cash and bank card
+637	House keys
+638	Gifts for the family
+639	Power adapter
+640	Old passport
+641	Consular registration card
+642	Residence permit
+643	Identity card
+644	Passport photos on a white background, 3.5 × 4.5 cm
+645	Passport application form
+646	Fee payment receipt
+647	Current licence
+648	Valid passport or identity card
+649	Tax code
+650	Recent passport photo
+651	Licence fee receipt
+652	Medical exam appointment
+653	Current card
+654	Recent passport photos
+655	Proof of address
+656	Payment receipt or revenue stamp
+657	Valid passport
+658	Current residence permit
+659	Work contract
+660	Certificate of residence
+661	Payslips or income statement
+662	Payment receipts and revenue stamp
+663	Health card
+664	Payslip
+665	Tax certificate
+666	Rental contract
+667	Bank statement
+668	Company register extract
+669	Invoice
+670	Receipt
+671	iCloud Drive
+672	Opens Khazna straight on your passport, then asks for Face ID.
+673	Opens Khazna straight on your passport.
+674	Your next trip, and the document that expires soonest.
+675	Flight %@

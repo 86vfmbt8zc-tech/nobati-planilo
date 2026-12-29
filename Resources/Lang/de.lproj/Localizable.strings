@@ -83,7 +83,7 @@
 "تقفلها متى شئت من التعديل" = "Du kannst sie jederzeit unter Bearbeiten sperren";
 "تعذّر حفظ الوثيقة." = "Das Dokument konnte nicht gespeichert werden.";
 "مع بطاقاتك" = "Mit deinen Karten";
-"من %1$@ إلى %2$@" = "%1$@ bis %2$@";
+"من %1$@ إلى %2$@" = "%1$@ nach %2$@";
 "الاسم" = "Name";
 "رقم الحجز" = "Buchungsnummer";
 "الرقم" = "Nummer";
@@ -307,7 +307,7 @@
 "البوابة" = "Gate";
 "احذف هذه الرحلة" = "Diesen Flug löschen";
 "الرحلة" = "Flug";
-"رحلة %@" = "Flug %@";
+"رحلة %@" = "Reise nach %@";
 "كل وقت بتوقيت مطاره، كما هو مكتوب في التذكرة." = "Jede Zeit gilt in der Ortszeit des Flughafens, wie sie auf dem Ticket steht.";
 "اختر" = "Wählen";
 "امسح %@" = "%@ leeren";
@@ -587,7 +587,7 @@
 "احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك." = "Speichere ihn zuerst in der Dateien-App und füge ihn dann von dort hinzu.";
 "ملف" = "Datei";
 "من لوحة المطار، %@" = "Von der Flughafenanzeige, %@";
-"انطلق إلى المطار %@" = "Zum Flughafen aufbrechen %@";
+"انطلق إلى المطار %@" = "Um %@ zum Flughafen aufbrechen";
 "الحقيبة ثم التفتيش" = "Gepäck, dann Sicherheitskontrolle";
 "التسجيل %@" = "Check-in %@";
 "امشِ إلى البوابة%@" = "Zum Gate%@ gehen";
@@ -604,7 +604,7 @@
 "جهّز جوازك وبطاقة الصعود" = "Halte deinen Pass und deine Bordkarte bereit";
 "%@، جهّز جوازك" = "%@, halte deinen Pass bereit";
 "الوصول %@" = "Ankunft %@";
-"موعد الوصول إلى %1$@ %2$@" = "Voraussichtliche Ankunft in %1$@ %2$@";
+"موعد الوصول إلى %1$@ %2$@" = "Ankunft in %1$@ um %2$@";
 "راجع شركة الطيران" = "Wende dich an die Airline";
 "حتى الوصول" = "bis zur Ankunft";
 "حتى الإقلاع" = "bis zum Abflug";
@@ -618,7 +618,7 @@
 "الصفحات: %@" = "Seiten: %@";
 "ص" = "AM";
 "م" = "PM";
-"%1$@ إلى %2$@" = "%1$@ bis %2$@";
+"%1$@ إلى %2$@" = "%1$@ nach %2$@";
 "افتح الطريق" = "Route öffnen";
 "أقرأ وثيقتك" = "Dein Dokument wird gelesen";
 "افتح الجواز" = "Pass öffnen";
@@ -627,7 +627,7 @@
 "الخدمات" = "Dienste";
 "النسخ" = "Sicherungen";
 "التفضيلات" = "Präferenzen";
-"عن خزنة" = "Über Khazna";
+"عن خزنة" = "Über";
 "ملابس" = "Kleidung";
 "أدوية" = "Medikamente";
 "أدوات النظافة" = "Hygieneartikel";
@@ -673,3 +673,4 @@
 "يفتح خزنة على جوازك مباشرة، ثم يطلب بصمة الوجه." = "Öffnet Khazna direkt auf deinem Pass, dann fragt nach Face ID.";
 "يفتح خزنة على جوازك مباشرة." = "Öffnet Khazna direkt auf deinem Pass.";
 "رحلتك القادمة، وأقرب وثيقة تنتهي صلاحيتها." = "Deine nächste Reise und das Dokument, das als Nächstes abläuft.";
+"الرحلة %@" = "Flug %@";

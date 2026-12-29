@@ -1,0 +1,676 @@
+0	Fotoğraflar
+1	Bir fotoğraf veya ekran görüntüsü
+2	Dosyalar
+3	Telefonunuzdaki bir dosya
+4	Bağlantı
+5	Bir rezervasyon veya bilet sayfası
+6	Gmail
+7	Biletleriniz e-postanızdan
+8	E-postanızda ara
+9	%@ bulundu, henüz eklenmedi
+10	Bir metin veya görsel mi kopyaladınız?
+11	Khazna verdiğiniz şeyi okur, türünü tanır, kartını oluşturup kilitler. Tüm okuma telefonunuzun içinde yapılır.
+12	Kendiniz yazın
+13	Belge ekle
+14	İptal
+15	Khazna
+16	Tamam
+17	Tarayın
+18	Pasaport, kart, sözleşme, her türlü kâğıt
+19	Dosya açılamadı.
+20	Seçilen fotoğraflar okunamadı.
+21	Kopyaladığınızda okunacak bir şey yok.
+22	Tamamlanmadı
+23	Hazır
+24	Okunuyor…
+25	Kilitsiz bırakıldı
+26	Başka bir kaynak deneyin
+27	Türünü seçin
+28	Bitti
+29	Bilgileri düzenle
+30	Bağlantı sayfası
+31	Bir bağlantıdan
+32	Bilet, rezervasyon veya dosya bağlantısı
+33	Bağlantıyı buraya yapıştırın
+34	Temizle
+35	Havayolu veya otelinizden gelen e-postada «Biletiniz» ya da «Rezervasyonunuz» adlı bir bağlantı var. Onu kopyalayıp buraya yapıştırın.
+36	Açın ve okuyun
+37	Sayfa açılamadı
+38	Bağlantıyı ve internetinizi kontrol edin.
+39	Sayfa açılıyor…
+40	Sayfa okunuyor…
+41	Henüz belge bulunamadı. Bileti açın veya giriş yapın, sonra Oku’ya dokunun.
+42	Sayfa hazır
+43	Bu sayfayı oku
+44	Bu bir bağlantı değil. Mesajdaki bağlantının tamamını kopyalayın.
+45	Dijital
+46	Daha net
+47	Siyah beyaz
+48	Özgün
+49	Gölgeyi kaldır
+50	Kâğıt beyazı
+51	Işık
+52	Kontrast
+53	Renk
+54	Keskinlik
+55	Ayarlama yalnızca ışığı, rengi ve boş kenarları değiştirir. Hiçbir harfe veya rakama dokunmaz. Özgün korunur.
+56	Görüntüyü ayarla
+57	Kaydet
+58	Dosya açılamadı
+59	Ayarlamadan sonraki sayfa
+60	Sayfa %1$@ / %2$@
+61	Özgünü görmek için sayfaya basılı tutun
+62	Tüm sayfalara uygula
+63	Parmağı ve kenarları kaldır
+64	Bu görüntü ayarlanamadı. Özgün değişmedi.
+65	Kaydedilemedi. Telefonunuzda boş alan olduğundan emin olun.
+66	Okunuyor
+67	Anlaşılıyor
+68	Kart oluşturuluyor
+69	Kilitleniyor
+70	Yerine konuyor
+71	Okundu
+72	Anlaşıldı
+73	Kart oluşturuldu
+74	Kilitlendi
+75	Khazna’ya eklendi
+76	Burada okunacak bir belge bulamadım. Daha net bir fotoğraf deneyin ya da dosyanın kendisini verin.
+77	Tanıyamadığım bir belge
+78	,␣
+79	, ve daha fazlası
+80	Yalnızca yüzünüzle açılır
+81	Böylece havaalanında hızlıca açabilirsiniz
+82	İstediğiniz zaman Düzenle’den kilitleyebilirsiniz
+83	Belge kaydedilemedi.
+84	Kartlarınızla birlikte
+85	%1$@ – %2$@
+86	Ad
+87	Rezervasyon numarası
+88	Numara
+89	Tarih ve saat
+90	Çıkış
+91	Geçerlilik
+92	Kod
+93	Okunabilir bilgi yok, Düzenle’den tamamlayın
+94	,␣
+95	Tek görsel
+96	Kopyaladığınız metin
+97	Wallet’tan bir kart
+98	Parola korumalı bir dosya
+99	İleti
+100	İletiler
+101	␣ve eki
+102	␣ve ekleri
+103	Bir web sayfası
+104	Zaten sizde var, içinde yeni bir şey yok
+105	Yeni olanı mevcut biletinize ekledi
+106	Mevcut kartınız güncellendi
+107	Birazdan kart olacak
+108	Khazna’yı açıp başka bir kaynak deneyin
+109	Kart hazır
+110	Okuma tamamlanmadı
+111	%@ havaalanı
+112	Havaalanındaki yolunuz
+113	Kapıdan kapıya, adım adım
+114	Bu, Khazna’nın kendi klasörü ve uygulamayla birlikte silinir. Başka bir klasör seçin.
+115	Artık klasöre ulaşamıyoruz. Silinmiş ya da taşınmış olabilir. Yeniden bir klasör seçin.
+116	Telefon bu klasöre yazmaya izin vermedi. Başka bir klasör deneyin ya da kopyayı Ayarlar’dan kendiniz kaydedin.
+117	Belgelerinizden biri okunamıyor, bu yüzden eksik bir kopya yazmadık. Belgelerinizi açıp kontrol edin.
+118	Yedekleme anahtarı bu telefonda yok. Yedeklemeyi durdurup yeniden açın.
+119	Yedekleme anahtarı bu telefona kaydedilemedi.
+120	Khazna yedeği %@
+121	Bugün
+122	Dün
+123	Otomatik yedekleme
+124	Belgelerinizdeki her değişiklik kendiliğinden kaydedilir
+125	Yalnızca sizin bildiğiniz bir parolayla şifrelenir
+126	Son üç kopya saklanır
+127	Parola, en az altı karakter
+128	Yeniden yazın
+129	Parola
+130	Parola olmadan yedeği kimse açamaz, unutursanız da geri alınamaz. Güvendiğiniz bir yere not edin.
+131	Klasörü seçin ve başlayın
+132	Yedek telefon kaybolsa ya da Khazna silinse de kalsın diye iCloud Drive’da bir klasör seçin.
+133	Parola çok kısa. En az altı karakter kullanın.
+134	İki parola eşleşmiyor. İkincisini yeniden yazın.
+135	Otomatik yedeklemeyi açmak için
+136	Yedekleme durdu
+137	Şimdi kaydediliyor
+138	Henüz kaydedilmemiş bir değişiklik
+139	Belgeleriniz yedeklendi
+140	Son yedek: %@
+141	Klasör
+142	Yedekteki belgeler
+143	Yedek iCloud Drive’da olduğu için telefon kaybolsa da kalır.
+144	Bu klasör yalnızca telefondaysa, telefonla birlikte yedek de kaybolur. iCloud Drive’daki bir klasör daha iyidir.
+145	Şimdi yedekle
+146	Klasörü değiştir
+147	Otomatik yedeklemeyi durdur
+148	Yeni yedeklemeler duracak. Kaydedilmiş yedekler klasöründe kalır.
+149	Durdur
+150	Geri yüklemek için: Ayarlar, sonra «Yedekten geri yükle», sonra aynı parola.
+151	Yedek klasörünü değiştirmek için
+152	Bu dosya bir Khazna yedeği değil.
+153	Parola yanlış ya da dosya bozuk.
+154	Biniş kartı
+155	Fotoğraf çekin
+156	Fotoğraflardan
+157	Dosyalardan
+158	Check-in’den sonra bunu havayolundan alırsınız.
+159	Görsel okunamadı.
+160	Bu görselde biniş kartı kodu bulunamadı. Kodun tamamını gösteren daha net bir görsel deneyin.
+161	Bu biniş kartı başka bir uçuşa ait, bu bilete değil.
+162	Tren %1$@ - %2$@
+163	Otobüs %1$@ - %2$@
+164	kilitli
+165	%@ kaldı
+166	Dijital pasaport
+167	Özgün pasaportun dijital kopyası
+168	Özgün %@
+169	Özgün
+170	Belgenin üzerinde basılı kod.
+171	Bilgilerim
+172	Ad, numara ve geçerlilik. Her telefon kamerası okuyabilir.
+173	Yalnızca numara, barkod okuyucular için.
+174	Kod: %@
+175	Kod çizilemedi
+176	Yalnızca hızlı form doldurma için. Belgenin yerini tutmaz.
+177	İtalyanca
+178	Almanca
+179	Fransızca
+180	İngilizce
+181	Arapça
+182	Bu kopya kime? Örneğin bir otelin adı
+183	Metnin dili
+184	Numarayı kapat
+185	Başka bir şeyi kapatmak için parmağınızı görselin üzerinde sürükleyin. Kapattığınız kısım kopyadan kalıcı olarak silinir. Özgün olduğu gibi kalır.
+186	Kopyayı paylaş
+187	Korumalı kopya
+188	Kapat
+189	Kopyanın önizlemesi
+190	Önceki sayfa
+191	%1$@ / %2$@
+192	Sonraki sayfa
+193	Son kapatmayı geri al
+194	%@.pdf kopyası
+195	Belgelerim
+196	Bu sırayla
+197	Sırayı değiştirmek için sürükleyin.
+198	Belgeleri seçin
+199	Ekle
+200	Dosya adı
+201	Üzerine bu kopyanın kime ait olduğunu yazın
+202	Kime?
+203	Normal kâğıda bir dosya. Pasaport ve kartlar gerçek boyutta, ön ve arka tek bir sayfada.
+204	Dosyayı oluştur
+205	Tek dosya
+206	Kilitli belgeleri tek dosyada birleştirmek için
+207	Belgelerden biri okunamıyor. Açıp dosyasını kontrol edin.
+208	Khazna kilitli
+209	Girmek için dokunun
+210	Seyahat günü
+211	Dynamic Island’da gösterin
+212	Kapı numarası
+213	Örnek: 12
+214	Yolculuk Dynamic Island’da görünür
+215	Havaalanına çıkın
+216	Havaalanında olun
+217	Kapıya yürüyün
+218	Kapıya yürü: %@
+219	Biniş
+220	Kalkış
+221	Kapı henüz duyurulmadı
+222	Kapı %@
+223	Kamerayla
+224	Havaalanı ekranını okuyun
+225	Kapı numarasını yazın
+226	Uçuşunuz henüz havaalanı panosunda yok
+227	Kendiliğinden güncellenir, son kez %@
+228	Seyahat günü sizin için havaalanına bakarız
+229	Kalkış ekranını fotoğraflayın, uçuşunuzu biz buluruz
+230	Bu görselde %@ uçuşunuzu ve kapısını bulamadık. Ekranı yakından fotoğraflayın, satırın tamamı görünsün.
+231	Kapıya kadar yol göster
+232	Havaalanına
+233	Khazna için konum kapalı. Telefonun Ayarlar’ından açın.
+234	Uygulama havaalanına ulaştığınızı bilir, size kapınızı, binişin ne zaman başlayacağını ve her saat değişikliğini söyler. Yalnızca seyahat günü çalışır. Konumunuz telefonunuzda kalır, rotayı hesaplamak için yalnızca Apple Haritalar kullanır.
+235	Uygulama havaalanına vardığınızı anlar, size kapıyı ve binişi hatırlatır. Yalnızca seyahat günü çalışır. Konumunuz telefonunuzda kalır, rotayı hesaplamak için yalnızca Apple Haritalar kullanır.
+236	Teslim modu
+237	Önce telefonunuzda bir parola açın. Bu moddan onunla ya da yüzünüzle çıkarsınız.
+238	«%@» telefonunuzdan kalıcı olarak silinecek. Yalnızca bir yedekten geri yüklenebilir.
+239	Belgeyi sil
+240	«%@» açmak için
+241	Düzenle
+242	Sil
+243	Seçenekler
+244	Dosyalar uygulamasında taşınmış ya da silinmiş olabilir.
+245	Belge görseli. Yakınlaştırmak için iki kez dokunun
+246	Kalan sayfalar önizlemede.
+247	Telefona bakın
+248	Açmak için yukarı kaydırın: %@
+249	Tekrar denemek için dokunun
+250	Yüzünüzle açmak için dokunun: %@
+251	Hangi ülke verdi? (%@)
+252	Başka bir ülke
+253	Apple Wallet’a ekle
+254	Zaten orada
+255	Yolculuk belgeleri
+256	Valiz listesi
+257	Yalnızca bu belge
+258	Yenileme dosyası
+259	Vesikalık fotoğraf
+260	%1$@, %2$@
+261	Numara kopyalandı
+262	Numarayı kopyala
+263	Ara
+264	Kod
+265	Ayarla
+266	Önizleme
+267	Dosya olduğu gibi
+268	Paylaş
+269	Khazna’ya girmek için
+270	Tür
+271	Tam ad
+272	Çıkış tarihi var
+273	Son kullanma tarihi var
+274	Son tarih
+275	Bilgiler
+276	Bu görseldeki bilgileri okuyamadık. Kendiniz yazın ya da daha net bir fotoğraf deneyin.
+277	Bu bilgileri telefonunuzdaki belge görselinden okuduk. Kaydetmeden önce kontrol edin.
+278	Face ID ile açılır
+279	Yalnızca Khazna’nın içinde kalır, Dosyalar uygulamasında görünmez.
+280	Dosyalar uygulamasında, Khazna klasöründe de görünür.
+281	Yeni belge
+282	Belge okunuyor…
+283	Ülke
+284	Ayarlanmadı
+285	Sayfayı sil: %@
+286	Kamerayla tara
+287	Başka bir sayfa tara
+288	Belge
+289	Fotoğrafınızın olduğu sayfayı olduğu gibi çekin. Kendiliğinden doğrultulup pasaport boyutuna, 12,5 × 8,8 cm’ye kırpılır.
+290	Gölgeyi, sarı ışığı ve sayfanın çevresini kaldırdık. Özgün korunur, «Görüntüyü ayarla» bölümünden ona dönebilirsiniz.
+291	Bu dosya okunamadı. Parola korumalıysa parolayı kaldırıp yeniden deneyin.
+292	Fotoğraflardan kapak
+293	Gerçek kapağı fotoğraflayın
+294	Özgün kapağa dön
+295	Kapak
+296	Kaldır
+297	Bir kişi bağlayın
+298	Bu belgeyle birlikte ihtiyacınız olan bir numara: konsolosluk, sigorta, banka.
+299	Dönüş uçuşu ekle
+300	Uçuş ekle
+301	Nereden
+302	Nereye
+303	Uçuş numarası
+304	Varış
+305	Koltuk
+306	Kapı
+307	Bu uçuşu sil
+308	Uçuş
+309	%@ yolculuğu
+310	Her saat, biletinde yazdığı gibi, kendi havaalanının yerel saatindedir.
+311	Seç
+312	%@ temizle
+313	Şehir veya havaalanı kodu
+314	Havaalanı
+315	Sizi tanıyamadık.
+316	Telefon parolası
+317	Önce telefonunuzda bir parola açın. Parola olmadan belgeler kilitlenemez.
+318	%1$@Sayfa %2$@
+319	Kilitli belge,␣
+320	Belgelerinizin içinde ara
+321	Bir sözleşme, sigorta poliçesi ya da herhangi bir kâğıttan bir kelime yazın, nerede olduğunu görün.
+322	Sonuç yok
+323	Bazı belgeleri hâlâ okuyoruz. Birazdan tekrar deneyin.
+324	Başka bir kelime deneyin ya da belgenin kendi dilinde yazın.
+325	Belgelerinizin içinde bir kelime
+326	Ara
+327	Yolculuk tamamlandı
+328	Havada
+329	Kalktı
+330	Yarın, %@ sonra
+331	Bugün, %@ sonra
+332	%@ dakika sonra kalkar
+333	%@ yolculuğunuz iptal edildi
+334	Havayolu ile iletişime geçin.
+335	Uçuşunuz için son çağrı
+336	Kalkış %@
+337	Biniş başladı
+338	Pasaportunuzu ve biniş kartınızı hazır tutun.
+339	Kapı değişti: %@
+340	Biniş %@
+341	%@ yolculuğunuzun saati değişti
+342	Uçuşunuz için check-in açıldı
+343	Kontuarlar %@
+344	Arabayla
+345	Tren veya otobüsle
+346	Belge görseli
+347	Yalnızca bu belge görünür. Çıkmak için yüzünüz gerekir.
+348	Döndür
+349	Çıkmak için basılı tutun
+350	Teslim modundan çıkmak için
+351	Parola yanlış. Google sayfasından olduğu gibi kopyalayın, on altı harf.
+352	Bu, hesap parolanız. Google, birinci adımdaki sayfadan bir uygulama şifresi istiyor.
+353	Posta sunucusu isteği reddetti: %@
+354	Posta bağlantısı koptu. İnternetinizi kontrol edip yeniden deneyin.
+355	Parola bu telefona kaydedilemedi.
+356	Yeni rezervasyon geldi: %@
+357	Eklemek için Khazna’yı açın.
+358	Bu uygulama değiştirildi
+359	Bu Khazna kopyası yayımlanan sürüm değil: içine bir şey eklenmiş. Belgelerinizi korumak için uygulamayı durdurduk ve hiçbirini açmadık.
+360	Khazna’nın temiz bir kopyasını yeniden yükleyin ya da değişikliği kaldırın, her şey normal çalışır. Kayıtlı belgeleriniz etkilenmez.
+361	Yardım için iletişime geçin:
+362	Bu uygulama değiştirildi. Normal kullanmak için Khazna’nın temiz bir kopyasını yeniden yükleyin.
+363	%@ yolculuğunuz bugün
+364	Kapınıza yürüyün
+365	check-in’e kadar
+366	%@ itibarıyla check-in
+367	kalkışa kadar
+368	Kalkış %@
+369	randevuya kadar
+370	Randevunuz: %@
+371	Bugün sona eriyor
+372	Yenileme başvurusu için son gün
+373	%1$@, %2$@ sona eriyor
+374	Bu arama için ileti yok
+375	E-postanızda aranıyor…
+376	İletiler okunuyor: %2$@ içinden %1$@
+377	Yeniden dene
+378	E-postanızda yaklaşan rezervasyon yok.
+379	Yaklaşan rezervasyonlarınız
+380	Bunları geçen yılın iletilerinde bulduk. Karta dönüştürmek için «Ekle»ye dokunun.
+381	İleti ara: sigorta, otel, sözleşme
+382	Yeniden ara
+383	E-posta bağlantısını kes
+384	E-posta seçenekleri
+385	Sizde var
+386	%1$@, %2$@%3$@
+387	Konu yok
+388	Bu ileti artık e-postanızda değil.
+389	Yalnızca bir kez. Sonrasında Khazna biletlerinizi ve rezervasyonlarınızı e-postanızda kendiliğinden bulur.
+390	Google’ın uygulama şifreleri sayfasını açın
+391	Sayfayı aç
+392	«Aradığınız ayar kullanılamıyor» yazıyorsa önce İki Adımlı Doğrulama’yı açın, sonra buraya dönün.
+393	İki Adımlı Doğrulama’yı aç
+394	Khazna yazın, Oluştur’a dokunun, sonra çıkan harfleri kopyalayın
+395	Buraya dönün ve yapıştırın
+396	Gmail adresiniz
+397	On altı harf
+398	E-postayı bağla
+399	Yalnızca okuma. Khazna hiçbir iletiyi göndermez, silmez ya da okundu olarak işaretlemez.
+400	Parola bu telefonda kalır. İstediğiniz zaman aynı sayfadan iptal edebilirsiniz.
+401	Google hesabınız
+402	Oluştur
+403	Kopyala
+404	Biniş kartınız e-postanıza geldi
+405	E-postanızda: %@
+406	Ve %@ tane daha eklenmedi
+407	Bunu bana hatırlatma
+408	Kişisel web sitesi
+409	Dhahri Holdings
+410	Instagram
+411	Bana yaz
+412	Khazna, sürüm %@
+413	Geliştirici
+414	Amine Dhahri
+415	Yazılım mühendisi
+416	Kurucu ve CEO, Dhahri Holdings
+417	Bu uygulama geliştirici Amine’nin
+418	Pasaport
+419	Seyahat bileti
+420	Otel rezervasyonu
+421	İkamet izni
+422	Kimlik kartı
+423	Sürücü belgesi
+424	Araç belgeleri
+425	Banka kartı
+426	Sigorta
+427	Sertifika
+428	Sözleşme
+429	Belge
+430	Pasaport
+431	Bilet
+432	Rezervasyon
+433	Ehliyet
+434	Evraklar
+435	Kart
+436	Sertifika
+437	Sözleşme
+438	Süresi doldu
+439	%@ sonra sona erecek
+440	Geçerli: %@ tarihine kadar
+441	Kimlik belgesi
+442	Araç belgeleri %@
+443	%@ için valizin
+444	%1$@ kaldı: %2$@%3$@.
+445	␣ve diğerleri
+446	Bir eşya ekle
+447	Silmek için eşyayı kaydırın, taşımak için basılı tutun. Burada değiştirdikleriniz bir sonraki yolculuğunuz için kalır.
+448	Baştan başla
+449	Valiziniz hazır
+450	%2$@ içinden %1$@ hazır
+451	%1$@ yolculuğu, %2$@
+452	Hazır
+453	Eksik
+454	Programlama ve Arapçalaştırma Bakanlığı
+455	Arapça konuşan yazılımlar
+456	Araçlar, gayrimenkul, dijital varlıklar
+457	Alpha
+458	El yapımı uygulamalar
+459	Miqat
+460	Vardiyalar ve maaş
+461	Hisn
+462	Bilgisayarınız telefonunuzdan
+463	Hizmetler ve ayarlar
+464	Ana Ekran ya da Kilit Ekranı’na basılı tutun, sonra bir widget ekleyip Khazna’yı seçin. Yalnızca adları ve tarihleri gösterir.
+465	Orta
+466	Büyük
+467	Küçük
+468	Kilit Ekranı
+469	Widget
+470	İkamet
+471	%1$@, %2$@ sona erecek
+472	Birçok ülke, geçerliliği altı aydan az kalmış pasaportu kabul etmez; bu yüzden bundan bir ay önce başlayın.
+473	İtalya’da, izin bitmeden en az altmış gün önce başvurmanız gerekir.
+474	Randevu ve evraklar için iki ay yeter.
+475	Başka bir evrak ekle
+476	Başlangıç için bir liste. İstediğiniz gibi değiştirin. %@
+477	Evraklar konsolosluktan konsolosluğa değişir, bu yüzden randevudan önce kendi konsolosluğunuzdan kontrol edin.
+478	Gerekli evraklar izin türüne göre değişir, bu yüzden postaneden ya da göç idaresinden kontrol edin.
+479	Evraklar ülkeden ülkeye değişir, bu yüzden belgeyi veren makamdan kontrol edin.
+480	Hazır olanları tek dosyada birleştirin
+481	Yenileme dosyası: %@
+482	Hemen başvur
+483	Yenilemeye şimdi başlayın
+484	%@ tarihinden önce başvurun
+485	%@ tarihinden önce yenilemeye başlayın
+486	%1$@ kaldı. %2$@
+487	Eksik
+488	Bir belgeyle bağlayın
+489	Apple Intelligence ile
+490	Khazna kendi başına okur; tanımadığı belgeler için telefondaki Apple Intelligence’dan yararlanır.
+491	Apple Intelligence olmadan
+492	Khazna’nın tanımadığı belgeleri de anlaması için telefonun Ayarlar’ından Apple Intelligence’ı açın. Okuma telefonda kalır.
+493	Apple Intelligence indiriliyor
+494	İndirme tamamlanınca kendiliğinden çalışacak.
+495	Telefonda
+496	Khazna pasaportları, kartları, biletleri ve rezervasyonları kendi başına okur.
+497	Ayarlar
+498	Yedek için parola
+499	En az altı karakter
+500	Yedek parolası
+501	Geri yükle
+502	Kapalı
+503	Açık
+504	Durdu
+505	Pasaport iki dokunuşta
+506	Telefonun arkasında
+507	Telefonun Ayarlar’ını açın, sonra «Erişilebilirlik», sonra «Dokunma».
+508	Sayfanın altında «Arkaya Dokunma»yı, sonra «Çift Dokunma»yı seçin.
+509	«Pasaportu aç» kısayolunu seçin. Görmüyorsanız önce Kısayollar uygulamasından ekleyin.
+510	«Pasaportu aç», Eylem düğmesi, Denetim Merkezi, Kilit Ekranı için ve Khazna simgesine basılı tutarak da kullanılabilir.
+511	Telefonunuzu kilitli teslim edin
+512	Telefonun Ayarlar’ını açın, sonra «Erişilebilirlik», sonra «Güdümlü Erişim»i açın.
+513	Teslim modunu açın, sonra yan düğmeye üç kez basıp oturumu başlatın. Siz bitirene kadar kimse Khazna’dan çıkamaz.
+514	Bunu açık her belgenin içinde bulursunuz. Tek başına Khazna’yı bir belgeye kilitler, ama telefonu tutan kişi yine Ana Ekran’a dönebilir. Bu iki adım bunu da engeller.
+515	Ana Ekran ve Kilit Ekranı
+516	Yedek kaydet
+517	Yedekten geri yükle
+518	Seçtiğiniz bir parolayla şifrelenmiş tek dosya. Parola olmadan kimse açamaz. Khazna’yı silmek belgelerinizi de siler, bu yüzden otomatik yedeklemeyi açın.
+519	Son kullanma tarihinden önce hatırlat
+520	Dil
+521	Okuyucu
+522	Bağlantıyı kes
+523	Hesap yok, aradaki bir sunucu da yok. Belgeleriniz, siz paylaşmadıkça ya da şifreli olarak klasörünüze giden otomatik yedeklemeyi açmadıkça telefonunuzdan çıkmaz. İnternet yalnızca istediğiniz şeyler için kullanılır: açtığınız bir bağlantı, bağladıysanız e-postanız ve seyahat gününüzdeki havaalanı panosu.
+524	Özel bir uygulama, hiçbir devlet kurumuna bağlı değil
+525	Belgelerinizin bir kopyasını kaydetmek için
+526	Khazna yedeği.khazna
+527	Yedek kaydedilemedi: belgelerden biri okunamıyor.
+528	Bu yedekte belge yok.
+529	Geri yüklendi. Belge sayısı: %@
+530	Kraliyet
+531	Gece
+532	Kâğıt
+533	Deniz
+534	Biniş
+535	Süre
+536	Yolcu
+537	Biniş kartı kodu. Büyütmek için dokunun
+538	Check-in’den sonra ekleyin
+539	Biniş kartı kodu. Kapatmak için dokunun
+540	Telefonla aynı
+541	Belgeleriniz kendi dilinde kalır. Yalnızca Khazna’nın kendi yazıları değişir.
+542	Tüm yolculuk belgeleri tek dosyada
+543	Yolculuk
+544	%@ yolculuğunun belgeleri
+545	Bu yolculukta sizinle
+546	Başka bir belge
+547	Yolculuktan çıkar
+548	Tüm belgeleriniz yolculukta
+549	Yolculuğa ekle
+550	Yolculuktan önce sona erer
+551	Yolculuktan sonra altı aydan az kalır ve birçok ülke kabul etmez
+552	Gidiş
+553	Dönüş
+554	Renk: %@
+555	Belge listeniz okunamadı. Dosyalar hâlâ kayıtlı, bu yüzden uygulamayı silmeyin.
+556	Belge kaydedilemedi. Telefonunuzda boş alan olduğundan emin olun.
+557	Khazna’da %@
+558	Yarın: %@ yolculuğunuz
+559	Kalkış %@. Henüz check-in yapmadıysanız yapın ve biniş kartını bilete ekleyin.
+560	%@ yolculuğunuz 3 saat sonra
+561	Kalkış %@. Bilet ve pasaport Khazna’da hazır.
+562	Yarın: %@
+563	Randevu %@
+564	, %@
+565	%1$@ sonra sona erecek%2$@
+566	, ve birçok ülke altı ay geçerli pasaport ister.
+567	. Yenileme başvurusu zamanı geldi, dosyası Khazna’da hazır.
+568	. Khazna’daki yenileme dosyası eksik olanı söyler.
+569	Şimdi havaalanına çıkın
+570	Böylece kalkıştan iki saat önce orada olursunuz.
+571	Koltuk %@
+572	Biniş zamanı
+573	Otomatik yedekleme durdu
+574	Düzeltmek için dokunun
+575	Yukarı taşı
+576	Aşağı taşı
+577	Birkaç belgeden tek dosya
+578	Daha fazla
+579	Pasaportunuzla başlayın
+580	Bir kez tarayın, sonra ihtiyacınız olduğunda yüzünüzle açın. Her şey telefonunuzda kalır.
+581	Pasaport ekle
+582	Yedekten geri yükle
+583	Süresi doldu
+584	Bugün sona eriyor
+585	%@ sonra sona erecek
+586	Önce Dosyalar uygulamasına kaydedin, sonra oradan ekleyin.
+587	Dosya
+588	Havaalanı panosundan, %@
+589	%@ havaalanına çıkın
+590	Valiz, sonra güvenlik
+591	Check-in %@
+592	Kapı%@ yönüne yürüyün
+593	Biniş saati
+594	Biniş kapısı%@
+595	Kapı kapanıyor
+596	Kapı%@ kapanıyor
+597	%@ yolunda
+598	Hoş geldiniz, güvenle vardınız
+599	Uçuş iptal edildi
+600	Saat değişti: kalkış %@
+601	%@ havaalanında olun
+602	Kapı duyurulduğunda size haber vereceğiz
+603	Pasaportunuzu ve biniş kartınızı hazır tutun
+604	%@, pasaportunuzu hazır tutun
+605	Varış %@
+606	%1$@, tahmini varış %2$@
+607	Havayolu ile iletişime geçin
+608	varışa kadar
+609	kalkışa kadar
+610	%@ kadar
+611	Belgelerinizi burada görmek için uygulamayı açın
+612	Yakında sona erecek bir şey yok
+613	Yarın
+614	Valiz: %@ kaldı
+615	Valiz hazır
+616	%@ sona eriyor
+617	Sayfalar: %@
+618	ÖÖ
+619	ÖS
+620	%1$@ – %2$@
+621	Rotayı aç
+622	Belgeniz okunuyor
+623	Pasaportu aç
+624	Kartlar: %@
+625	Görseller: %@
+626	Hizmetler
+627	Yedekler
+628	Tercihler
+629	Hakkında
+630	Kıyafet
+631	İlaçlar
+632	Tuvalet malzemeleri
+633	Telefon şarj aleti
+634	El bagajında powerbank
+635	Kulaklık
+636	Nakit ve banka kartı
+637	Ev anahtarları
+638	Aile için hediyeler
+639	Priz adaptörü
+640	Eski pasaport
+641	Konsolosluk kayıt kartı
+642	İkamet izni
+643	Kimlik kartı
+644	Beyaz fonda pasaport fotoğrafları, 3,5 × 4,5 cm
+645	Pasaport başvuru formu
+646	Ücret ödeme makbuzu
+647	Mevcut ehliyet
+648	Geçerli pasaport veya kimlik kartı
+649	Vergi numarası
+650	Güncel pasaport fotoğrafı
+651	Ehliyet ücret makbuzu
+652	Sağlık muayene randevusu
+653	Mevcut kart
+654	Güncel pasaport fotoğrafları
+655	Adres belgesi
+656	Ödeme makbuzu veya harç pulu
+657	Geçerli pasaport
+658	Mevcut ikamet izni
+659	İş sözleşmesi
+660	İkamet belgesi
+661	Maaş bordroları veya gelir beyanı
+662	Ödeme makbuzları ve harç pulu
+663	Sağlık kartı
+664	Maaş bordrosu
+665	Vergi belgesi
+666	Kira sözleşmesi
+667	Banka ekstresi
+668	Ticaret sicili kaydı
+669	Fatura
+670	Makbuz
+671	iCloud Drive
+672	Doğrudan pasaportunuzda Khazna’yı açar, sonra Face ID ister.
+673	Doğrudan pasaportunuzda Khazna’yı açar.
+674	Bir sonraki yolculuğunuz ve en yakın sona erecek belge.
+675	Uçuş %@

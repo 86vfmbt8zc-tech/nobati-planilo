@@ -278,7 +278,7 @@ struct TicketPager: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(width: width, height: width * TicketView.ratio)
             if l.count > 1 {
-                Picker(L("الرحلة"), selection: $leg.animation()) { ForEach(l.indices, id: \.self) { i in Text(l.count == 2 ? [L("الذهاب"), L("العودة")][i] : L("رحلة %@", digits(i + 1))).tag(i) } }
+                Picker(L("الرحلة"), selection: $leg.animation()) { ForEach(l.indices, id: \.self) { i in Text(l.count == 2 ? [L("الذهاب"), L("العودة")][i] : L("الرحلة %@", digits(i + 1))).tag(i) } }
                     .pickerStyle(.segmented).frame(maxWidth: 260)
             }
         }
