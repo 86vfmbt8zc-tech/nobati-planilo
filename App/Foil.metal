@@ -4,11 +4,13 @@ using namespace metal;
 
 // ضوء ثابت في الغرفة، والوثيقة هي التي تميل مع الهاتف.
 // ما بين السهمين يعمل هنا وفي معاينة المتصفح (Design/foil): الدوائر والخطوط مرسومة بالحساب، فتبقى حادة وهي تدور.
-// الصورة التي معها (FoilArt): الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق اسمه
+// الصورة التي معها (FoilArt): الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق «نسخة رقمية»
 
 #define fn static
 #define ART texture2d<half> art
-#define TAP(p) float3(art.sample(foilTap, p).rgb)
+// نصفها الأيسر الأشكال، ونصفها الأيمن علم البلد بألوانه
+#define TAP(p) float3(art.sample(foilTap, float2(clamp((p).x, 0.002, 0.998) * 0.5, (p).y)).rgb)
+#define FLAG(p) float3(art.sample(foilTap, float2(clamp((p).x, 0.002, 0.998) * 0.5 + 0.5, (p).y)).rgb)
 constexpr sampler foilTap(filter::linear, address::clamp_to_edge);
 
 // >>>
@@ -144,7 +146,7 @@ fn Film pageArt(ART, float2 p, float lean, float px, float3 one, float3 two) {
     if (r < 0.34) f = lay(f, inkHue(r * 1.6 + drift + 0.3, one, two), rule(r * 52.0, 52.0, 0.00090, px) * smoothstep(0.34, 0.20, r) * 0.80 * glow(lean, 0.55 + r));
     // خريطة البلد في الوسط
     f = lay(f, inkHue(p.y * 0.5 + drift + 0.55, one, two), engraved(art, p - float2(0.70, 0.47), 0.240, 4.0, 0.0, 52.0, px) * 0.85 * glow(lean, 0.0));
-    // الرمز في دائرة، حولها «نسخة رقمية»
+    // علم البلد في دائرة، حولها «نسخة رقمية»
     c = p - float2(1.085, 0.375);
     r = length(c);
     if (r < 0.215) {
@@ -152,8 +154,13 @@ fn Film pageArt(ART, float2 p, float lean, float px, float3 one, float3 two) {
         float ring = min(abs(r - 0.156), abs(r - 0.206)), v = (0.1995 - r) / 0.037, u = fract(atan2(c.y, c.x) / 6.28318 * 4.0 + 0.1);
         k = 0.85 * (1.0 - smoothstep(0.0013, 0.0013 + px * 1.2, ring));
         if (v > 0.0 && v < 1.0) k = max(k, 0.85 * TAP(float2(u, v * 0.125)).z);
-        k = max(k, engraved(art, c, 0.145, 0.0, 0.5, 70.0, px));
         f = lay(f, hue, k * glow(lean, 0.30));
+        if (r < 0.149) {
+            // قماش مطبوع: خطوط رفيعة فوق ألوان العلم، ولمعة تعبره مع الميل
+            float weave = rule((c.y + 0.010 * sin(c.x * 26.0)) * 74.0, 76.0, 0.0012, px), sweep = 0.5 + 0.5 * cos(6.28318 * (c.x * 1.6 + c.y * 0.8 - lean * 2.2));
+            float3 flag = mix(FLAG(c / 0.298 + 0.5), hue, 0.10 + 0.16 * weave);
+            f = lay(f, mix(flag, float3(1.0), 0.30 * sweep * sweep * sweep), smoothstep(0.149, 0.149 - px * 1.5, r) * (0.40 + 0.42 * glow(lean, 0.30)));
+        }
     }
     // أشكال البلد الأخرى، كل واحد في ركن وبمقاس
     f = lay(f, inkHue(p.x + drift + 0.70, one, two), engraved(art, p - float2(0.560, 0.190), 0.085, 1.0, -0.6, 88.0, px) * glow(lean, 0.62));

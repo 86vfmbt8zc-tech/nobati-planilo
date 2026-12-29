@@ -26,13 +26,13 @@ struct FoilArt: @unchecked Sendable {
     static let side: CGFloat = 512
     static let plain = ["star12", "laurel", "star5", "olive"]
 
-    /// الأحمر خريطة البلد، والأخضر أشكاله الأربعة، والأزرق «نسخة رقمية»
+    /// نصفان: الأيسر أحمره خريطة البلد وأخضره أشكاله الأربعة وأزرقه «نسخة رقمية»، والأيمن علمه
     static func draw(_ n: Nation?) -> UIImage {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
         f.opaque = true
         f.preferredRange = .standard
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: f).image { c in
+        return UIGraphicsImageRenderer(size: CGSize(width: side * 2, height: side), format: f).image { c in
             UIColor.black.setFill()
             c.fill(CGRect(x: 0, y: 0, width: side, height: side))
             func put(_ im: UIImage?, _ r: CGRect, _ color: UIColor) { im?.withTintColor(color, renderingMode: .alwaysOriginal).draw(in: r, blendMode: .plusLighter, alpha: 1) }
@@ -40,6 +40,17 @@ struct FoilArt: @unchecked Sendable {
             put(n.flatMap { UIImage(named: $0.map) } ?? UIImage(named: "Shapes/" + l[0]), CGRect(x: 0, y: 0, width: side, height: side), .red)
             for i in 0..<4 { put(UIImage(named: "Shapes/" + l[i]), CGRect(x: CGFloat(i % 2) * side / 2, y: CGFloat(i / 2) * side / 2, width: side / 2, height: side / 2), .green) }
             put(ribbon(), CGRect(x: 0, y: 0, width: side, height: 64), .blue)
+            // النصف الأيمن: العلم بألوانه، يملأ مربعه
+            let half = CGRect(x: side, y: 0, width: side, height: side)
+            c.cgContext.clip(to: half)
+            if let flag = n.flatMap({ UIImage(named: $0.flag) }) {
+                let k = max(side / flag.size.width, side / flag.size.height), w = flag.size.width * k, h = flag.size.height * k
+                flag.draw(in: CGRect(x: half.midX - w / 2, y: half.midY - h / 2, width: w, height: h))
+            } else {
+                UIColor.white.setFill()
+                c.fill(half)
+                UIImage(named: "Shapes/" + l[0])?.withTintColor(UIColor(red: 0.72, green: 0.54, blue: 0.20, alpha: 1), renderingMode: .alwaysOriginal).draw(in: half.insetBy(dx: 70, dy: 70))
+            }
         }
     }
 

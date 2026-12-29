@@ -1,5 +1,5 @@
 <!DOCTYPE html><meta charset="utf-8"><style>@font-face{font-family:K;src:url(../../Resources/Fonts/KhaznaKufi.ttf)}body{margin:0;background:#111}canvas{display:block}</style><canvas id="c"></canvas><script type="module">
-const glsl=s=>'#define fn\n#define float2 vec2\n#define float3 vec3\n#define fmod mod\n#define atan2(y,x) atan(y,x)\n#define ART sampler2D art\n#define TAP(p) texture(art,p).rgb\n'+s.split('// >>>')[1].split('// <<<')[0]
+const glsl=s=>'#define fn\n#define float2 vec2\n#define float3 vec3\n#define fmod mod\n#define atan2(y,x) atan(y,x)\n#define ART sampler2D art\n#define TAP(p) texture(art,vec2(clamp((p).x,.002,.998)*.5,(p).y)).rgb\n#define FLAG(p) texture(art,vec2(clamp((p).x,.002,.998)*.5+.5,(p).y)).rgb\n'+s.split('// >>>')[1].split('// <<<')[0]
 const load=u=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j(u);i.src=u})
 const S=512
 async function atlas(n){ await document.fonts.load('80px K'); const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,S,S)
@@ -10,7 +10,7 @@ async function atlas(n){ await document.fonts.load('80px K'); const c=document.c
   const put=(s,x,w,f)=>{let z=48;do{q.font=f.replace('SZ',z);if(q.measureText(s).width<=w)break}while(--z>12);q.fillText(s,x,33)}
   const ar=/[؀-ۿ]/.test(n.name); put('نسخة رقمية',S*.25,S*.40,'SZpx K');put('نسخة رقمية',S*.75,S*.40,'SZpx K')
   for(const x of [.01,.5]){q.save();q.translate(S*x,32);q.rotate(Math.PI/4);q.fillRect(-6,-6,12,12);q.restore()}
-  tint(t,0,0,S,64,'#00f'); return c }
+  tint(t,0,0,S,64,'#00f'); const w=document.createElement('canvas');w.width=2*S;w.height=S;const v=w.getContext('2d');v.drawImage(c,0,0);const F=await load(`../../Resources/Assets.xcassets/Nations/flag-${n.map}.imageset/flag-${n.map}.png`),k=Math.max(S/F.width,S/F.height);v.beginPath();v.rect(S,0,S,S);v.clip();v.drawImage(F,1.5*S-F.width*k/2,S/2-F.height*k/2,F.width*k,F.height*k); return w }
 let gl,P,tex=[]
 const U=n=>gl.getUniformLocation(P,n)
 window.start=async(ns,page)=>{ const c=document.getElementById('c'); gl=c.getContext('webgl2',{preserveDrawingBuffer:true}); const core=await(await fetch('../../App/Foil.metal')).text(), main=await(await fetch('page.glsl')).text()
