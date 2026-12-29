@@ -347,3 +347,8 @@ extension Trips {
         return nil
     }
 }
+
+extension Doc {
+    /// صورتها الصغيرة في القوائم: القطار قطار، لا طائرة
+    var symbol: String { rail.map { $0.bus == true ? "bus.fill" : "tram.fill" } ?? kind.icon }
+}

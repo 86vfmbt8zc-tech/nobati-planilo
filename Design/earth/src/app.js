@@ -45,7 +45,33 @@ const lines = {
 }; for (const l of Object.values(lines)) scene.add(l)
 const O = new Vector3()
 /** ارتفاع الطريق عند جزء منه */
-const pointAt = f => { const l = plan.line, n = l.length - 1, x = clamp(f, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)), u = x - i, a = l[i], b = l[i + 1]; return [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)] }
+const flat = f => { const l = plan.line, n = l.length - 1, x = clamp(f, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)), u = x - i, a = l[i], b = l[i + 1]; return [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)] }
+// الإقلاع والهبوط على خط المدرج: تستدير الطائرة بعده إلى طريقها، وقبله إليه. الأرقام كيلومترات
+const STRAIGHT = 6, ROUND = 20
+let bends = [null, null], long = 0, fade = 0
+const toward = (a, b) => Math.atan2((b[1] - a[1]) * Math.cos((a[0] + b[0]) / 2 * D), b[0] - a[0]) / D
+function shape() {
+  const { a, b, line } = plan; bends = [null, null]; long = a && b && line.length > 1 ? km(a, b) : 0; fade = Math.min(100, long * .42)
+  if (long < 90) return
+  bends = [[a.strip, toward(flat(0), flat(.01))], [b.strip, toward(flat(.99), flat(1))]].map(([strip, course]) => {
+    if (strip === undefined) return null
+    const n = 80, x = [0], y = [0], c = course * D
+    for (let i = 1; i <= n; i++) { const u = clamp((ROUND * (i - .5) / n - STRAIGHT) / (ROUND - STRAIGHT), 0, 1), h = turn(strip, course, u * u * (3 - 2 * u)) * D; x.push(x[i - 1] + (Math.sin(h) - Math.sin(c)) * ROUND / n); y.push(y[i - 1] + (Math.cos(h) - Math.cos(c)) * ROUND / n) }
+    return s => { if (s >= fade) return [0, 0]; if (s >= ROUND) { const u = (s - ROUND) / (fade - ROUND), w = 1 - u * u * (3 - 2 * u); return [x[n] * w, y[n] * w] } const k = s / ROUND * n, i = Math.min(n - 1, Math.floor(k)); return [mix(x[i], x[i + 1], k - i), mix(y[i], y[i + 1], k - i)] }
+  })
+}
+function bent(p, f) {
+  const s = clamp(f, 0, 1) * long, [i, j] = bends, a = i ? i(s) : [0, 0], b = j ? j(long - s) : [0, 0], x = a[0] - b[0], y = a[1] - b[1]
+  return x || y ? [p[0] + y / 111.2, p[1] + x / (111.2 * Math.cos(p[0] * D)), p[2]] : p
+}
+const pointAt = f => bent(flat(f), f)
+const heading = f => { const e = .35 / Math.max(long, 1); return toward(pointAt(clamp(f - e, 0, 1 - e)), pointAt(clamp(f + e, e, 1))) }
+/** نقاط على جزء من الطريق: أكثر قرب الطائرة وقرب المدينتين */
+function steps(s, end) {
+  const n = 70, l = []; for (let i = 1; i <= n; i++) l.push(s + (end - s) * (i / n) ** 1.6)
+  if (long) for (let k = 1; k < 40; k++) for (const f of [k * 1.1 / long, 1 - k * 1.1 / long]) if (end ? f > s : f < s) l.push(f)
+  return l.sort((a, b) => end ? a - b : b - a)
+}
 let roadAt = -1, roadLift = -1, roadZoom = -1
 function road(force) {
   if (!plan.line.length) return
@@ -54,13 +80,13 @@ function road(force) {
   roadAt = s; roadLift = lift; roadZoom = kmpx
   at(P.lat, P.lon, 0, O)
   const low = kmpx * 2.2, hi = h => Math.max(h / 1000 * lift, low), me = [P.lat, P.lon, P.h], r = pointAt(s), dy = P.lat - r[0], dx = P.lon - r[1]
-  const ahead = [me], n = 90
-  for (let i = 1; i <= n; i++) { const u = i / n, p = pointAt(s + (1 - s) * u), k = (1 - u) ** 1.5; ahead.push([p[0] + dy * k, p[1] + dx * k, p[2]]) }
+  const ahead = [me]
+  for (const f of steps(s, 1)) { const p = pointAt(f), k = ((1 - f) / Math.max(1e-6, 1 - s)) ** 1.5; ahead.push([p[0] + dy * k, p[1] + dx * k, p[2]]) }
   lines.ahead.put(s < .998 ? ahead : [], hi, O)
   // ما مضى: من الطائرة رجوعًا
   let past = [me]
   const real = trail ? trail.filter(p => p[3] <= P.clock) : []
-  if (real.length > 1) past.push(...real.reverse()); else if (s > .002) for (let i = 89; i >= 0; i--) past.push(pointAt(s * i / 90))
+  if (real.length > 1) past.push(...real.reverse()); else if (s > .002) for (const f of steps(s, 0)) past.push(pointAt(f))
   past = past.filter((p, i) => !i || Math.hypot(p[0] - me[0], p[1] - me[1]) * 111 > kmpx * 3)
   const flew = P.air || s >= .998
   lines.past.put(flew ? past : [], hi, O); lines.under.put(flew && P.h > 1500 ? past : [], () => low * .4, O)
@@ -93,7 +119,7 @@ function label() {
         if (s.kind === 'end') c.push([x - s.w / 2, y + 12], [x - s.w / 2, y - s.h - 12])
         for (const [l, t] of c) {
           const b = [l - 4, t - 1, l + s.w + 4, t + s.h + 1]
-          if (l < 6 || l + s.w > W - 6 || t < room.top - 24 || t + s.h > H - room.bottom + 6 || used.some(u => u[0] < b[2] && u[2] > b[0] && u[1] < b[3] && u[3] > b[1])) continue
+          if (l < 6 || l + s.w > W - 6 || t < room.top || t + s.h > H - room.bottom + 6 || used.some(u => u[0] < b[2] && u[2] > b[0] && u[1] < b[3] && u[3] > b[1])) continue
           ok = true; used.push(b, [x - 6, y - 6, x + 6, y + 6]); s.e.style.transform = `translate(${l.toFixed(1)}px,${t.toFixed(1)}px)`; const i = s.e.firstElementChild; if (i && i.tagName === 'I') i.style.transform = `translate(${(x - l).toFixed(1)}px,${(y - t).toFixed(1)}px)`; break
         }
       }
@@ -104,7 +130,7 @@ function label() {
 }
 
 // ———————————————————————————— أين ننظر
-const best = d => Math.max(d, ground.finest(P.lat, P.lon) * H * .30)                    // لا نقترب أكثر مما تسمح به الصورة
+const best = d => Math.max(d, ground.finest(P.lat, P.lon) * H * .62)                    // لا نقترب أكثر مما تسمح به الصورة
 const chase = () => { const h = P.h / 1000; return { lat: P.lat, lon: P.lon, d: clamp(best(11 + 33 * Math.min(h, 10.5)) * zoom, 9, 9000), tilt: clamp(mix(58, 68.5, Math.min(1, h / 6)) + lean, 0, 76), turn: P.course + 9 + spin, drop: 36 } }
 const above = () => { const c = chase(); return { ...c, tilt: clamp(lean, 0, 76), turn: spin, d: c.d * mix(1.3, 2.7, Math.min(1, P.h / 8000)), drop: 0 } }
 let whole = null
@@ -130,7 +156,7 @@ function setPlane() {
   const size = mix(104, 46, clamp((kmpx - .55) / 1.2, 0, 1)), k = kmpx * size / 34, wide = 34 * k, h = P.h / 1000, show = Math.max(h, Math.min(1, h * 2.5) * wide * .34)
   lift = h > .3 ? show / h : 1
   east(P.lat, P.lon, e1); north(P.lat, P.lon, n1); at(P.lat, P.lon, 0, tp); up.copy(tp).normalize()
-  const strip = (P.done < .5 ? plan.a : plan.b)?.strip ?? P.course, c = turn(strip, P.course, clamp(P.h / 900, 0, 1)) * D, f = fw.copy(n1).multiplyScalar(Math.cos(c)).addScaledVector(e1, Math.sin(c)), nose = f.clone(), pitch = (P.pitch || 0) * D
+  const strip = (P.done < .5 ? plan.a : plan.b)?.strip ?? P.course, c = (P.pure ? P.course : turn(strip, P.course, clamp(P.h / 900, 0, 1))) * D, f = fw.copy(n1).multiplyScalar(Math.cos(c)).addScaledVector(e1, Math.sin(c)), nose = f.clone(), pitch = (P.pitch || 0) * D
   nose.multiplyScalar(Math.cos(pitch)).addScaledVector(up, Math.sin(pitch)); const y = up.clone().addScaledVector(nose, -up.dot(nose)).normalize(), z = new Vector3().crossVectors(nose, y)
   basis.makeBasis(nose, y, z); plane.quaternion.setFromRotationMatrix(basis); plane.position.copy(tp).addScaledVector(up, show + 3.6 * k); plane.scale.setScalar(k); plane.updateMatrixWorld()
   // الظل حيث تلقيه الشمس، ولا يبتعد كثيرًا
@@ -193,13 +219,14 @@ window.Earth = {
   /** الرحلة: الطرفان، والطريق، والأسماء، ومن أين نبدأ */
   setup(o) {
     Object.assign(plan, o); document.documentElement.dir = plan.ltr ? 'ltr' : 'rtl'; if (o.room) room = o.room
-    whole = null; names(); roadAt = -1; if (o.view) mode = o.view
+    whole = null; shape(); names(); roadAt = -1; if (o.view) mode = o.view
     if (o.intro && !calm) { Object.assign(V, fit()); Object.assign(V, { d: 15000, tilt: 0, lat: V.lat - 6, lon: V.lon - 8 }); fly(o.intro) } else { Object.assign(V, goal()); move = null }
     dirty = 4
   },
   /** مكان الطائرة. يصل كل ثانية، أو كل لحظة عند الإعادة */
   now(o) {
     const n = performance.now(), v = { lat: o.lat, lon: o.lon, h: o.h, course: o.course, done: o.done, pitch: o.pitch || 0, clock: o.clock || Date.now() }
+    P.pure = !!o.pure; if (P.pure && plan.line.length) { [v.lat, v.lon] = bent([v.lat, v.lon, v.h], v.done); v.course = heading(v.done) }   // حساب بالوقت، بلا قمر ملاحة
     P.real = o.real; const was = P.air; P.air = !!o.air; if (o.trail !== undefined) { trail = o.trail; roadAt = -1 }
     if (!to || km(P, v) > 400 || o.jump) { from = { ...v }; Object.assign(P, v); span = 1 } else { from = { lat: P.lat, lon: P.lon, h: P.h, course: P.course, done: P.done, pitch: P.pitch || 0, clock: P.clock }; span = clamp(n - t0, 16, 1200) }
     to = v; t0 = n; if (was !== P.air) roadAt = -1; dirty = Math.max(dirty, 1)

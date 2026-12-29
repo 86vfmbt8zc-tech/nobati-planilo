@@ -1,5 +1,5 @@
 """الأرض من صورتين: اليابسة من سنتينل ٢، والبحر من ناسا. يخرج مربعات ويب جاهزة"""
-import json,math,os,sys,collections
+import json,math,os,sys,collections,shutil
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
@@ -9,7 +9,7 @@ from shapely import make_valid
 from concurrent.futures import ProcessPoolExecutor
 from plan import tiles
 
-HERE=os.path.dirname(os.path.abspath(__file__)); OUT=HERE+'/out3'
+HERE=os.path.dirname(os.path.abspath(__file__)); OUT=HERE+'/out4'; OLD=os.environ.get('OLD')
 W=20037508.342789244
 _geo=None
 def geo():
@@ -94,6 +94,33 @@ def tone_sea(g,km):
     c=c*np.array([.72,.86,.88],np.float32)
     return np.clip(c+np.array([.004,.014,.026],np.float32),0,1)
 
+def sand(z,X,Y,NX,NY):
+    """لون الرمل من ناسا، ومتوسط سنتينل حوله، وأين نبدّله. يُحسب عند التكبير ٩ ثم يكبر، فلا يظهر حد بين درجتين"""
+    n=2**z
+    if math.degrees(math.atan(math.sinh(math.pi*(1-2*(Y+NY)/n))))>36.5: return None,None
+    if z>9:
+        q=2**(z-9); i,j=math.floor(X/q)-1,math.floor(Y/q)-1; I,J=math.ceil((X+NX)/q)+1,math.ceil((Y+NY)/q)+1
+        f,k=sand(9,i,j,I-i,J-j)
+        if k is None: return None,None
+        A=np.concatenate([f,k[...,None]],-1); B=((X/q-i)*256,(Y/q-j)*256,((X+NX)/q-i)*256,((Y+NY)/q-j)*256)
+        U=np.stack([np.asarray(Image.fromarray(A[...,c]).resize((NX*256,NY*256),Image.BICUBIC,box=B)) for c in range(5)],-1)
+        return U[...,:4],np.clip(U[...,4],0,1)
+    e=mosaic('eox',z,X,Y,NX,NY).astype(np.float32)/255; G=raw(z,X,Y,NX,NY); km=wide(z,Y+NY/2)
+    L=(land(X/n,Y/n,(X+NX)/n,(Y+NY)/n,NX*256,NY*256)>.5).astype(np.float32)
+    # نقاط الساحل في صورة ناسا مخلوطة بماء البحر: نأخذ لون ما وراءها من اليابسة
+    dry=(nd.distance_transform_edt(L>.5)*km>max(1.1,km*1.4)).astype(np.float32)
+    def soft(a,w,s):
+        v=nd.gaussian_filter(w,s,mode='nearest'); return nd.gaussian_filter(a*w[...,None],(s,s,0),mode='nearest')/np.maximum(v,1e-4)[...,None],v
+    g2=G@G3; G=np.clip((g2[...,None]+(G-g2[...,None])*.9)*1.06,0,1)
+    s1=max(.8,.45/km); near,v1=soft(G,dry,s1); far,v2=soft(G,dry,max(2.,6/km)); t=np.clip((v1-.04)/.2,0,1)[...,None]
+    C=G*0+near*t+far*(1-t)
+    T=tone_land(e); l=T@G3; M=soft(l[...,None],L*np.clip((l-.30)/.12,0,1)+1e-3,max(1.3,.9/km))[0]
+    B,_=soft(e,L+1e-4,max(1.2,3.5/km))
+    k=np.clip(((B@G3)-.56)/.24,0,1)*np.clip((B[...,0]-B[...,2])*4,0,1)*np.clip(v2/.02,0,1)
+    la=np.degrees(np.arctan(np.sinh(np.pi*(1-2*(Y+(np.arange(NY*256)+.5)/256)/n))))
+    k=k*np.clip((36.3-la)/1.6,0,1)[:,None]
+    return np.concatenate([C,M],-1).astype(np.float32),k.astype(np.float32)
+
 def region(z,x0,y0,nx,ny):
     n=2**z; pad=1 if z>=5 else 0
     X,Y,NX,NY=x0-pad,y0-pad,nx+2*pad,ny+2*pad
@@ -127,18 +154,23 @@ def region(z,x0,y0,nx,ny):
     else: extra=extra*0
     S=np.clip(s+extra*.95,0,1)
     T=tone_land(e)
-    # الصحراء محترقة الضوء في الصورة الأولى: نأخذ رمالها من صورة ناسا
-    k=np.clip((nd.gaussian_filter(e@G3,7)-.60)/.27,0,1)[...,None]*np.clip((e[...,0]-e[...,2])*4,0,1)[...,None]
-    # جنوبًا فقط، وفي الصور البعيدة: المدن البيضاء في الشمال تبقى بتفاصيلها
-    la=np.degrees(np.arctan(np.sinh(np.pi*(1-2*(Y+(np.arange(NY*256)+.5)/256)/n))))
-    k=k*np.clip((35.6-la)/1.1,0,1)[:,None,None]*(z<=9)
-    if k.max()>0: G=raw(z,X,Y,NX,NY); g2=G@G3; T=T*(1-k)+np.clip((g2[...,None]+(G-g2[...,None])*.9)*1.06,0,1)*k
+    # الصحراء محترقة الضوء في الصورة الأولى: لونها من صورة ناسا، وتفاصيلها تبقى
+    f,k=sand(z,X,Y,NX,NY)
+    if k is not None:
+        l=T@G3; q=l/np.maximum(f[...,3],.05)
+        k=(k*np.clip((q-.50)/.22,0,1)*np.clip((l-.38)/.14,0,1))[...,None]                       # ظل أو ماء: يبقى بلونه
+        c=T/np.maximum(l,1e-3)[...,None]; c=1+(c/np.maximum(nd.gaussian_filter(c,(6,6,0),mode='nearest'),.05)-1)*.6
+        T=T*(1-k)+np.clip(f[...,:3]*np.power(np.clip(q,.4,1.8),1.2)[...,None]*c,0,1)*k
     o=T*L[...,None]+S*(1-L[...,None])
     o=o[pad*256:(pad+ny)*256,pad*256:(pad+nx)*256]
     return (np.clip(o,0,1)*255+.5).astype(np.uint8)
 
 def job(a):
     z,x0,y0,nx,ny,want=a
+    # شمال تونس لم يتغير فيه شيء: ننسخ ما خبزناه من قبل
+    if OLD and math.degrees(math.atan(math.sinh(math.pi*(1-2*(y0+ny+1)/2**z))))>36.5 and all(os.path.exists(f'{OLD}/{z}-{x}-{y}.webp') for x,y in want):
+        for x,y in want: shutil.copy(f'{OLD}/{z}-{x}-{y}.webp',f'{OUT}/{z}-{x}-{y}.webp')
+        return 0
     o=region(z,x0,y0,nx,ny); t=0
     for (x,y) in want:
         im=Image.fromarray(o[(y-y0)*256:(y-y0)*256+256,(x-x0)*256:(x-x0)*256+256])

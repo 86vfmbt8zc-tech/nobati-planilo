@@ -1,6 +1,6 @@
 """كل الصور في ملف واحد: علامة، عدد، مفاتيح مرتبة، بدايات، ثم الصور"""
 import os,struct,sys
-D='/home/claude/kzearth/out3'
+D='/home/claude/kzearth/out4'
 L=[]
 for f in os.listdir(D):
     z,x,y=map(int,f[:-5].split('-')); L.append((z*67108864+x*8192+y,f'{D}/{f}'))

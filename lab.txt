@@ -1,2 +1,4 @@
-KhaznaUITests/WalletUITests/test9Door
+KhaznaTests/ReadingTests/testInboxFindsWhatIsComing
+KhaznaTests/DayTests/testEarth
+KhaznaUITests/WalletUITests/test9Sky
 KhaznaUITests/WalletUITests/test9Map

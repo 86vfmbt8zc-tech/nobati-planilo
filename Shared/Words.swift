@@ -74,7 +74,7 @@ func hoursText(_ n: Int) -> String { !Lingo.arabic ? foreign(DateComponents(hour
 /// بعد «بعد» و«قبل»: بعد دقيقتين، بعد 5 دقائق
 func minutesText(_ n: Int) -> String { !Lingo.arabic ? foreign(DateComponents(minute: n), .minute) : counted(n, one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة", hundred: "دقيقة") }
 /// «بطاقتان، 5 بطاقات» في العربية. وفي غيرها «Cards: 5»، فلكل لغة جمعها
-func countText(_ n: Int, two: String, many: String, other: String) -> String { Lingo.arabic ? digits(n) + (n == 2 ? two : many) : L(other, digits(n)) }
+func countText(_ n: Int, two: String, many: String, other: String) -> String { Lingo.arabic ? (n == 2 ? two.trimmingCharacters(in: .whitespaces) : digits(n) + many) : L(other, digits(n)) }
 func pagesText(_ n: Int) -> String {
     guard Lingo.arabic else { return L("الصفحات: %@", digits(n)) }
     return counted(n, one: "صفحة واحدة", two: "صفحتان", few: "صفحات", many: "صفحة", hundred: "صفحة")

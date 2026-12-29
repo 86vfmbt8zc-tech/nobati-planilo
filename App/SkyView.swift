@@ -81,7 +81,7 @@ struct SkyView: View {
 
     private func plan(_ p: Airway.Place, _ t: Date, _ safe: EdgeInsets) -> EarthPlan {
         let up = p.phase != .ground && p.phase != .down
-        return EarthPlan(setup: setup, now: EarthPlan.now(p, clock: when(p, t), air: up), trail: EarthPlan.trail(mode == .trial ? [] : mode == .replay || over || flying(t) ? trail : []),
+        return EarthPlan(setup: setup, now: EarthPlan.now(p, clock: when(p, t), air: up, pure: mode == .trial || mode == .live && live.fix == nil), trail: EarthPlan.trail(mode == .trial ? [] : mode == .replay || over || flying(t) ? trail : []),
                          ends: [time(false, p), time(true, p)], look: look, home: home, top: Int(safe.top) + 48, bottom: Int(room + max(safe.bottom, 6)) + 4)
     }
 
@@ -95,7 +95,9 @@ struct SkyView: View {
             if over { return way.place(go.addingTimeInterval(way.air * 60), up: go) }
             return live.place(up, flying(t) ? t : min(t, go)) ?? way.place(t, up: go)
         case .trial:
-            return way.place(go.addingTimeInterval(part(t) * way.air * 60), up: go)
+            var p = way.place(go.addingTimeInterval(part(t) * way.air * 60), up: go)
+            if part(t) >= 1 { p.phase = .down }
+            return p
         case .replay:
             guard let a = trail.first, let z = trail.last, let d = Trail.at(trail, a.t + part(t) * (z.t - a.t)) else { return way.place(go, up: go) }
             let s = Airway.Spot(lat: d.lat, lon: d.lon), f = max(0, min(1, way.along(s))), m = (d.t - a.t) / 60

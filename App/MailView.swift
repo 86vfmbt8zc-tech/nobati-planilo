@@ -85,7 +85,7 @@ struct MailView: View {
     private func booking(_ f: Inbox.Found) -> some View {
         let have = vault.docs.first { $0.same(as: f.doc) }.map { !f.doc.adds(to: $0) } ?? false, d = f.doc
         return HStack(spacing: 13) {
-            Image(systemName: d.kind.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.gilt)
+            Image(systemName: d.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.gilt)
                 .frame(width: 42, height: 42).background(d.color, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(d.name).font(.headline)

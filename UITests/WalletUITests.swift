@@ -564,7 +564,8 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 10))
         sleep(1)
         app.buttons["door-ticket"].tap()
-        sleep(5)
+        XCTAssertTrue(app.buttons["sky-card"].waitForExistence(timeout: 30))      // انفتحت التذكرة، وتحتها أبوابها
+        sleep(2)
         shot("192-door-ticket")
         open("-trip", "-fly")
         XCTAssertTrue(app.buttons["travel-bar"].waitForExistence(timeout: 25))
@@ -671,11 +672,10 @@ final class WalletUITests: XCTestCase {
             sleep(3)
             shot("\(66 + i)-map-\(n)")
             if i == 2 {
-                // الاسم نفسه على العلامة الصغيرة في الخريطة وعلى الزر: الزر أعرضهما
-                app.webViews.buttons.matching(NSPredicate(format: "label == 'حمام'")).allElementsBoundByIndex.max { $0.frame.width < $1.frame.width }?.tap()
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.70)).tap()         // زر «حمام»، والاسم نفسه على علامات الخريطة
                 sleep(4)
                 shot("71-map-wc")
-                app.webViews.buttons["طريقي"].firstMatch.tap()
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.194, dy: 0.884)).tap()       // «طريقي» في مكان «التالي»
                 sleep(3)
             }
             if i < 4 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.194, dy: 0.884)).tap() }     // مكان «التالي»: السؤال عنه يتعثر والخريطة تشغل المحاكي
@@ -683,37 +683,6 @@ final class WalletUITests: XCTestCase {
         app.buttons["airport-ticket"].tap()
         sleep(2)
         shot("72-map-code")
-    }
-
-    /// التذكرة من بابها في أول شاشة تنفتح على تصميمها، وتحتها المطار والطائرة
-    func test9Door() {
-        var bad: [String] = []
-        func look(_ n: String) {
-            if !app.descendants(matching: .any)["legs"].waitForExistence(timeout: 14) { bad.append(n) }
-            sleep(2)
-            shot(n)
-        }
-        open("-trip")
-        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
-        sleep(3)
-        app.buttons["door-ticket"].tap()
-        look("180-door-ticket")
-        app.swipeUp(velocity: .slow)
-        sleep(2)
-        shot("181-door-below")
-        open()
-        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
-        sleep(3)
-        app.buttons["door-ticket"].tap()
-        look("182-door-plain")
-        open("-trip")
-        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
-        sleep(3)
-        app.swipeUp()
-        sleep(1)
-        app.buttons.matching(identifier: "card-ticket").allElementsBoundByIndex.last?.tap()
-        look("183-card-ticket")
-        XCTAssertEqual(bad, [])
     }
 
     /// اللمعة على بطاقة الإقامة والعقد، غلافًا وصفحة

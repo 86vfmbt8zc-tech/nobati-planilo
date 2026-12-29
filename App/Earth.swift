@@ -97,9 +97,10 @@ struct EarthPlan: Equatable {
     /// اتجاه المدرج بالدرجات، فتقف الطائرة عليه كما تقف
     private static let strips: [String: Double] = ["BLQ": 117, "TUN": 9, "DJE": 92, "NBE": 54, "MIR": 74, "VRN": 44, "BGY": 104, "MXP": 173, "VCE": 43, "FCO": 163, "ALG": 91]
 
-    static func now(_ p: Airway.Place, clock: Date, air: Bool) -> String {
+    /// pure: المكان كله حساب بالوقت، فتُقلع وتهبط على خط المدرج. وإذا أعطانا القمر مكانًا رسمناه كما هو
+    static func now(_ p: Airway.Place, clock: Date, air: Bool, pure: Bool = false) -> String {
         let pitch = p.phase == .climb ? 7.0 : p.phase == .descent ? -2.5 : p.phase == .cruise ? 1.5 : 0
-        return "{lat:\(p.spot.lat),lon:\(p.spot.lon),h:\(p.height),course:\(p.course),done:\(p.done),air:\(air),real:\(p.real),pitch:\(pitch),clock:\((clock.timeIntervalSince1970 * 1000).rounded())}"
+        return "{lat:\(p.spot.lat),lon:\(p.spot.lon),h:\(p.height),course:\(p.course),done:\(p.done),air:\(air),real:\(p.real),pure:\(pure),pitch:\(pitch),clock:\((clock.timeIntervalSince1970 * 1000).rounded())}"
     }
     static func trail(_ l: [Trail.Dot]) -> String { l.count < 3 ? "null" : "[" + l.map { "[\($0.lat),\($0.lon),\($0.h),\($0.t * 1000)]" }.joined(separator: ",") + "]" }
 }

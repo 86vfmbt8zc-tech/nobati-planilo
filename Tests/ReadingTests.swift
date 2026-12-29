@@ -80,12 +80,12 @@ final class ReadingTests: XCTestCase {
         await box.scan(force: true)
         XCTAssertNil(box.problem)
         // رسالتا الرحلة الواحدة حجز واحد، والحجز الذي لم يكتمل لا يظهر
-        XCTAssertEqual(box.found.map(\.doc.kind), [.hotel, .ticket])
+        XCTAssertEqual(box.found.map(\.doc.kind), [.hotel, .ticket, .ticket, .ticket])       // فندق، وتذكرتا قطار لمسافرين، وطائرة
         let t = try XCTUnwrap(box.found.last)
         XCTAssertEqual(t.doc.number, "21XXXX")
         XCTAssertEqual(t.uids.first, 11)
         XCTAssertNotNil(t.doc.flights?.first?.arrive)
-        XCTAssertEqual(box.fresh(v.docs).count, 2)
+        XCTAssertEqual(box.fresh(v.docs).count, 4)
         // إضافتها: الرسالة تصير بطاقة وملفًا
         let a = Agent()
         await a.run(.mail(try await box.messages(t.uids), t.doc), v)
@@ -94,7 +94,8 @@ final class ReadingTests: XCTestCase {
         XCTAssertFalse(v.docs[0].sensitive)
         XCTAssertGreaterThan(PDFDocument(url: v.url(v.docs[0]))?.pageCount ?? 0, 0)
         XCTAssertTrue(PDFDocument(url: v.url(v.docs[0]))?.string?.contains("21XXXX") ?? false)
-        XCTAssertEqual(box.fresh(v.docs).map(\.doc.kind), [.hotel])
+        XCTAssertEqual(box.fresh(v.docs).map(\.doc.kind), [.hotel, .ticket, .ticket])
+        XCTAssertTrue(box.fresh(v.docs).dropFirst().allSatisfy { $0.doc.rail != nil })
         // مرة ثانية لا تتكرر
         let b = Agent()
         await b.run(.mail(try await box.messages(t.uids), t.doc), v)

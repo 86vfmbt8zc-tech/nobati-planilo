@@ -200,7 +200,7 @@ struct TripView: View {
         let s = Trips.state(d, on: t.flights?.last?.depart)
         return Button { open(d) } label: {
             HStack(spacing: 14) {
-                Image(systemName: d.rail != nil ? "tram.fill" : d.kind.icon).foregroundStyle(d.color).frame(width: 28)
+                Image(systemName: d.symbol).foregroundStyle(d.color).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.name).foregroundStyle(.primary)
                     if !s.text.isEmpty { Text(s.text).font(.footnote).foregroundStyle(s.bad ? Color.orange : .secondary) }

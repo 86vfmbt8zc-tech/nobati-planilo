@@ -20,7 +20,8 @@ export class Ribbon extends Mesh {
   put(pts, h, O) {
     const n = pts.length; if (n < 2) { this.visible = false; return }
     const V = pts.map(p => at(p[0], p[1], h(p[2])).sub(O)), P = new Float32Array(n * 6), A = new Float32Array(n * 6), B = new Float32Array(n * 6), W = new Float32Array(n * 4), U = new Float32Array(n * 4), I = []; let l = 0
-    V.forEach((v, i) => { const a = V[Math.max(0, i - 1)], b = V[Math.min(n - 1, i + 1)]; if (i) l += v.distanceTo(a); for (const s of [0, 1]) { const j = i * 2 + s; v.toArray(P, j * 3); a.toArray(A, j * 3); b.toArray(B, j * 3); W[j * 2] = s * 2 - 1; W[j * 2 + 1] = l; U[j * 2] = i / (n - 1) } if (i < n - 1) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) })
+    V.forEach((v, i) => { const a = V[Math.max(0, i - 1)], b = V[Math.min(n - 1, i + 1)]; if (i) l += v.distanceTo(a); for (const s of [0, 1]) { const j = i * 2 + s; v.toArray(P, j * 3); a.toArray(A, j * 3); b.toArray(B, j * 3); W[j * 2] = s * 2 - 1; W[j * 2 + 1] = l; U[j * 2] = l } if (i < n - 1) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) })
+    for (let j = 0; j < n * 2; j++) U[j * 2] /= l || 1
     const g = this.geometry; g.dispose(); const q = this.geometry = new BufferGeometry(); q.setAttribute('position', new BufferAttribute(P, 3)); q.setAttribute('prev', new BufferAttribute(A, 3)); q.setAttribute('next', new BufferAttribute(B, 3)); q.setAttribute('way', new BufferAttribute(W, 2)); q.setAttribute('uv', new BufferAttribute(U, 2)); q.setIndex(I)
     this.position.copy(O); this.updateMatrixWorld(); this.visible = true
   }
