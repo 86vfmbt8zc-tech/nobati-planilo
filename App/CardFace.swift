@@ -51,7 +51,7 @@ struct CardFace: View, Equatable {
             .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous)
-                    .strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
+                    .strokeBorder(.white.opacity(guise == .folder ? 0 : 0.14), lineWidth: 0.5)
             }
             .drawingGroup()
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -60,10 +60,15 @@ struct CardFace: View, Equatable {
     }
 
     private var amber: Color { Color(red: 1, green: 0.80, blue: 0.45) }
-    private var isPicture: Bool { cover != nil || doc.bundledCover != nil }
+    private var isPicture: Bool { guise == .seal && (cover != nil || doc.bundledCover != nil) }
+
+    /// صورة غلاف جديدة لم تُحفظ بعد تسبق الشكل، إلا شكلًا اخترته بيدك
+    private var guise: Guise { cover != nil && doc.guise == nil ? .seal : doc.outfit }
 
     @ViewBuilder private var art: some View {
-        if let cover {
+        if guise != .seal {
+            GuiseFace(doc: doc, guise: guise, twin: twin)
+        } else if let cover {
             Image(uiImage: cover).resizable().scaledToFill()
         } else if doc.drawn {
             TicketFace(doc: doc, twin: twin)
@@ -73,7 +78,7 @@ struct CardFace: View, Equatable {
             NationFace(doc: doc, nation: n, twin: twin)
         } else {
             ZStack {
-                doc.color
+                Color(Shade.down(doc.rgb, 0.27))
                 LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.16)], startPoint: .top, endPoint: .bottom)
                 Guilloche(color: .white.opacity(0.10), petals: Double(5 + doc.kind.name.count))
                 SealArt()
@@ -85,7 +90,7 @@ struct CardFace: View, Equatable {
                         }
                         Spacer(minLength: 8)
                         if doc.validity?.warn == true { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16)).foregroundStyle(amber) }
-                        Image(systemName: doc.kind.icon).font(.system(size: 19, weight: .medium)).opacity(0.85)
+                        Image(systemName: doc.sign).font(.system(size: 19, weight: .medium)).opacity(0.85)
                     }
                     .frame(height: 52)
                     Spacer(minLength: 0)
@@ -145,7 +150,7 @@ private struct NationFace: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             ZStack {
-                doc.color
+                Color(Shade.down(doc.rgb, 0.27))
                 LinearGradient(colors: [.white.opacity(0.14), .clear, .black.opacity(0.20)], startPoint: .top, endPoint: .bottom)
                 Image(nation.pattern).renderingMode(.template).resizable().frame(width: w, height: h).foregroundStyle(cream.opacity(0.13))
                 RadialGradient(colors: [.white.opacity(0.14), .clear], center: UnitPoint(x: 0.26, y: 0.62), startRadius: 0, endRadius: h * 0.62)
@@ -180,7 +185,7 @@ private struct NationFace: View {
                 }
                 Spacer(minLength: 6)
                 if doc.validity?.warn == true { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16)).foregroundStyle(amber) }
-                Image(systemName: doc.kind.icon).font(.system(size: 17, weight: .medium)).opacity(0.85)
+                Image(systemName: doc.sign).font(.system(size: 17, weight: .medium)).opacity(0.85)
                 FlagBadge(nation: nation).shadow(color: .black.opacity(0.35), radius: 2, y: 1)
             }
             .frame(height: 55)

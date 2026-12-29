@@ -1,3 +1,4 @@
-KhaznaTests/DayTests/testMates
-KhaznaUITests/WalletUITests/test9Rail
-KhaznaUITests/WalletUITests/test9Sky
+KhaznaTests/DayTests/testGroom
+KhaznaTests/DayTests/testGuise
+KhaznaTests/KhaznaTests/testTongues
+KhaznaUITests/WalletUITests/test9Cards

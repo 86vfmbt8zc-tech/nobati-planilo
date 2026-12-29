@@ -94,6 +94,24 @@ enum Demo {
             if args.contains("-read") { Router.shared.target = .file(u) }
         }
         guard !empty else { return }
+        if args.contains("-cards") {
+            // وثائق عادية بأشكالها. النص والأرقام والشعار كلها مخترعة
+            func paper(_ l: [String], _ c: UIColor?) -> Data {
+                UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { x in
+                    x.beginPage()
+                    if let c { c.setFill(); UIBezierPath(ovalIn: CGRect(x: 60, y: 48, width: 62, height: 62)).fill() }
+                    for (i, t) in l.enumerated() {
+                        if i > 0, i % 4 == 0 { UIColor.black.setFill(); x.fill(CGRect(x: 60, y: 118 + CGFloat(i) * 40, width: 475, height: 20)) }
+                        (t as NSString).draw(at: CGPoint(x: i == 0 ? 140 : 60, y: i == 0 ? 62 : 140 + CGFloat(i) * 40), withAttributes: [.font: UIFont.systemFont(ofSize: i == 0 ? 25 : 14, weight: i == 0 ? .bold : .regular)])
+                    }
+                }
+            }
+            let form = ["SPECIMEN INCIDENT REPORT", "Employee ID: SP-ANM-00254", "Date: 14 / 02 / 2026", "Department: Test Materials", "Research Laboratory, Building 0", "Overall effects: none, this page is an example.", "Laboratory materials were not used.", "Location: Research Laboratory", "Witness: none", "Any concerns: none"]
+            v.put(Doc(kind: .certificate, title: "شهادة دراسية", holder: "أمين الظاهري", sensitive: false), pdf: paper(["SPECIMEN DIPLOMA", "Example school, 2 / 06 / 2024"], nil), cover: nil)
+            v.put(Doc(kind: .contract, title: "عقد العمل", holder: "أمين الظاهري"), pdf: paper(["CONTRATTO (ESEMPIO)", "Data: 10 / 09 / 2025"], nil), cover: nil)
+            v.put(Doc(kind: .other, title: "Specimen_Report A 2026", holder: "أمين الظاهري", number: ""), pdf: paper(form, UIColor(red: 1, green: 0.46, blue: 0.06, alpha: 1)), cover: nil)
+            return
+        }
         if args.contains("-nations") {
             func card(_ l: [String]) -> Data {
                 Paper.pdf([UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 757)).image { c in

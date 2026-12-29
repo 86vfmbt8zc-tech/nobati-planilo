@@ -685,6 +685,60 @@ final class WalletUITests: XCTestCase {
         shot("72-map-code")
     }
 
+    /// ستة أشكال للوثيقة العادية: تُختار وتُفتح، كل واحد بطريقته
+    func test9Cards() {
+        open("-cards", "-moving")
+        let card = app.buttons["card-other"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 25))
+        sleep(6)
+        shot("170-cards")
+        func lift() {
+            card.tap()
+            let m = app.descendants(matching: .any)["open-mark"].firstMatch
+            XCTAssertTrue(m.waitForExistence(timeout: 20))
+            sleep(3)
+            let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+            a.press(forDuration: 0.05, thenDragTo: b, withVelocity: 220, thenHoldForDuration: 0.4)
+        }
+        func shut() {
+            app.descendants(matching: .any)["grabber"].firstMatch.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+            sleep(2)
+        }
+        lift()
+        let door = app.buttons["door-studio"].firstMatch
+        XCTAssertTrue(door.waitForExistence(timeout: 20))
+        sleep(2)
+        shot("171-card-open")
+        for i in 1...6 {
+            for _ in 0..<4 where !door.isHittable { app.swipeUp(velocity: .slow) }
+            door.tap()
+            let g = app.buttons["guise-\(i)"].firstMatch
+            XCTAssertTrue(g.waitForExistence(timeout: 20))
+            g.tap()
+            sleep(2)
+            shot("172-studio-\(i)")
+            if i == 5 {
+                app.buttons["paint-1"].firstMatch.tap()
+                app.buttons["mark-briefcase.fill"].firstMatch.tap()
+                sleep(1)
+                shot("173-studio-paint")
+                app.buttons["paint-auto"].firstMatch.tap()
+                app.buttons["mark-atom"].firstMatch.tap()
+            }
+            app.buttons["تم"].firstMatch.tap()
+            sleep(2)
+            for _ in 0..<2 { app.swipeDown(velocity: .slow) }
+            if !card.isHittable { shut() }
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            sleep(1)
+            if i == 2 || i == 4 { shot("174-stack-\(i)") }
+            lift()
+            XCTAssertTrue(door.waitForExistence(timeout: 20))
+            sleep(1)
+        }
+        shot("175-card-page")
+    }
+
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
     func test9Rail() {
         open("-trip")

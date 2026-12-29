@@ -40,6 +40,23 @@ enum Smart {
         #endif
     }
 
+    /// اسم قصير للوثيقة بلغتك، والجهة التي أصدرتها إن كانت مكتوبة فيها فعلًا
+    static func dress(_ lines: [String]) async -> (title: String, from: String)? {
+        #if canImport(FoundationModels)
+        guard #available(iOS 26.0, *), state == .on else { return nil }
+        let text = String(lines.joined(separator: "\n").prefix(1800))
+        guard text.count > 40 else { return nil }
+        let lang = Locale(identifier: "en").localizedString(forLanguageCode: Lingo.code) ?? "Arabic"
+        guard let a = try? await session().respond(to: "Write title and issuer in \(lang). Document text:\n" + text, generating: Name.self, options: GenerationOptions(temperature: 0)).content else { return nil }
+        func fits(_ s: String, _ n: Int) -> Bool { (3...n).contains(s.count) && (!Lingo.arabic || s.allSatisfy { $0 == " " || ("\u{0600}"..."\u{06FF}").contains($0) }) }
+        let printed = a.printed.count > 3 && squash(text).contains(squash(a.printed))
+        let t = fits(a.title, 26) && a.title.split(separator: " ").count < 5 ? a.title : "", i = printed && fits(a.issuer, 30) ? a.issuer : ""
+        return t.isEmpty && i.isEmpty ? nil : (t, i)
+        #else
+        return nil
+        #endif
+    }
+
     /// ‎see بمهلة: إن طال التفكير في بطاقة ننتقل إلى التي بعدها
     static func soon(_ im: UIImage, _ lines: [String], seconds: Double = 25) async -> (kind: DocKind?, nation: Nation?) {
         await withTaskGroup(of: (kind: DocKind?, nation: Nation?).self) { g in
@@ -165,6 +182,17 @@ private struct Fields {
     var number: String
     @Guide(description: "Date on which the document expires, as DD/MM/YYYY")
     var expiry: String
+}
+
+@available(iOS 26.0, *)
+@Generable
+private struct Name {
+    @Guide(description: "What this document is, in two or three words, without names, numbers or dates")
+    var title: String
+    @Guide(description: "Organization that issued the document, exactly as printed, or empty")
+    var printed: String
+    @Guide(description: "The same organization written in the requested language and script, or empty")
+    var issuer: String
 }
 
 @available(iOS 26.0, *)

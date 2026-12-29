@@ -29,6 +29,8 @@ struct EditDoc: View {
     @State private var reading = false
     @State private var unread = false
     @State private var ready = false
+    @State private var auto = ""                // الاسم كما جاء من اسم الملف، أو كما كان
+    @State private var studio = false
     @State private var chosen = false           // اخترت النوع أو الدولة بيدك
     @State private var flights: [Flight] = []
     @State private var rail: Rail?
@@ -148,6 +150,7 @@ struct EditDoc: View {
     private func begin() async {
         guard !ready else { return }
         ready = true
+        auto = doc.title
         if isNew { doc.sensitive = doc.kind.sensitive }
         if let e = doc.expiry { hasExpiry = true; expiry = e }
         flights = doc.flights ?? (doc.kind == .ticket ? [Flight()] : [])
@@ -251,7 +254,7 @@ struct EditDoc: View {
             if open { u.stopAccessingSecurityScopedResource() }
             guard let d else { note = L("تعذّر فتح الملف."); continue }
             if let im = UIImage(data: d) { await append(images: [im], scanned: EditDoc.isScreenshot(d, im)) } else { let cut = await refit(d, doc.kind); await append(cut ?? d, shot: cut != nil) }
-            if pdf != nil, isNew, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent }
+            if pdf != nil, isNew, doc.title.isEmpty, doc.kind == .other { doc.title = u.deletingPathExtension().lastPathComponent; auto = doc.title }
         }
     }
 
@@ -314,6 +317,7 @@ struct EditDoc: View {
         Section {
             CardFace(doc: doc, cover: newCover ?? (doc.hasCover ? cover : nil))
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+            if doc.wears { Button { studio = true } label: { Label(L("شكل البطاقة"), systemImage: "paintpalette") } }
             PhotosPicker(selection: $coverPhoto, matching: .images) { Label(L("غلاف من الصور"), systemImage: "photo") }
             if Native.canScan {
                 Button {
@@ -324,6 +328,7 @@ struct EditDoc: View {
                 Button(L("ارجع إلى الغلاف الأصلي"), role: .destructive) { newCover = nil; doc.hasCover = false; doc.tint = nil }
             }
         } header: { Text(L("الغلاف")) }
+        .sheet(isPresented: $studio) { Studio(doc: doc, cover: newCover ?? (doc.hasCover ? cover : nil)) { doc.wear($0) } }
     }
 
     private func setCover(_ p: PhotosPickerItem) async {
@@ -333,6 +338,7 @@ struct EditDoc: View {
     private func apply(cover im: UIImage) {
         let s = Paper.shrink(im, to: 1500)
         newCover = s
+        doc.guise = nil                     // صورة جديدة: هي الغلاف
         doc.tint = Paper.mainColor(s)
     }
 
@@ -364,6 +370,7 @@ struct EditDoc: View {
             pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { L("%1$@، %2$@", dayText($0, f.start?.tz), clock($0, f.start?.tz).time) } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if doc.title != auto { doc.titled = doc.title.isEmpty ? nil : true }
         // ما عرفناه أو اخترته أنت لا يُراجَع بعد الآن
         if chosen { doc.known = Origin.hand } else if !doc.country.isEmpty, doc.known != Origin.hand { doc.known = Origin.version }
         if pdf != nil {

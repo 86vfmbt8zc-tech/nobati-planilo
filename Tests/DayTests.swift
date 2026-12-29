@@ -307,6 +307,56 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(Trips.legs(plane, [lucia, plane, pass]).count, 1)
     }
 
+    /// اسم الوثيقة ورمزها ورقمها ولونها من نصها وصورتها
+    func testGroom() {
+        let l = ["SPECIMEN Incident Report", "Employee ID: SP-ANM-00254", "Date: 14 / 02 / 2026", "Department: Test Materials", "Research Laboratory, Building 0", "Laboratory materials", "Name: Mario Alberto Rossi"]
+        XCTAssertEqual(Groom.title(l, "scan 12"), "تقرير حادثة")
+        XCTAssertEqual(Groom.title(["Comune di Prova", "Fattura n. 12"], ""), "فاتورة")
+        XCTAssertEqual(Groom.title(["Hello"], "Lebenslauf_2025"), "سيرة ذاتية")
+        XCTAssertNil(Groom.title(["Hello"], "scan"))
+        XCTAssertEqual(Groom.sign(l), "atom")
+        XCTAssertNil(Groom.sign(["Hello"]))
+        XCTAssertEqual(Groom.number(l), "SP-ANM-00254")
+        XCTAssertNil(Groom.number(["No smoking", "Id: none"]))
+        // ورقة بيضاء فيها شعار صغير برتقالي، وورقة بلا لون
+        func sheet(_ c: UIColor?) -> UIImage { UIGraphicsImageRenderer(size: CGSize(width: 600, height: 850)).image { x in UIColor.white.setFill(); x.fill(CGRect(x: 0, y: 0, width: 600, height: 850)); UIColor.black.setFill(); x.fill(CGRect(x: 60, y: 200, width: 480, height: 20)); if let c { c.setFill(); x.cgContext.fillEllipse(in: CGRect(x: 60, y: 50, width: 60, height: 60)) } } }
+        let h = Groom.hue(sheet(UIColor(red: 1, green: 0.46, blue: 0.06, alpha: 1)))
+        XCTAssertNotNil(h)
+        XCTAssertEqual(h?[0] ?? 0, 1, accuracy: 0.06); XCTAssertEqual(h?[1] ?? 0, 0.46, accuracy: 0.06); XCTAssertEqual(h?[2] ?? 1, 0.06, accuracy: 0.08)
+        XCTAssertNil(Groom.hue(sheet(nil)))
+        var d = Doc(kind: .other, title: "Specimen_Report")
+        let f = Groom.look(d, l, sheet(nil), me: "ROSSI MARIO ALBERTO")
+        d.groom(f, nil)
+        XCTAssertEqual(d.holder, "ROSSI MARIO ALBERTO"); XCTAssertEqual(d.number, "SP-ANM-00254"); XCTAssertEqual(d.sign, "atom"); XCTAssertNotNil(d.dated)
+        XCTAssertTrue(d.ideas?.contains("Specimen_Report") == true)
+        if Lingo.arabic { XCTAssertEqual(d.title, "تقرير حادثة") }
+        // ما كتبته بيدك لا يُمس
+        var mine = Doc(kind: .other, title: "My paper", mark: "star.fill", titled: true)
+        mine.groom(f, nil)
+        XCTAssertEqual(mine.title, "My paper"); XCTAssertEqual(mine.mark, "star.fill")
+    }
+
+    /// لكل وثيقة شكلها، والجواز والبطاقات الرسمية بأغلفتها حتى تختار
+    func testGuise() {
+        XCTAssertEqual(Doc(kind: .other).outfit, .folder)
+        XCTAssertEqual(Doc(kind: .contract).outfit, .envelope)
+        XCTAssertEqual(Doc(kind: .residence, country: "إيطاليا").outfit, .seal)
+        var r = Doc(kind: .residence, country: "إيطاليا"), p = Doc(kind: .passport), o = Doc(kind: .other, hasCover: true)
+        r.guise = Guise.badge.rawValue; p.guise = Guise.book.rawValue
+        XCTAssertEqual(r.outfit, .badge); XCTAssertEqual(p.outfit, .seal); XCTAssertEqual(o.outfit, .seal)
+        o.guise = Guise.lab.rawValue
+        XCTAssertEqual(o.outfit, .lab)
+        // المظهر وحده ينتقل
+        var a = Doc(kind: .other, holder: "Lucia Verdi"), b = a
+        b.guise = 4; b.tint = [0.1, 0.2, 0.3]; b.mark = "atom"; b.holder = "X"
+        a.wear(b)
+        XCTAssertEqual(a.outfit, .envelope); XCTAssertEqual(a.sign, "atom"); XCTAssertEqual(a.holder, "Lucia Verdi")
+        for g in Guise.allCases { XCTAssertTrue(Shade.lum(Shade.up(Shade.down(a.paint(g), 0.62), 0.16)) > 0.15) }
+        for n in ["leather", "paper", "gilt", "wax", "worn"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
+        // وثائق حُفظت قبل هذه النسخة تُقرأ كما هي
+        XCTAssertNotNil(try? JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(Doc(kind: .other))))
+    }
+
     /// الخط والسماء في تذكرة القطار
     func testRailArt() {
         for (a, l) in RailLines.near { XCTAssertNotNil(Stations.get(a), a); for b in l { XCTAssertNotNil(Stations.get(b), b) } }

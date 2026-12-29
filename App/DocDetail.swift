@@ -19,7 +19,7 @@ struct DocDetail: View {
 
     /// مقفلة، ثم بصمة الوجه، ثم علامة النجاح، ثم تنتظر سحبك، ثم مفتوحة
     private enum Step { case shut, asking, done, ready, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.drawn }
     /// القطار والطائرة في مكان واحد، تقلّب بينهما
@@ -79,14 +79,15 @@ struct DocDetail: View {
                 Color.clear.frame(height: bar + (isOpen && leaf ? pageHeight : 0))
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -3 } action: { under = $0 }
                 ZStack(alignment: .top) {
-                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) { sheet.modifier(PageShade(angle: angle)).accessibilityHidden(!isOpen) }
-                    Flip(angle: angle + (step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0), staysOpen: leaf) {
-                        CardFace(doc: doc, cover: cover, twin: vault.twin(doc))
-                    } back: {
-                        insideCover
+                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) { sheet.modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, on: doc.outfit == .folder)).accessibilityHidden(!isOpen) }
+                    let turn = angle + (step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0)
+                    if doc.outfit == .seal {
+                        Flip(angle: turn, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) } back: { insideCover }
+                    } else {
+                        Unseal(angle: turn, doc: doc, twin: vault.twin(doc), goal: min(1, pageHeight * aspect / width)) { insideCover }
                     }
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
-                    .shadow(color: .black.opacity(isOpen ? 0.10 : 0.24), radius: 14, y: 8)
+                    .shadow(color: .black.opacity(isOpen ? doc.outfit == .seal ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
                 }
                 .frame(width: width)
@@ -125,6 +126,7 @@ struct DocDetail: View {
             case .wallet: if let f = doc.nextFlight { WalletGuide(doc: doc, flight: f) }
             case .renewal: Renewal(id: doc.id)
             case .bag: PackingView(id: doc.id)
+            case .studio: Studio(doc: doc, cover: cover) { vault.wear($0) }
             case .adjust:
                 let r = raw ?? vault.origin(doc) ?? Data()
                 Adjust(kind: doc.kind, raw: r, looks: doc.looks ?? [], done: { apply($0, $1, r) })
@@ -181,7 +183,7 @@ struct DocDetail: View {
                 fall = max(0, v.translation.height)
                 guard held else { return }
                 angle = Self.follow(pull)
-                if (pull > 70) != past { past.toggle(); if past { tap(.light) } }
+                if (pull > 70) != past { past.toggle(); if past { tap(doc.outfit == .envelope ? .rigid : .light) } }
             }
             .onEnded { v in
                 guard waiting, up else { return }
@@ -294,6 +296,7 @@ struct DocDetail: View {
             if isOpen {
                 Menu {
                     Button(L("تعديل"), systemImage: "pencil", action: edit)
+                    if doc.wears { Button(L("شكل البطاقة"), systemImage: "paintpalette") { extra = .studio } }
                     Button(L("حذف"), systemImage: "trash", role: .destructive) { deleting = true }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).frame(width: 20, height: 20) }
                     .glassy(.circle)
@@ -458,6 +461,7 @@ struct DocDetail: View {
         if let h = Trips.host(doc, vault.docs) { door(L("رحلة %@", h.flight.toCity), "airplane", h.flight.depart.map { dayText($0, h.flight.start?.tz) } ?? "", "trip") { extra = .trip } }
         if isTicket, doc.rail == nil { door(L("وثائق الرحلة"), "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
         if isTicket, doc.rail == nil { let n = Packing.count(doc); door(L("قائمة السفر"), "checklist", n.ready == n.all ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all)), "bag") { extra = .bag } }
+        if doc.wears { door(L("شكل البطاقة"), "paintpalette", doc.outfit.name, "studio") { extra = .studio } }
         if !isTicket, !pages.isEmpty { door(L("وضع التسليم"), "lock.iphone", L("هذه الوثيقة فقط"), "hand") { handOver() } }
         if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door(L("ملف التجديد"), "checklist", L("%1$@ من %2$@", digits(n.0), digits(n.1)), "renewal") { extra = .renewal } }
     }

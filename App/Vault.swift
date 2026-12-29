@@ -58,7 +58,7 @@ final class Vault: ObservableObject {
         if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }
         adoptDropped()
         publish()
-        if !quiet { Task { await recognize(deep: false); if !Demo.on { await upgrade() }; await readTexts(); await recognize() } }
+        if !quiet { Task { await recognize(deep: false); if !Demo.on { await upgrade() }; await readTexts(); await recognize(); await groom() } }
     }
 
     private var seeing = false
@@ -184,7 +184,7 @@ final class Vault: ObservableObject {
             try d.write(to: index, options: [.atomic, .completeFileProtection])
         } catch { problem = L("تعذّر الحفظ. تأكد من وجود مساحة فارغة في الهاتف.") }
         publish()
-        if !quiet { Task { await readTexts(); await recognize() }; AutoCopy.shared.changed() }
+        if !quiet { Task { await readTexts(); await recognize(); await groom() }; AutoCopy.shared.changed() }
         guard !quiet, !Demo.on else { return }
         reindex()
     }
@@ -252,6 +252,34 @@ final class Vault: ObservableObject {
         if !manual { docs = Vault.sorted(docs) }
         save()
         return true
+    }
+
+    /// مظهر وثيقة واحدة: شكلها ولونها ورمزها واسمها. الملف نفسه لا يُمس
+    func wear(_ d: Doc) {
+        guard loaded, let i = docs.firstIndex(where: { $0.id == d.id }) else { return }
+        var new = docs[i]
+        new.wear(d)
+        guard new != docs[i] else { return }
+        docs[i] = new
+        save()
+    }
+
+    private var grooming = false
+    private var combed: Set<UUID> = []
+    /// اسم قصير ورمز ولون لكل وثيقة عادية، من نصها وصورتها
+    func groom() async {
+        guard loaded, !grooming else { return }
+        grooming = true
+        defer { grooming = false }
+        while let d = docs.first(where: { Groom.kinds.contains($0.kind) && ($0.groomed ?? 0) < Groom.version && text[$0.id] != nil && !combed.contains($0.id) }) {
+            combed.insert(d.id)
+            let u = url(d), l = (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") }.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }, me = People.me(docs)
+            let f = await Task.detached(priority: .utility) { Groom.look(d, l, Paper.images(u, limit: 1, side: 2000).first, me: me) }.value
+            let smart = Demo.on ? nil : await Smart.dress(l)
+            guard let i = docs.firstIndex(where: { $0.id == d.id }) else { continue }
+            docs[i].groom(f, smart)
+            save()
+        }
     }
 
     /// لون تذكرة واحدة أو شكلها. الملف نفسه لا يُمس
