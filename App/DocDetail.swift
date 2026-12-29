@@ -79,13 +79,8 @@ struct DocDetail: View {
                 Color.clear.frame(height: bar + (isOpen && leaf ? pageHeight : 0))
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -3 } action: { under = $0 }
                 ZStack(alignment: .top) {
-                    if isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) { sheet.modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, on: doc.outfit == .folder)).accessibilityHidden(!isOpen) }
-                    let turn = angle + (step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0)
-                    if doc.outfit == .seal {
-                        Flip(angle: turn, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) } back: { insideCover }
-                    } else {
-                        Unseal(angle: turn, doc: doc, twin: vault.twin(doc), goal: min(1, pageHeight * aspect / width)) { insideCover }
-                    }
+                    if pageThere { inner }
+                    front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
                     .shadow(color: .black.opacity(isOpen ? doc.outfit == .seal ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
@@ -139,6 +134,21 @@ struct DocDetail: View {
         .confirmationDialog(L("تُحذف «%@» من هاتفك نهائيًا، ولا يمكن استرجاعها إلا من نسخة احتياطية.", doc.name), isPresented: $deleting, titleVisibility: .visible) {
             Button(L("حذف الوثيقة"), role: .destructive) { close(false); vault.remove(doc) }
             Button(L("إلغاء"), role: .cancel) {}
+        }
+    }
+
+    /// الصفحة تحت الغلاف قبل أن ينفتح
+    private var pageThere: Bool { isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) }
+    private var inner: some View {
+        sheet.modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, on: doc.outfit == .folder)).accessibilityHidden(!isOpen)
+    }
+    /// الغلاف. وهو مقفل يميل قليلًا مع إصبعك
+    @ViewBuilder private var front: some View {
+        let lean: Double = step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0
+        if doc.outfit == .seal {
+            Flip(angle: angle + lean, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) } back: { insideCover }
+        } else {
+            Unseal(angle: angle + lean, doc: doc, twin: vault.twin(doc), goal: min(1, pageHeight * aspect / width)) { insideCover }
         }
     }
 
