@@ -138,7 +138,7 @@ struct Studio: View {
             VStack(spacing: 0) {
                 TextField(doc.formal, text: Binding(get: { doc.title.isEmpty ? "" : L(doc.title) }, set: { doc.title = $0; doc.titled = $0.isEmpty ? nil : true })).padding(.horizontal, 16).frame(height: 50).accessibilityIdentifier("studio-name")
                 Divider().padding(.leading, 16)
-                TextField(L("الجهة"), text: Binding(get: { doc.line ?? "" }, set: { doc.line = $0.isEmpty ? nil : $0 })).padding(.horizontal, 16).frame(height: 50).accessibilityIdentifier("studio-line")
+                TextField(L(doc.unit == true ? "القسم" : "الجهة"), text: Binding(get: { doc.line ?? "" }, set: { doc.line = $0.isEmpty ? nil : $0 })).padding(.horizontal, 16).frame(height: 50).accessibilityIdentifier("studio-line")
             }
             .panel()
             // ما اقترحه التطبيق، واسم الملف الأول

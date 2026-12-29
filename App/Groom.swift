@@ -3,10 +3,10 @@ import UIKit
 /// يلبس الوثيقة ثوبها وحده: اسم قصير، ورمز، ولون صفحتها، ومن صاحبها. كله داخل الهاتف، ومرة واحدة لكل وثيقة
 enum Groom {
     /// زِدها حين تتحسّن، فتُراجع الوثائق من جديد
-    static let version = 1
+    static let version = 2
     static let kinds: Set<DocKind> = [.other, .certificate, .contract, .insurance, .car, .hotel]
 
-    struct Found { var title: String?; var sign: String?; var number: String?; var dated: Date?; var hue: [Double]?; var holder: String? }
+    struct Found { var title: String?; var unit: String?; var sign: String?; var number: String?; var dated: Date?; var hue: [Double]?; var holder: String? }
 
     /// كلمات بحروف موحّدة، بينها فراغ واحد
     static func flat(_ s: String) -> String { " " + Find.fold(s).split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " " }
@@ -71,6 +71,67 @@ enum Groom {
         return l.first { $0.1 == top.1 }?.0
     }
 
+    /// أقسام الشركات والمستشفيات والمختبرات كما تُكتب بلغات أوروبا، وأسماؤها عندنا
+    private static let units: [(String, String)] = [
+        ("anomalous materials", "المواد الشاذة"),
+        ("theoretical physics|fisica teorica|theoretische physik|physique theorique", "الفيزياء النظرية"),
+        ("research and development|research development|ricerca e sviluppo|forschung und entwicklung|recherche et developpement", "البحث والتطوير"),
+        ("human resources|hr|risorse umane|ressources humaines|personalabteilung|personnel|personale", "الموارد البشرية"),
+        ("information technology|it|informatica|informatique|edv", "تقنية المعلومات"),
+        ("customer service|customer support|servizio clienti|service client|kundendienst", "خدمة العملاء"),
+        ("legal affairs|legal|affari legali|ufficio legale|rechtsabteilung", "الشؤون القانونية"),
+        ("accounting|contabilita|comptabilite|buchhaltung", "المحاسبة"),
+        ("administration|amministrazione|verwaltung", "الإدارة"),
+        ("finance|finanza|finanze|finanzen|finances", "المالية"),
+        ("marketing", "التسويق"),
+        ("sales|vendite|ventes|verkauf|vertrieb", "المبيعات"),
+        ("purchasing|acquisti|achats|einkauf", "المشتريات"),
+        ("logistics|logistica|logistique|logistik", "الخدمات اللوجستية"),
+        ("warehouse|magazzino|entrepot|lager", "المستودع"),
+        ("production|produzione|produktion", "الإنتاج"),
+        ("maintenance|manutenzione|wartung", "الصيانة"),
+        ("engineering|ingegneria|ingenierie", "الهندسة"),
+        ("security|sicurezza|securite|sicherheit", "الأمن"),
+        ("kitchen|cucina|cuisine|kuche", "المطبخ"),
+        ("restaurant|ristorante", "المطعم"),
+        ("reception|front office|ricevimento|empfang|rezeption", "الاستقبال"),
+        ("housekeeping|hauswirtschaft", "خدمة الغرف"),
+        ("emergency|pronto soccorso|urgences|notaufnahme", "الطوارئ"),
+        ("cardiology|cardiologia|cardiologie|kardiologie", "أمراض القلب"),
+        ("radiology|radiologia|radiologie", "الأشعة"),
+        ("surgery|chirurgia|chirurgie", "الجراحة"),
+        ("pediatrics|paediatrics|pediatria|pediatrie|padiatrie", "طب الأطفال"),
+        ("orthopedics|orthopaedics|ortopedia|orthopedie|orthopadie", "العظام"),
+        ("physics|fisica|physik|physique", "الفيزياء"),
+        ("chemistry|chimica|chemie|chimie", "الكيمياء"),
+        ("biology|biologia|biologie", "الأحياء"),
+        ("materials|materiali|materiaux", "المواد"),
+        ("research|ricerca|forschung|recherche", "البحث")
+    ]
+    static func arabic(unit s: String) -> String? {
+        let t = flat(s)
+        return units.first { $0.0.split(separator: "|").contains { t == " \($0) " } }?.1 ?? units.first { $0.0.split(separator: "|").contains { $0.count > 3 && t.contains(" \($0) ") } }?.1
+    }
+    /// القسم المكتوب في الاستمارة. أولها في الصفحة هو قسم صاحبها، وما بعده للشهود
+    static func unit(_ lines: [String]) -> String? {
+        let s = lines.joined(separator: "\n")
+        if let r = try? NSRegularExpression(pattern: #"(?i)(?<!\p{L})(?:department|dept|division|dipartimento|reparto|abteilung|d[eé]partement|departamento|القسم)(?!\p{L})\.?(?:[ \t]*[:：]|[ \t]{2,})[ \t_.:]*(\p{L}[\p{L}&'’\-]*(?: [\p{L}&'’\-]+){0,4})([ \t]*[:：])?"#) {
+            for m in r.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
+                guard let k = Range(m.range(at: 1), in: s) else { continue }
+                var w = s[k].split(separator: " ")
+                if m.range(at: 2).location != NSNotFound { w.removeLast() }     // هذه الكلمة عنوان الخانة التي بعدها
+                let v = w.joined(separator: " ")
+                if v.count > 1, v.count <= 34 { return v }
+            }
+        }
+        // لم تُقرأ الخانة: اسم قسم نعرفه قبل كلمة مختبر أو قسم
+        let t = flat(s)
+        return units.flatMap { $0.0.split(separator: "|") }.compactMap { p in
+            ["lab", "laboratory", "department", "division"].compactMap { t.range(of: " \(p) \($0) ")?.lowerBound }.min().map { (String(p), $0) }
+        }
+        .min { $0.1 < $1.1 }?.0.capitalized
+    }
+
     /// رقم مكتوب بعد كلمة تدل عليه
     static func number(_ lines: [String]) -> String? {
         let s = lines.joined(separator: "\n")
@@ -117,6 +178,7 @@ enum Groom {
         let lines = saved.count < 6 && page != nil ? saved + DocReader.words(page!) : saved
         var f = Found()
         if d.kind == .other { f.title = title(lines, d.title); f.number = number(lines) }
+        f.unit = unit(lines).map { Lingo.arabic ? arabic(unit: $0) ?? $0 : $0 }
         f.sign = sign(lines)
         f.dated = day(lines)
         f.hue = page.flatMap { hue($0) }
@@ -134,8 +196,11 @@ extension Doc {
         if hue == nil { hue = f.hue }
         if holder.isEmpty, let h = f.holder { holder = h }
         if number.isEmpty, let n = f.number { number = n }
-        if (line ?? "").isEmpty, let s = smart?.from, !s.isEmpty { line = s }
-        var l = [f.title, smart?.title, title].compactMap { $0 }.filter { !$0.isEmpty }
+        if (line ?? "").isEmpty {
+            if let u = f.unit { line = u; unit = true } else if let s = smart?.from, !s.isEmpty { line = s }
+        }
+        // ما اقترحناه من قبل يبقى، ومنه اسم الملف الأول
+        var l = ([f.title, smart?.title] + (ideas ?? []) + [title]).compactMap { $0 }.filter { !$0.isEmpty }
         l = l.enumerated().filter { i, s in l.firstIndex(of: s) == i }.map(\.element)
         ideas = l.isEmpty ? nil : l
         // اسم جاء من اسم الملف: نضع مكانه اسمًا يُقرأ، والأول يبقى في الاقتراحات

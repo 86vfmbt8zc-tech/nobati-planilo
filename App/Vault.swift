@@ -274,8 +274,9 @@ final class Vault: ObservableObject {
         while let d = docs.first(where: { Groom.kinds.contains($0.kind) && ($0.groomed ?? 0) < Groom.version && text[$0.id] != nil && !combed.contains($0.id) }) {
             combed.insert(d.id)
             let u = url(d), l = (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") }.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }, me = People.me(docs)
-            let f = await Task.detached(priority: .utility) { Groom.look(d, l, Paper.images(u, limit: 1, side: 2000).first, me: me) }.value
+            var f = await Task.detached(priority: .utility) { Groom.look(d, l, Paper.images(u, limit: 1, side: 2000).first, me: me) }.value
             let smart = Demo.on ? nil : await Smart.dress(l)
+            if Lingo.arabic, !Demo.on, let u = f.unit, Find.arabic(u) == 0, let a = await Smart.arabic(u) { f.unit = a }
             guard let i = docs.firstIndex(where: { $0.id == d.id }) else { continue }
             docs[i].groom(f, smart)
             save()

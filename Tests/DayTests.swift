@@ -318,6 +318,15 @@ final class DayTests: XCTestCase {
         XCTAssertNil(Groom.sign(["Hello"]))
         XCTAssertEqual(Groom.number(l), "SP-ANM-00254")
         XCTAssertNil(Groom.number(["No smoking", "Id: none"]))
+        // القسم: أول خانة في الصفحة، ثم معناه بالعربية
+        XCTAssertEqual(Groom.unit(l), "Test Materials")
+        XCTAssertEqual(Groom.unit(["Handler:   Dr. Anna Bianchi   Department:   Anomalous Materials", "Manager:   Dr. Luca Neri   Department:   Theoretical Physics"]), "Anomalous Materials")
+        XCTAssertEqual(Groom.unit(["Department: Sales Date: 12 / 02 / 2026"]), "Sales")
+        XCTAssertEqual(Groom.unit(["Employee ID: 12   Department:", "Location:   Anomalous Materials Lab, Example Facility"]), "Anomalous Materials")
+        XCTAssertNil(Groom.unit(["The department of sales is closed", "Reparto"]))
+        XCTAssertEqual(Groom.arabic(unit: "ANOMALOUS MATERIALS"), "المواد الشاذة")
+        XCTAssertEqual(Groom.arabic(unit: "Risorse Umane"), "الموارد البشرية")
+        XCTAssertNil(Groom.arabic(unit: "Zirkus"))
         // ورقة بيضاء فيها شعار صغير برتقالي، وورقة بلا لون
         func sheet(_ c: UIColor?) -> UIImage { UIGraphicsImageRenderer(size: CGSize(width: 600, height: 850)).image { x in UIColor.white.setFill(); x.fill(CGRect(x: 0, y: 0, width: 600, height: 850)); UIColor.black.setFill(); x.fill(CGRect(x: 60, y: 200, width: 480, height: 20)); if let c { c.setFill(); x.cgContext.fillEllipse(in: CGRect(x: 60, y: 50, width: 60, height: 60)) } } }
         let h = Groom.hue(sheet(UIColor(red: 1, green: 0.46, blue: 0.06, alpha: 1)))
@@ -330,6 +339,28 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(d.holder, "ROSSI MARIO ALBERTO"); XCTAssertEqual(d.number, "SP-ANM-00254"); XCTAssertEqual(d.sign, "atom"); XCTAssertNotNil(d.dated)
         XCTAssertTrue(d.ideas?.contains("Specimen_Report") == true)
         if Lingo.arabic { XCTAssertEqual(d.title, "تقرير حادثة") }
+        XCTAssertEqual(d.unit, true)
+        if Lingo.arabic { XCTAssertEqual(d.line, "المواد") }
+        // استمارة مصوّرة بعمودين، والخط على سطر مرسوم: تُقرأ من الصورة كما في الهاتف
+        let form = UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 900)).image { x in
+            UIColor.white.setFill(); x.fill(CGRect(x: 0, y: 0, width: 1500, height: 900))
+            let r = [("Employee Name:", "Mario Rossi", "Date:", "14 / 02 / 2026"), ("Employee ID:", "SP-ANM-00254", "Job Title:", "Research Associate"), ("Handler:", "Dr. Anna Bianchi", "Department:", "Anomalous Materials"),
+                     ("Employee Name:", "Dr. Luca Neri", "Date:", "14 / 02 / 2026"), ("Manager:", "Dr. Eva Conti", "Department:", "Theoretical Physics")]
+            let f: [NSAttributedString.Key: Any] = [.font: UIFont(name: "Courier", size: 27)!]
+            UIColor.black.setFill()
+            for (i, w) in r.enumerated() {
+                let y = 120 + CGFloat(i) * 52 + (i > 2 ? 70 : 0)
+                for (t, h, up) in [(w.0, 40, 0), (w.1, 300, 4), (w.2, 780, 0), (w.3, 1040, 4)] as [(String, CGFloat, CGFloat)] { (t as NSString).draw(at: CGPoint(x: h, y: y - up), withAttributes: f) }
+                for h in [285, 1030] as [CGFloat] { x.fill(CGRect(x: h, y: y + 30, width: 340, height: 2)) }
+            }
+        }
+        let seen = DocReader.words(form)
+        print("KZ-FORM", seen)
+        XCTAssertEqual(Groom.unit(seen), "Anomalous Materials")
+        // إعادة الترتيب لا تُضيّع اسم الملف الأول، ولا ما كتبته في السطر
+        d.line = "كتبته بيدي"
+        d.groom(f, nil)
+        XCTAssertEqual(d.line, "كتبته بيدي"); XCTAssertTrue(d.ideas?.contains("Specimen_Report") == true)
         // ما كتبته بيدك لا يُمس
         var mine = Doc(kind: .other, title: "My paper", mark: "star.fill", titled: true)
         mine.groom(f, nil)

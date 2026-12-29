@@ -107,7 +107,7 @@ struct GuiseFace: View {
         var l: [(String, String)] = []
         if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }
         if !doc.number.isEmpty { l.append((L("الرقم"), ltr(digits(doc.number)))) }
-        if let s = doc.line, !s.isEmpty { l.append((L("الجهة"), s)) }
+        if let s = doc.line, !s.isEmpty { l.append((L(doc.unit == true ? "القسم" : "الجهة"), s)) }
         if l.count < 3, doc.kind != .other { l.append((L("النوع"), doc.kind.name)) }
         if l.count < 3 { l.append((L("الصفحات"), digits(max(1, doc.pages)))) }
         return Array(l.prefix(3))

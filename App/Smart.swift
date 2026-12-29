@@ -40,6 +40,17 @@ enum Smart {
         #endif
     }
 
+    /// اسم قسم لا نعرفه، بالعربية
+    static func arabic(_ unit: String) async -> String? {
+        #if canImport(FoundationModels)
+        guard #available(iOS 26.0, *), state == .on else { return nil }
+        guard let a = try? await LanguageModelSession().respond(to: "Translate this department name into Modern Standard Arabic. Reply with the name only: " + unit, options: GenerationOptions(temperature: 0)).content.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        return (3...30).contains(a.count) && a.allSatisfy { $0 == " " || ("\u{0600}"..."\u{06FF}").contains($0) } ? a : nil
+        #else
+        return nil
+        #endif
+    }
+
     /// اسم قصير للوثيقة بلغتك، والجهة التي أصدرتها إن كانت مكتوبة فيها فعلًا
     static func dress(_ lines: [String]) async -> (title: String, from: String)? {
         #if canImport(FoundationModels)
