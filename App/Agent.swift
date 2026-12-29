@@ -85,7 +85,7 @@ final class Agent: ObservableObject {
         if UIApplication.shared.applicationState == .active { tap(.soft) }
     }
 
-    private func route(_ d: Doc) -> String { d.flights?.first.map { L("من %1$@ إلى %2$@", $0.fromCity, $0.toCity) } ?? "" }
+    private func route(_ d: Doc) -> String { d.rides.first.map { L("من %1$@ إلى %2$@", $0.fromCity, $0.toCity) } ?? "" }
     private func parts(_ d: Doc) -> String {
         var l: [String] = []
         if !d.holder.isEmpty { l.append(L("الاسم")) }
@@ -145,7 +145,7 @@ final class Agent: ObservableObject {
     }
     nonisolated static func kind(_ p: DocReader.Page) -> DocKind? {
         if let m = p.mrz { return m.kind }
-        if p.codes.contains(where: { BoardingCode.parse($0.text) != nil }) || !TicketText.parse(p.lines).flights.isEmpty { return .ticket }
+        if p.codes.contains(where: { BoardingCode.parse($0.text) != nil }) || !TicketText.parse(p.lines).flights.isEmpty || RailText.parse(p.lines) != nil { return .ticket }
         return DocReader.kind(p.lines.joined(separator: "\n"))
     }
     /// صفحتان من وثيقتين مختلفتين. نفصل فقط عندما نكون متأكدين

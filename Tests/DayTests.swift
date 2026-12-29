@@ -78,13 +78,23 @@ final class DayTests: XCTestCase {
         let s = l.state(u)
         func now(_ m: Double, _ s: FlightState) -> FlightNow { FlightNow(s, u.go.addingTimeInterval(m * 60)) }
         XCTAssertEqual([-300, -110, -60, -30, -10, 5, 200].map { now($0, s) }, [.early, .airport, .gate, .boarding, .closing, .air, .landed])
-        XCTAssertEqual(now(-60, s).title(a, s), "امشِ إلى بوابتك")
-        // في المطار والبوابة معلنة: نقولها فورًا
+        XCTAssertEqual(now(-60, s).title(a, s), "امشِ الآن إلى بوابتك")
+        // في المطار والبوابة معلنة: نقول رقمها، وكم بقي حتى تمشي إليها
         l.here = true
+        l.guided = true
         l.row = Board.Row(gate: "10")
         let g = l.state(u)
-        XCTAssertEqual(now(-170, g), .gate)
+        XCTAssertEqual(now(-170, g), .airport)
         XCTAssertTrue(now(-170, g).title(a, g).contains("10"))
+        XCTAssertEqual(now(-170, g).goal(g), g.walk)
+        XCTAssertEqual(g.stamp, true)
+        XCTAssertTrue(now(-60, g).title(a, g).contains("امشِ الآن"))
+        XCTAssertEqual([-60, -30, -10].map { now($0, g).goal(g) }, [g.board, g.shut, g.depart])
+        // المطار يقول «اذهب إلى البوابة» قبل الموعد
+        l.row = Board.Row(gate: "10", said: .gate)
+        XCTAssertEqual(now(-100, l.state(u)), .gate)
+        l.guided = nil
+        l.row = Board.Row(gate: "10")
         // تأخرت ساعة: كل المواعيد تتحرك معها
         l.row = Board.Row(time: u.go.addingTimeInterval(3600), gate: "10")
         let d = l.state(u)
@@ -96,10 +106,201 @@ final class DayTests: XCTestCase {
         // موعد من يوم آخر لا يعنينا
         l.row = Board.Row(time: u.go.addingTimeInterval(20 * 3600))
         XCTAssertEqual(l.state(u).depart, u.go)
-        // العدّ إلى الإقلاع ثم إلى الوصول، ولا يرجع إلى الصفر وأنت تنتظر
+        // التطبيق ليس معك: العدّ إلى الإقلاع ثم إلى الوصول، ولا يرجع إلى الصفر وأنت تنتظر
         XCTAssertEqual(now(-60, s).goal(s), s.depart)
         XCTAssertEqual(now(5, s).goal(s), s.arrive)
         XCTAssertNil(now(300, s).goal(s))
+    }
+
+    /// القطار ثم المطار: ماذا تقول البطاقة في كل مرحلة
+    func testStagesWithTrain() {
+        var u = Upcoming(doc: UUID(), flight: flight, go: flight.depart!)
+        u.rail = Rail(from: "S-Bolzano", to: "S-Bologna", number: "EC 000", depart: at("2027-02-14T05:00"), arrive: at("2027-02-14T07:30"), coach: "5", seat: "12D")
+        var l = Live()
+        l.guided = true
+        l.leave = at("2027-02-14T03:40")
+        let s = l.state(u), a = u.facts
+        func now(_ t: String) -> FlightNow { FlightNow(s, at("2027-02-14T" + t)) }
+        XCTAssertEqual(["03:10", "03:50", "05:30", "07:50", "08:40", "09:15"].map(now), [.early, .station, .riding, .link, .link, .gate])
+        XCTAssertTrue(now("03:10").title(a, s, at("2027-02-14T03:10")).contains("المحطة"))
+        XCTAssertTrue(now("03:50").title(a, s).contains("بولونيا"))
+        XCTAssertTrue(now("03:50").line(a, s).contains("5"))
+        XCTAssertEqual(now("05:30").goal(s), at("2027-02-14T07:30"))
+        XCTAssertTrue(now("05:30").line(a, s).contains("8"))
+        XCTAssertEqual(now("03:10").steps(a, s).map(\.state), [1, 2, 2, 2, 2, 2])
+        XCTAssertEqual(now("09:15").steps(a, s).map(\.state), [0, 0, 0, 1, 2, 2])
+        // تبدأ قبل خروجك من البيت، ولا تزيد على ثماني ساعات قبل بطاقة البوابة
+        XCTAssertEqual(Island.begin(s), at("2027-02-14T03:00"))
+        XCTAssertEqual(Island.begin(Live().state(Upcoming(doc: UUID(), flight: flight, go: flight.depart!))), at("2027-02-14T04:20"))
+    }
+
+    // MARK: الطائرة في السماء
+
+    /// بولونيا تونس: المدة كما تطير فعلًا، والطريق فوق فلورنسا، وسردينيا على اليمين وروما على اليسار
+    func testAirway() throws {
+        let w = try XCTUnwrap(flight.way)
+        XCTAssertEqual(w.km, 859, accuracy: 6)
+        XCTAssertEqual(w.air, 76, accuracy: 2)
+        XCTAssertEqual(w.done(0), 0, accuracy: 1e-9)
+        XCTAssertEqual(w.done(w.air), 1, accuracy: 1e-9)
+        for m in stride(from: 1.0, to: w.air, by: 5) { XCTAssertGreaterThan(w.done(m), w.done(m - 1)); XCTAssertEqual(w.minutes(w.done(m)), m, accuracy: 0.01) }
+        XCTAssertEqual(w.height(w.air / 2), w.top)
+        XCTAssertEqual(w.speed(w.air / 2), 815, accuracy: 40)
+        XCTAssertEqual(w.course(0.3), 186, accuracy: 6)
+        let mid = w.spot(0.5, off: 40)
+        XCTAssertEqual(w.side(mid), 40, accuracy: 0.5)
+        XCTAssertEqual(w.along(mid), 0.5, accuracy: 0.002)
+        XCTAssertLessThan(mid.lon, w.spot(0.5).lon)                 // متجهة جنوبًا، فيمينها الغرب
+        let l = Below.sights(w)
+        func one(_ n: String) -> Below.Sight? { l.first { $0.mark.home == n } }
+        XCTAssertEqual(one("فلورنسا")?.at, .under)
+        XCTAssertEqual(one("سردينيا")?.at, .right)
+        XCTAssertEqual(one("روما")?.at, .left)
+        XCTAssertEqual(one("صقلية")?.at, .left)
+        XCTAssertTrue(l.contains { $0.mark.home == "بنزرت" })
+        XCTAssertEqual(Below.line(w.spot(0.1)), "فوق فلورنسا")
+        XCTAssertEqual(Below.line(w.spot(0.6)), "فوق البحر التيراني")
+        XCTAssertEqual(Below.line(.init(lat: 40.1, lon: 9.0)), "فوق سردينيا")
+        XCTAssertTrue(Coast.isLand(.init(lat: 43.4, lon: 11.3)))
+        XCTAssertFalse(Coast.isLand(.init(lat: 39.8, lon: 11.5)))
+        XCTAssertEqual([Below.seat("14A"), Below.seat("3F"), Below.seat("")], [.left, .right, nil])
+    }
+
+    /// بلا قمر نحسب بالوقت، وحين يأتي نصحّح، وحين ينقطع نكمل من آخر مكان
+    func testPlace() throws {
+        let w = try XCTUnwrap(flight.way), up = flight.depart!.addingTimeInterval(12 * 60)
+        func t(_ m: Double) -> Date { up.addingTimeInterval(m * 60) }
+        let p = w.place(t(30), up: up)
+        XCTAssertFalse(p.real)
+        XCTAssertEqual(p.done, w.done(30), accuracy: 1e-9)
+        XCTAssertEqual(p.phase, .cruise)
+        XCTAssertEqual(w.place(t(-5), up: up).phase, .ground)
+        XCTAssertEqual(w.place(t(90), up: up).phase, .down)
+        // الطائرة متأخرة عن حسابنا ست دقائق، وعلى يمين الطريق
+        let x = w.spot(w.done(24), off: 30), fix = SkyFix(t: t(30), lat: x.lat, lon: x.lon, height: 9800, speed: 790, course: 185)
+        let q = w.place(t(30), up: up, fix: fix)
+        XCTAssertTrue(q.real)
+        XCTAssertEqual(q.done, w.done(24), accuracy: 0.001)
+        XCTAssertEqual(q.height, 9800)
+        XCTAssertLessThan(Airway.km(q.spot, x), 1)
+        XCTAssertEqual(q.lands.timeIntervalSince(p.lands), 360, accuracy: 3)
+        let later = w.place(t(50), up: up, fix: fix)
+        XCTAssertFalse(later.real)
+        XCTAssertEqual(later.done, w.done(44), accuracy: 0.001)
+        XCTAssertLessThan(w.side(later.spot), 30)
+        XCTAssertGreaterThan(w.side(later.spot), 1)
+        XCTAssertLessThan(Airway.km(w.place(t(90), up: up, fix: fix).spot, w.b), 0.5)
+        // والحالة كلها: الوصول يتحرك مع المكان
+        var l = Live()
+        l.up = up
+        l.fix = fix
+        let u = Upcoming(doc: UUID(), flight: flight, go: flight.depart!), s = l.state(u)
+        XCTAssertEqual(s.arrive.timeIntervalSince(q.lands), 0, accuracy: 31)
+        XCTAssertEqual(l.sky(u, t(30))?.real, true)
+        XCTAssertEqual(l.sky(u, t(30))?.line, "9800 متر، 790 كم في الساعة")
+        l.down = t(80)
+        XCTAssertEqual(FlightNow(l.state(u), t(81)), .landed)
+    }
+
+    /// ضغط المقصورة وحده يكفي لنعرف الإقلاع والنزول
+    func testCabin() {
+        var c = Cabin(), t0 = Date(timeIntervalSince1970: 0), out: [Cabin.News] = [], up = false
+        func feed(_ from: Double, _ to: Double, _ min: Double) {
+            for i in 0..<Int(min * 60) { if let n = c.read(from + (to - from) * Double(i) / (min * 60), t0, flying: up) { out.append(n); if case .up = n { up = true } }; t0 += 1 }
+        }
+        feed(101.2, 101.3, 10)      // على الأرض
+        feed(101.3, 100.9, 1)       // درج أو باب
+        feed(100.9, 101.3, 1)
+        XCTAssertTrue(out.isEmpty)
+        let left = t0
+        feed(101.3, 80, 17)
+        feed(80, 80, 35)
+        XCTAssertEqual(out.count, 1)
+        guard case .up(let a)? = out.first else { return XCTFail("لم نعرف الإقلاع") }
+        XCTAssertEqual(a.timeIntervalSince(left), 0, accuracy: 60)
+        let down = t0
+        feed(80, 100.8, 21)
+        XCTAssertEqual(out.count, 2)
+        guard case .descent(let b)? = out.last else { return XCTFail("لم نعرف النزول") }
+        XCTAssertEqual(b.timeIntervalSince(down), 0, accuracy: 90)
+    }
+
+    // MARK: القطار
+
+    private let trenitalia = ["TRENITALIA", "Biglietto", "Data acquisto 02/01/2027  € 34.90", "PNR: ABC123", "Frecciargento 8521", "Stazione di Partenza / Departure   Stazione di Arrivo / Arrival", "Bolzano/Bozen   Bologna C.le",
+                              "Ore 05:55   Ore 08:32", "Data / Date 14/02/2027", "Carrozza / Coach 5   Posti / Seats 12D", "Nome Passeggero (Adulto)", "Mario Rossi"]
+
+    func testRail() throws {
+        let now = at("2027-01-05T10:00")
+        let t = try XCTUnwrap(RailText.parse(trenitalia, now: now)), r = t.rail
+        XCTAssertEqual([r.from, r.to, r.number, r.coach, r.seat], ["S-Bolzano", "S-Bologna", "FA 8521", "5", "12D"])
+        XCTAssertEqual(r.depart, at("2027-02-14T05:55"))
+        XCTAssertEqual(r.arrive, at("2027-02-14T08:32"))
+        XCTAssertEqual(t.holder, "Mario Rossi")
+        XCTAssertEqual(t.booking, "ABC123")
+        // جدول فيه تبديل في فيرونا
+        let two = try XCTUnwrap(RailText.parse(["Il tuo viaggio in treno", "domenica 14 febbraio 2027", "05:55 Bolzano/Bozen", "Regionale 2255", "07:58 Verona Porta Nuova", "Cambio", "08:12 Verona Porta Nuova", "Regionale Veloce 3465", "09:20 Bologna Centrale"], now: now)).rail
+        XCTAssertEqual([two.from, two.to], ["S-Bolzano", "S-Bologna"])
+        XCTAssertEqual(two.depart, at("2027-02-14T05:55"))
+        XCTAssertEqual(two.arrive, at("2027-02-14T09:20"))
+        XCTAssertEqual(two.via, ["S-Verona"])
+        // ألماني، كل شيء في سطر وحده
+        let de = try XCTUnwrap(RailText.parse(["ÖBB Ticket", "EC 85", "14.02.2027", "von", "Bozen", "05:55", "nach", "Bologna Centrale", "08:32", "Wagen 262  Platz 45"], now: now)).rail
+        XCTAssertEqual([de.from, de.to, de.number, de.seat], ["S-Bolzano", "S-Bologna", "EC 85", "45"])
+        XCTAssertEqual(de.arrive, at("2027-02-14T08:32"))
+        // فندق في بولونيا قرب المحطة ليس تذكرة، ولا تذكرة الطائرة
+        XCTAssertNil(RailText.parse(["Hotel Aurora", "Bologna", "Check-in 14/02/2027 15:00", "Roma office", "10 min from the train station"], now: now)?.rail)
+        XCTAssertFalse(TicketText.parse(["BJ 123", "BLQ   TUN", "10:20   12:05", "14/02/2027"], now: now).flights.isEmpty)
+    }
+
+    func testRailLinks() {
+        let r = Rail(from: "S-Bolzano", to: "S-Bologna", number: "FA 8521", depart: at("2027-02-14T05:55"), arrive: at("2027-02-14T08:32"))
+        let train = Doc(kind: .ticket, start: r.depart, rail: r)
+        var home = flight
+        home.from = "TUN"; home.to = "BLQ"; home.depart = at("2027-02-28T10:00", "Africa/Tunis"); home.arrive = at("2027-02-28T11:45")
+        var plane = Doc(kind: .ticket, flights: [flight, home])
+        let far = Doc(kind: .ticket, rail: Rail(from: "S-Milan", to: "S-Rome", depart: at("2027-02-14T05:00"), arrive: at("2027-02-14T08:00")))
+        let other = Doc(kind: .ticket, rail: Rail(from: "S-Bolzano", to: "S-Bologna", depart: at("2027-02-10T05:55"), arrive: at("2027-02-10T08:32")))
+        let back = Doc(kind: .ticket, rail: Rail(from: "S-Bologna", to: "S-Bolzano", depart: at("2027-02-28T14:00"), arrive: at("2027-02-28T16:30")))
+        let all = [far, other, train, plane, back]
+        XCTAssertEqual(Trips.legs(plane, all).map { $0.flight.rail }, [true, false, false, true])
+        XCTAssertEqual(Trips.legs(plane, all).first?.doc.id, train.id)
+        XCTAssertEqual(Trips.host(train, all)?.doc.id, plane.id)
+        XCTAssertNil(Trips.host(far, all))
+        XCTAssertNil(Trips.host(other, all))
+        XCTAssertEqual(Upcoming.next(all, at("2027-02-01T10:00"))?.rail, r)
+        XCTAssertTrue(Trips.pack(plane, all).contains { $0.id == train.id })
+        // قلت إنه ليس منها
+        plane.apart = [train.id]
+        XCTAssertNil(Upcoming.next([train, plane], at("2027-02-01T10:00"))?.rail)
+        XCTAssertEqual(train.name, "قطار من بولزانو إلى بولونيا")
+        XCTAssertTrue(train.drawn)
+        // المحفوظ قبل هذه النسخة يُقرأ كما كان
+        XCTAssertNoThrow(try JSONDecoder().decode(Live.self, from: Data(#"{"here":false}"#.utf8)))
+        XCTAssertEqual(try? JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(train)), train)
+        // بطاقة القطار المربوط هي بطاقة الرحلة نفسها
+        XCTAssertFalse(Island.notes(of: all).contains { $0.doc == train.id })
+    }
+
+    /// تذكرة قطار مصوّرة: نرسمها ثم نقرؤها كما تُقرأ صورة الكاميرا
+    func testRailPhoto() async {
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        let im = UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 2000), format: f).image { c in
+            UIColor.white.setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 1500, height: 2000))
+            for (i, t) in trenitalia.enumerated() {
+                for (j, w) in t.components(separatedBy: "   ").enumerated() { (w as NSString).draw(at: CGPoint(x: 90 + CGFloat(j) * 730, y: 90 + CGFloat(i) * 140), withAttributes: [.font: UIFont.systemFont(ofSize: 42, weight: .medium), .foregroundColor: UIColor.black]) }
+            }
+        }
+        for hint in [nil, DocKind.ticket] {
+            let r = await DocReader.read([im], hint: hint)
+            XCTAssertEqual(r.kind, .ticket)
+            XCTAssertEqual(r.rail?.from, "S-Bolzano")
+            XCTAssertEqual(r.rail?.to, "S-Bologna")
+            XCTAssertEqual(r.rail?.depart, at("2027-02-14T05:55"))
+            XCTAssertEqual(r.rail?.arrive, at("2027-02-14T08:32"))
+        }
     }
 
     func testNews() {

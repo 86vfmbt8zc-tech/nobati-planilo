@@ -12,10 +12,14 @@ struct Flight: Codable, Hashable {
 
     var start: Airport? { Airports.get(from) }
     var end: Airport? { Airports.get(to) }
-    var airline: String { Airlines.name(number) }
+    var airline: String { rail ? RailText.service(number) : Airlines.name(number) }
     var fromCity: String { start?.city ?? from }
     var toCity: String { end?.city ?? to }
     var isEmpty: Bool { from.isEmpty && to.isEmpty && number.isEmpty && depart == nil }
+    /// قطار لا طائرة: محطتان بدل مطارين
+    var rail: Bool { from.hasPrefix(Stations.mark) }
+    /// الطريق بين المدينتين في السماء
+    var way: Airway? { start.flatMap { a in end.flatMap { b in Airway(.init(lat: a.lat, lon: a.lon), .init(lat: b.lat, lon: b.lon)) } } }
 
     /// وصل، أو مرّ على إقلاعه يوم إذا لم نعرف وقت الوصول
     var over: Bool { (arrive ?? depart?.addingTimeInterval(86400)).map { $0 < Date() } ?? false }
@@ -30,15 +34,15 @@ struct Flight: Codable, Hashable {
     /// «بعد 19 يومًا»، «بعد 3 ساعات»، «في الجو»
     func status(_ now: Date = Date()) -> String? {
         guard let d = depart else { return nil }
-        if let p = progress(now) { return p >= 1 ? L("انتهت الرحلة") : L("في الجو") }
-        if now >= d { return over ? L("انتهت الرحلة") : L("أقلعت") }
+        if let p = progress(now) { return p >= 1 ? L("انتهت الرحلة") : rail ? L("في الطريق") : L("في الجو") }
+        if now >= d { return over ? L("انتهت الرحلة") : rail ? L("انطلق القطار") : L("أقلعت") }
         var c = Calendar(identifier: .gregorian)
         c.timeZone = start?.tz ?? .current
         let days = c.dateComponents([.day], from: c.startOfDay(for: now), to: c.startOfDay(for: d)).day ?? 0
         if days > 1 { return L("باقي %@", spanText(days: days)) }
         let m = Int(d.timeIntervalSince(now) / 60)
         if m >= 60 { let h = hoursText(m / 60); return days == 1 ? L("غدًا، بعد %@", h) : L("اليوم، بعد %@", h) }
-        return L("تقلع بعد %@ دقيقة", digits(max(1, m)))
+        return rail ? L("ينطلق بعد %@ دقيقة", digits(max(1, m))) : L("تقلع بعد %@ دقيقة", digits(max(1, m)))
     }
 }
 
@@ -62,10 +66,12 @@ enum Airports {
         return (z.map { TimeZone(identifier: $0) ?? .gmt }, a)
     }()
     static func get(_ code: String) -> Airport? {
+        if code.hasPrefix(Stations.mark) { return Stations.get(code) }
         guard code.count == 3, let r = table.rows[code.uppercased()], r.count >= 4,
               let lat = r[0] as? Double, let lon = r[1] as? Double, let t = r[2] as? Int, let c = r[3] as? String else { return nil }
         return Airport(code: code.uppercased(), lat: lat, lon: lon, tz: table.tz[t], home: c, latin: r.count > 4 ? r[4] as? String : nil)
     }
+    static var everywhere: [Airport] { table.rows.keys.compactMap(get) }
     static func search(_ q: String) -> [Airport] {
         let q = q.trimmingCharacters(in: .whitespaces)
         let all = table.rows.keys.compactMap(get)

@@ -16,7 +16,13 @@ enum Booking {
             r.kind = .ticket; r.flights = t.flights; r.holder = t.holder; r.number = t.booking
             return r
         }
-        return hotel(lines, subject, now)
+        return hotel(lines, subject, now) ?? train(lines, now)
+    }
+    static func train(_ lines: [String], _ now: Date = Date()) -> Reading? {
+        guard let t = RailText.parse(lines, now: now) else { return nil }
+        var r = Reading()
+        r.kind = .ticket; r.rail = t.rail; r.holder = t.holder; r.number = t.booking
+        return r
     }
 
     /// حجز لم يكتمل أو أُلغي
@@ -71,6 +77,13 @@ enum Booking {
             r.title = type == "TrainReservation" ? L("قطار من %1$@ إلى %2$@", a, b) : L("حافلة من %1$@ إلى %2$@", a, b)
             r.start = stamp(f["departureTime"], nil)
             r.expiry = stamp(f["arrivalTime"], nil)
+            if let x = Stations.named(a), let y = Stations.named(b), let go = r.start {
+                let t = dict(dict(d["reservedTicket"])["ticketedSeat"]), no = string(f["trainNumber"]) ?? string(f["busNumber"]) ?? "", line = string(f["trainName"]) ?? ""
+                r.rail = Rail(from: x.code, to: y.code, number: [line.count < 8 ? line : "", no].filter { !$0.isEmpty }.joined(separator: " "), depart: go, arrive: r.expiry,
+                              coach: string(t["seatSection"]) ?? "", seat: string(t["seatNumber"]) ?? "", bus: type == "BusReservation")
+                r.title = ""
+                r.expiry = nil
+            }
         case "EventReservation":
             r.kind = .ticket
             r.title = string(f["name"]) ?? ""
@@ -193,7 +206,8 @@ extension Doc {
         sensitive = r.kind?.sensitive ?? true
         codes = r.codes.isEmpty ? nil : r.codes
         flights = r.flights.isEmpty ? nil : r.flights
-        start = r.start
+        rail = r.rail
+        start = r.rail?.depart ?? r.start
         place = r.place.isEmpty ? nil : r.place
     }
 
@@ -204,6 +218,8 @@ extension Doc {
             guard a.contains(where: { f in b.contains { $0.sameTrip(as: f) } }), People.same(holder, o.holder) else { return false }
             return number.isEmpty || o.number.isEmpty || number.uppercased() == o.number.uppercased()
         }
+        if let a = rail, let b = o.rail { return a.from == b.from && a.to == b.to && a.depart == b.depart && People.same(holder, o.holder) }
+        if (rail == nil) != (o.rail == nil) { return false }
         if !number.isEmpty { return number.uppercased() == o.number.uppercased() }
         return kind == .hotel && start != nil && start == o.start
     }
@@ -221,6 +237,11 @@ extension Doc {
         if title.isEmpty { title = o.title }
         if expiry == nil { expiry = o.expiry }
         if start == nil { start = o.start }
+        if let r = o.rail {
+            if rail == nil { rail = r }
+            if rail?.coach.isEmpty == true { rail?.coach = r.coach }
+            if rail?.seat.isEmpty == true { rail?.seat = r.seat }
+        }
         if place == nil { place = o.place }
         for f in o.flights ?? [] {
             guard let i = flights?.firstIndex(where: { $0.sameTrip(as: f) }) else { flights = (flights ?? []) + [f]; continue }

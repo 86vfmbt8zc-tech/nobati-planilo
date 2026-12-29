@@ -268,6 +268,7 @@ final class Vault: ObservableObject {
         try? FileManager.default.removeItem(at: coverURL(doc))
         try? FileManager.default.removeItem(at: originURL(doc))
         try? FileManager.default.removeItem(at: passesURL(doc))
+        Trail.remove(doc.id)
         docs.removeAll { $0.id == doc.id }
         text[doc.id] = nil
         save()
@@ -439,11 +440,19 @@ enum Reminders {
     /// تنبيها يوم السفر: الانطلاق والصعود. يتبدلان كلما تغيّر الموعد أو البوابة
     @MainActor static func flightDay() async {
         let c = UNUserNotificationCenter.current(), day = FlightDay.shared
-        c.removePendingNotificationRequests(withIdentifiers: ["go-leave", "go-board"])
+        c.removePendingNotificationRequests(withIdentifiers: ["go-leave", "go-board", "go-train", "go-walk"])
         guard on, let u = day.next else { return }
         let s = day.live.state(u)
         var l: [(String, Date, String, String)] = []
-        if day.follow, !s.here, let t = s.leave { l.append(("go-leave", t, L("انطلق الآن إلى المطار"), L("لتكون هناك قبل الإقلاع بساعتين."))) }
+        if day.follow, !s.here, let t = s.leave { l.append(("go-leave", t, s.rail == nil ? L("انطلق الآن إلى المطار") : L("انطلق الآن إلى المحطة"), s.rail.map { L("قطارك إلى %1$@ %2$@", $0.to, hourText($0.go, nil)) } ?? L("لتكون هناك قبل الإقلاع بساعتين."))) }
+        if !s.here, let r = s.rail {
+            let seat = [r.coach.isEmpty ? "" : L("العربة %@", ltr(digits(r.coach))), r.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(r.seat)))].filter { !$0.isEmpty }.joined(separator: L("، "))
+            l.append(("go-train", r.go.addingTimeInterval(-15 * 60), L("قطارك إلى %@ بعد ربع ساعة", r.to), seat.isEmpty ? L("التذكرة جاهزة في خزنة.") : seat))
+        }
+        // من iOS 26 تهزّك البطاقة نفسها في وقتها
+        if #available(iOS 26.0, *), Island.has(u.doc) {} else if [.early, .station, .riding, .link, .airport].contains(FlightNow(s, Date())) {
+            l.append(("go-walk", s.walk, s.gate.isEmpty ? L("امشِ الآن إلى بوابتك") : L("امشِ الآن إلى البوابة %@", ltr(digits(s.gate))), L("الصعود %@", hourText(s.board, TimeZone(identifier: u.facts.fromZone)))))
+        }
         // إذا أعلن المطار الصعود قبل موعده فقد قلناه
         if FlightNow(s, Date()) != .off, ![.boarding, .last, .closed, .left].contains(s.said) {
             let where_ = [s.gate.isEmpty ? "" : L("البوابة %@", ltr(digits(s.gate))), s.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(s.seat)))].filter { !$0.isEmpty }

@@ -28,6 +28,7 @@ enum Smart {
         let text = String(lines.joined(separator: "\n").prefix(3500))
         guard text.count > 20 else { return }
         if hint == nil, r.kind == nil || r.kind == .ticket || r.kind == .hotel { await trip(text, &r) }
+        if hint == nil || hint == .ticket, r.flights.isEmpty, r.rail == nil { await train(text, &r) }
         if r.kind == .ticket || r.kind == .hotel { return }
         guard r.kind == nil || r.holder.isEmpty || r.number.isEmpty || r.expiry == nil else { return }
         guard let a = try? await session().respond(to: "Document text:\n" + text, generating: Fields.self, options: GenerationOptions(temperature: 0)).content else { return }
@@ -121,6 +122,34 @@ enum Smart {
     }
     #endif
 
+    #if canImport(FoundationModels)
+    /// تذكرة قطار أو حافلة لم تفهمها القواعد: شركة لا نعرفها أو شكل جديد. كل اسم وساعة يجب أن يكونا في النص
+    @available(iOS 26.0, *)
+    private static func train(_ text: String, _ r: inout Reading) async {
+        let t = Find.fold(text)
+        guard ["train", "treno", "zug", "gare", "stazion", "bahnhof", "bus", "station", "قطار", "محطه", "حافله"].contains(where: t.contains) else { return }
+        guard let a = try? await session().respond(to: "Copy the train or bus journey in this ticket:\n" + text, generating: RideText.self, options: GenerationOptions(temperature: 0)).content else { return }
+        let flat = squash(text)
+        guard a.from.count > 2, a.to.count > 2, flat.contains(squash(a.from)), flat.contains(squash(a.to)), squash(a.from) != squash(a.to), text.contains(a.departTime),
+              let d = Days.find(a.day).first, Days.find(text).contains(where: { $0.day == d.day && $0.month == d.month }), let y = Days.year(d, Date()) else { return }
+        guard let x = await Stations.locate(a.from), let z = await Stations.locate(a.to) else { return }
+        func at(_ s: String, _ p: Airport?) -> Date? {
+            guard text.contains(s), let m = s.firstMatch(of: #/(\d{1,2})[:.hH](\d{2})/#) else { return nil }
+            var c = Calendar(identifier: .gregorian)
+            c.timeZone = p?.tz ?? .current
+            return c.date(from: DateComponents(year: y.year, month: y.month, day: y.day, hour: Int(m.1), minute: Int(m.2)))
+        }
+        func kept(_ s: String) -> String { flat.contains(squash(s)) && s.count < 12 ? s : "" }
+        var k = Rail(from: x, to: z, number: kept(a.number).uppercased(), depart: at(a.departTime, Stations.get(x)), arrive: at(a.arriveTime, Stations.get(z)), coach: kept(a.coach), seat: kept(a.seat))
+        guard let go = k.depart else { return }
+        if let e = k.arrive, e <= go { k.arrive = e.addingTimeInterval(86400) }
+        r.kind = .ticket
+        r.rail = k
+        if !a.passenger.isEmpty, a.passenger.split(separator: " ").allSatisfy({ flat.contains(squash(String($0))) }) { r.holder = a.passenger.capitalized }
+        if (5...10).contains(a.booking.count), flat.contains(squash(a.booking)) { r.number = a.booking.uppercased() }
+    }
+    #endif
+
     private static func squash(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }) }
 }
 
@@ -149,6 +178,21 @@ private struct Sight {
     var kind: String
     @Guide(description: "True only when the document itself shows the issuing country")
     var sure: Bool
+}
+
+@available(iOS 26.0, *)
+@Generable
+private struct RideText {
+    @Guide(description: "Departure station exactly as printed") var from: String
+    @Guide(description: "Arrival station exactly as printed") var to: String
+    @Guide(description: "Train number such as FR 9523") var number: String
+    @Guide(description: "Travel day as DD/MM/YYYY, not the purchase day") var day: String
+    @Guide(description: "Departure time exactly as printed") var departTime: String
+    @Guide(description: "Arrival time exactly as printed") var arriveTime: String
+    @Guide(description: "Coach number") var coach: String
+    @Guide(description: "Seat number") var seat: String
+    @Guide(description: "Passenger name") var passenger: String
+    @Guide(description: "Booking reference, PNR") var booking: String
 }
 
 @available(iOS 26.0, *)

@@ -23,6 +23,11 @@ extension String {
     }
 }
 func digits(_ n: Int) -> String { digits(String(n)) }
+/// 10,000 بفاصلة الآلاف
+func grouped(_ n: Int) -> String {
+    let s = String(n), k = s.count > 4 ? s.count - 3 : 0
+    return k == 0 ? digits(s) : digits(String(s.prefix(k))) + (phoneUsesArabicDigits ? "٬" : ",") + digits(String(s.dropFirst(k)))
+}
 
 /// رقم وثيقة أو هاتف: يبقى من اليسار إلى اليمين داخل النص العربي
 func ltr(_ s: String) -> String { "\u{2066}" + s + "\u{2069}" }
@@ -66,6 +71,8 @@ func spanText(days n: Int) -> String {
 /// «days» وحدها، والرقم كبير بجانبها
 func dayWordText(_ n: Int) -> String { foreign(DateComponents(day: n), .day).filter { $0.isLetter || $0 == " " }.trimmingCharacters(in: .whitespaces) }
 func hoursText(_ n: Int) -> String { !Lingo.arabic ? foreign(DateComponents(hour: n), .hour) : counted(n, one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة", hundred: "ساعة") }
+/// بعد «بعد» و«قبل»: بعد دقيقتين، بعد 5 دقائق
+func minutesText(_ n: Int) -> String { !Lingo.arabic ? foreign(DateComponents(minute: n), .minute) : counted(n, one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة", hundred: "دقيقة") }
 /// «بطاقتان، 5 بطاقات» في العربية. وفي غيرها «Cards: 5»، فلكل لغة جمعها
 func countText(_ n: Int, two: String, many: String, other: String) -> String { Lingo.arabic ? digits(n) + (n == 2 ? two : many) : L(other, digits(n)) }
 func pagesText(_ n: Int) -> String {

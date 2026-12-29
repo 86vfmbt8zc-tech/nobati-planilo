@@ -31,6 +31,7 @@ struct EditDoc: View {
     @State private var ready = false
     @State private var chosen = false           // اخترت النوع أو الدولة بيدك
     @State private var flights: [Flight] = []
+    @State private var rail: Rail?
 
     var body: some View {
         NavigationStack {
@@ -47,7 +48,17 @@ struct EditDoc: View {
                     }
                 }
                 pagesSection
-                if doc.kind == .ticket { FlightsEditor(flights: $flights) }
+                if doc.kind == .ticket {
+                    // طائرة أو قطار في الخانة نفسها. نعرفها وحدنا من الصورة، وهذه لمن يكتب بيده
+                    Section {
+                        Picker(L("وسيلة السفر"), selection: Binding(get: { rail != nil }, set: { on in withAnimation { rail = on ? rail ?? Rail() : nil } })) {
+                            Text(L("الطائرة")).tag(false)
+                            Text(L("القطار")).tag(true)
+                        }
+                        .pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets()).accessibilityIdentifier("ride")
+                    }
+                    if let r = Binding($rail) { RailEditor(rail: r); linked } else { FlightsEditor(flights: $flights) }
+                }
                 Section {
                     TextField(doc.formal, text: $doc.title)
                     TextField(L("الاسم الكامل"), text: $doc.holder).textContentType(.name)
@@ -115,8 +126,24 @@ struct EditDoc: View {
         .accessibilityIdentifier("nation")
     }
 
+    /// القطار جزء من سفرة عندك: نقولها قبل الحفظ
+    @ViewBuilder private var linked: some View {
+        let mine: Doc = { var d = doc; d.rail = rail; return d }()
+        if rail?.depart != nil, let h = Trips.host(mine, vault.docs.filter { $0.id != doc.id } + [mine]) {
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("في سفرة %@ نفسها", h.flight.toCity)).fontWeight(.medium)
+                        Text(L("ربطناه بالطائرة من التاريخ والمدينة.")).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } icon: { Image(systemName: "link").foregroundStyle(Color.accentColor) }
+            }
+            .accessibilityIdentifier("linked")
+        }
+    }
+
     /// تذكرة كتبتها بيدك: يكفي المطاران والتاريخ
-    private var typed: Bool { doc.kind == .ticket && flights.first.map { !$0.from.isEmpty && !$0.to.isEmpty && $0.depart != nil } == true }
+    private var typed: Bool { doc.kind == .ticket && rail != nil ? rail!.start != nil && rail!.end != nil && rail!.depart != nil : doc.kind == .ticket && flights.first.map { !$0.from.isEmpty && !$0.to.isEmpty && $0.depart != nil } == true }
 
     private func begin() async {
         guard !ready else { return }
@@ -124,6 +151,7 @@ struct EditDoc: View {
         if isNew { doc.sensitive = doc.kind.sensitive }
         if let e = doc.expiry { hasExpiry = true; expiry = e }
         flights = doc.flights ?? (doc.kind == .ticket ? [Flight()] : [])
+        rail = doc.rail
         if !isNew {
             cover = vault.cover(doc)
             let u = vault.url(doc)
@@ -267,7 +295,8 @@ struct EditDoc: View {
             if doc.country.isEmpty { doc.country = r.country }
             if !hasExpiry, let e = r.expiry { hasExpiry = true; expiry = e }
             if !r.codes.isEmpty { doc.codes = r.codes }
-            if !r.flights.isEmpty, flights.allSatisfy(\.isEmpty) { flights = r.flights }
+            if !r.flights.isEmpty, flights.allSatisfy(\.isEmpty) { flights = r.flights; rail = nil }
+            if let x = r.rail, flights.allSatisfy(\.isEmpty), rail?.depart == nil { rail = x }
             readNote = !r.isEmpty
             unread = r.isEmpty && doc.kind != .other
         }
@@ -325,7 +354,12 @@ struct EditDoc: View {
 
     private func save() {
         doc.expiry = hasExpiry && doc.kind != .ticket ? expiry : nil
-        doc.flights = doc.kind == .ticket ? flights.filter { !$0.isEmpty } : nil
+        doc.rail = doc.kind == .ticket ? rail : nil
+        doc.flights = doc.kind == .ticket && rail == nil ? flights.filter { !$0.isEmpty } : nil
+        if let r = rail, doc.kind == .ticket { doc.start = r.depart }
+        if pdf == nil, isNew, doc.kind == .ticket, let r = rail {
+            pdf = Paper.note([r.name, r.number, r.depart.map { L("%1$@، %2$@", dayText($0, r.start?.tz), clock($0, r.start?.tz).time) } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
+        }
         if pdf == nil, isNew, let f = flights.first {
             pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { L("%1$@، %2$@", dayText($0, f.start?.tz), clock($0, f.start?.tz).time) } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
@@ -337,6 +371,57 @@ struct EditDoc: View {
             doc.made = Develop.version
         }
         if vault.put(doc, pdf: pdf, cover: newCover, origin: raw) { haptic(.success); saved?(doc); dismiss() }
+    }
+}
+
+/// محطتان وساعتان، والعربة والمقعد
+struct RailEditor: View {
+    @Binding var rail: Rail
+    var body: some View {
+        Section {
+            pick(L("من"), $rail.from)
+            pick(L("إلى"), $rail.to)
+            TextField(L("رقم القطار"), text: $rail.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
+            time(L("الانطلاق"), $rail.depart, rail.start, Date())
+            time(L("الوصول"), $rail.arrive, rail.end, rail.depart?.addingTimeInterval(7200) ?? Date())
+            HStack { TextField(L("العربة"), text: $rail.coach); Divider(); TextField(L("المقعد"), text: $rail.seat).textInputAutocapitalization(.characters) }
+        } header: { Text(rail.bus ? L("الحافلة") : L("القطار")) }
+    }
+    private func pick(_ t: String, _ code: Binding<String>) -> some View {
+        NavigationLink { StationPicker(code: code) } label: {
+            HStack { Text(t); Spacer(); if let a = Stations.get(code.wrappedValue) { Text(a.city).foregroundStyle(.secondary) } else { Text(L("اختر")).foregroundStyle(.tertiary) } }
+        }
+    }
+    @ViewBuilder private func time(_ t: String, _ d: Binding<Date?>, _ a: Airport?, _ start: Date) -> some View {
+        if d.wrappedValue != nil {
+            DatePicker(t, selection: Binding(get: { d.wrappedValue ?? start }, set: { d.wrappedValue = $0 }))
+                .environment(\.timeZone, a?.tz ?? .current).environment(\.calendar, Calendar(identifier: .gregorian))
+        } else { Button { d.wrappedValue = start } label: { HStack { Text(t).foregroundStyle(.primary); Spacer(); Text(L("أضف")) } } }
+    }
+}
+
+struct StationPicker: View {
+    @Binding var code: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var q = ""
+    @State private var asking = false
+    @State private var missed = false
+    private var found: [Airport] { let f = Stations.plain(q); return Stations.all.filter { x in f.isEmpty || x.names.contains { $0.hasPrefix(f) || $0.contains(" " + f) } }.map(\.at) }
+    var body: some View {
+        List {
+            ForEach(found, id: \.code) { a in
+                Button { code = a.code; dismiss() } label: { HStack { Text(a.city).foregroundStyle(.primary); Spacer(); if a.code == code { Image(systemName: "checkmark") } } }
+            }
+            if q.count > 2, found.isEmpty {
+                Button {
+                    asking = true
+                    Task { let c = await Stations.locate(q); asking = false; if let c { code = c; dismiss() } else { missed = true } }
+                } label: { HStack { Label(L("ابحث عنها في الخرائط"), systemImage: "magnifyingglass"); Spacer(); if asking { ProgressView() } } }
+                if missed { Text(L("لم نجد هذه المحطة.")).font(.footnote).foregroundStyle(.secondary) }
+            }
+        }
+        .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: L("اسم المحطة"))
+        .navigationTitle(L("المحطة")).navigationBarTitleDisplayMode(.inline)
     }
 }
 

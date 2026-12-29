@@ -9,10 +9,11 @@ struct Reading: Equatable {
     var expiry: Date?
     var codes: [DocCode] = []
     var flights: [Flight] = []
+    var rail: Rail?
     var title = ""
     var start: Date?            // الدخول إلى الفندق، أو انطلاق القطار
     var place = ""
-    var isEmpty: Bool { holder.isEmpty && number.isEmpty && expiry == nil && flights.isEmpty }
+    var isEmpty: Bool { holder.isEmpty && number.isEmpty && expiry == nil && flights.isEmpty && rail == nil }
 }
 
 /// رمز مطبوع على الوثيقة نفسها

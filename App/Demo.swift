@@ -54,10 +54,19 @@ enum Demo {
     }
     /// يوم السفر: gate رحلة تقترب، soon تبدأ بطاقتها بعد لحظات، air في الجو
     static let day = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-day-") }.map { String($0.dropFirst(5)) }
-    static var live: Live? { day.map { $0 == "gate" ? Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date()) : Live() } }
+    static var live: Live? {
+        if trip { return Live(leave: train?.addingTimeInterval(-65 * 60), guided: true) }
+        return day.map { $0 == "gate" ? Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date(), here: true, guided: true) : $0 == "early" ? Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date(), here: true, guided: true) : Live(guided: true) }
+    }
+    /// سفرة كاملة: قطار ثم طائرة، ووقت الانطلاق معروف. كلها مخترعة
+    static let trip = on && ProcessInfo.processInfo.arguments.contains("-trip")
+    /// رحلة وصلت، لتصوير الختم
+    static let landed = on && ProcessInfo.processInfo.arguments.contains("-landed")
+    private static func hour(_ days: Int, _ h: Int, _ m: Int) -> Date { Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: Calendar.current.date(byAdding: .day, value: days, to: Date())!)! }
+    private static var train: Date? { trip ? hour(9, 6, 10) : nil }
     private static func soon() -> Flight? {
         guard let day else { return nil }
-        let go = Date().addingTimeInterval(day == "gate" ? 70 * 60 + 45 : day == "soon" ? 6 * 3600 + 45 : -25 * 60)
+        let go = Date().addingTimeInterval(day == "gate" ? 70 * 60 + 45 : day == "early" ? 95 * 60 : day == "soon" ? 6 * 3600 + 45 : -25 * 60)
         return Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: go, arrive: go.addingTimeInterval(100 * 60), seat: "14A")
     }
     private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
@@ -124,7 +133,16 @@ enum Demo {
             var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: z)!
             return c.date(bySettingHour: h, minute: m, second: 0, of: day(days))!
         }
-        let out = soon() ?? Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
+        if landed {
+            let f = Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: Date().addingTimeInterval(-3 * 3600), arrive: Date().addingTimeInterval(-80 * 60), seat: "14A")
+            v.put(Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, flights: [f]), pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
+            return
+        }
+        if trip, let t = train {
+            let r = Rail(from: "S-Trento", to: "S-Bologna", number: "FA 0000", depart: t, arrive: t.addingTimeInterval(150 * 60), coach: "5", seat: "12D")
+            v.put(Doc(kind: .ticket, holder: me, number: "YY0000", sensitive: false, codes: [DocCode(shape: .aztec, text: "SPECIMEN 000000")], start: t, rail: r), pdf: Paper.pdf([page("تذكرة قطار", CGSize(width: 1000, height: 1414))]), cover: nil)
+        }
+        let out = soon() ?? (trip ? Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: hour(9, 11, 40), arrive: hour(9, 13, 20), seat: "14A") : nil) ?? Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
         let home = Flight(from: "DJE", to: "FCO", number: "BJ 001", depart: fly(38, 18, 40, "Africa/Tunis"), arrive: fly(38, 20, 25, "Europe/Rome"), boarding: fly(38, 18, 0, "Africa/Tunis"), gate: "7", seat: "14A")
         v.put(Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, codes: [DocCode(shape: .aztec, text: bcbp)], flights: [out, home], packing: Packing.start.enumerated().map { PackItem(title: $1, done: $0 < 3) }), pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
         guard !args.contains("-few") else { return }
@@ -227,6 +245,8 @@ enum Demo {
     static let handed = false
     static let portrait: UIImage? = nil
     static let live: Live? = nil
+    static let trip = false
+    static let landed = false
     static let tilt: CGVector? = nil
     static func fill(_ v: Vault) async {}
     #endif

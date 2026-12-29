@@ -23,9 +23,10 @@ struct GateMark: View {
 struct FlightCount: View {
     let s: FlightState
     let now: FlightNow
+    var align = TextAlignment.center
     var body: some View {
         if let g = now.goal(s) {
-            Text(timerInterval: min(Date(), g)...max(g, Date().addingTimeInterval(1)), countsDown: true).monospacedDigit().multilineTextAlignment(.center).foregroundStyle(gilt)
+            Text(timerInterval: min(Date(), g)...max(g, Date().addingTimeInterval(1)), countsDown: true).monospacedDigit().multilineTextAlignment(align).foregroundStyle(gilt)
         } else { Image(systemName: now == .off ? "xmark" : "checkmark").foregroundStyle(gilt) }
     }
 }
@@ -38,39 +39,92 @@ struct FlightCard: View {
     private var now: FlightNow { FlightNow(s, t) }
 
     var body: some View {
+        Group { if now == .air, let w = a.way { air(w) } else { ground } }
+            .foregroundStyle(gilt)
+            .environment(\.layoutDirection, Lingo.flow)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    // MARK: على الأرض: ماذا تفعل الآن، وكم بقي
+
+    private var ground: some View {
         VStack(spacing: island ? 9 : 11) {
             HStack(alignment: .center, spacing: 12) {
                 if now.showsGate, !s.gate.isEmpty { GateMark(gate: s.gate, size: 24) }
                 else { Image(systemName: now.icon).font(.system(size: 20, weight: .semibold)).frame(width: 42, height: 42).background(gilt.opacity(0.16), in: Circle()) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(now.title(a, s, t)).font(.headline).lineLimit(1).minimumScaleFactor(0.72)
-                    Text(now.line(a, s)).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(now.line(a, s)).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 4)
                 if now.goal(s) != nil {
                     VStack(spacing: 0) {
                         FlightCount(s: s, now: now).font(.title3.weight(.bold)).frame(maxWidth: 92)
-                        Text(now.goalText).font(.caption2).opacity(0.75).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(now.goalText(s)).font(.caption2).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                }
+                    .frame(maxWidth: 104)
+                } else if now == .landed { ArrivalStamp(city: a.to, date: s.arrive, zone: TimeZone(identifier: a.toZone), size: 58, worn: false).rotationEffect(.degrees(-10)) }
             }
-            road.padding(.horizontal, island ? 10 : 0)
+            if now == .landed || now == .off { road } else { path.padding(.horizontal, island ? 6 : 0) }
             if !island, a.live, now.showsGate, let t = s.at { source(t) }
         }
-        .foregroundStyle(gilt)
-        .environment(\.layoutDirection, Lingo.flow)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
-    /// المدينتان والطريق بينهما. الخط يمتلئ وحده في الجو
+    /// خطوات اليوم: ما مضى ممتلئ، والآن مضيء، والباقي ينتظر
+    private var path: some View {
+        let l = now.steps(a, s)
+        return HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(l.enumerated()), id: \.offset) { i, x in
+                VStack(spacing: 3) {
+                    Image(systemName: x.icon).font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(x.state == 1 ? ground0 : gilt)
+                        .frame(width: 25, height: 25)
+                        .background(gilt.opacity(x.state == 1 ? 1 : x.state == 0 ? 0.34 : 0.13), in: Circle())
+                    Text(hourText(x.at, x.zone.flatMap(TimeZone.init(identifier:)))).font(.system(size: 10.5, weight: x.state == 1 ? .bold : .medium)).monospacedDigit()
+                        .opacity(x.state == 2 ? 0.75 : x.state == 0 ? 0.55 : 1).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .frame(width: l.count > 5 ? 46 : 52)
+                if i < l.count - 1 { Capsule().fill(gilt.opacity(l[i + 1].state < 2 ? 0.6 : 0.2)).frame(height: 2).padding(.top, 11.5).padding(.horizontal, -8) }
+            }
+        }
+    }
+    private var ground0: Color { Gold.ground }
+
+    // MARK: في الجو: الخريطة، وما تحتك
+
+    private func air(_ w: [Double]) -> some View {
+        HStack(spacing: 13) {
+            SkyMap(way: w, sky: s.sky, size: CGSize(width: island ? 104 : 112, height: island ? 104 : 124))
+                .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(gilt.opacity(0.28), lineWidth: 0.8) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(now.title(a, s, t)).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                Text(now.line(a, s)).font(.subheadline).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                HStack(alignment: .firstTextBaseline) {
+                    FlightCount(s: s, now: now, align: .leading).font(.title2.weight(.bold)).frame(maxWidth: 96, alignment: .leading)
+                    Spacer(minLength: 2)
+                    Text(now.goalText(s)).font(.caption).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                flow
+                HStack { Text(a.from); Spacer(minLength: 4); Text(L("%1$@ %2$@", a.to, hourText(s.arrive, TimeZone(identifier: a.toZone)))) }
+                    .font(.caption.weight(.medium)).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(height: island ? 104 : 124)
+        }
+    }
+    /// يمتلئ وحده في الجو بلا أي تحديث
+    private var flow: some View {
+        let from = s.up ?? s.depart
+        return ProgressView(timerInterval: from...max(from.addingTimeInterval(60), s.arrive), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+            .progressViewStyle(.linear).tint(gilt)
+    }
+
+    /// المدينتان والطريق بينهما
     private var road: some View {
         HStack(spacing: 10) {
             end(a.from, s.depart, a.fromZone)
-            Group {
-                if now == .air { ProgressView(timerInterval: s.depart...max(s.depart.addingTimeInterval(60), s.arrive), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() } }
-                else { ProgressView(value: now == .landed ? 1 : 0) }
-            }
-            .progressViewStyle(.linear).tint(gilt)
+            ProgressView(value: now == .landed ? 1 : 0).progressViewStyle(.linear).tint(gilt)
             end(a.to, s.arrive, a.toZone)
         }
     }
@@ -84,5 +138,20 @@ struct FlightCard: View {
     /// من أين عرفنا ومتى. يتحدّث وحده
     private func source(_ t: Date) -> some View {
         Text(L("من لوحة المطار، %@", hourText(t, nil))).font(.caption2).opacity(0.75).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// حلقة تمتلئ مع الرحلة وفي وسطها طائرة. النظام يحرّكها وحده
+struct AirRing: View {
+    let s: FlightState
+    var size: CGFloat = 23
+    var body: some View {
+        let from = s.up ?? s.depart
+        ZStack {
+            ProgressView(timerInterval: from...max(from.addingTimeInterval(60), s.arrive), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                .progressViewStyle(.circular).tint(gilt)
+            Image(systemName: "airplane").font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(gilt).environment(\.layoutDirection, Lingo.flow)
+        }
+        .frame(width: size, height: size)
     }
 }

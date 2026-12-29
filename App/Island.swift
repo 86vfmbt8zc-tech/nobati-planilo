@@ -11,7 +11,13 @@ enum Island {
 
     /// متى تتبدل البطاقة
     static func turn(_ s: FlightState, _ now: Date = Date()) -> Date? {
-        [s.depart.addingTimeInterval(-lead), s.depart.addingTimeInterval(-FlightNow.ahead), s.board.addingTimeInterval(-FlightNow.walk), s.board, s.shut, s.depart, s.arrive].filter { $0 > now }.min()
+        ([begin(s), s.ready, s.walk, s.board, s.shut, s.depart, s.arrive] + [s.leave, s.rail?.go, s.rail?.land].compactMap { $0 }).filter { $0 > now }.min()
+    }
+    /// أول ظهورها: قبل الإقلاع بست ساعات، أو قبل خروجك من البيت بثلثي ساعة إذا كان الطريق طويلًا.
+    /// النظام لا يبقي البطاقة أكثر من ثماني ساعات، وبطاقة البوابة تكمل بعدها
+    static func begin(_ s: FlightState) -> Date {
+        let l = [s.depart.addingTimeInterval(-lead), s.leave?.addingTimeInterval(-40 * 60), s.rail?.go.addingTimeInterval(-90 * 60)].compactMap { $0 }
+        return max(l.min()!, s.walk.addingTimeInterval(-7.75 * 3600))
     }
 
     // طلبان في اللحظة نفسها قد يفتحان بطاقتين. ننتظر السابق
@@ -48,8 +54,10 @@ enum Island {
     private static func show(_ u: Upcoming?, _ l: Live, _ news: (title: String, body: String)?, _ again: Bool) async {
         typealias A = Activity<FlightActivity>
         guard let u else { for a in A.activities { await a.end(nil, dismissalPolicy: .immediate) }; return }
-        let s = l.state(u), now = Date(), facts = u.facts
-        let walk = s.board.addingTimeInterval(-FlightNow.walk), begin = s.depart.addingTimeInterval(-lead)
+        var s = l.state(u)
+        let now = Date(), facts = u.facts
+        if FlightNow(s, now) == .air { s.sky = l.sky(u, now) }
+        let walk = s.walk, begin = begin(s)
         var mine: [A] = []
         for a in A.activities {
             if a.attributes.facts == facts, a.activityState != .ended, a.activityState != .dismissed { mine.append(a) } else { await a.end(nil, dismissalPolicy: .immediate) }
@@ -91,7 +99,7 @@ enum Island {
         }
         let go = hourText(s.depart, TimeZone(identifier: facts.fromZone))
         await later(.day, begin, walk, L("رحلتك اليوم إلى %@", facts.to), L("الإقلاع %@", go))
-        await later(.gate, walk, s.depart, s.gate.isEmpty ? L("امشِ إلى بوابتك") : L("امشِ إلى البوابة %@", ltr(digits(s.gate))), L("الصعود %@", hourText(s.board, TimeZone(identifier: facts.fromZone))))
+        await later(.gate, walk, s.depart, s.gate.isEmpty ? L("امشِ الآن إلى بوابتك") : L("امشِ الآن إلى البوابة %@", ltr(digits(s.gate))), L("الصعود %@", hourText(s.board, TimeZone(identifier: facts.fromZone))))
     }
 
     // MARK: مواعيد الوثائق الأخرى
@@ -99,7 +107,9 @@ enum Island {
     struct Note: Equatable { var doc: UUID; var icon: String; var from: Date; var to: Date; var state: NoteActivity.ContentState; var place = "" }
 
     /// فندق اليوم، وقطار اليوم، وموعد في وثيقة، وآخر يوم في الصلاحية أو لطلب التجديد
-    static func notes(of docs: [Doc]) -> [Note] {
+    static func notes(of all: [Doc]) -> [Note] {
+        // قطار مربوط برحلة تعرضه بطاقتها، فلا بطاقة ثانية له
+        let docs = all.filter { Trips.host($0, all) == nil }
         let cal = Calendar.current
         func at(_ d: Date, _ h: Int) -> Date { cal.date(bySettingHour: h, minute: 0, second: 0, of: d) ?? d }
         var out: [Note] = []

@@ -44,7 +44,7 @@ struct TravelBar: View {
 
     /// في الساعات الأخيرة يقول الشريط ما تقوله الجزيرة
     private func line(_ f: Flight, _ now: Date) -> some View {
-        let up = day.next.flatMap { $0.doc == doc.id && $0.go.timeIntervalSince(now) < Island.lead ? $0 : nil }
+        let up = day.next.flatMap { $0.doc == doc.id && now > Island.begin(day.live.state($0)) ? $0 : nil }
         let s = up.map { day.live.state($0) }, step = s.map { FlightNow($0, now) }
         return HStack(spacing: 13) {
             Image(systemName: step?.icon ?? "airplane").font(.system(size: 18, weight: .semibold))
@@ -87,6 +87,7 @@ struct TripView: View {
     @State private var bundle = false
     @State private var boarding = false
     @State private var bag = false
+    @State private var sky = false
 
     private var doc: Doc? { vault.docs.first { $0.id == id } }
 
@@ -96,9 +97,9 @@ struct TripView: View {
                 ScrollView {
                     if let doc {
                         VStack(spacing: 18) {
-                            TicketPager(doc: doc, width: g.size.width - 32, leg: $leg, zoomed: $zoomed) { boarding = true }
+                            TicketPager(legs: Trips.legs(doc, vault.docs), width: g.size.width - 32, leg: $leg, zoomed: $zoomed) { boarding = true }
                             InkPicker(ink: $ink)
-                            if let u = day.current(doc) { DayPlan(up: u) }
+                            if let u = up(doc) { DayPlan(up: u) { sky = true } }
                             suitcase(doc)
                             pack(doc)
                             Button { bundle = true } label: { Label(L("كل وثائق الرحلة في ملف واحد"), systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
@@ -110,11 +111,19 @@ struct TripView: View {
                 .scrollIndicators(.hidden)
             }
             .background(Color(.systemGroupedBackground))
+            // الشريط صلب: ما يمر تحته لا يُقرأ نصفه
+            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
             .navigationTitle(doc?.nextFlight.map { L("رحلة %@", $0.toCity) } ?? L("رحلة")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
         }
         .modifier(FullBright(on: zoomed))
-        .onAppear { if let d = doc { leg = d.flights?.firstIndex { !$0.over } ?? 0 } }
+        .onAppear {
+            guard let d = doc else { return }
+            leg = Trips.legs(d, vault.docs).firstIndex { !$0.flight.over } ?? 0
+            // في الجو تفتح على السماء مباشرة
+            if let u = up(d), FlightNow(day.live.state(u)) == .air, day.next?.key == u.key, u.flight.way != nil { sky = true }
+        }
+        .fullScreenCover(isPresented: $sky) { if let f = doc.flatMap({ up($0)?.flight ?? $0.nextFlight }), let w = f.way { SkyView(doc: id, flight: f, way: w) } }
         .sheet(item: $adding) { k in EditDoc(doc: Doc(kind: k), isNew: true, saved: link) }
         .sheet(isPresented: $picking) { picker }
         .sheet(isPresented: $bag) { PackingView(id: id) }
@@ -122,6 +131,9 @@ struct TripView: View {
         .modifier(BoardingAdder(shown: $boarding, id: id))
         .onChange(of: vault.docs.contains { $0.id == id }) { _, here in if !here { dismiss() } }
     }
+
+    /// الرحلة التي نعرض يومها، ومعها قطارها
+    private func up(_ d: Doc) -> Upcoming? { day.current(d)?.with(vault.docs) }
 
     // MARK: الحقيبة
 
@@ -185,7 +197,7 @@ struct TripView: View {
         let s = Trips.state(d, on: t.flights?.last?.depart)
         return Button { open(d) } label: {
             HStack(spacing: 14) {
-                Image(systemName: d.kind.icon).foregroundStyle(d.color).frame(width: 28)
+                Image(systemName: d.rail != nil ? "tram.fill" : d.kind.icon).foregroundStyle(d.color).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.name).foregroundStyle(.primary)
                     if !s.text.isEmpty { Text(s.text).font(.footnote).foregroundStyle(s.bad ? Color.orange : .secondary) }
@@ -197,7 +209,7 @@ struct TripView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("trip-" + d.kind.rawValue)
-        .contextMenu { if t.with?.contains(d.id) == true { Button(L("أخرجها من الرحلة"), systemImage: "minus.circle") { unlink(d) } } }
+        .contextMenu { if d.rail != nil { Button(L("ليس من هذه السفرة"), systemImage: "minus.circle") { split(d) } } else if t.with?.contains(d.id) == true { Button(L("أخرجها من الرحلة"), systemImage: "minus.circle") { unlink(d) } } }
     }
 
     private var picker: some View {
@@ -220,10 +232,17 @@ struct TripView: View {
     private func link(_ d: Doc) {
         guard var t = doc else { return }
         t.with = (t.with ?? []).filter { $0 != d.id } + [d.id]
+        t.apart?.removeAll { $0 == d.id }
         vault.put(t, pdf: nil, cover: nil)
     }
     private func unlink(_ d: Doc) {
         guard var t = doc else { return }
+        t.with?.removeAll { $0 == d.id }
+        vault.put(t, pdf: nil, cover: nil)
+    }
+    private func split(_ d: Doc) {
+        guard var t = doc else { return }
+        t.apart = (t.apart ?? []) + [d.id]
         t.with?.removeAll { $0 == d.id }
         vault.put(t, pdf: nil, cover: nil)
     }
@@ -240,6 +259,8 @@ enum Trips {
     /// الجواز والإقامة معك دائمًا، ثم ما أضفته أنت، ثم الحجز أو التأمين إذا كان عندك واحد فقط صالح
     static func pack(_ t: Doc, _ docs: [Doc]) -> [Doc] {
         var out = docs.filter { $0.kind == .passport || $0.kind == .residence }
+        // القطار المربوط بالسفرة من تاريخه
+        out += legs(t, docs).map(\.doc).filter { $0.id != t.id && !out.contains($0) }
         out += docs.filter { t.with?.contains($0.id) == true && !out.contains($0) }
         if !out.contains(where: { $0.kind == .insurance }) {
             let l = docs.filter { $0.kind == .insurance && ($0.daysLeft ?? 0) >= 0 }
@@ -250,6 +271,7 @@ enum Trips {
 
     /// هل تصلح الوثيقة يوم السفر
     static func state(_ d: Doc, on day: Date?) -> (text: String, bad: Bool) {
+        if let t = d.rail?.depart { return (L("%1$@، %2$@", dayText(t, d.rail?.start?.tz), hourText(t, d.rail?.start?.tz)), false) }
         guard let e = d.expiry else { return ("", false) }
         let day = day ?? Date()
         if e < day { return (L("تنتهي الصلاحية قبل السفر"), true) }
@@ -258,9 +280,9 @@ enum Trips {
     }
 }
 
-/// تذكرة برحلة واحدة، أو ذهاب وعودة تقلّب بينهما
+/// تذكرة برحلة واحدة، أو السفرة كلها تقلّب بين أجزائها: القطار والطائرة والعودة
 struct TicketPager: View {
-    let doc: Doc
+    let legs: [Trips.Leg]
     let width: CGFloat
     @Binding var leg: Int
     @Binding var zoomed: Bool
@@ -268,25 +290,35 @@ struct TicketPager: View {
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
 
     var body: some View {
-        let l = doc.flights ?? []
+        let l = legs
         VStack(spacing: 12) {
             TabView(selection: $leg) {
-                ForEach(Array(l.enumerated()), id: \.offset) { i, f in
-                    TicketView(flight: f, holder: doc.holder, booking: doc.number, code: TicketPager.code(doc, i), width: width, ink: ink, zoomed: $zoomed, addCode: addCode).tag(i)
+                ForEach(Array(l.enumerated()), id: \.element.id) { i, x in
+                    TicketView(flight: x.flight, holder: x.doc.holder, booking: x.doc.number, code: TicketPager.code(x.doc, x.n), width: width, ink: ink, zoomed: $zoomed, addCode: x.flight.rail ? nil : addCode).tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(width: width, height: width * TicketView.ratio)
             if l.count > 1 {
-                Picker(L("الرحلة"), selection: $leg.animation()) { ForEach(l.indices, id: \.self) { i in Text(l.count == 2 ? [L("الذهاب"), L("العودة")][i] : L("الرحلة %@", digits(i + 1))).tag(i) } }
-                    .pickerStyle(.segmented).frame(maxWidth: 260)
+                Picker(L("الرحلة"), selection: $leg.animation()) { ForEach(l.indices, id: \.self) { i in Text(name(i)).tag(i) } }
+                    .pickerStyle(.segmented).frame(maxWidth: l.count > 2 ? 330 : 260).accessibilityIdentifier("legs")
             }
         }
     }
 
+    private func name(_ i: Int) -> String {
+        let f = legs[i].flight, planes = legs.filter { !$0.flight.rail }
+        if f.rail { return legs[i].doc.rail?.bus == true ? L("الحافلة") : L("القطار") }
+        if planes.count == 1 { return L("الطائرة") }
+        let n = legs[...i].filter { !$0.flight.rail }.count
+        return planes.count == 2 ? (n == 1 ? L("الذهاب") : L("العودة")) : L("الرحلة %@", digits(n))
+    }
+
     /// رمز هذه الرحلة بالذات. رمز واحد قد يحمل رحلتين
     static func code(_ d: Doc, _ i: Int) -> DocCode? {
-        guard let f = d.flights?[i] else { return nil }
+        if d.rail != nil { return d.codes?.first }
+        guard let l = d.flights, l.indices.contains(i) else { return nil }
+        let f = l[i]
         return d.codes?.first { c in BoardingCode.parse(c.text)?.flights.contains { $0.from == f.from && $0.to == f.to } ?? false }
     }
 }

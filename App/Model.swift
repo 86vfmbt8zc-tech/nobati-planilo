@@ -101,6 +101,8 @@ struct Doc: Codable, Identifiable, Hashable {
     var codes: [DocCode]?           // أي حقل جديد يكون اختياريًا، وإلا تعطّلت قراءة ما حُفظ قبله
     var flights: [Flight]?          // للتذكرة: رحلة أو أكثر
     var with: [UUID]?               // للتذكرة: وثائق أضفتها إلى هذه الرحلة
+    var rail: Rail?                 // لتذكرة القطار
+    var apart: [UUID]?              // للتذكرة: قطارات قلت إنها ليست من هذه السفرة
     var needs: [Need]?              // للإقامة: ملف التجديد
     var packing: [PackItem]?        // للتذكرة: قائمة السفر
     var start: Date?                // للحجز: وقت الدخول. ولتذكرة القطار: وقت الانطلاق
@@ -113,9 +115,14 @@ struct Doc: Codable, Identifiable, Hashable {
     var nextFlight: Flight? { flights?.first { !$0.over } ?? flights?.last }
     /// تذكرة رحلتها قادمة
     var upcoming: Date? { flights?.first { !$0.over }?.depart }
+    /// ما يُعرض على شكل تذكرة: رحلات الطائرة، أو القطار
+    var rides: [Flight] { rail.map { [$0.flight] } ?? flights ?? [] }
+    /// التذكرة تُفتح على تصميمها، لا على صورة الملف
+    var drawn: Bool { kind == .ticket && rides.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
 
     var name: String {
         if !title.isEmpty { return L(title) }
+        if kind == .ticket, let r = rail, !r.fromCity.isEmpty, !r.toCity.isEmpty { return r.name }
         if kind == .ticket, let f = flights?.first, !f.from.isEmpty, !f.to.isEmpty { return L("من %1$@ إلى %2$@", f.fromCity, f.toCity) }
         return formal
     }

@@ -548,6 +548,84 @@ final class WalletUITests: XCTestCase {
     }
 
     /// المطار من فوق: من بطاقة يوم السفر، خطوة خطوة إلى البوابة
+    /// السفرة كلها: القطار والطائرة في مكان واحد، ووقت الانطلاق، والمنبه، والطائرة في السماء إلى أن تصل
+    func test9Sky() {
+        open("-trip")
+        let bar = app.buttons["travel-bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 25))
+        sleep(2)
+        shot("190-trip-wallet")
+        bar.tap()
+        sleep(4)
+        shot("191-trip-train")
+        app.buttons["الطائرة"].firstMatch.tap()
+        sleep(3)
+        shot("192-trip-plane")
+        let card = app.buttons["sky-card"]
+        for _ in 0..<4 where !card.isHittable { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot("193-trip-sky-card")
+        let wake = app.switches["wake"]
+        for _ in 0..<4 where !wake.isHittable { app.swipeUp(velocity: .slow) }
+        shot("194-trip-hours")
+        wake.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        sleep(2)
+        shot("195-trip-wake")
+        for _ in 0..<4 where !card.isHittable { app.swipeDown(velocity: .slow) }
+        card.tap()
+        let play = app.buttons["sky-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 12))
+        sleep(2)
+        shot("196-sky-ground")
+        play.tap()
+        for n in 0..<5 { sleep(n == 0 ? 6 : 7); shot("\(197 + n)-sky-fly") }
+        sleep(11)
+        shot("202-sky-down")
+        app.buttons["sky-stop"].tap()
+        app.buttons["إغلاق"].firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+    }
+
+    /// الختم ينزل على التذكرة، وصفحة محفظة أبل
+    func test9Stamp() {
+        open("-landed")
+        let t = app.buttons["card-ticket"].firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: 25))
+        sleep(2)
+        t.tap()
+        sleep(7)
+        shot("203-stamp")
+        app.swipeUp()
+        sleep(1)
+        app.buttons["wallet-guide"].tap()
+        sleep(2)
+        shot("204-wallet-guide")
+    }
+
+    /// في المطار قبل المشي إلى البوابة، ثم في الجو: الجزيرة وشاشة القفل
+    func test9Island() {
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for (i, d) in ["early", "gate", "air"].enumerated() {
+            open("-day-" + d)
+            XCTAssertTrue(app.buttons["travel-bar"].waitForExistence(timeout: 25) || d == "air")
+            sleep(3)
+            XCUIDevice.shared.press(.home)
+            sleep(3)
+            shot("\(205 + i * 3)-island-\(d)")
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
+            sleep(1)
+            shot("\(206 + i * 3)-island-\(d)-open")
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+            sleep(1)
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.002)).press(forDuration: 0.05, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)))
+            sleep(2)
+            shot("\(207 + i * 3)-lock-\(d)")
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+        }
+        app.activate()
+    }
+
     func test9Map() {
         open("-day-gate")
         let bar = app.buttons["travel-bar"]

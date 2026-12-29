@@ -19,9 +19,11 @@ struct DocDetail: View {
 
     /// مقفلة، ثم بصمة الوجه، ثم علامة النجاح، ثم تنتظر سحبك، ثم مفتوحة
     private enum Step { case shut, asking, done, ready, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, sky, wallet; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
-    private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
+    private var isTicket: Bool { doc.drawn }
+    /// القطار والطائرة في مكان واحد، تقلّب بينهما
+    private var legs: [Trips.Leg] { Trips.legs(doc, vault.docs) }
     @State private var step = Step.shut
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var extra: Extra?
@@ -69,7 +71,7 @@ struct DocDetail: View {
     private func shines(_ i: Int) -> Bool { i == 0 || (doc.kind.shape == .card && i < 2) }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
     private var leaf: Bool { doc.kind.shape == .booklet && aspect > 1.1 }
-    private var pageHeight: CGFloat { isOpen && isTicket ? width * TicketView.ratio + ((doc.flights?.count ?? 1) > 1 ? 44 : 0) : isOpen ? min(width / aspect, size.height * 0.62) : cardHeight }
+    private var pageHeight: CGFloat { isOpen && isTicket ? width * TicketView.ratio + (legs.count > 1 ? 44 : 0) : isOpen ? min(width / aspect, size.height * 0.62) : cardHeight }
 
     var body: some View {
         ScrollView {
@@ -119,7 +121,9 @@ struct DocDetail: View {
             switch e {
             case .code: CodeSheet(doc: doc)
             case .copy: ProtectedCopy(doc: doc)
-            case .trip: TripView(id: doc.id)
+            case .trip: TripView(id: Trips.host(doc, vault.docs)?.doc.id ?? doc.id)
+            case .wallet: if let f = doc.nextFlight { WalletGuide(doc: doc, flight: f) }
+            case .sky: if let f = doc.nextFlight, let w = f.way { SkyView(doc: doc.id, flight: f, way: w) }
             case .renewal: Renewal(id: doc.id)
             case .bag: PackingView(id: doc.id)
             case .adjust:
@@ -139,7 +143,7 @@ struct DocDetail: View {
 
     private func begin() async {
         cover = vault.cover(doc)
-        leg = doc.flights?.firstIndex { !$0.over } ?? 0
+        leg = legs.firstIndex { !$0.flight.over } ?? 0
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
         // أسرع من الصعود: تظهر كاملة قبل أن تذوب البطاقات التي كانت أمامها
         withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
@@ -346,7 +350,7 @@ struct DocDetail: View {
 
     @ViewBuilder private var sheet: some View {
         if isTicket {
-            TicketPager(doc: doc, width: width, leg: $leg, zoomed: $zoomed) { boarding = true }
+            TicketPager(legs: legs, width: width, leg: $leg, zoomed: $zoomed) { boarding = true }
                 .frame(width: width, height: pageHeight, alignment: .top).clipped()
                 .accessibilityIdentifier("ticket")
         } else { scan }
@@ -449,8 +453,11 @@ struct DocDetail: View {
     /// باب إلى وضع السفر أو ملف التجديد
     @ViewBuilder private var more: some View {
         if !cards.isEmpty || Demo.pass { door(L("أضف إلى محفظة أبل"), "wallet.pass", kept ? L("هي فيها") : "", "wallet") { tap(); Native.wallet(cards) } }
-        if isTicket { door(L("وثائق الرحلة"), "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
-        if isTicket { let n = Packing.count(doc); door(L("قائمة السفر"), "checklist", n.ready == n.all ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all)), "bag") { extra = .bag } }
+        else if isTicket, doc.rail == nil { door(L("محفظة أبل"), "wallet.pass", L("كيف تضيفها"), "wallet-guide") { extra = .wallet } }
+        if let h = Trips.host(doc, vault.docs) { door(L("رحلة %@", h.flight.toCity), "airplane", h.flight.depart.map { dayText($0, h.flight.start?.tz) } ?? "", "trip") { extra = .trip } }
+        if isTicket, doc.rail == nil { door(L("وثائق الرحلة"), "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
+        if isTicket, doc.rail == nil, doc.nextFlight?.way != nil { door(L("تتبّع الطائرة"), "location.north.circle.fill", L("بلا إنترنت"), "sky") { extra = .sky } }
+        if isTicket, doc.rail == nil { let n = Packing.count(doc); door(L("قائمة السفر"), "checklist", n.ready == n.all ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all)), "bag") { extra = .bag } }
         if !isTicket, !pages.isEmpty { door(L("وضع التسليم"), "lock.iphone", L("هذه الوثيقة فقط"), "hand") { handOver() } }
         if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door(L("ملف التجديد"), "checklist", L("%1$@ من %2$@", digits(n.0), digits(n.1)), "renewal") { extra = .renewal } }
     }

@@ -23,15 +23,18 @@ struct FlightIsland: Widget {
                 DynamicIslandExpandedRegion(.trailing) { side(s.seat.isEmpty ? "" : L("المقعد %@", ltr(digits(s.seat)))) }
                 DynamicIslandExpandedRegion(.bottom) { FlightCard(a: c.attributes.facts, s: s, island: true).padding(.horizontal, 6).padding(.top, 2) }
             } compactLeading: {
-                Image(systemName: now.icon).environment(\.layoutDirection, Lingo.flow).foregroundStyle(gilt).padding(.horizontal, 5)
-            } compactTrailing: {
+                // البوابة، أو الطائرة وهي تقطع الطريق، أو صورة الخطوة. وبجانبها كم بقي لها
                 Group {
-                    if gate { GateMark(gate: s.gate, size: 15) }
-                    else { FlightCount(s: s, now: now).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58) }
+                    if now == .air { AirRing(s: s) }
+                    else if gate { GateMark(gate: s.gate, size: 14) }
+                    else { Image(systemName: now.icon).environment(\.layoutDirection, Lingo.flow).foregroundStyle(gilt) }
                 }
-                .padding(.horizontal, 5)
+                .padding(.horizontal, 4)
+            } compactTrailing: {
+                FlightCount(s: s, now: now).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 58).padding(.horizontal, 4)
             } minimal: {
-                if gate { Text(digits(s.gate)).font(.system(size: 14, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(gilt) }
+                if now == .air { AirRing(s: s, size: 21) }
+                else if gate { Text(digits(s.gate)).font(.system(size: 14, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(gilt) }
                 else { Image(systemName: now.icon).environment(\.layoutDirection, Lingo.flow).foregroundStyle(gilt) }
             }
             .widgetURL(link(c.attributes))

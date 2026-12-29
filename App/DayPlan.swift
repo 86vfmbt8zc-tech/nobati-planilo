@@ -4,8 +4,10 @@ import SwiftUI
 /// يوم السفر ساعة بساعة، والبوابة، ومن يرافقك إليها
 struct DayPlan: View {
     @ObservedObject private var day = FlightDay.shared
+    @ObservedObject private var wake = Waker.shared
     @Environment(\.openURL) private var openURL
     let up: Upcoming
+    var sky: () -> Void = {}
     @State private var typing = false
     @State private var typed = ""
     @State private var note: String?
@@ -17,19 +19,24 @@ struct DayPlan: View {
     private var mine: Bool { day.next?.key == up.key }
     private var state: FlightState { (mine ? day.live : Live()).state(up) }
     private var left: TimeInterval { state.depart.timeIntervalSinceNow }
+    private var shown: Bool { Date() > Island.begin(state) }
+    private var air: Sky? { FlightNow(state) == .air ? (mine ? day.live : Live()).sky(up) : nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L("يوم السفر")).font(.headline).padding(.horizontal, 4)
-            if left < Island.lead, state.arrive > Date() {
+            if shown, state.arrive > Date() {
                 TimelineView(.periodic(from: .now, by: 30)) { t in
-                    FlightCard(a: up.facts, s: state, t: t.date).padding(16)
+                    FlightCard(a: up.facts, s: { var s = state; s.sky = air; return s }(), t: t.date).padding(16)
                         .background(Gold.ground, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { if air != nil { sky() } }
                 .accessibilityIdentifier("day-card")
             }
+            SkyCard(up: up, sky: air, open: sky)
             if Terminal.has(up.flight.from), left > 0 { AirportMapCard(up: up) }
-            if mine, left < Island.lead, left > 0, Island.allowed, !Island.running {
+            if mine, shown, left > 0, Island.allowed, !Island.running {
                 Button { Task { await day.showAgain() } } label: { Label(L("أظهرها في الجزيرة"), systemImage: "sparkles.rectangle.stack").frame(maxWidth: .infinity, minHeight: 34) }
                     .glassy()
             }
@@ -40,6 +47,7 @@ struct DayPlan: View {
                 }
             }
             .panel(16)
+            if left > 0 { alarm }
             if mine, left < 86400, left > 0 { gate }
             company
         }
@@ -49,6 +57,10 @@ struct DayPlan: View {
             Button(L("إلغاء"), role: .cancel) {}
         }
         .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
+        .alert(L("المنبه مقفل"), isPresented: $wake.refused) {
+            Button(L("افتح الإعدادات")) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+            Button(L("إلغاء"), role: .cancel) {}
+        } message: { Text(L("اسمح لتطبيق خزنة بالمنبهات من إعدادات الهاتف.")) }
         .photosPicker(isPresented: $gallery, selection: $photo, matching: .images)
         .onChange(of: photo) { _, p in
             guard let p else { return }
@@ -62,9 +74,13 @@ struct DayPlan: View {
     private struct Step { var icon: String; var name: String; var at: Date; var zone: TimeZone? }
     private var steps: [Step] {
         let s = state, z = up.flight.start?.tz
-        var l = [Step(icon: "sparkles.rectangle.stack", name: L("تظهر الرحلة في الجزيرة"), at: s.depart.addingTimeInterval(-Island.lead), zone: z)]
-        if mine, let g = s.leave, day.follow { l.append(Step(icon: day.ride == .car ? "car.fill" : "tram.fill", name: L("انطلق إلى المطار"), at: g, zone: nil)) }
-        l.append(Step(icon: "suitcase.rolling.fill", name: L("كن في المطار"), at: s.depart.addingTimeInterval(-FlightNow.ahead), zone: z))
+        var l = [Step(icon: "sparkles.rectangle.stack", name: L("تظهر الرحلة في الجزيرة"), at: Island.begin(s), zone: z)]
+        if let g = leave { l.append(Step(icon: day.ride == .car ? "car.fill" : "bus.fill", name: up.rail == nil ? L("انطلق إلى المطار") : L("انطلق إلى محطة %@", up.rail!.fromCity), at: g, zone: nil)) }
+        if let r = up.rail, let a = r.depart {
+            l.append(Step(icon: "tram.fill", name: L("القطار إلى %@", r.toCity), at: a, zone: r.start?.tz))
+            if let b = r.arrive { l.append(Step(icon: "mappin.circle.fill", name: L("تصل إلى %@", r.toCity), at: b, zone: r.end?.tz)) }
+        }
+        l.append(Step(icon: "suitcase.rolling.fill", name: L("كن في المطار"), at: s.ready, zone: z))
         l.append(Step(icon: "figure.walk", name: s.gate.isEmpty ? L("امشِ إلى البوابة") : L("امشِ إلى البوابة %@", ltr(digits(s.gate))), at: s.board.addingTimeInterval(-FlightNow.walk), zone: z))
         l.append(Step(icon: "door.right.hand.open", name: L("الصعود إلى الطائرة"), at: s.board, zone: z))
         l.append(Step(icon: "airplane.departure", name: L("الإقلاع"), at: s.depart, zone: z))
@@ -81,6 +97,47 @@ struct DayPlan: View {
         .opacity(gone ? 0.45 : 1)
         .padding(.horizontal, 14).frame(minHeight: 46)
         .accessibilityElement(children: .combine)
+    }
+
+    // MARK: وقت الانطلاق والمنبه
+
+    private var leave: Date? { mine && day.follow ? state.leave : nil }
+
+    private var alarm: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(spacing: 0) {
+                if let g = leave {
+                    let on = wake.before != nil && wake.at != nil
+                    Toggle(isOn: Binding(get: { on }, set: { x in Task { await wake.set(x ? 60 : nil, leave: g, up); if x, !wake.refused { haptic(.success) } } })) {
+                        HStack(spacing: 14) {
+                            Image(systemName: "alarm.fill").foregroundStyle(Color.accentColor).frame(width: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L("منبه السفر"))
+                                Text(on ? L("يرن %@", hourText(wake.at!, nil)) : L("لمسة واحدة، قبل انطلاقك بساعة")).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 60).accessibilityIdentifier("wake")
+                    if on {
+                        Divider().padding(.leading, 56)
+                        HStack {
+                            Text(L("متى يرن")).padding(.leading, 42)
+                            Spacer()
+                            Picker(L("متى يرن"), selection: Binding(get: { wake.before ?? 60 }, set: { m in Task { await wake.set(m, leave: g, up) } })) { ForEach(Waker.choices, id: \.self) { Text(Waker.name($0)).tag($0) } }.labelsHidden()
+                        }
+                        .padding(.horizontal, 14).frame(minHeight: 50)
+                    }
+                } else {
+                    Button { if day.denied { openURL(URL(string: UIApplication.openSettingsURLString)!) } else { day.setFollow(true) } } label: { action(L("احسب متى أنطلق من مكاني"), "clock.arrow.circlepath") }
+                        .buttonStyle(.plain).accessibilityIdentifier("reckon")
+                }
+            }
+            .panel(16)
+            if leave != nil {
+                Text(left > 36 * 3600 ? L("وقت الانطلاق تقدير من مكانك الآن. يتحدّث وحده يوم السفر، والمنبه يتبعه.") : L("إذا تغيّر الطريق أو الموعد تحرّك المنبه معه."))
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 14)
+            }
+        }
     }
 
     // MARK: البوابة
@@ -139,7 +196,7 @@ struct DayPlan: View {
                 if day.follow, day.allowed {
                     Divider().padding(.leading, 56)
                     HStack {
-                        Text(L("إلى المطار")).padding(.leading, 42)
+                        Text(up.rail == nil ? L("إلى المطار") : L("إلى المحطة")).padding(.leading, 42)
                         Spacer()
                         Picker(L("إلى المطار"), selection: $day.ride) { ForEach(Ride.allCases) { Text($0.name).tag($0) } }.labelsHidden()
                     }

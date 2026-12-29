@@ -1,4 +1,11 @@
-KhaznaUITests/WalletUITests/test1Tongue
-KhaznaUITests/WalletUITests/test1Wide
-KhaznaUITests/WalletUITests/test7TongueTicket
-KhaznaTests/KhaznaTests/testTongues
+KhaznaTests/DayTests/testStages
+KhaznaTests/DayTests/testStagesWithTrain
+KhaznaTests/DayTests/testAirway
+KhaznaTests/DayTests/testPlace
+KhaznaTests/DayTests/testCabin
+KhaznaTests/DayTests/testRail
+KhaznaTests/DayTests/testRailLinks
+KhaznaTests/DayTests/testRailPhoto
+KhaznaUITests/WalletUITests/test9Sky
+KhaznaUITests/WalletUITests/test9Stamp
+KhaznaUITests/WalletUITests/test9Island

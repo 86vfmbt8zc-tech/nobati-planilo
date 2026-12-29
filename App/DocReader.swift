@@ -38,6 +38,8 @@ enum DocReader {
         if hint == nil || hint == .ticket, ticket(text, &out) || ticket(all, &out) { return out }
         if !text.isEmpty { all = text }
         if hint == nil || hint == .hotel, var h = Booking.text(all), h.kind == .hotel { h.codes = out.codes; return h }
+        // قطار أو حافلة: من محطة إلى محطة بتاريخ وساعة
+        if hint == nil || hint == .ticket, var t = Booking.train(all) { t.codes = out.codes; return t }
         let r = parse(all, hint: hint)
         out.kind = r.kind; out.holder = r.holder; out.number = r.number; out.expiry = r.expiry; out.country = r.country; out.title = r.title
         await Smart.fill(all, hint, &out)
