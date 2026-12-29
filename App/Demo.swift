@@ -63,7 +63,9 @@ enum Demo {
         l.add(to: .main, forMode: .common)
     }()
     static func note(_ s: String) {
-        guard ProcessInfo.processInfo.arguments.contains("-meter"), let h = FileHandle(forWritingAtPath: "/tmp/kz-fps.txt") else { return }
+        guard ProcessInfo.processInfo.arguments.contains("-meter") else { return }
+        if !FileManager.default.fileExists(atPath: "/tmp/kz-fps.txt") { FileManager.default.createFile(atPath: "/tmp/kz-fps.txt", contents: nil) }
+        guard let h = FileHandle(forWritingAtPath: "/tmp/kz-fps.txt") else { return }
         h.seekToEndOfFile(); h.write(Data("# \(s)\n".utf8)); try? h.close()
     }
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""

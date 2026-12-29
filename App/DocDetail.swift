@@ -605,19 +605,27 @@ private struct Covered: Shape {
 enum Rehearsal {
     static let sheet = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 28)).image { c in UIColor.white.setFill(); c.fill(CGRect(x: 0, y: 0, width: 40, height: 28)) }
     private static var done = false
-    static func run(_ vault: Vault) {
-        guard !done else { return }
+    static func run(_ vault: Vault) async {
+        guard !done, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         done = true
         let t = CACurrentMediaTime()
-        defer { Demo.note("rehearsal \(Int((CACurrentMediaTime() - t) * 1000))") }
         var d = Doc(kind: .passport)
         (d.holder, d.number, d.expiry) = ("خزنة", "0", Date(timeIntervalSinceNow: 4e8))
+        // نافذة تحت نافذة التطبيق، فتُرسم فعلًا ولا يراها أحد
+        let w = UIWindow(windowScene: scene)
+        w.windowLevel = .normal - 1
+        w.isUserInteractionEnabled = false
+        w.accessibilityElementsHidden = true
         for open in [false, true] {
-            let page = DocDetail(doc: d, from: .zero, size: CGSize(width: 390, height: 844), trial: open, opened: .constant(false), close: { _ in }, edit: {})
-            let host = UIHostingController(rootView: page.environmentObject(vault).environment(\.scenePhase, .background))
-            host.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-            host.view.layoutIfNeeded()
+            let page = DocDetail(doc: d, from: .zero, size: w.bounds.size, trial: open, opened: .constant(false), close: { _ in }, edit: {})
+            w.rootViewController = UIHostingController(rootView: page.environmentObject(vault).environment(\.scenePhase, .background))
+            w.isHidden = false
+            w.layoutIfNeeded()
+            try? await Task.sleep(for: .seconds(0.06))
         }
+        w.isHidden = true
+        w.rootViewController = nil
+        Demo.note("rehearsal \(Int((CACurrentMediaTime() - t) * 1000))")
     }
 }
 
