@@ -141,10 +141,38 @@ enum RailText {
     private static let sure = ["treno", "trenitalia", "italo ", "binario", "carrozza", "frecciarossa", "frecciargento", "frecciabianca", "treno regionale", "regionale veloce", "eurocity", "railjet", "nightjet", "flixbus", "قطار من", "رقم القطار"]
     private static let maybe = ["stazione", "regionale", "intercity", "zug", "bahn", "wagen", "train", "gare ", "voiture", "coach", "autobus", "obb", "platz", "قطار", "محطه", "عربه", "حافله"]
 
-    static func parse(_ raw: [String], now: Date = Date()) -> (rail: Rail, holder: String, booking: String)? {
+    typealias Ticket = (rail: Rail, holder: String, booking: String)
+
+    /// كل التذاكر في رسالة واحدة: مسافران في القطار نفسه، أو ذهاب وعودة. كل تذكرة تبدأ بسطر فيه المحطتان
+    static func all(_ raw: [String], now: Date = Date()) -> [Ticket] {
+        guard let whole = parse(raw, now: now) else { return [] }
+        let heads = raw.indices.filter { Set(Stations.find(raw[$0]).map(\.code)).count >= 2 }
+        guard heads.count > 1 else { return [whole] }
+        var out: [Ticket] = []
+        for (k, i) in heads.enumerated() {
+            // رقم القطار وتاريخه قد يُكتبان قبل المحطتين بسطر أو سطرين
+            let from = k == 0 ? 0 : max(heads[k - 1] + 1, i - 2), to = k + 1 < heads.count ? max(i + 1, heads[k + 1] - 2) : raw.count
+            guard var t = parse(Array(raw[from..<to]), now: now, sure: true), t.rail.depart != nil else { continue }
+            if t.holder.isEmpty { t.holder = whole.holder }
+            if t.booking.isEmpty { t.booking = whole.booking }
+            if out.contains(where: { $0.rail.from == t.rail.from && $0.rail.depart == t.rail.depart && $0.holder == t.holder }) { continue }
+            // قطار يكمل القطار الذي قبله: سفرة واحدة فيها تبديل
+            if let l = out.last, l.rail.to == t.rail.from, l.holder == t.holder, let a = l.rail.land, let b = t.rail.depart, b > a.addingTimeInterval(-60), b.timeIntervalSince(a) < 4 * 3600 {
+                out[out.count - 1].rail.via.append(l.rail.to)
+                out[out.count - 1].rail.to = t.rail.to
+                out[out.count - 1].rail.arrive = t.rail.arrive
+                continue
+            }
+            out.append(t)
+        }
+        return out.isEmpty ? [whole] : out
+    }
+
+    /// sure: عرفنا من بقية الرسالة أنها تذكرة قطار
+    static func parse(_ raw: [String], now: Date = Date(), sure known: Bool = false) -> Ticket? {
         let rows = raw.map { String($0.map { c in c.wholeNumberValue.map { Character(String($0)) } ?? c }) }
         let all = Find.fold(rows.joined(separator: "\n"))
-        guard sure.contains(where: all.contains) || maybe.filter(all.contains).count >= 2 else { return nil }
+        guard known || sure.contains(where: all.contains) || maybe.filter(all.contains).count >= 2 else { return nil }
         // كلمات المطار وحدها تعني تذكرة طائرة لم نفهمها
         if ["boarding pass", "carta d imbarco", "carte d embarquement"].contains(where: all.contains), !all.contains("carrozza"), !all.contains("treno") { return nil }
         let seen = rows.map(Stations.find), times = rows.map(clocks)
@@ -162,8 +190,13 @@ enum RailText {
         }
         r.number = number(rows)
         let text = rows.joined(separator: "\n")
-        if let m = text.firstMatch(of: #/(?:carrozza|carr\.|coach|wagen|voiture|عربة|العربة)(?:\s*\/\s*\p{L}+)*[\s:.]*(\d{1,3})\b/#.ignoresCase()) { r.coach = String(m.1) }
-        if let m = text.firstMatch(of: #/(?:post[oi]|seats?|sitz(?:platz)?|platz|place|si[eè]ge|المقعد|مقعد)(?:\s*\/\s*\p{L}+)*[\s:.]*(\d{1,3}\s?[A-Z]?)\b/#.ignoresCase()) { r.seat = m.1.uppercased().replacingOccurrences(of: " ", with: "") }
+        // «Coach/Seat 10/4D»: العربة والمقعد معًا
+        if let m = text.firstMatch(of: #/(?:coach|carrozza|wagen|voiture)\s*\/\s*(?:seat|posto|platz|place)s?[\s:]*(\d{1,3})\s*\/\s*(\d{1,3}\s?[A-Z]?)\b/#.ignoresCase()) {
+            r.coach = String(m.1)
+            r.seat = m.2.uppercased().replacingOccurrences(of: " ", with: "")
+        }
+        if r.coach.isEmpty, let m = text.firstMatch(of: #/(?:carrozz[ae]|carr\.|coach(?:es)?|wagen|voiture|عربة|العربة)(?:\s*\/\s*\p{L}+)*[\s:.]*(\d{1,3})\b/#.ignoresCase()) { r.coach = String(m.1) }
+        if r.seat.isEmpty, let m = text.firstMatch(of: #/(?:post[oi]|seats?|sitz(?:platz)?|platz|place|si[eè]ge|المقعد|مقعد)(?:\s*\/\s*\p{L}+)*[\s:.]*(\d{1,3}\s?[A-Z]?)\b/#.ignoresCase()) { r.seat = m.1.uppercased().replacingOccurrences(of: " ", with: "") }
         r.via = between(seen, a, b)
         return (r, holder(rows), TicketText.booking(rows))
     }

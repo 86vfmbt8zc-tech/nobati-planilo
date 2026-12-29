@@ -6,7 +6,12 @@ enum Booking {
         if dead(subject, h.lines) { return [] }
         let hidden = join(h.data.flatMap(schema))
         if !hidden.isEmpty { return hidden }
-        return text(h.lines, subject: subject, now: now).map { [$0] } ?? []
+        if let r = text(h.lines, subject: subject, now: now) {
+            // رسالة واحدة لمسافرين اثنين، أو للذهاب والعودة
+            if r.rail != nil { return RailText.all(h.lines, now: now).map(train) }
+            return [r]
+        }
+        return []
     }
 
     static func text(_ lines: [String], subject: String = "", now: Date = Date()) -> Reading? {
@@ -19,7 +24,9 @@ enum Booking {
         return hotel(lines, subject, now) ?? train(lines, now)
     }
     static func train(_ lines: [String], _ now: Date = Date()) -> Reading? {
-        guard let t = RailText.parse(lines, now: now) else { return nil }
+        RailText.parse(lines, now: now).map(train)
+    }
+    private static func train(_ t: RailText.Ticket) -> Reading {
         var r = Reading()
         r.kind = .ticket; r.rail = t.rail; r.holder = t.holder; r.number = t.booking
         return r
@@ -197,6 +204,11 @@ enum People {
         if x.isEmpty || y.isEmpty { return true }
         return x.isSubset(of: y) || y.isSubset(of: x) || x.intersection(y).count >= 2
     }
+    /// كل كلمات الاسم موجودة في هذا النص
+    static func inside(_ name: String, _ text: String) -> Bool {
+        let w = Find.fold(name).split { !$0.isLetter }.map(String.init).filter { $0.count > 1 }, t = Set(Find.fold(text).split { !$0.isLetter }.map(String.init))
+        return w.count > 1 && w.allSatisfy(t.contains)
+    }
 }
 
 extension Doc {
@@ -222,6 +234,19 @@ extension Doc {
         if (rail == nil) != (o.rail == nil) { return false }
         if !number.isEmpty { return number.uppercased() == o.number.uppercased() }
         return kind == .hotel && start != nil && start == o.start
+    }
+
+    /// لمن هذا المرفق من بين مسافري الرسالة نفسها: بالاسم، ثم بالمقعد، ثم باسم الملف
+    static func owner(of d: Doc, file: String = "", in docs: [Doc]) -> Int? {
+        func trip(_ x: Doc) -> Bool {
+            if let a = x.rail, let b = d.rail { return a.from == b.from && a.to == b.to && a.depart == b.depart }
+            return x.same(as: d)
+        }
+        let l = docs.indices.filter { trip(docs[$0]) }
+        if !d.holder.isEmpty { return l.first { People.same(docs[$0].holder, d.holder) } }
+        if l.count < 2 { return l.first }
+        if let s = d.rail?.seat, !s.isEmpty, let i = l.first(where: { docs[$0].rail?.seat == s && docs[$0].rail?.coach == d.rail?.coach }) { return i }
+        return l.first { People.inside(docs[$0].holder, file) }
     }
 
     /// بطاقة صعود وصلت بعد التذكرة: فيها رمز أو مقعد أو بوابة ليست في هذه

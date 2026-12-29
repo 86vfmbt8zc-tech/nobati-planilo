@@ -232,6 +232,27 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(b.timeIntervalSince(down), 0, accuracy: 90)
     }
 
+    // MARK: صور الأرض
+
+    /// الملف كله في التطبيق: كل مربع يخرج صورة، والطريق بين المدينتين بدقة عالية
+    func testEarth() throws {
+        let p = EarthPack.shared
+        XCTAssertGreaterThan(p.count, 2500)
+        XCTAssertEqual(p.keys.count, p.count * 4)
+        for (z, x, y) in [(0, 0, 0), (7, 68, 46), (10, 544, 370), (13, 4352, 2961), (13, 4328, 3192)] {
+            let im = try XCTUnwrap(p.tile(z, x, y).flatMap { UIImage(data: $0) }, "\(z) \(x) \(y)")
+            XCTAssertEqual(im.size.width * im.scale, 256)
+        }
+        XCTAssertNil(p.tile(13, 1, 1))
+        for n in ["earth", "terminal"] { XCTAssertNotNil(Bundle.main.url(forResource: n, withExtension: "html"), n) }
+        let w = try XCTUnwrap(flight.way)
+        let j = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(EarthPlan.setup(w, flight).utf8)) as? [String: Any])
+        XCTAssertEqual((j["line"] as? [[Double]])?.count, 121)
+        XCTAssertGreaterThan((j["places"] as? [Any])?.count ?? 0, 80)
+        // لم يعرف الهاتف الإقلاع وحده: لمسة منك تكفي
+        XCTAssertTrue(EarthPlan.now(w.place(Date(), up: Date()), clock: Date(), air: true).contains("air:true"))
+    }
+
     // MARK: القطار
 
     private let trenitalia = ["TRENITALIA", "Biglietto", "Data acquisto 02/01/2027  € 34.90", "PNR: ABC123", "Frecciargento 8521", "Stazione di Partenza / Departure   Stazione di Arrivo / Arrival", "Bolzano/Bozen   Bologna C.le",

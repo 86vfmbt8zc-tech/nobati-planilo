@@ -21,8 +21,18 @@ struct MailView: View {
     private var list: some View {
         List {
             if let heads {
-                Section { ForEach(heads, id: \.uid) { message($0) } } header: { Text(heads.isEmpty ? L("لا رسائل بهذا البحث") : L("الرسائل")) }
+                if heads.isEmpty {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("لم نجد «%@» في بريدك", q)).font(.headline)
+                            Text(L("بحثنا عنها بالعربية وبكلماتها الإيطالية والإنجليزية والألمانية والفرنسية. جرّب كلمة أقصر، أو اسم الشركة التي أرسلتها.")).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    ideas
+                } else { Section { ForEach(heads, id: \.uid) { message($0) } } header: { Text(L("الرسائل")) } footer: { Text(L("المس رسالة لتصير بطاقة.")) } }
             } else {
+                ideas
                 Section {
                     ForEach(inbox.found) { booking($0) }
                     if inbox.busy {
@@ -37,7 +47,7 @@ struct MailView: View {
                 } header: { Text(L("حجوزاتك القادمة")) } footer: { if !inbox.found.isEmpty { Text(L("وجدناها في رسائل السنة الأخيرة. اضغط «أضف» لتصير بطاقة.")) } }
             }
         }
-        .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: L("ابحث عن رسالة: تأمين، فندق، عقد"))
+        .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: L("ابحث بالعربية: قطار، فندق، تأمين"))
         .onSubmit(of: .search) { Task { await search() } }
         .onChange(of: q) { _, s in if s.isEmpty { heads = nil } }
         .overlay { if searching { ProgressView().controlSize(.large) } }
@@ -52,6 +62,24 @@ struct MailView: View {
         }
         .task { await inbox.scan(force: inbox.found.isEmpty) }
         .refreshable { await inbox.scan(force: true) }
+    }
+
+    /// ما يبحث عنه الناس عادة، بلمسة بدل الكتابة
+    private var ideas: some View {
+        Section {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach([(L("قطار"), "tram.fill", "قطار"), (L("طائرة"), "airplane", "طائرة"), (L("فندق"), "bed.double.fill", "فندق"), (L("حافلة"), "bus.fill", "حافلة"), (L("تأمين"), "cross.case.fill", "تأمين"), (L("عقد"), "doc.text.fill", "عقد"), (L("راتب"), "banknote.fill", "راتب"), (L("فاتورة"), "eurosign.circle.fill", "فاتورة"), (L("طلبية"), "shippingbox.fill", "طلبية"), (L("موعد"), "calendar", "موعد")], id: \.2) { t in
+                        Button { q = t.0; Task { await search(t.2) } } label: { Label(t.0, systemImage: t.1).font(.subheadline.weight(.medium)).padding(.horizontal, 13).frame(height: 38).background(Color.accentColor.opacity(0.12), in: Capsule()) }
+                            .buttonStyle(.plain).foregroundStyle(Color.accentColor).accessibilityIdentifier("find-" + t.1)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.hidden)
+            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            .disabled(searching)
+        } header: { Text(L("ابحث بلمسة")) }
     }
 
     private func booking(_ f: Inbox.Found) -> some View {
@@ -76,6 +104,7 @@ struct MailView: View {
     }
     static func line(_ d: Doc) -> String {
         if let f = d.flights?.first(where: { !$0.over }) ?? d.flights?.first, let go = f.depart { let c = clock(go, f.start?.tz); return L("%1$@، %2$@%3$@", dayText(go, f.start?.tz), c.time, (c.mark.isEmpty ? "" : " " + c.mark)) }
+        if let r = d.rail, let t = r.depart { return L("%1$@، %2$@", dayText(t, r.start?.tz), hourText(t, r.start?.tz)) }
         return d.start.map { dayText($0, nil) } ?? d.expiry.map(dateText) ?? ""
     }
 
@@ -101,11 +130,12 @@ struct MailView: View {
             if l.isEmpty { note = L("لم تعد هذه الرسالة في بريدك.") } else { got(.mail(l, known)) }
         } catch { note = error.localizedDescription }
     }
-    private func search() async {
-        guard !q.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+    private func search(_ word: String? = nil) async {
+        let w = word ?? q
+        guard !w.trimmingCharacters(in: .whitespaces).isEmpty, !searching else { return }
         searching = true
         defer { searching = false }
-        do { heads = try await inbox.search(q) } catch { note = error.localizedDescription }
+        do { let l = try await inbox.search(w); if !q.isEmpty { heads = l } } catch { note = error.localizedDescription }
     }
 }
 

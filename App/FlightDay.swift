@@ -388,6 +388,16 @@ final class FlightDay: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task { await Island.flight(u, live) }
     }
 
+    /// لمست «أقلعنا الآن»: لحظة الإقلاع منك أنت، إذا لم يعرفها الهاتف وحده
+    func rise() {
+        guard let u = next, live.up == nil else { return }
+        live.up = Date()
+        live.fix = nil
+        keep()
+        arm()
+        Task { await Island.flight(u, live) }
+    }
+
     /// ما زالت على الأرض بعد موعدها
     private func stay(_ t: Date) {
         guard live.ground.map({ t.timeIntervalSince($0) > 50 }) ?? true else { return }

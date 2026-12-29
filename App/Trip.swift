@@ -98,12 +98,15 @@ struct TripView: View {
                     if let doc {
                         VStack(spacing: 18) {
                             TicketPager(legs: Trips.legs(doc, vault.docs), width: g.size.width - 32, leg: $leg, zoomed: $zoomed) { boarding = true }
-                            InkPicker(ink: $ink)
-                            if let u = up(doc) { DayPlan(up: u) { sky = true } }
+                            if let u = up(doc) {
+                                TravelDoors(up: u, high: 124)
+                                DayPlan(up: u) { sky = true }
+                            }
                             suitcase(doc)
                             pack(doc)
                             Button { bundle = true } label: { Label(L("كل وثائق الرحلة في ملف واحد"), systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
                                 .glassy()
+                            VStack(spacing: 4) { Text(L("لون التذكرة")).font(.footnote).foregroundStyle(.secondary); InkPicker(ink: $ink) }
                         }
                         .padding(16)
                     }

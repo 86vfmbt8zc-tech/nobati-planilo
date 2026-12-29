@@ -103,6 +103,64 @@ final class ReadingTests: XCTestCase {
         XCTAssertNil(box.user)
     }
 
+    /// رسالة قطار فيها مسافران: تذكرتان، ولكل واحدة مقعدها وورقتها
+    func testTrainMail() async throws {
+        let v = vault(), box = Inbox(dir: v.privateDir, opener: { DemoMail([DemoMail.train]) })
+        Keys.fake = [:]
+        defer { Keys.fake = nil }
+        let ok = await box.link("Mario", "abcd efgh ijkl mnop")
+        XCTAssertTrue(ok)
+        await box.scan(force: true)
+        XCTAssertNil(box.problem)
+        XCTAssertEqual(Set(box.found.map(\.doc.holder)), ["Mario Rossi", "Lucia Bianchi"])
+        XCTAssertEqual(Set(box.found.compactMap { $0.doc.rail?.seat }), ["12D", "11D"])
+        XCTAssertEqual(Set(box.found.compactMap { $0.doc.rail?.coach }), ["7"])
+        let l = try await box.search("رحلة قطار")
+        XCTAssertEqual(l.map(\.uid), [15])
+        let mine = try XCTUnwrap(box.found.first { $0.doc.holder == "Mario Rossi" })
+        let a = Agent()
+        await a.run(.mail(try await box.messages(mine.uids), mine.doc), v)
+        XCTAssertNil(a.problem)
+        XCTAssertEqual(v.docs.map(\.holder), ["Mario Rossi"])
+        XCTAssertEqual(box.fresh(v.docs).map(\.doc.holder), ["Lucia Bianchi"])
+        // من نتيجة البحث: الاثنان معًا
+        let b = Agent()
+        await b.run(.mail(try await box.messages([15]), nil), v)
+        XCTAssertEqual(Set(v.docs.map(\.holder)), ["Mario Rossi", "Lucia Bianchi"])
+        XCTAssertEqual(v.docs.count, 2)
+        box.unlink()
+    }
+
+    /// كلمتك بالعربية تصير ما يجده جيميل في رسائلك
+    func testSeek() {
+        let q = Seek.queries("رحلة قطار")
+        XCTAssertTrue(q[0].contains("from:trenitalia") && q[0].contains("subject:treno") && q[0].allSatisfy(\.isASCII), q[0])
+        XCTAssertEqual(q.last, "رحلة قطار")
+        XCTAssertEqual(Seek.queries("القطار").first, q.first)
+        XCTAssertTrue(Seek.queries("قطار بولزانو")[0].contains("bolzano"))
+        XCTAssertTrue(Seek.queries("رحلة")[0].contains("category:reservations"))
+        XCTAssertTrue(Seek.queries("تأمين")[0].contains("assicurazione"))
+        XCTAssertEqual(Seek.queries("from:rossi"), ["from:rossi"])
+        XCTAssertTrue(Seek.queries("Rossi")[0].hasPrefix("rossi"))
+        XCTAssertTrue(Seek.queries("  ").isEmpty)
+        let h = #"<a href="https://x.example/wallet/apple?a=1&amp;b=2"><img alt="Add to Apple Wallet"></a><a href="https://pay.google.com/x"><img alt="Google Wallet"></a><a href="http://x.example/a.pkpass">x</a>"#
+        XCTAssertEqual(Seek.passes(h).map(\.absoluteString), ["https://x.example/wallet/apple?a=1&b=2"])
+    }
+
+    /// بطاقة قطار لمحفظة أبل: نقرؤها كما نقرأ تذكرته، ونعرف صاحبها
+    func testTrainPass() throws {
+        let j = #"{"formatVersion":1,"organizationName":"Treni","relevantDate":"2027-02-14T05:55:00+01:00","barcode":{"format":"PKBarcodeFormatAztec","message":"XYZ"},"boardingPass":{"transitType":"PKTransitTypeTrain","primaryFields":[{"key":"a","label":"05:55","value":"Bolzano Bozen"},{"key":"b","label":"08:32","value":"Bologna Centrale"}],"secondaryFields":[{"key":"p","label":"Passeggero","value":"Mario Rossi"},{"key":"t","label":"Treno","value":"Frecciarossa 9999"}],"auxiliaryFields":[{"key":"c","label":"Carrozza","value":"7"},{"key":"s","label":"Posto","value":"12D"}]}}"#
+        let one = try zip("pass.json", Data(j.utf8), deflate: true)
+        let r = try XCTUnwrap(Pass.read(one))
+        XCTAssertEqual([r.rail?.from, r.rail?.to, r.rail?.coach, r.rail?.seat, r.holder], ["S-Bolzano", "S-Bologna", "7", "12D", "Mario Rossi"])
+        XCTAssertEqual(time(r.rail?.depart, "Europe/Rome"), "2027-02-14 05:55")
+        XCTAssertTrue(Pass.names(one, "Mario Rossi"))
+        XCTAssertFalse(Pass.names(one, "Lucia Bianchi"))
+        XCTAssertEqual(Pass.split(one), [one])
+        XCTAssertEqual(Pass.split(try zip("1.pkpass", one, deflate: false)), [one])
+        XCTAssertTrue(Pass.split(Data("<html>".utf8)).isEmpty)
+    }
+
     /// ملف محفظة حقيقي البنية: مضغوط، وفيه pass.json
     private func zip(_ name: String, _ d: Data, deflate: Bool) throws -> Data {
         // أرقام صغيرة الطرف أولًا، كل رقم بعدد بايتاته

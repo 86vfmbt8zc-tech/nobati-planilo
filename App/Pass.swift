@@ -33,6 +33,10 @@ enum Pass {
             return r
         }
         r.kind = .ticket
+        if let t = train(j, p) {
+            r.rail = t.rail; r.holder = t.holder; r.number = t.booking; r.start = t.rail.depart
+            return r
+        }
         let code = r.codes.lazy.compactMap { BoardingCode.parse($0.text) }.first
         let s = j["semantics"] as? [String: Any] ?? [:]
         func t(_ k: String) -> String { (s[k] as? String) ?? (s[k] as? NSNumber)?.stringValue ?? "" }
@@ -63,8 +67,69 @@ enum Pass {
     }
 }
 
+extension Pass {
+    /// تذكرة قطار: خاناتها كلمات وقيم، يقرؤها قارئ تذاكر القطار نفسه
+    private static func train(_ j: [String: Any], _ p: [String: Any]) -> RailText.Ticket? {
+        guard p["transitType"] as? String == "PKTransitTypeTrain" || p["transitType"] as? String == "PKTransitTypeBus" else { return nil }
+        let l = lines(p)
+        let when = Booking.stamp(j["relevantDate"], nil)
+        var t = RailText.parse(l + (when.map { [day($0)] } ?? []), sure: true)
+        if t?.rail.depart == nil, let when { t?.rail.depart = when }
+        return t
+    }
+    private static func lines(_ p: [String: Any]) -> [String] {
+        ["headerFields", "primaryFields", "secondaryFields", "auxiliaryFields", "backFields"].flatMap { p[$0] as? [[String: Any]] ?? [] }.map { f in
+            let v = f["value"], s = (v as? String) ?? (v as? NSNumber)?.stringValue ?? ""
+            return (f["label"] as? String ?? "") + " " + s
+        }
+    }
+    private static func day(_ d: Date) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "dd/MM/yyyy"; return f.string(from: d) }
+
+    /// اسم المسافر مكتوب فيها
+    static func names(_ d: Data, _ holder: String) -> Bool {
+        guard let f = Zip.file("pass.json", in: d), let j = try? JSONSerialization.jsonObject(with: f) as? [String: Any] else { return false }
+        let kinds = ["boardingPass", "eventTicket", "generic", "storeCard", "coupon"].compactMap { j[$0] as? [String: Any] }
+        return People.inside(holder, kinds.flatMap(lines).joined(separator: " ") + " " + (j["description"] as? String ?? ""))
+    }
+
+    /// ملف واحد فيه بطاقة، أو حزمة فيها بطاقة لكل مسافر
+    static func split(_ d: Data) -> [Data] {
+        guard d.starts(with: [0x50, 0x4B, 3, 4]) else { return [] }
+        if Zip.file("pass.json", in: d) != nil { return [d] }
+        return Zip.names(d).filter { $0.lowercased().hasSuffix(".pkpass") }.prefix(12).compactMap { Zip.file($0, in: d) }
+    }
+
+    /// زر «أضف إلى محفظة أبل» داخل الرسالة رابط إلى موقع الشركة: نجلب منه البطاقة الموقّعة نفسها
+    static func fetch(_ links: [URL]) async -> [Data] {
+        var out: [Data] = []
+        for u in links.prefix(6) {
+            var q = URLRequest(url: u, timeoutInterval: 20)
+            q.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+            q.setValue("application/vnd.apple.pkpass, application/vnd.apple.pkpasses, */*", forHTTPHeaderField: "Accept")
+            guard let (d, r) = try? await URLSession.shared.data(for: q), (r as? HTTPURLResponse)?.statusCode == 200, d.count < 12_000_000 else { continue }
+            for p in split(d) where !out.contains(p) { out.append(p) }
+        }
+        return out
+    }
+}
+
 /// ملف مضغوط: يكفينا إخراج ملف واحد منه
 enum Zip {
+    /// أسماء ما في داخله
+    static func names(_ d: Data) -> [String] {
+        let b = [UInt8](d)
+        func u16(_ i: Int) -> Int { i + 1 < b.count ? Int(b[i]) | Int(b[i + 1]) << 8 : 0 }
+        guard b.count > 22, let e = (max(0, b.count - 66_000)...(b.count - 22)).last(where: { b[$0] == 0x50 && b[$0 + 1] == 0x4B && b[$0 + 2] == 5 && b[$0 + 3] == 6 }) else { return [] }
+        var at = u16(e + 16) | u16(e + 18) << 16, out: [String] = []
+        for _ in 0..<u16(e + 10) {
+            guard at + 46 <= b.count, b[at] == 0x50, b[at + 1] == 0x4B else { break }
+            let ln = u16(at + 28)
+            guard at + 46 + ln <= b.count else { break }
+            out.append(String(decoding: b[(at + 46)..<(at + 46 + ln)], as: UTF8.self))
+            at += 46 + ln + u16(at + 30) + u16(at + 32)
+        }
+        return out
+    }
     static func file(_ name: String, in d: Data) -> Data? {
         let b = [UInt8](d)
         func u16(_ i: Int) -> Int { i + 1 < b.count ? Int(b[i]) | Int(b[i + 1]) << 8 : 0 }

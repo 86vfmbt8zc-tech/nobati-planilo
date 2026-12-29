@@ -1,9 +1,10 @@
-import { InstancedMesh, Matrix4, BackSide, CanvasTexture, Sprite, SpriteMaterial, Scene, PerspectiveCamera, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight, Shape, ExtrudeGeometry, ShapeGeometry, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, Line, LineBasicMaterial, EdgesGeometry, BufferGeometry, Float32BufferAttribute, Vector3, Vector2, Group, TubeGeometry, CurvePath, LineCurve3, QuadraticBezierCurve3, SphereGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, PlaneGeometry, CapsuleGeometry, RingGeometry, PCFShadowMap, ShadowMaterial, GreaterDepth, OrthographicCamera, WebGLRenderTarget, DoubleSide, SRGBColorSpace, MathUtils } from 'three'
+import { InstancedMesh, Matrix4, BackSide, CanvasTexture, Sprite, SpriteMaterial, Scene, PerspectiveCamera, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight, Shape, ExtrudeGeometry, ShapeGeometry, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, Line, LineBasicMaterial, EdgesGeometry, BufferGeometry, Float32BufferAttribute, Vector3, Vector2, Group, TubeGeometry, CurvePath, LineCurve3, QuadraticBezierCurve3, SphereGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, PlaneGeometry, CapsuleGeometry, RingGeometry, CircleGeometry, PCFShadowMap, ShadowMaterial, GreaterDepth, OrthographicCamera, WebGLRenderTarget, DoubleSide, SRGBColorSpace, MathUtils } from 'three'
 import * as P from './place.js'
+import { concourse, rooms, steps } from './spots.js'
 
 // ألوان المناطق: كل عمل له لون، كما في خرائط المطارات. الأرض غامقة والمبنى فاتح، فيُقرأ من أول نظرة
 export const C = { night: 0x14181e, apron: 0x2a313b, road: 0x20262e, grass: 0x22362b, tree: 0x3f7a54, floor: 0xece6da, wall: 0xffffff, glass: 0x9cc3d8, side: 0x8fa5b3, off: 0xbdb9b0, offShop: 0xa7a39b,
-  desk: 0xf5cf5e, deskOff: 0xe6ddc4, check: 0x7db7ea, stamp: 0xb795ec, shop: 0xf2a46c, gate: 0x86cf97, lounge: 0xcdb48a, route: 0xc4111e, dark: 0x3b424c, steel: 0xc3c9cf, white: 0xfbfbf9, skin: 0x5d6673 }
+  desk: 0xf5cf5e, deskOff: 0xe6ddc4, check: 0x7db7ea, stamp: 0xb795ec, shop: 0xf2a46c, gate: 0x86cf97, lounge: 0xcdb48a, route: 0xc4111e, find: 0x1673e6, wc: 0x79bdf0, food: 0xa8c46b, pharmacy: 0x62c08c, cars: 0xd29a94, info: 0xe58a84, aid: 0xe86a62, dark: 0x3b424c, steel: 0xc3c9cf, white: 0xfbfbf9, skin: 0x5d6673 }
 const v = ([x, y, z = 0]) => new Vector3(x, z, -y)
 const flat = pts => { const s = new Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return s }
 const matte = (color, o = {}) => new MeshStandardMaterial({ color, roughness: .92, metalness: 0, ...o })
@@ -33,23 +34,25 @@ export function build(canvas, small) {
   s.add(sun, sun.target)
 
   // أدوات الرسم
+  // ما يُرسم يذهب إلى طابقه: فنخفي الطابق الأول حين ننظر إلى الأرضي
+  const upper = new Group(), lower = new Group(); s.add(upper, lower); lower.visible = false; let into = s
   const mats = {}, M = (c, o) => o ? matte(c, o) : mats[c] ??= matte(c)
-  const add = (g, m, p, ry = 0, cast = true) => { const x = new Mesh(g, m); x.position.copy(p); x.rotation.y = ry; x.castShadow = cast; x.receiveShadow = true; s.add(x); return x }
+  const add = (g, m, p, ry = 0, cast = true) => { const x = new Mesh(g, m); x.position.copy(p); x.rotation.y = ry; x.castShadow = cast; x.receiveShadow = true; into.add(x); return x }
   const box = (w, h, d, c, x, y, z, ry = 0, o) => add(new BoxGeometry(w, h, d), M(c, o), v([x, y, z + h / 2]), ry)
   const slab = (pts, h, z, color, { side = color, cast = true, ...o } = {}) => {
     const g = new ExtrudeGeometry(flat(pts), { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2)
-    const m = new Mesh(g, [matte(color, o), matte(side, o)]); m.position.y = z; m.castShadow = cast; m.receiveShadow = true; s.add(m); return m
+    const m = new Mesh(g, [matte(color, o), matte(side, o)]); m.position.y = z; m.castShadow = cast; m.receiveShadow = true; into.add(m); return m
   }
   const turn = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0])
   const edges = (pts, skip, f) => pts.forEach((a, i) => { if (skip.includes(i)) return; const b = pts[(i + 1) % pts.length]; f(a, b, Math.hypot(b[0] - a[0], b[1] - a[1]), turn(a, b), i) })
-  const rim = (pts, z, o, color = C.white, skip = []) => { const g = new Group(), mat = new MeshBasicMaterial({ color, transparent: true, opacity: o }); edges(pts, skip, (a, b, n, t) => { const m = new Mesh(new BoxGeometry(n + .4, .45, .45), mat); m.position.copy(v([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z])); m.rotation.y = t; g.add(m) }); s.add(g); return g }
+  const rim = (pts, z, o, color = C.white, skip = []) => { const g = new Group(), mat = new MeshBasicMaterial({ color, transparent: true, opacity: o }); edges(pts, skip, (a, b, n, t) => { const m = new Mesh(new BoxGeometry(n + .4, .45, .45), mat); m.position.copy(v([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z])); m.rotation.y = t; g.add(m) }); into.add(g); return g }
   // جدار أبيض منخفض، أو زجاج شفاف نرى من خلاله
   const wall = (pts, z, h, skip = [], glass = false) => edges(pts, skip, (a, b, n, t) => {
     const m = add(new BoxGeometry(n + .5, h, .5), glass ? M(C.glass, { transparent: true, opacity: .3, roughness: .2 }) : M(C.wall), v([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z + h / 2]), t, !glass)
     if (glass) m.receiveShadow = false
   })
   // أشياء كثيرة متشابهة برسمة واحدة: كراسٍ وناس وأعمدة
-  const many = (g, color, list) => { const m = new InstancedMesh(g, M(color), list.length), t = new Matrix4(); list.forEach(([x, y, z, ry = 0, k = 1], i) => { t.makeRotationY(ry).scale(new Vector3(k, k, k)).setPosition(v([x, y, z])); m.setMatrixAt(i, t) }); m.castShadow = m.receiveShadow = true; s.add(m); return m }
+  const many = (g, color, list) => { const m = new InstancedMesh(g, M(color), list.length), t = new Matrix4(); list.forEach(([x, y, z, ry = 0, k = 1], i) => { t.makeRotationY(ry).scale(new Vector3(k, k, k)).setPosition(v([x, y, z])); m.setMatrixAt(i, t) }); m.castShadow = m.receiveShadow = true; into.add(m); return m }
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const inside = ([x, y], q) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [a, b] = q[i], [d, e] = q[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) c = !c } return c }
 
@@ -113,7 +116,20 @@ export function build(canvas, small) {
   // أجهزة التسجيل الذاتي قرب المدخل
   for (let i = 0; i < 5; i++) { const x = -101.5 + i * 1.6, y = -119.5 + i * 2.9; box(.7, 1.5, .5, C.route, x, y, .5, .5); box(.55, .5, .1, 0x222a34, x, y, 1.6, .5) }
 
+  // الطابق الأرضي خارج قاعة التسجيل: الممر العام وما حوله
+  into = lower
+  slab(P.body, .3, 0, 0xb9bcc0, { side: C.side }); slab(P.body.slice(0, 1).concat(P.body.slice(1)), .1, .2, 0xb9bcc0, { cast: false }); wall(P.body, .3, 2.2, [22, 23, 24, 25], true)
+  slab(concourse, .3, .25, C.floor, { cast: false }); rim(concourse, .6, .8)
+  for (const [k, q] of rooms) {
+    const c = C[{ cafe: 'food', shop: 'shop', desk: 'cars' }[k] || k]; slab(q, .25, .4, c, { cast: false })
+    const cx = q.reduce((n, p) => n + p[0], 0) / q.length, cy = q.reduce((n, p) => n + p[1], 0) / q.length, inn = q.map(([x, y]) => [cx + (x - cx) * .95, cy + (y - cy) * .95])
+    edges(inn, [], (a, b, n, t, i) => { if (n > 2.5 && i % 2 === 0) box(n, 2.1, .3, C.wall, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, .6, t) })
+  }
+  for (const [a, b] of steps) { const n = Math.hypot(b[0] - a[0], b[1] - a[1]); box(4.6, 1.1, n, C.steel, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, .5, turn(a, b) + Math.PI / 2); box(3.6, .5, n - 1, C.dark, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1.4, turn(a, b) + Math.PI / 2) }
+  { const l = []; for (let i = 0; i < 260; i++) { const x = -60 + rnd() * 180, y = -58 + rnd() * 60; if (inside([x, y], concourse) && !rooms.some(([, q]) => inside([x, y], q)) && rnd() < .5) l.push([x, y, .5, rnd() * 6, .95]) } many(new CapsuleGeometry(.3, .75, 3, 7).translate(0, .72, 0), 0x4b5866, l); many(new SphereGeometry(.24, 8, 6).translate(0, 1.62, 0), 0xd9b79a, l) }
+
   // الطابق الأول: كتلة بواجهة زجاجية
+  into = upper
   slab(P.body, P.UP - .3, 0, C.floor, { side: C.side })
   { const posts = []; edges(P.body, [22, 23, 24, 25], (a, b, n, t) => { for (let d = 2; d < n; d += 4) posts.push([a[0] + (b[0] - a[0]) * d / n, a[1] + (b[1] - a[1]) * d / n, 0, -t]) }); many(new BoxGeometry(.3, P.UP - .3, .5).translate(0, (P.UP - .3) / 2, 0), C.white, posts) }
   rim(P.body, P.UP, 1, C.white, [22, 23, 24, 25]); wall(P.body, P.UP, 2.6, [22, 23, 24, 25], true)
@@ -124,7 +140,8 @@ export function build(canvas, small) {
   for (const [k, q] of Object.entries(P.ours)) zone[k] = slab(q, .3, P.UP - .28, tint[k], { cast: false })
   for (const [k, q] of Object.entries(P.wings)) zone[k] = slab(q, .3, P.UP - .29, C.off, { cast: false })
   // حول الختم أرض بنفسجية
-  const pass = [[42, -3.4], [45, 0], [50, 2], [54, 13.5], [46, 19.5], [38.5, 9]]; slab(pass, .3, P.UP - .26, C.stamp, { cast: false })
+  const pass = [[45.5, -.4], [50, 2], [55, .6], [60.5, 12.6], [55, 15.8], [46, 20.5], [39.5, 10.5]]; slab(pass, .3, P.UP - .26, C.stamp, { cast: false }); slab(P.block, 2.3, P.UP, C.white)
+  for (const q of P.wash) { slab(q, .3, P.UP, C.wc, { cast: false }); edges(q, [], (a, b, n, t, i) => { if (n > 2.5 && i % 2 === 0) box(n, 2.3, .3, C.wall, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, P.UP + .2, t) }) }
   slab(P.lounge, .35, P.UP, C.lounge, { cast: false }); wall(P.lounge, P.UP + .3, 2.2, [6, 7])
   // المحلات: أرض وجدار خلفي ورفوف ملوّنة، فتُعرف من بعيد
   const booths = { west: [], east: [] }
@@ -144,11 +161,13 @@ export function build(canvas, small) {
   // أكشاك ختم الجواز: زجاج وسقف بنفسجي
   const stamp = P.booths.map(([x, y]) => { const t = Math.atan2(4.4, 2.8) + Math.PI / 2; box(3.3, 1.1, 1.7, C.white, x, y, P.UP, t); box(3.1, 1.3, 1.5, C.glass, x, y, P.UP + 1.1, t, { transparent: true, opacity: .45 }); return box(3.6, .3, 2, 0x7a4fb0, x, y, P.UP + 2.4, t) })
   // السلم الكهربائي: سلمان بدرجات ودرابزين زجاجي
+  into = s
   { const a = v([-92.3, -88.5, .5]), b = v([-83.4, -68, P.UP]), n = a.distanceTo(b), st = new Group(), mid = a.clone().lerp(b, .5)
     const ramp = new Mesh(new BoxGeometry(4.6, .5, n), M(C.steel)); st.add(ramp)
     for (const x of [-1.15, 1.15]) for (let i = 1; i < 26; i++) { const l = new Mesh(new BoxGeometry(1.8, .16, .5), M(C.dark)); l.position.set(x, .32, (i / 26 - .5) * n); st.add(l) }
     for (const x of [-2.3, 0, 2.3]) { const h = new Mesh(new BoxGeometry(.12, 1.5, n), M(C.glass, { transparent: true, opacity: .45 })); h.position.set(x, .9, 0); st.add(h); const g = new Mesh(new BoxGeometry(.28, .22, n), M(0x222a34)); g.position.set(x, 1.7, 0); st.add(g) }
     st.position.copy(mid); st.lookAt(b); st.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true }); s.add(st) }
+  into = upper
 
   // البوابات: باب زجاجي ومكتب، وأمامها صفوف مقاعد
   const doors = {}, seats = [], list = Object.entries(P.GATES).map(([g, p]) => [+g, p])
@@ -160,14 +179,14 @@ export function build(canvas, small) {
   many(new BoxGeometry(.85, .22, .8).translate(0, .5, 0), 0x2f4a66, seats); many(new BoxGeometry(.85, .8, .14).translate(0, .9, .35), 0x3b5c7e, seats)
 
   // ناس صغار يعطون الحجم: طابور أمام المكاتب، وأمام التفتيش، وعلى المقاعد وبين المحلات
-  const folk = [[], [], [], []], who = (x, y, z, k = 1) => folk[Math.floor(rnd() * 4)].push([x, y, z, rnd() * 6, k * (.92 + rnd() * .16)])
+  const folk = [[], [], [], [], [], [], [], []], who = (x, y, z, k = 1) => folk[Math.floor(rnd() * 4) + (z < 1 ? 4 : 0)].push([x, y, z, rnd() * 6, k * (.92 + rnd() * .16)])
   for (const q of Object.values(P.desks)) { const [a, b, c, e] = q, ax = Math.atan2(e[1] - a[1], e[0] - a[0]); for (const [p, o, g] of [[a, b, -1], [e, c, 1]]) for (let i = 0; i < 11; i++) for (let d = 0; d < 3; d++) if (rnd() < .42) { const f = (i + .5) / 11, x = p[0] + (o[0] - p[0]) * f + Math.cos(ax) * g * (1.6 + d * 1.5), y = p[1] + (o[1] - p[1]) * f + Math.sin(ax) * g * (1.6 + d * 1.5); if (inside([x, y], P.hall)) who(x, y, .5) } }
   for (const [a, b] of P.belts) { const n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uy = (b[1] - a[1]) / n; for (let i = 0; i < 5; i++) who(a[0] - ux * (1.5 + i * 1.4) + uy * 2.6, a[1] - uy * (1.5 + i * 1.4) - ux * 2.6, P.UP) }
   for (const p of seats) if (rnd() < .3) who(p[0], p[1], P.UP + .35, .82)
-  for (let i = 0; i < 260; i++) { const x = -110 + rnd() * 235, y = -60 + rnd() * 100; if ([P.ours.after, P.wings.east, P.wings.west].some(q => inside([x, y], q)) && !P.booths.some(b => Math.hypot(b[0] - x, b[1] - y) < 4) && rnd() < .5) who(x, y, P.UP) }
-  folk.forEach((l, i) => { if (l.length) { many(new CapsuleGeometry(.3, .75, 3, 7).translate(0, .72, 0), [0x4b5866, 0x8a4b52, 0x3f6b86, 0x7b7062][i], l); many(new SphereGeometry(.24, 8, 6).translate(0, 1.62, 0), 0xd9b79a, l) } })
+  for (let i = 0; i < 260; i++) { const x = -110 + rnd() * 235, y = -60 + rnd() * 100; if ([P.ours.after, P.wings.east, P.wings.west].some(q => inside([x, y], q)) && !P.booths.some(b => Math.hypot(b[0] - x, b[1] - y) < 3) && ![...P.wash, P.block].some(q => inside([x, y], q)) && rnd() < .5) who(x, y, P.UP) }
+  folk.forEach((l, i) => { into = i > 3 ? s : upper; if (l.length) { many(new CapsuleGeometry(.3, .75, 3, 7).translate(0, .72, 0), [0x4b5866, 0x8a4b52, 0x3f6b86, 0x7b7062][i % 4], l); many(new SphereGeometry(.24, 8, 6).translate(0, 1.62, 0), 0xd9b79a, l) } })
 
-  return { kind, r, s, cam, sun, zone, veil, isles, booths, doors, stamp, planes, v, matte }
+  return { kind, upper, lower, r, s, cam, sun, zone, veil, isles, booths, doors, stamp, planes, v, matte }
 }
 
 // خط الطريق بزوايا مدوّرة
@@ -182,4 +201,4 @@ export function track(path) {
   }
   return c
 }
-export const T = { BackSide, ConeGeometry, GreaterDepth, TubeGeometry, Mesh, MeshBasicMaterial, SphereGeometry, CylinderGeometry, RingGeometry, Vector3, Color, Group, MathUtils, DoubleSide }
+export const T = { BackSide, ConeGeometry, GreaterDepth, TubeGeometry, Mesh, MeshBasicMaterial, SphereGeometry, CylinderGeometry, RingGeometry, Vector3, Color, Group, MathUtils, DoubleSide, CircleGeometry, Shape, ShapeGeometry }

@@ -1,0 +1,1 @@
+{ "name": "khazna-earth", "private": true, "type": "module", "dependencies": { "three": "0.188.0", "esbuild": "*" } }

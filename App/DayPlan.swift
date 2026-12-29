@@ -34,8 +34,6 @@ struct DayPlan: View {
                 .onTapGesture { if air != nil { sky() } }
                 .accessibilityIdentifier("day-card")
             }
-            SkyCard(up: up, sky: air, open: sky)
-            if Terminal.has(up.flight.from), left > 0 { AirportMapCard(up: up) }
             if mine, shown, left > 0, Island.allowed, !Island.running {
                 Button { Task { await day.showAgain() } } label: { Label(L("أظهرها في الجزيرة"), systemImage: "sparkles.rectangle.stack").frame(maxWidth: .infinity, minHeight: 34) }
                     .glassy()

@@ -553,39 +553,66 @@ final class WalletUITests: XCTestCase {
     /// السفرة كلها: القطار والطائرة في مكان واحد، ووقت الانطلاق، والمنبه، والطائرة في السماء إلى أن تصل
     func test9Sky() {
         open("-trip")
-        let bar = app.buttons["travel-bar"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 25))
-        sleep(2)
-        shot("190-trip-wallet")
-        bar.tap()
+        XCTAssertTrue(app.buttons["door-sky"].waitForExistence(timeout: 25))
         sleep(4)
-        shot("191-trip-train")
-        app.buttons["الذهاب"].firstMatch.tap()
-        sleep(3)
-        shot("192-trip-plane")
-        let card = app.buttons["sky-card"]
-        for _ in 0..<4 where !card.isHittable { app.swipeUp(velocity: .slow) }
+        shot("190-first-screen")
+        app.buttons["door-sky"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sky-map"].waitForExistence(timeout: 90))
+        sleep(6)
+        shot("191-sky-ground")
+        app.buttons["إغلاق"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 10))
         sleep(1)
-        shot("193-trip-sky-card")
-        let wake = app.switches["wake"]
-        for _ in 0..<4 where !wake.isHittable { app.swipeUp(velocity: .slow) }
-        shot("194-trip-hours")
-        wake.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
-        sleep(2)
-        shot("195-trip-wake")
-        for _ in 0..<4 where !card.isHittable { app.swipeDown(velocity: .slow) }
+        app.buttons["door-ticket"].tap()
+        sleep(5)
+        shot("192-door-ticket")
+        open("-trip", "-fly")
+        XCTAssertTrue(app.buttons["travel-bar"].waitForExistence(timeout: 25))
+        app.buttons["travel-bar"].tap()
+        let card = app.buttons["sky-card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        sleep(3)
+        shot("193-trip-page")
         card.tap()
-        let play = app.buttons["sky-play"]
-        XCTAssertTrue(play.waitForExistence(timeout: 12))
-        sleep(2)
-        shot("196-sky-ground")
-        play.tap()
-        for n in 0..<5 { sleep(n == 0 ? 6 : 7); shot("\(197 + n)-sky-fly") }
-        sleep(11)
-        shot("202-sky-down")
+        XCTAssertTrue(app.buttons["sky-stop"].waitForExistence(timeout: 90))
+        for n in 0..<6 { sleep(n == 0 ? 3 : 7); shot("\(194 + n)-sky-fly") }
+        sleep(9)
+        shot("200-sky-down")
         app.buttons["sky-stop"].tap()
         app.buttons["إغلاق"].firstMatch.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 10))
+    }
+
+    /// تكتب «قطار» فيجد التذكرة الإيطالية، وفيها مسافران
+    func test9Train() {
+        open()
+        XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 20))
+        app.buttons["add"].tap()
+        XCTAssertTrue(app.buttons["add-mail"].waitForExistence(timeout: 8))
+        app.buttons["add-mail"].tap()
+        sleep(1)
+        app.swipeUp()
+        let u = app.textFields["mail-user"], p = app.secureTextFields["mail-pass"]
+        XCTAssertTrue(u.waitForExistence(timeout: 5))
+        u.tap(); u.typeText("mario.rossi")
+        p.tap(); p.typeText("abcdefghijklmnop\n")
+        let chip = app.buttons["find-tram.fill"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 40))
+        sleep(4)
+        shot("210-mail")
+        chip.tap()
+        let m = app.staticTexts["Il tuo biglietto"].firstMatch
+        XCTAssertTrue(m.waitForExistence(timeout: 20))
+        sleep(1)
+        shot("211-mail-train")
+        m.tap()
+        XCTAssertTrue(app.buttons["تم"].waitForExistence(timeout: 60))
+        sleep(1)
+        shot("212-train-made")
+        app.buttons["تم"].tap()
+        sleep(2)
+        shot("213-train-wallet")
+        XCTAssertEqual(app.buttons.matching(identifier: "card-ticket").count, 3)
     }
 
     /// الختم ينزل على التذكرة، وصفحة محفظة أبل
@@ -630,36 +657,31 @@ final class WalletUITests: XCTestCase {
 
     func test9Map() {
         open("-day-gate")
-        let bar = app.buttons["travel-bar"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 20))
-        sleep(1)
-        bar.tap()
-        let card = app.buttons["airport-map"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
-        for _ in 0..<3 where !card.isHittable { app.swipeUp(velocity: .slow) }
-        sleep(1)
-        shot("63-map-card")
-        card.tap()
+        let door = app.buttons["door-airport"]
+        XCTAssertTrue(door.waitForExistence(timeout: 20))
+        sleep(2)
+        shot("63-first-screen")
+        door.tap()
         let next = app.webViews.buttons["ابدأ"]
-        XCTAssertTrue(next.waitForExistence(timeout: 40))
+        XCTAssertTrue(next.waitForExistence(timeout: 60))
         sleep(3)
         shot("64-map")
-        let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.45))
-        c.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35)))
-        sleep(1)
-        shot("65-map-turned")
         next.tap()
         for (i, n) in ["bag", "stairs", "check", "stamp", "gate"].enumerated() {
             sleep(3)
             shot("\(66 + i)-map-\(n)")
+            if i == 2 {
+                app.webViews.buttons["حمام"].firstMatch.tap()
+                sleep(4)
+                shot("71-map-wc")
+                app.webViews.buttons["طريقي"].firstMatch.tap()
+                sleep(3)
+            }
             if i < 4 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.194, dy: 0.884)).tap() }     // مكان «التالي»: السؤال عنه يتعثر والخريطة تشغل المحاكي
         }
-        // المحاكي البطيء يضيع لمسة أحيانًا
-        let last = app.webViews.buttons["التالي"]
-        for _ in 0..<2 where last.exists { last.tap(); sleep(4) }
-        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'البوابة'")).firstMatch.waitForExistence(timeout: 60))
-        app.buttons["تم"].firstMatch.tap()
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        app.buttons["airport-ticket"].tap()
+        sleep(2)
+        shot("72-map-code")
     }
 
     /// اللمعة على بطاقة الإقامة والعقد، غلافًا وصفحة

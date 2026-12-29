@@ -10,7 +10,9 @@ final class Inbox: ObservableObject {
 
     /// حجز وجدناه في البريد، والرسائل التي جاء منها. الأولى أكملها
     struct Found: Codable, Identifiable, Equatable { var id: UUID { doc.id }; var doc: Doc; var uids: [Int] }
-    private struct Saved: Codable { var seen: Set<Int> = []; var found: [Found] = []; var hidden: Set<String> = []; var at = Date.distantPast }
+    private struct Saved: Codable { var seen: Set<Int> = []; var found: [Found] = []; var hidden: Set<String> = []; var at = Date.distantPast; var reader: Int? }
+    /// يزيد حين يتعلّم القارئ شيئًا جديدًا، فنعيد قراءة ما مررنا به من قبل مرة واحدة
+    private static let reader = 2
 
     @Published private(set) var user: String?
     @Published private(set) var found: [Found] = []
@@ -23,14 +25,17 @@ final class Inbox: ObservableObject {
     private let file: URL
     private let opener: () async throws -> Wire
     private static let service = "khazna.mail"
-    /// قوقل تصنّف الحجوزات وحدها. نضيف إليها بطاقات الصعود
-    static let query = "newer_than:1y {category:reservations filename:pkpass subject:\"boarding pass\" subject:\"carta d'imbarco\" subject:\"carte d'embarquement\" subject:\"e-ticket\"}"
+    /// قوقل تصنّف الحجوزات وحدها، لكنها تترك تذاكر القطار والحافلة. نضيفها، ومعها بطاقات الصعود
+    static let query = "newer_than:1y -category:promotions {category:reservations filename:pkpass subject:\"boarding pass\" subject:\"carta d'imbarco\" subject:\"carte d'embarquement\" subject:\"e-ticket\" subject:biglietto subject:ticket from:trenitalia from:italotreno from:oebb from:bahn.de from:thetrainline from:omio from:flixbus from:itabus}"
 
     init(dir: URL? = nil, opener: (() async throws -> Wire)? = nil) {
         file = (dir ?? Vault.shared.privateDir).appendingPathComponent("mail.json")
         self.opener = opener ?? { try await SecureWire.open("imap.gmail.com") }
         user = Keys.read(Inbox.service)?.user
-        if let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: d) { saved = s }
+        if let d = try? Data(contentsOf: file), var s = try? JSONDecoder().decode(Saved.self, from: d) {
+            if s.reader != Inbox.reader { s.seen = []; s.at = .distantPast; s.reader = Inbox.reader }
+            saved = s
+        } else { saved.reader = Inbox.reader }
         refresh()
     }
 
@@ -48,14 +53,14 @@ final class Inbox: ObservableObject {
             await i.close()
         } catch { problem = error.localizedDescription; return false }
         guard Keys.write(Inbox.service, user: full, secret: password) else { problem = L("تعذّر حفظ كلمة السر في هذا الهاتف."); return false }
-        saved = Saved()
+        saved = Saved(reader: Inbox.reader)
         user = full
         return true
     }
     func unlink() {
         Keys.remove(Inbox.service)
         try? FileManager.default.removeItem(at: file)
-        saved = Saved()
+        saved = Saved(reader: Inbox.reader)
         user = nil
         found = []
     }
@@ -105,12 +110,12 @@ final class Inbox: ObservableObject {
         if Booking.dead(m.subject, lines) { return ([], TicketText.booking(lines.map { $0.uppercased() })) }
         var docs = Booking.read(h, subject: m.subject, now: m.date ?? Date()).map(Doc.init)
         if docs.isEmpty, h.lines.isEmpty, let r = Booking.text(lines, subject: m.subject, now: m.date ?? Date()) { docs = [Doc(r)] }
-        for f in m.files {
+        for f in m.files.prefix(8) {
             var r: Reading?
             if Pass.fits(f) { r = Pass.read(f.data) } else if Mail.isPDF(f) { r = Booking.text(Paper.text(f.data), now: m.date ?? Date()) }
             guard let r, r.kind == .ticket || r.kind == .hotel else { continue }
             let d = Doc(r)
-            if let i = docs.firstIndex(where: { $0.same(as: d) }) { docs[i].absorb(d) } else { docs.append(d) }
+            if let i = Doc.owner(of: d, file: f.name, in: docs) { docs[i].absorb(d) } else if !docs.contains(where: { d.rail != nil && $0.rail?.depart == d.rail?.depart }) { docs.append(d) }
         }
         return (docs, "")
     }
@@ -152,15 +157,17 @@ final class Inbox: ObservableObject {
         }
     }
     func hide(_ f: Found) { saved.hidden.insert(Inbox.name(f.doc)); save(); objectWillChange.send() }
-    private static func name(_ d: Doc) -> String { [d.kind.rawValue, d.number, Find.fold(d.holder), d.flights?.first.map { $0.from + $0.to } ?? d.title].joined(separator: "|") }
+    private static func name(_ d: Doc) -> String { [d.kind.rawValue, d.number, Find.fold(d.holder), d.flights?.first.map { $0.from + $0.to } ?? d.rail.map { $0.from + $0.to + String(Int($0.depart?.timeIntervalSince1970 ?? 0)) } ?? d.title].joined(separator: "|") }
 
     private func save() { if let j = try? JSONEncoder().encode(saved) { try? j.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
 
     // MARK: رسالة بعينها
 
     func search(_ q: String) async throws -> [Imap.Head] {
+        // كلمتك بلغتك، ورسائلك بلغاتها: نجرّب من الأدق إلى الأوسع حتى نجد
         let i = try await enter()
-        let l = try await i.heads(try await i.search(q, limit: 30))
+        var l: [Imap.Head] = []
+        for x in Seek.queries(q) where l.isEmpty { l = try await i.heads(try await i.search(x, limit: 40)) }
         await i.close()
         return l
     }

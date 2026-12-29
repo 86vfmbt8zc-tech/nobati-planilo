@@ -222,8 +222,8 @@ final class Agent: ObservableObject {
             if r.isEmpty, i == 0, let seen { h.lines = seen.lines; r = Booking.read(h, subject: m.subject, now: m.date ?? Date()) }
             for x in r.map(Doc.init) { if let k = docs.firstIndex(where: { $0.same(as: x) }) { docs[k].absorb(x) } else { docs.append(x) } }
         }
-        // المرفقات: بطاقة صعود، أو الوثيقة نفسها
-        var extra: [(Doc, Data)] = []
+        // المرفقات: بطاقة صعود، أو الوثيقة نفسها. لكل مسافر ورقته
+        var extra: [(Doc, Data)] = [], papers: [Int: Data] = [:]
         for f in files {
             var d: Doc?
             if Pass.fits(f) { d = Pass.read(f.data).map(Doc.init) }
@@ -233,16 +233,28 @@ final class Agent: ObservableObject {
                 if r.kind != nil || docs.isEmpty { d = Doc(r); if d!.title.isEmpty, r.kind == nil || r.kind == .other { d!.title = Agent.tidy((f.name as NSString).deletingPathExtension) } }
             }
             guard let d else { continue }
-            if let k = docs.firstIndex(where: { $0.same(as: d) }) {
+            if let k = Doc.owner(of: d, file: f.name, in: docs) {
                 docs[k].absorb(d)
-                if Mail.isPDF(f) { pdf = Paper.merge(pdf, f.data) ?? pdf }
+                if Mail.isPDF(f) { papers[k] = papers[k].flatMap { Paper.merge($0, f.data) } ?? f.data }
             } else if Mail.isPDF(f), docs.isEmpty || (d.kind != .other && d.kind != docs[0].kind) { extra.append((d, f.data)) }
         }
-        if let known {
-            if let k = docs.firstIndex(where: { $0.same(as: known) }) { docs = [docs[k]]; docs[0].absorb(known) } else { docs = [known] }
+        // بطاقات محفظة أبل: مرفقة، أو خلف زرها في الرسالة
+        var cards = files.filter(Pass.fits).flatMap { Pass.split($0.data) }
+        let links = l.flatMap { Seek.passes($0.html) }
+        if cards.isEmpty, !links.isEmpty, !Demo.on { cards = await Pass.fetch(links) }
+        var mine: [Int: [Data]] = [:]
+        for c in cards {
+            guard let k = docs.count == 1 ? 0 : docs.firstIndex(where: { Pass.names(c, $0.holder) }) ?? Pass.read(c).flatMap({ Doc.owner(of: Doc($0), in: docs) }) else { continue }
+            mine[k, default: []].append(c)
+            for x in Pass.read(c)?.codes ?? [] where docs[k].codes?.contains(x) != true { docs[k].codes = (docs[k].codes ?? []) + [x] }
         }
-        let cards = files.filter(Pass.fits).map(\.data)
-        var out = docs.map { d in Draft(doc: Doc(copying: d), pdf: pdf, passes: docs.count == 1 ? cards : cards.filter { Pass.read($0).map { Doc($0).same(as: d) } ?? false }) }
+        // التذكرة أولًا ثم الرسالة. ومسافران في رسالة واحدة: لكل واحد ورقته وحدها
+        func paper(_ k: Int) -> Data { guard let p = papers[k] else { return pdf }; return docs.count > 1 ? p : Paper.merge(pdf, p) ?? p }
+        var pick = Array(docs.indices)
+        if let known {
+            if let k = docs.firstIndex(where: { $0.same(as: known) }) { pick = [k]; docs[k].absorb(known) } else { docs = [known]; pick = [0]; papers = [:]; mine = [0: cards] }
+        }
+        var out = pick.map { k in Draft(doc: Doc(copying: docs[k]), pdf: paper(k), passes: mine[k] ?? []) }
         if out.isEmpty { out = extra.map { Draft(doc: $0.0, pdf: $0.1, kinds: $0.0.kind != .other || !$0.0.title.isEmpty) } }
         if out.isEmpty { var d = Doc(kind: .other, title: String(first.subject.prefix(60))); d.sensitive = false; out = [Draft(doc: d, pdf: pdf, kinds: false)] }
         return out

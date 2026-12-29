@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 import WebKit
 
@@ -25,12 +26,12 @@ struct Terminal: Equatable {
 
     /// كلام الصفحة بلغة التطبيق
     static func words(rail: Bool) -> String {
-        let l = [
+        var l = [
             "سلّم حقيبتك": L("سلّم حقيبتك"),
             "المكاتب %1$@ إلى %2$@، الصف %3$@": L("المكاتب %1$@ إلى %2$@، الصف %3$@"),
             "المكتب %1$@، الصف %2$@": L("المكتب %1$@، الصف %2$@"),
             "الصف %@": L("الصف %@"),
-            "حولك: صيدلية، صرّاف آلي، ومقهى لا يغلق.": L("حولك: صيدلية، صرّاف آلي، ومقهى لا يغلق."),
+            "حولك: صرّاف آلي، وتغليف حقائب، ومقهى لا يغلق.": L("حولك: صرّاف آلي، وتغليف حقائب، ومقهى لا يغلق."),
             "اصعد السلّم": L("اصعد السلّم"),
             "ادخل واصعد السلّم": L("ادخل واصعد السلّم"),
             "السلّم الكهربائي إلى الطابق الأول": L("السلّم الكهربائي إلى الطابق الأول"),
@@ -39,7 +40,7 @@ struct Terminal: Equatable {
             "التفتيش": L("التفتيش"),
             "امشِ مع الواجهة حتى أجهزة التفتيش": L("امشِ مع الواجهة حتى أجهزة التفتيش"),
             "جهّز رمز بطاقة الصعود، فبه تفتح البوابات الآلية.": L("جهّز رمز بطاقة الصعود، فبه تفتح البوابات الآلية."),
-            "خذ اليمين لختم الجواز": L("خذ اليمين لختم الجواز"),
+            "در مع الممر حتى ختم الجواز": L("در مع الممر حتى ختم الجواز"),
             "اليسار لرحلات أوروبا، ليس طريقك": L("اليسار لرحلات أوروبا، ليس طريقك"),
             "جهّز الجواز وبطاقة الصعود معًا.": L("جهّز الجواز وبطاقة الصعود معًا."),
             "البوابة %@": L("البوابة %@"),
@@ -68,41 +69,180 @@ struct Terminal: Equatable {
             "التالي": L("التالي"),
             "الطريق والأثاث تقريبيان داخل القاعات. المبنى © أوبن ستريت ماب": L("الطريق والأثاث تقريبيان داخل القاعات. المبنى © أوبن ستريت ماب")
         ]
+        l.merge(finder) { a, _ in a }
         let j = (try? JSONSerialization.data(withJSONObject: l)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return "{lang:'\(Lingo.code)',ltr:\(!Lingo.arabic),rail:\(rail),words:\(j)}"
     }
 
-    var script: String { "{arabic:\(phoneUsesArabicDigits),desk:'\(desk)',desks:'\(desks)',gate:\(gate),schengen:\(schengen)}" }
+    private static var finder: [String: String] {
+        [
+            "أقرب حمام": L("أقرب حمام"),
+            "حمام": L("حمام"),
+            "أقرب ماء": L("أقرب ماء"),
+            "ماء": L("ماء"),
+            "أقرب شاحن": L("أقرب شاحن"),
+            "شاحن": L("شاحن"),
+            "أقرب مقهى": L("أقرب مقهى"),
+            "مقهى": L("مقهى"),
+            "أقرب مطعم": L("أقرب مطعم"),
+            "مطعم": L("مطعم"),
+            "أقرب محل": L("أقرب محل"),
+            "محلات": L("محلات"),
+            "أقرب صرّاف آلي": L("أقرب صرّاف آلي"),
+            "صرّاف آلي": L("صرّاف آلي"),
+            "صرف العملات": L("صرف العملات"),
+            "صرف عملات": L("صرف عملات"),
+            "أقرب مصعد": L("أقرب مصعد"),
+            "مصعد": L("مصعد"),
+            "الصيدلية": L("الصيدلية"),
+            "صيدلية": L("صيدلية"),
+            "ركن الأطفال": L("ركن الأطفال"),
+            "أطفال": L("أطفال"),
+            "مكتب المعلومات": L("مكتب المعلومات"),
+            "معلومات": L("معلومات"),
+            "مساعدة المسافرين": L("مساعدة المسافرين"),
+            "مساعدة": L("مساعدة"),
+            "الإسعاف": L("الإسعاف"),
+            "إسعاف": L("إسعاف"),
+            "تغليف الحقائب": L("تغليف الحقائب"),
+            "تغليف حقائب": L("تغليف حقائب"),
+            "الحقائب الكبيرة": L("الحقائب الكبيرة"),
+            "حقائب كبيرة": L("حقائب كبيرة"),
+            "التاكسي": L("التاكسي"),
+            "تاكسي": L("تاكسي"),
+            "الحافلات": L("الحافلات"),
+            "حافلة": L("حافلة"),
+            "القطار المعلّق": L("القطار المعلّق"),
+            "القبلة": L("القبلة"),
+            "جنوب شرق، %@ درجة من الشمال": L("جنوب شرق، %@ درجة من الشمال"),
+            "أنت تستقبلها الآن": L("أنت تستقبلها الآن"),
+            "در يمينًا %@ درجة": L("در يمينًا %@ درجة"),
+            "در يسارًا %@ درجة": L("در يسارًا %@ درجة"),
+            "خريطة المطار لا تذكر مصلّى. اسأل مكتب المعلومات في الطابق الأرضي.": L("خريطة المطار لا تذكر مصلّى. اسأل مكتب المعلومات في الطابق الأرضي."),
+            "الطابق الأرضي": L("الطابق الأرضي"),
+            "الطابق الأول، قبل التفتيش": L("الطابق الأول، قبل التفتيش"),
+            "بعد التفتيش": L("بعد التفتيش"),
+            "بعد ختم الجواز": L("بعد ختم الجواز"),
+            "نحو %1$@ م، %2$@. %3$@": L("نحو %1$@ م، %2$@. %3$@"),
+            "دقيقة مشيًا": L("دقيقة مشيًا"),
+            "دقيقتان مشيًا": L("دقيقتان مشيًا"),
+            "%@ دقائق مشيًا": L("%@ دقائق مشيًا"),
+            "انزل بالسلّم أو المصعد إلى الطابق الأرضي.": L("انزل بالسلّم أو المصعد إلى الطابق الأرضي."),
+            "اصعد بالسلّم أو المصعد إلى الطابق الأول.": L("اصعد بالسلّم أو المصعد إلى الطابق الأول."),
+            "مكانها قبل التفتيش، فادخلها قبل أن تعبر.": L("مكانها قبل التفتيش، فادخلها قبل أن تعبر."),
+            "وغيره في المطار: %@": L("وغيره في المطار: %@"),
+            "ليس في الجهة التي أنت فيها. ارجع خطوة لتجده.": L("ليس في الجهة التي أنت فيها. ارجع خطوة لتجده."),
+            "من هنا": L("من هنا"),
+            "أنت هنا تقريبًا": L("أنت هنا تقريبًا"),
+            "طريقي": L("طريقي"),
+        ]
+    }
+
+    var script: String { "{arabic:\(phoneUsesArabicDigits),desk:'\(desk)',desks:'\(desks)',gate:\(gate),schengen:\(schengen),extra:62}" }
 }
 
 struct AirportMap: View {
+    @EnvironmentObject private var vault: Vault
     @ObservedObject private var day = FlightDay.shared
+    @StateObject private var here = Whereabouts()
     @Environment(\.dismiss) private var dismiss
     let up: Upcoming
     @State private var ready = false
+    @State private var code = false
 
-    private var plan: Terminal { Terminal(up, (day.next?.key == up.key ? day.live : Live()).state(up)) }
+    private var state: FlightState { (day.next?.key == up.key ? day.live : Live()).state(up) }
+    private var plan: Terminal { Terminal(up, state) }
+    private var doc: Doc? { vault.docs.first { $0.id == up.doc } }
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 20 / 255, green: 24 / 255, blue: 30 / 255)
-                TerminalWeb(plan: plan, rail: up.rail != nil, ready: $ready).opacity(ready ? 1 : 0).animation(.easeOut(duration: 0.35), value: ready)
-                if !ready { ProgressView().tint(Gold.ink).controlSize(.large) }
+            ZStack(alignment: .top) {
+                Color(red: 20 / 255, green: 24 / 255, blue: 30 / 255).ignoresSafeArea()
+                TerminalWeb(plan: plan, rail: up.rail != nil, me: here.script, ready: $ready).opacity(ready ? 1 : 0).animation(.easeOut(duration: 0.35), value: ready).ignoresSafeArea()
+                if !ready { ProgressView().tint(Gold.ink).controlSize(.large).frame(maxHeight: .infinity) }
+                strip
             }
-            .ignoresSafeArea()
             .navigationTitle(L("مطار %@", up.flight.fromCity)).navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
         }
         .preferredColorScheme(.dark)
         .task { await day.refresh() }
+        .onAppear { here.start(); UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { here.stop(); UIApplication.shared.isIdleTimerDisabled = false }
+        .sheet(isPresented: $code) { if let doc { CodeSheet(doc: doc) } }
     }
+
+    /// تذكرتك فوق الخريطة: ما تُسأل عنه في كل خطوة، ورمزها بلمسة
+    private var strip: some View {
+        let s = state, z = up.flight.start?.tz, has = doc?.codes?.isEmpty == false
+        return Button { if has { tap(); code = true } } label: {
+            HStack(spacing: 0) {
+                cell(L("البوابة"), s.gate.isEmpty ? L("لم تُعلن") : ltr(digits(s.gate)))
+                cell(L("الصعود"), hourText(s.board, z))
+                cell(L("تحرّك قبل"), hourText(s.board.addingTimeInterval(-FlightNow.walk), z))
+                if !s.seat.isEmpty { cell(L("المقعد"), ltr(digits(s.seat))) }
+                if has { Image(systemName: "qrcode").font(.system(size: 24, weight: .medium)).frame(width: 46).accessibilityLabel(L("رمز الصعود")) }
+            }
+            .foregroundStyle(.white)
+            .padding(.vertical, 9).padding(.horizontal, 6)
+            .background(Color(red: 27 / 255, green: 33 / 255, blue: 41 / 255).opacity(0.94), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12).padding(.top, 2)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(has ? .isButton : []).accessibilityIdentifier("airport-ticket")
+    }
+    private func cell(_ a: String, _ b: String) -> some View {
+        VStack(spacing: 1) { Text(a).font(.caption2).foregroundStyle(.white.opacity(0.66)); Text(b).font(.subheadline.weight(.bold)).monospacedDigit() }
+            .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+    }
+}
+
+/// مكانك داخل المطار، واتجاه الهاتف للقبلة. يعمل والصفحة مفتوحة فقط، ولا يُحفظ
+@MainActor
+final class Whereabouts: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published private(set) var script = ""
+    private var mgr: CLLocationManager?
+    private var place: CLLocation?
+    private var turn = -1.0
+
+    func start() {
+        guard mgr == nil, !Demo.on else { return }
+        let m = CLLocationManager()
+        guard m.authorizationStatus == .authorizedAlways || m.authorizationStatus == .authorizedWhenInUse else { return }
+        m.delegate = self
+        m.desiredAccuracy = kCLLocationAccuracyBest
+        m.headingFilter = 4
+        m.startUpdatingLocation()
+        if CLLocationManager.headingAvailable() { m.startUpdatingHeading() }
+        mgr = m
+    }
+    func stop() { mgr?.stopUpdatingLocation(); mgr?.stopUpdatingHeading(); mgr = nil }
+
+    /// بالأمتار من وسط المبنى، كما في المجسم
+    private func tell() {
+        var l: [String] = []
+        if let p = place, p.horizontalAccuracy >= 0, abs(p.timestamp.timeIntervalSinceNow) < 60 {
+            let x = (p.coordinate.longitude - 11.2931843) * 79340, y = (p.coordinate.latitude - 44.5298) * 111_132
+            if abs(x) < 240, abs(y) < 240 { l = ["x:\(Int(x.rounded()))", "y:\(Int(y.rounded()))", "r:\(Int(p.horizontalAccuracy.rounded()))"] }
+        }
+        let s = "{" + (l + ["a:\(Int(turn.rounded()))"]).joined(separator: ",") + "}"
+        if s != script { script = s }
+    }
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) { Task { @MainActor in self.place = l.last; self.tell() } }
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
+        let a = h.trueHeading >= 0 ? h.trueHeading : h.magneticHeading
+        Task { @MainActor in self.turn = a; self.tell() }
+    }
+    nonisolated func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {}
 }
 
 private struct TerminalWeb: UIViewRepresentable {
     let plan: Terminal
     let rail: Bool
+    let me: String
     @Binding var ready: Bool
 
     func makeCoordinator() -> Hand { Hand(self) }
@@ -121,6 +261,7 @@ private struct TerminalWeb: UIViewRepresentable {
     func updateUIView(_ v: WKWebView, context: Context) {
         let h = context.coordinator
         h.parent = self
+        if ready, h.told != me, !me.isEmpty { h.told = me; v.evaluateJavaScript("Khazna.you(\(me))") }
         guard h.shown != plan else { return }
         h.shown = plan
         if ready { v.evaluateJavaScript("Khazna.update(\(plan.script))") } else { h.load() }
@@ -130,6 +271,7 @@ private struct TerminalWeb: UIViewRepresentable {
     final class Hand: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: TerminalWeb
         var shown: Terminal?
+        var told = ""
         weak var view: WKWebView?
         init(_ p: TerminalWeb) { parent = p }
 
@@ -150,31 +292,5 @@ private struct TerminalWeb: UIViewRepresentable {
         weak var to: Hand?
         init(_ h: Hand) { to = h }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { to?.userContentController(c, didReceive: m) }
-    }
-}
-
-/// بطاقته في صفحة يوم السفر
-struct AirportMapCard: View {
-    let up: Upcoming
-    @State private var open = false
-    var body: some View {
-        Button { open = true } label: {
-            ZStack(alignment: .bottomLeading) {
-                Image("Terminal").resizable().scaledToFill().frame(height: 168).frame(maxWidth: .infinity).clipped()
-                LinearGradient(colors: [.clear, Color(red: 20 / 255, green: 24 / 255, blue: 30 / 255).opacity(0.94)], startPoint: .center, endPoint: .bottom)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("طريقك في المطار")).font(.headline).foregroundStyle(.white)
-                    Text(L("من الباب إلى البوابة خطوة بخطوة")).font(.subheadline).foregroundStyle(.white.opacity(0.82))
-                }
-                .padding(16)
-            }
-            .frame(height: 168)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("airport-map")
-        .fullScreenCover(isPresented: $open) { AirportMap(up: up) }
     }
 }

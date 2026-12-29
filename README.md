@@ -3,3 +3,11 @@
 محفظة وثائق للآيفون: بطاقات فوق بعضها، والجواز يُفتح ببصمة الوجه. كل شيء داخل الهاتف.
 
 XcodeGen ثم GitHub Actions. الناتج IPA غير موقّع.
+
+## صور الأرض
+
+`Resources/earth.bin` صور جاهزة تعمل بلا إنترنت. تُصنع بما في `Design/earth`: `plan.py` أي المربعات، `get.py` يجلبها، `bake.py` يمزج اليابسة بالبحر، `pack.py` يجمعها في ملف، و`make.mjs` يبني الصفحة.
+
+- Land: Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0. Colours changed.
+- Sea: NASA Blue Marble, NASA EOSDIS GIBS.
+- Coastlines for blending: Natural Earth. Airport building: © OpenStreetMap contributors.
