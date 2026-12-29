@@ -52,21 +52,19 @@ final class Tilt {
 
 /// رسوم البلد فوق الصفحة المفتوحة وحدها: ثابتة في أماكنها، وتلمع واحدًا بعد واحد مع الميل. مؤقت واحد يحركها، والميل يُقرأ معه، فلا يُعاد رسم شيء مرتين
 struct Shine: ViewModifier {
-    static let store = "shine"
     var nation: Nation?
     var on = true
     var rest = false            // إصبعك يمرّر الصفحة: الأشكال تقف مكانها، والصفحة وحدها تتحرك
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.scenePhase) private var phase
     @Environment(\.displayScale) private var scale
-    @AppStorage(Shine.store) private var wanted = true
     @State private var joined = false
     @State private var began = Date()
     @State private var pause: (at: Date, tilt: CGVector)?
     @State private var back: (at: Date, tilt: CGVector)?
 
     func body(content: Content) -> some View {
-        if on, wanted {
+        if on {
             TimelineView(.animation(minimumInterval: 1.0 / 60, paused: still || rest || phase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { t in
                 content.colorEffect(shader(rest ? pause?.at ?? t.date : t.date))
             }

@@ -662,16 +662,13 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.buttons["المزيد"].waitForExistence(timeout: 20))
         app.buttons["المزيد"].tap()
         app.buttons["الإعدادات"].tap()
-        let shelf = app.descendants(matching: .any)["widget-preview"].firstMatch
-        for _ in 0..<6 where !(shelf.exists && shelf.frame.maxY < app.frame.maxY) { app.swipeUp(velocity: .slow) }
+        any("tile-widget").tap()
+        XCTAssertTrue(any("widget-preview").waitForExistence(timeout: 6))
         sleep(1)
         shot("94-widget-medium")
-        shelf.swipeRight(velocity: .slow)
+        app.swipeUp()
         sleep(1)
-        shot("95-widget-large")
-        shelf.swipeRight(velocity: .slow)
-        sleep(1)
-        shot("96-widget-lock")
+        shot("95-widget-lock")
     }
 
     private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
@@ -742,23 +739,12 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(any("open-mark").waitForExistence(timeout: 10))       // خرجت أنت، فيكمل ما طلبته
     }
 
-    /// تُفتح وحدها بعد البصمة، بلا سحب
-    func test1Alone() {
-        open("-few", "-dark", "-alone", "YES")
-        let pass = app.buttons["card-passport"]
-        XCTAssertTrue(pass.waitForExistence(timeout: 20))
-        sleep(1)
-        pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-        XCTAssertTrue(app.buttons["معاينة"].waitForExistence(timeout: 15))
-        sleep(2)
-        shot("113-alone")
-    }
-
     /// النسخ التلقائي: كلمتا سر، ثم مجلد، ثم نسخة وصلت
     func test3Copy() {
         open("-few")
         settings()
         shot("114-settings-top")
+        any("part-copies").tap()
         reach(any("auto-copy"))
         shot("115-settings-copy")
         any("auto-copy").tap()
@@ -777,10 +763,34 @@ final class WalletUITests: XCTestCase {
         shot("117-copy-on")
     }
 
+    /// الإعدادات: الشريط يتحرك، والتبويبات الأربعة، وصفحة شرح
+    func test3Portal() {
+        open("-few", "-moving")
+        settings()
+        XCTAssertTrue(any("ribbon").exists)
+        shot("150-portal")
+        sleep(3)
+        shot("151-portal-later")
+        any("tile-tap").tap()
+        sleep(2)
+        shot("152-portal-guide")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        for (i, p) in ["copies", "tastes", "about"].enumerated() { any("part-" + p).tap(); sleep(1); shot("15\(3 + i)-portal-" + p) }
+        app.swipeUp()
+        sleep(1)
+        shot("156-portal-foot")
+        app.terminate()
+        open("-few", "-dark")
+        settings()
+        shot("157-portal-dark")
+    }
+
     /// المطوّر: صفّه في آخر الإعدادات، ثم بطاقته
     func test3Maker() {
         open("-few")
         settings()
+        any("part-about").tap()
         reach(any("maker-row"))
         shot("118-maker-row")
         any("maker-row").tap()
@@ -809,12 +819,6 @@ final class WalletUITests: XCTestCase {
         sleep(2)
         shot("137-opened")
         XCTAssertTrue(any("door-hand").exists)
-        app.terminate()
-        open("-few", "-dark")
-        settings()
-        reach(any("open-way"))
-        sleep(1)
-        shot("140-marks")
     }
     /// وثيقة لم نعرف بلدها: سؤال بالأعلام، ولمسة واحدة تغيّر الغلاف
     func test1AskCountry() {

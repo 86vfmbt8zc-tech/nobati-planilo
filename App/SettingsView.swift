@@ -5,16 +5,15 @@ struct SettingsView: View {
     @EnvironmentObject private var vault: Vault
     @Environment(\.dismiss) private var dismiss
     @AppStorage("reminders") private var reminders = true
-    @AppStorage(Shine.store) private var shine = true
     @State private var exporting = false
     @State private var restoring: Data?
     @State private var password = ""
     @State private var busy = false
     @State private var note: String?
-    @AppStorage(MarkStyle.alone) private var alone = false
     @ObservedObject private var inbox = Inbox.shared
     @ObservedObject private var copy = AutoCopy.shared
     @State private var began = false
+    @State private var part = PortalPart.services
     var restore = false         // من الشاشة الفارغة: يبدأ باختيار النسخة
 
     /// حال ذكاء أبل في هذا الهاتف
@@ -29,68 +28,38 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    step(1, "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «اللمس».")
-                    step(2, "في آخر الصفحة اختر «النقر على الخلف»، ثم «نقر مزدوج».")
-                    step(3, "اختر اختصار «افتح الجواز». إن لم تجده، أضفه أولًا من تطبيق الاختصارات.")
-                } header: { Text("الجواز بنقرتين على ظهر الهاتف") } footer: {
-                    Text("«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة.")
-                }
-                Section {
-                    Picker("بعد بصمة الوجه", selection: $alone) { Text("اسحب للأعلى").tag(false); Text("تُفتح وحدها").tag(true) }.pickerStyle(.segmented).accessibilityIdentifier("open-way")
-                    if !alone { MarkPicker() }
-                } header: { Text("بعد بصمة الوجه") }
-                Section {
-                    step(1, "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «الوصول الموجه»، وشغّله.")
-                    step(2, "افتح وضع التسليم، ثم اضغط الزر الجانبي ثلاث مرات وابدأ الجلسة. لا يخرج أحد من خزنة حتى تنهيها أنت.")
-                } header: { Text("وضع التسليم") } footer: {
-                    Text("تجده داخل كل وثيقة مفتوحة. وحده يقفل خزنة على وثيقة واحدة، لكن من يمسك الهاتف يستطيع الرجوع إلى الشاشة الرئيسية. هاتان الخطوتان تمنعان ذلك أيضًا.")
-                }
-                Section { Toggle("رسوم تلمع مع حركة الهاتف فوق الوثيقة المفتوحة", isOn: $shine) } header: { Text("شكل الوثائق") } footer: { Text("رسم من خزنة يظهر داخل التطبيق فقط، ولا يدخل في الملفات التي ترسلها.") }
-                Section {
-                    WidgetShelf(data: Summary.make(vault.docs)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                } header: { Text("أداة الشاشة الرئيسية وشاشة القفل") } footer: { Text("اضغط مطوّلًا على الشاشة الرئيسية أو شاشة القفل، ثم أضف أداة واختر خزنة. تعرض الأسماء والتواريخ فقط.") }
-                Section {
-                    Toggle("نبّهني قبل انتهاء الصلاحية", isOn: $reminders)
-                        .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
-                }
-                Section {
-                    NavigationLink { AutoCopyView() } label: {
-                        HStack {
-                            Label("النسخ التلقائي", systemImage: "arrow.triangle.2.circlepath")
-                            Spacer()
-                            Text(copy.plan == nil ? "متوقف" : copy.plan?.trouble == nil ? "يعمل" : "توقّف").foregroundStyle(copy.plan?.trouble == nil ? Color.secondary : .orange)
+            ScrollView {
+                VStack(spacing: 0) {
+                    PortalHead()
+                    Ribbon()
+                    PortalTabs(part: $part).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 16)
+                    ZStack(alignment: .top) {
+                        switch part {
+                        case .services: services.transition(.opacity)
+                        case .copies: copies.transition(.opacity)
+                        case .tastes: tastes.transition(.opacity)
+                        case .about: about.transition(.opacity)
                         }
                     }
-                    .accessibilityIdentifier("auto-copy")
-                    Button { password = ""; exporting = true } label: { Label("احفظ نسخة احتياطية", systemImage: "arrow.up.doc") }.disabled(vault.docs.isEmpty)
-                    Button { Task { await pick() } } label: { Label("استرجع من نسخة", systemImage: "arrow.down.doc") }
-                } header: { Text("النسخة الاحتياطية") } footer: {
-                    Text("ملف واحد مشفّر بكلمة سر تختارها، ولا يفتحه أحد بدونها. حذف خزنة يحذف وثائقك معها، فشغّل النسخ التلقائي.")
-                }
-                Section {
-                    HStack { Label("القارئ", systemImage: "text.viewfinder"); Spacer(); Text(smart.0).foregroundStyle(.secondary) }
-                    if let u = inbox.user { HStack { Label(u, systemImage: "envelope").lineLimit(1); Spacer(); Button("افصل", role: .destructive) { inbox.unlink() }.buttonStyle(.borderless) } }
-                } header: { Text("القراءة") } footer: { Text(smart.1) }
-                Section {
-                    Label("لا حساب ولا خادم وسيط. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت، أو شغّلت النسخ التلقائي فتخرج مشفّرة إلى مجلدك. الإنترنت فقط لما تطلبه: رابط تفتحه، بريدك إذا ربطته، ولوحة المطار يوم رحلتك.", systemImage: "lock.shield").foregroundStyle(.secondary)
-                }
-                Section {
-                    NavigationLink { MakerView() } label: { MakerRow() }.accessibilityIdentifier("maker-row")
-                } footer: {
-                    Text("خزنة، الإصدار " + ltr(digits(MakerView.version))).frame(maxWidth: .infinity).padding(.top, 6).accessibilityIdentifier("version")
+                    .padding(.horizontal, 20)
+                    foot
                 }
             }
+            .background(Color(.systemGroupedBackground))
+            .headless()
             .task {
                 guard restore, !began else { return }
                 began = true
+                part = .copies
                 try? await Task.sleep(for: .seconds(0.7))       // حتى تستقر الشاشة، ثم تظهر الملفات فوقها
                 await pick()
             }
             .navigationTitle("الإعدادات")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("تم") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }     // الاسم على القماش، فلا يتكرر فوقه
+                ToolbarItem(placement: .confirmationAction) { done }
+            }
             .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
             .alert("كلمة سر للنسخة", isPresented: $exporting) {
                 SecureField("ستة أحرف على الأقل", text: $password)
@@ -114,10 +83,97 @@ struct SettingsView: View {
         if let d = try? Data(contentsOf: u) { restoring = d } else { note = "تعذّر فتح الملف." }
     }
 
-    private func step(_ n: Int, _ t: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(digits(n)).font(.body.bold()).foregroundStyle(Color.accentColor).frame(width: 16)
-            Text(t)
+    @ViewBuilder private var done: some View {
+        if #available(iOS 26.0, *) { Button("تم") { dismiss() } }
+        else { Button { dismiss() } label: { Text("تم").foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 6).background(Ink.wine, in: Capsule()).overlay { Capsule().strokeBorder(Ink.gilt.opacity(0.6), lineWidth: 1) } } }
+    }
+
+    // MARK: التبويبات
+
+    private var state: (String, Color) { copy.plan == nil ? ("متوقف", .secondary) : copy.plan?.trouble == nil ? ("يعمل", .green) : ("توقّف", .orange) }
+
+    private var services: some View {
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            GridRow {
+                PortalTile(icon: "hand.tap", title: "الجواز بنقرتين", line: "على ظهر الهاتف") {
+                    GuidePage(title: "الجواز بنقرتين", steps: [
+                        "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «اللمس».",
+                        "في آخر الصفحة اختر «النقر على الخلف»، ثم «نقر مزدوج».",
+                        "اختر اختصار «افتح الجواز». إن لم تجده، أضفه أولًا من تطبيق الاختصارات."
+                    ], foot: "«افتح الجواز» موجود أيضًا لزر الإجراءات، ومركز التحكم، وشاشة القفل، وبالضغط المطوّل على أيقونة خزنة.")
+                }
+                .accessibilityIdentifier("tile-tap")
+                PortalTile(icon: "lock.iphone", title: "وضع التسليم", line: "سلّم هاتفك وهو مقفل") {
+                    GuidePage(title: "وضع التسليم", steps: [
+                        "افتح إعدادات الهاتف، ثم «تسهيلات الاستخدام»، ثم «الوصول الموجه»، وشغّله.",
+                        "افتح وضع التسليم، ثم اضغط الزر الجانبي ثلاث مرات وابدأ الجلسة. لا يخرج أحد من خزنة حتى تنهيها أنت."
+                    ], foot: "تجده داخل كل وثيقة مفتوحة. وحده يقفل خزنة على وثيقة واحدة، لكن من يمسك الهاتف يستطيع الرجوع إلى الشاشة الرئيسية. هاتان الخطوتان تمنعان ذلك أيضًا.")
+                }
+                .accessibilityIdentifier("tile-hand")
+            }
+            GridRow {
+                PortalTile(icon: "arrow.triangle.2.circlepath", title: "النسخ التلقائي", line: state.0, tint: state.1) { AutoCopyView() }.accessibilityIdentifier("tile-copy")
+                PortalTile(icon: "square.grid.2x2", title: "أداة الشاشة", line: "الرئيسية وشاشة القفل") { WidgetPage(data: Summary.make(vault.docs)) }.accessibilityIdentifier("tile-widget")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var copies: some View {
+        group {
+            NavigationLink { AutoCopyView() } label: { PortalRow(icon: "arrow.triangle.2.circlepath", title: "النسخ التلقائي") { Text(state.0).foregroundStyle(state.1); PortalMore() } }.accessibilityIdentifier("auto-copy")
+            rule
+            Button { password = ""; exporting = true } label: { PortalRow(icon: "arrow.up.doc", title: "احفظ نسخة احتياطية") { PortalMore() } }.disabled(vault.docs.isEmpty).opacity(vault.docs.isEmpty ? 0.45 : 1)
+            rule
+            Button { Task { await pick() } } label: { PortalRow(icon: "arrow.down.doc", title: "استرجع من نسخة") { PortalMore() } }
+        } note: { "ملف واحد مشفّر بكلمة سر تختارها، ولا يفتحه أحد بدونها. حذف خزنة يحذف وثائقك معها، فشغّل النسخ التلقائي." }
+    }
+
+    private var tastes: some View {
+        group {
+            Toggle(isOn: $reminders) { HStack(spacing: 13) { PortalBadge(icon: "bell"); Text("نبّهني قبل انتهاء الصلاحية") } }
+                .tint(.green).padding(.horizontal, 14).padding(.vertical, 10)
+                .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
+            rule
+            PortalRow(icon: "text.viewfinder", title: "القارئ") { Text(smart.0).foregroundStyle(.secondary) }
+            if let u = inbox.user {
+                rule
+                PortalRow(icon: "envelope", title: u) { Button("افصل", role: .destructive) { inbox.unlink() }.buttonStyle(.borderless).foregroundStyle(.red) }.lineLimit(1)
+            }
+        } note: { smart.1 }
+    }
+
+    private var about: some View {
+        VStack(spacing: 16) {
+            group {
+                HStack(alignment: .top, spacing: 13) {
+                    PortalBadge(icon: "lock.shield")
+                    Text("لا حساب ولا خادم وسيط. وثائقك لا تغادر هاتفك إلا إذا شاركتها أنت، أو شغّلت النسخ التلقائي فتخرج مشفّرة إلى مجلدك. الإنترنت فقط لما تطلبه: رابط تفتحه، بريدك إذا ربطته، ولوحة المطار يوم رحلتك.").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(14)
+            } note: { nil }
+            group {
+                NavigationLink { MakerView() } label: { HStack { MakerRow(); Spacer(minLength: 8); PortalMore() }.padding(.horizontal, 14).padding(.vertical, 6).contentShape(Rectangle()) }.accessibilityIdentifier("maker-row")
+            } note: { nil }
+        }
+    }
+
+    private var foot: some View {
+        VStack(spacing: 3) {
+            Image("Ministry").resizable().scaledToFit().frame(width: 112, height: 112).padding(.bottom, 6).accessibilityHidden(true)
+            Text("وزارة البرمجة والتعريب").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+            Text("خزنة، الإصدار " + ltr(digits(MakerView.version))).accessibilityIdentifier("version")
+            Text("تطبيق خاص، لا يتبع أي جهة حكومية")
+        }
+        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity).padding(.top, 34).padding(.bottom, 30)
+    }
+
+    private var rule: some View { Divider().padding(.leading, 67) }
+    private func group(@ViewBuilder _ rows: () -> some View, note: () -> String?) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(spacing: 0) { rows() }.buttonStyle(PortalPress()).panel()
+            if let t = note() { Text(t).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 14) }
         }
     }
 
@@ -142,35 +198,5 @@ struct SettingsView: View {
             note = n == 0 ? "لا توجد وثائق في هذه النسخة." : "تم الاسترجاع. عدد الوثائق: " + digits(n)
         } catch { note = error.localizedDescription }
         password = ""
-    }
-}
-
-/// كل مقاسات الأداة كما ستظهر، مقاس في كل صفحة
-private struct WidgetShelf: View {
-    let data: Summary
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 0) {
-                page("متوسطة") { tile(SummaryView(data: data, now: Date(), wide: true), 330, 158) }
-                page("كبيرة") { tile(SummaryLarge(data: data, now: Date()), 330, 330) }
-                page("صغيرة، وشاشة القفل") {
-                    tile(SummaryView(data: data, now: Date(), wide: false), 158, 158)
-                    HStack(spacing: 14) {
-                        SummaryLockRound(data: data, now: Date()).frame(width: 62, height: 62)
-                        SummaryLockWide(data: data, now: Date()).frame(width: 160)
-                    }
-                    .padding(14).foregroundStyle(.white).tint(.white).environment(\.colorScheme, .dark)
-                    .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-            }
-        }
-        .scrollTargetBehavior(.paging).scrollIndicators(.visible)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("widget-preview")
-    }
-    private func page(_ name: String, @ViewBuilder _ v: () -> some View) -> some View {
-        VStack(spacing: 13) { v(); Text(name).font(.footnote).foregroundStyle(.secondary) }.containerRelativeFrame(.horizontal).padding(.bottom, 14)
-    }
-    private func tile(_ v: some View, _ w: CGFloat, _ h: CGFloat) -> some View {
-        v.padding(17).frame(width: w, height: h).background { SummaryView.ground }.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }

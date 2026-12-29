@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// العلامة تحت البطاقة بعد بصمة الوجه: تتحرك لتدعوك إلى السحب. تختارها من الإعدادات
+/// العلامة تحت البطاقة بعد بصمة الوجه: تتحرك لتدعوك إلى السحب. الإصبع هو المختار، والبقية للتجربة
 enum MarkStyle: Int, CaseIterable, Identifiable {
     case finger = 10, pocket, cover, light, dial, touch
     var id: Int { rawValue }
-    static let store = "mark"
-    static let alone = "alone"      // تُفتح الوثيقة وحدها بعد البصمة
 
     var name: String {
         switch self {
@@ -294,30 +292,5 @@ struct SwapText: View {
                 .transition(.asymmetric(insertion: .offset(y: calm ? 0 : 14).combined(with: .opacity).animation(.spring(duration: 0.44, bounce: 0.24).delay(0.14)),
                                         removal: .offset(y: calm ? 0 : -9).combined(with: .opacity).animation(.easeIn(duration: 0.12))))
         }
-    }
-}
-
-/// كل العلامات مرقّمة وتتحرك أمامك، تلمس واحدة فتصير علامتك
-struct MarkPicker: View {
-    @AppStorage(MarkStyle.store) private var mark = MarkStyle.finger
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-            ForEach(Array(MarkStyle.allCases.enumerated()), id: \.element) { i, m in
-                let on = mark == m
-                Button { mark = m; tap(.light) } label: {
-                    VStack(spacing: 8) {
-                        OpenMark(style: m, face: .go, lift: 0, asleep: !on)
-                        Text(digits(i + 1) + ". " + m.name).font(.caption).foregroundStyle(on ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 4)
-                    .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Color.accentColor.opacity(0.12) : Color(.tertiarySystemFill).opacity(0.5)) }
-                    .overlay { if on { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2) } }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(m.name).accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(.vertical, 6)
     }
 }

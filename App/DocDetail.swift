@@ -22,8 +22,6 @@ struct DocDetail: View {
     private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.kind == .ticket && doc.flights?.first.map { !$0.from.isEmpty && !$0.to.isEmpty } == true }
-    @AppStorage(MarkStyle.store) private var mark = MarkStyle.finger
-    @AppStorage(MarkStyle.alone) private var alone = false      // تُفتح وحدها بعد البصمة، بلا سحب
     @State private var step = Step.shut
     @AppStorage(TicketInk.store) private var ink = TicketInk.royal
     @State private var extra: Extra?
@@ -216,7 +214,7 @@ struct DocDetail: View {
             _ = await seen
             guard !Task.isCancelled, up, step == .done else { return }
             // اخترت الفتح المباشر، أو جئت من البحث تريد صفحة بعينها
-            if alone || start > 0 { await reveal(); return }
+            if start > 0 { await reveal(); return }
             withAnimation(.smooth(duration: 0.3)) { step = .ready }
         case .cancelled:
             withAnimation(.smooth(duration: 0.3)) { step = .shut }
@@ -395,7 +393,7 @@ struct DocDetail: View {
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
         } else if doc.sensitive {
             VStack(spacing: 18) {
-                OpenMark(style: mark, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 82)
+                OpenMark(style: .finger, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 82)
                 SwapText(text: step == .done ? "تم" : step == .asking ? "انظر إلى الهاتف" : step == .ready ? "اسحب للأعلى لفتح \(doc.kind.short)" : failed ? "المس للمحاولة مرة أخرى" : "المس لفتح \(doc.kind.short) بوجهك")
                     .font(.body.weight(.medium)).foregroundStyle(.primary)
                 if let note {

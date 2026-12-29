@@ -1,1 +1,1 @@
-KhaznaUITests/WalletUITests/test1Shine
+KhaznaUITests/WalletUITests/test3Portal

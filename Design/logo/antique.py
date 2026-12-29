@@ -13,6 +13,7 @@ from PIL import Image, ImageFilter
 
 A, N = 2 * pi, 2048
 TEETH = ((300, 1146), (346, 1172))
+TALL = .152                                                 # ارتفاع اسم الراية
 NAME, MARK = 'ألـــفـــا', 'خـزنـة'      # الراية، ثم حزام التاج
 R = random.Random(3)
 
@@ -141,7 +142,7 @@ def scroll(p):
     xs = [lerp(-W, W, i / 60) for i in range(61)]; a, b = [(x, f(x) - Hh) for x in xs], [(x, f(x) + Hh) for x in xs]; o = a + b[::-1]; p.shape(o, .96, .0066); p.hold(o)
     for m in (-1, 1): p.brush([(m * (W - .012), f(W) - Hh), (m * (W - .016), f(W)), (m * (W - .012), f(W) + Hh)], .010, .030, 0, .95); p.brush([(m * (W - .062), f(W) - Hh + .02), (m * (W - .066), f(W) + .01), (m * (W - .060), f(W) + Hh)], .001, .0070, 0, .8)
     for d in (-Hh + .0165, Hh - .0165): p.path([(x, f(x) + d) for x in xs], False); p.c.set_source_rgba(0, 1, 0, .85); p.c.set_line_width(.0042); p.c.stroke()
-    p.c.restore(); write(p, words(NAME, .152), lambda x, y: (x * 1.06, y + f(x * 1.06) - .004), fat=.0040)
+    p.c.restore(); write(p, words(NAME, TALL), lambda x, y: (x * 1.06, y + f(x * 1.06) - .004), fat=.0040)
 
 
 # ———— التاج: يُرى من تحت، فيظهر باطنه
