@@ -255,7 +255,7 @@ final class DayTests: XCTestCase {
 
     func testRailLinks() {
         let r = Rail(from: "S-Bolzano", to: "S-Bologna", number: "FA 8521", depart: at("2027-02-14T05:55"), arrive: at("2027-02-14T08:32"))
-        let train = Doc(kind: .ticket, start: r.depart, rail: r)
+        let train = Doc(kind: .ticket, rail: r, start: r.depart)
         var home = flight
         home.from = "TUN"; home.to = "BLQ"; home.depart = at("2027-02-28T10:00", "Africa/Tunis"); home.arrive = at("2027-02-28T11:45")
         var plane = Doc(kind: .ticket, flights: [flight, home])

@@ -1,41 +1,43 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#3d0409"><title>مطار بولونيا من فوق</title>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#14181e"><title>مطار بولونيا من فوق</title>
 <style>
-:root{--ink:#f5e3ad;--night:#3d0409;--card:#5a0910;--soft:#e1bfb6}
+:root{--sign:#ffd23f;--night:#14181e;--card:#1b2129;--soft:#aeb8c3;--route:#e2303d}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-html,body{height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:400 17px/1.35 -apple-system,system-ui,"SF Arabic","Segoe UI","Noto Sans Arabic","Noto Naskh Arabic",sans-serif;position:fixed;inset:0;-webkit-text-size-adjust:100%}
+html,body{height:100%;overflow:hidden;background:var(--night);color:#fff;font:400 17px/1.35 -apple-system,system-ui,"SF Arabic","Segoe UI","Noto Sans Arabic","Noto Naskh Arabic",sans-serif;position:fixed;inset:0;-webkit-text-size-adjust:100%}
 @supports(font:-apple-system-body){html{font:-apple-system-body}body{font-family:inherit;font-size:1rem}}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;touch-action:manipulation;cursor:pointer}
+[hidden]{display:none!important}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #tags>*{position:absolute;top:0;right:auto;left:0;white-space:nowrap;transition:opacity .18s;will-change:transform}
 #tags .hide{opacity:0;pointer-events:none}
-.pin{pointer-events:auto;width:36px;height:36px;border-radius:50%;background:var(--card);border:1.5px solid var(--ink);display:grid;place-items:center;box-shadow:0 4px 12px rgba(30,2,5,.5)}
+.pin{pointer-events:auto;width:38px;height:38px;border-radius:50%;background:#fff;color:var(--route);border:2.5px solid var(--route);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45)}
 .pin::after{content:"";position:absolute;inset:-6px;border-radius:50%}
-.pin svg{width:21px;height:21px}
-.pin.on{background:var(--ink);color:var(--night)}
-.pin.gate{width:auto;min-width:46px;height:40px;padding:0 11px;border-radius:12px;background:var(--ink);color:var(--night);font-weight:800;font-size:23px}
+.pin svg{width:22px;height:22px}
+.pin.on{background:var(--route);color:#fff;border-color:#fff}
+.pin.gate{width:auto;min-width:50px;height:42px;padding:0 12px;border-radius:9px;border:0;background:var(--sign);color:#14181e;font-weight:800;font-size:25px}
 svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.no{text-align:center;color:var(--soft);font-size:13px;line-height:1.3}.no b{display:block;font-weight:600;font-size:15px;color:#f9ebe5}.no i{font-style:normal}
-.spot{font-size:14px;font-weight:600;color:var(--night);background:var(--ink);border-radius:9px;padding:3px 9px}
-.dim{font-size:13px;color:var(--soft)}
-.num{font-size:12px;font-weight:600;color:#d19b8e;font-variant-numeric:tabular-nums}.num.mine{color:var(--ink);font-size:14px}
-#panel{position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:460px;background:var(--card);border-radius:28px;padding:18px 18px 16px;box-shadow:0 14px 40px rgba(26,2,4,.55);touch-action:pan-y}
+.no{text-align:center;color:#3d444d;font-size:13px;line-height:1.3;background:rgba(236,232,224,.86);border-radius:10px;padding:4px 10px}.no b{display:block;font-weight:700;font-size:14px;color:#14181e}.no i{font-style:normal}
+.area{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:#14181e;background:#fff;border-radius:16px;padding:3px 4px;padding-inline-end:11px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.area em{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;color:#14181e}.area svg{width:16px;height:16px;stroke-width:2.1}
+.num{font-size:12px;font-weight:700;color:#14181e;background:#c9ccd0;border-radius:5px;padding:0 5px;font-variant-numeric:tabular-nums}.num.mine{background:var(--sign);font-size:15px;padding:1px 7px}
+#panel{position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:460px;background:var(--card);border-radius:28px;padding:18px 18px 14px;box-shadow:0 14px 40px rgba(0,0,0,.5);touch-action:pan-y}
 #say{min-height:3.7em}
 #t{font-size:1.36rem;font-weight:700;line-height:1.3;text-wrap:balance}
-#d{color:#f5ddd3;margin-top:3px;font-size:1rem;text-wrap:pretty}
+#d{color:#e6eaee;margin-top:3px;font-size:1rem;text-wrap:pretty}
+#e{color:var(--soft);margin-top:5px;font-size:.88rem;text-wrap:pretty}
 #row{display:flex;align-items:center;gap:14px;margin-top:12px}
 #rail{flex:1;display:flex;justify-content:space-between;position:relative;min-width:0}
-#rail::before{content:"";position:absolute;inset-inline:18px;top:50%;height:2px;margin-top:-1px;background:#9a222c}
+#rail::before{content:"";position:absolute;inset-inline:18px;top:50%;height:2px;margin-top:-1px;background:#3a4350}
 #rail button{position:relative;width:36px;height:44px;display:grid;place-items:center}
-#rail button::before{content:"";position:absolute;width:36px;height:36px;border-radius:50%;background:#8f1620;transition:background .2s}
-#rail svg{width:20px;height:20px;position:relative;color:#f5ddd3}
-#rail .past::before{background:#db1d2d}#rail .past svg{color:#fff}
-#rail .on::before{background:var(--ink)}#rail .on svg{color:var(--night)}
-#next{min-width:96px;height:48px;border-radius:24px;background:var(--ink);color:var(--night);font-weight:700;padding:0 18px;white-space:nowrap}
+#rail button::before{content:"";position:absolute;width:36px;height:36px;border-radius:50%;background:#2d3641;transition:background .2s}
+#rail svg{width:20px;height:20px;position:relative;color:#d5dbe1}
+#rail .past::before{background:#7d1a23}#rail .past svg{color:#fff}
+#rail .on::before{background:var(--route)}#rail .on svg{color:#fff}
+#next{min-width:96px;height:48px;border-radius:24px;background:var(--sign);color:#14181e;font-weight:700;padding:0 18px;white-space:nowrap}
 #next:active{opacity:.8}button:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:24px}
-#foot{margin-top:11px;font-size:.72rem;color:#d8aca1;text-align:center}
+#foot{margin-top:9px;font-size:.7rem;color:#8a95a1;text-align:center}
 </style></head><body>
 <canvas id="c" role="img" aria-label="مجسم مطار بولونيا وطريقك فيه. دوّره بإصبع وقرّبه بإصبعين"></canvas><div id="tags"></div>
-<section id="panel"><div id="say" aria-live="polite"><h1 id="t"></h1><p id="d"></p></div><div id="row"><div id="rail"></div><button id="next"></button></div><p id="foot">الطريق تقريبي داخل القاعات. المبنى © أوبن ستريت ماب</p></section>
+<section id="panel"><div id="say" aria-live="polite"><h1 id="t"></h1><p id="d"></p><p id="e"></p></div><div id="row"><div id="rail"></div><button id="next"></button></div><p id="foot"></p></section>
 <script>/*CONFIG*/</script><script>/*APP*/</script></body></html>

@@ -56,7 +56,9 @@ enum Demo {
     static let day = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-day-") }.map { String($0.dropFirst(5)) }
     static var live: Live? {
         if trip { return Live(leave: train?.addingTimeInterval(-65 * 60), guided: true) }
-        return day.map { $0 == "gate" ? Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date(), here: true, guided: true) : $0 == "early" ? Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date(), here: true, guided: true) : Live(guided: true) }
+        guard let day else { return nil }
+        if day == "soon" || day == "air" { return Live(guided: true) }
+        return Live(row: Board.Row(gate: "21", desks: "A15-17"), at: Date(), here: true, guided: true)
     }
     /// سفرة كاملة: قطار ثم طائرة، ووقت الانطلاق معروف. كلها مخترعة
     static let trip = on && ProcessInfo.processInfo.arguments.contains("-trip")
@@ -66,7 +68,8 @@ enum Demo {
     private static var train: Date? { trip ? hour(9, 6, 10) : nil }
     private static func soon() -> Flight? {
         guard let day else { return nil }
-        let go = Date().addingTimeInterval(day == "gate" ? 70 * 60 + 45 : day == "early" ? 95 * 60 : day == "soon" ? 6 * 3600 + 45 : -25 * 60)
+        let wait: [String: Double] = ["gate": 70 * 60 + 45, "early": 95 * 60, "soon": 6 * 3600 + 45]
+        let go = Date().addingTimeInterval(wait[day] ?? -25 * 60)
         return Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: go, arrive: go.addingTimeInterval(100 * 60), seat: "14A")
     }
     private static var empty: Bool { ProcessInfo.processInfo.arguments.contains("-empty") }
@@ -140,7 +143,7 @@ enum Demo {
         }
         if trip, let t = train {
             let r = Rail(from: "S-Trento", to: "S-Bologna", number: "FA 0000", depart: t, arrive: t.addingTimeInterval(150 * 60), coach: "5", seat: "12D")
-            v.put(Doc(kind: .ticket, holder: me, number: "YY0000", sensitive: false, codes: [DocCode(shape: .aztec, text: "SPECIMEN 000000")], start: t, rail: r), pdf: Paper.pdf([page("تذكرة قطار", CGSize(width: 1000, height: 1414))]), cover: nil)
+            v.put(Doc(kind: .ticket, holder: me, number: "YY0000", sensitive: false, codes: [DocCode(shape: .aztec, text: "SPECIMEN 000000")], rail: r, start: t), pdf: Paper.pdf([page("تذكرة قطار", CGSize(width: 1000, height: 1414))]), cover: nil)
         }
         let out = soon() ?? (trip ? Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: hour(9, 11, 40), arrive: hour(9, 13, 20), seat: "14A") : nil) ?? Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
         let home = Flight(from: "DJE", to: "FCO", number: "BJ 001", depart: fly(38, 18, 40, "Africa/Tunis"), arrive: fly(38, 20, 25, "Europe/Rome"), boarding: fly(38, 18, 0, "Africa/Tunis"), gate: "7", seat: "14A")
