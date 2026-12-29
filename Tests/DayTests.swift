@@ -425,7 +425,7 @@ final class DayTests: XCTestCase {
         a.wear(b, since: old)
         XCTAssertEqual(a.outfit, .envelope); XCTAssertEqual(a.sign, "atom"); XCTAssertEqual(a.holder, "Lucia Verdi"); XCTAssertEqual(a.title, "تقرير")
         for g in Guise.allCases { XCTAssertTrue(Shade.lum(Shade.up(Shade.down(a.paint(g), 0.62), 0.16)) > 0.15) }
-        for n in ["leather", "paper", "gilt", "wax", "worn", "rose", "coin", "hand-d0", "hand-l3"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
+        for n in ["leather", "paper", "gilt", "wax", "worn", "rose", "stamp", "hand-d0", "hand-l3"] { XCTAssertNotNil(UIImage(named: "Cards/" + n), n) }
         // وثائق حُفظت قبل هذه النسخة تُقرأ كما هي
         XCTAssertNotNil(try? JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(Doc(kind: .other))))
     }

@@ -113,40 +113,38 @@ struct SealArt: View {
     }
 }
 
-/// بصمة خزنة على وثائقك: ختم صغير بارز لوزارة البرمجة والتعريب، وهي من خيال صاحب التطبيق. يُضغط على الصفحة حين تُفتح،
-/// ويميل مع الهاتف فتتبدّل ألوانه. يُرى على الشاشة فقط، ولا يدخل في ملف تشاركه
+/// بصمة خزنة على وثائقك: ختم مسطّح بخطوط رفيعة لوزارة البرمجة والتعريب، وهي من خيال صاحب التطبيق. كختم الصفحة التونسية:
+/// لونه يتبدّل مع ميل الهاتف. يُرى على الشاشة فقط، ولا يدخل في ملف تشاركه
 struct MinistrySeal: View {
     var side: CGFloat
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.scenePhase) private var phase
-    @Environment(\.displayScale) private var scale
     @State private var began = Date()
     @State private var pressed = false
     @State private var joined = false
     private var still: Bool { calm || Demo.still }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: still || phase != .active)) { t in
-            Rectangle().fill(.white).colorEffect(ShaderLibrary.foilCoin(.boundingRect, .float2(lean(t.date)), .float(scale), .image(Image("Cards/coin"))))
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: still || phase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { t in
+            Rectangle().fill(.white).colorEffect(ShaderLibrary.foilStamp(.boundingRect, .float2(lean(t.date)), .image(Image("Cards/stamp"))))
         }
         .frame(width: side, height: side)
-        .shadow(color: .black.opacity(0.30), radius: side * 0.04, y: side * 0.03)
-        .scaleEffect(pressed ? 1 : 1.7)
+        // يُختم على الصفحة: ينزل عليها ويثبت
+        .scaleEffect(pressed ? 1 : 1.35)
         .opacity(pressed ? 1 : 0)
         .onAppear {
             began = Date()
-            withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.40, bounce: 0.30)) { pressed = true }
-            Task { try? await Task.sleep(for: .seconds(0.13)); tap(.rigid) }
+            withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.36, bounce: 0.22)) { pressed = true }
             join(phase != .background)
         }
         .onDisappear { join(false) }
         .onChange(of: phase) { _, p in join(p != .background) }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
-    /// يهتز قليلًا بعد الضغط ويهدأ، ثم لا يحركه إلا ميل الهاتف
+    /// لمحة ضوء تعبره حين يُختم، ثم لا يحركه إلا ميل الهاتف
     private func lean(_ d: Date) -> CGVector {
-        let n = still ? Tilt.rest : Tilt.shared.now, t = max(0, d.timeIntervalSince(began)), k = still ? 0 : 0.5 * exp(-t * 2.6)
-        return CGVector(dx: n.dx + k * cos(t * 6.5), dy: n.dy - k * 0.6 * sin(t * 5.2))
+        let n = still ? Tilt.rest : Tilt.shared.now, k = still ? 0 : Shine.turn(d.timeIntervalSince(began)) * 0.5
+        return CGVector(dx: n.dx + k, dy: n.dy)
     }
     private func join(_ yes: Bool) {
         guard yes != joined, !calm || !yes else { return }

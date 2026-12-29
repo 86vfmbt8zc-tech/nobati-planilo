@@ -409,8 +409,8 @@ struct DocDetail: View {
             .overlay {
                 if shown, doc.foil == nil, i == 0 {
                     GeometryReader { g in
-                        let s = min(74, max(50, g.size.width * 0.19))
-                        MinistrySeal(side: s).position(x: g.size.width - s * 0.5 - g.size.width * 0.045, y: g.size.height - s * 0.5 - g.size.width * 0.045)
+                        let s = min(112, max(70, g.size.width * 0.29))
+                        MinistrySeal(side: s).position(x: g.size.width - s * 0.5 - g.size.width * 0.04, y: g.size.height - s * 0.5 - g.size.width * 0.04)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.12))))
