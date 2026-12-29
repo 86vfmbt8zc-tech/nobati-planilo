@@ -4,4 +4,4 @@
 "NSLocationWhenInUseUsageDescription" = "用于在出行当天得知你已到达机场，告诉你登机口，并计算出发时间。";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "用于在出行当天即使 App 已关闭也能得知你已到达机场，告诉你登机口和登机时间，并计算出发时间。";
 "افتح الجواز" = "打开护照";
-"أضف وثيقة" = "添加文件";
+"أضف وثيقة" = "添加证件";

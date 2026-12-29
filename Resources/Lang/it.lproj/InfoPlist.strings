@@ -3,5 +3,5 @@
 "NSCameraUsageDescription" = "Per fotografare i tuoi documenti e lo schermo delle partenze in aeroporto.";
 "NSLocationWhenInUseUsageDescription" = "Per sapere quando arrivi in aeroporto il giorno del viaggio, dirti il tuo gate e calcolare quando partire.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Per sapere quando arrivi in aeroporto il giorno del viaggio, anche se l’app è chiusa, dirti il gate e quando inizia l’imbarco, e calcolare quando partire.";
-"افتح الجواز" = "Apri il passaporto";
+"افتح الجواز" = "Apri passaporto";
 "أضف وثيقة" = "Aggiungi documento";

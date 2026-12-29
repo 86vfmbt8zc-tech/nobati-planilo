@@ -24,4 +24,4 @@ if __name__ == '__main__':
         if not os.path.exists(f): f = os.path.join(sys.argv[2], 'en.tsv'); print(c, 'missing, English for now')
         t = dict(x.rstrip('\n').split('\t') for x in open(f) if x.strip()); assert len(t) == len(keys), (c, len(t))
         put(c, 'Localizable.strings', [(k, t[str(i)].replace('␣', ' ')) for i, k in enumerate(keys)])
-        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة'), ('Khazna',) + p)))
+        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة'), ('Khazna',) + p[:4] + (t['623'], t['13']))))

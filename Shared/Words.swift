@@ -70,7 +70,7 @@ func hoursText(_ n: Int) -> String { !Lingo.arabic ? foreign(DateComponents(hour
 func countText(_ n: Int, two: String, many: String, other: String) -> String { Lingo.arabic ? digits(n) + (n == 2 ? two : many) : L(other, digits(n)) }
 func pagesText(_ n: Int) -> String {
     guard Lingo.arabic else { return L("الصفحات: %@", digits(n)) }
-    counted(n, one: "صفحة واحدة", two: "صفحتان", few: "صفحات", many: "صفحة", hundred: "صفحة")
+    return counted(n, one: "صفحة واحدة", two: "صفحتان", few: "صفحات", many: "صفحة", hundred: "صفحة")
 }
 private func counted(_ n: Int, one: String, two: String, few: String, many: String, hundred: String) -> String {
     if n == 1 { return one }
