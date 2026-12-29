@@ -49,6 +49,7 @@ struct DocDetail: View {
     @State private var settled = false      // انتهت حركة الغلاف
     @State private var shown = false        // المعلومات تحت الصفحة تظهر بعد أن يستقر الغلاف
     @State private var past = false         // سحبت ما يكفي لفتحها
+    @State private var moving = false       // إصبعك يمرّر الصفحة، أو هي تكمل وحدها
     @State private var under = false        // الصفحة مرّت تحت الشريط العلوي
     @State private var photo = false        // الصفحات صور، لا ملف فيه نص حقيقي
     @State private var raw: Data?           // الصفحات قبل الضبط، لشاشة الضبط
@@ -103,6 +104,7 @@ struct DocDetail: View {
             .padding(.bottom, 40)
         }
         .modifier(PullToClose(on: isOpen, close: leave))
+        .modifier(ScrollWatch(moving: $moving))
         .scrollDisabled(!isOpen)
         .scrollIndicators(.hidden)
         .background { backdrop }
@@ -340,6 +342,7 @@ struct DocDetail: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
+        .drawingGroup()
     }
 
     @ViewBuilder private var sheet: some View {
@@ -355,10 +358,10 @@ struct DocDetail: View {
             if pages.isEmpty {
                 ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
             } else if pages.count == 1 {
-                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(nation: doc.foil)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
+                Image(uiImage: pages[0]).resizable().scaledToFit().modifier(Shine(nation: doc.foil, rest: moving)).overlay { if !marks.isEmpty { Highlights(spots: marks) } }
             } else {
                 TabView(selection: $page) {
-                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(nation: doc.foil, on: shines(i))).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
+                    ForEach(pages.indices, id: \.self) { i in Image(uiImage: pages[i]).resizable().scaledToFit().modifier(Shine(nation: doc.foil, on: shines(i), rest: moving)).overlay { if !marks.isEmpty, i == start - 1 { Highlights(spots: marks) } }.tag(i) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
@@ -590,6 +593,14 @@ private struct Covered: Shape {
         front.addRect(CGRect(x: r.width, y: cut + c, width: 400, height: 5000 - c))
         front.addRect(CGRect(x: -400, y: -1000, width: r.width + 800, height: 12000))
         return front
+    }
+}
+
+/// يخبرك أن الصفحة تتحرك الآن
+private struct ScrollWatch: ViewModifier {
+    @Binding var moving: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) { content.onScrollPhaseChange { _, p in if moving != p.isScrolling { moving = p.isScrolling } } } else { content }
     }
 }
 

@@ -55,21 +55,29 @@ struct Shine: ViewModifier {
     static let store = "shine"
     var nation: Nation?
     var on = true
+    var rest = false            // إصبعك يمرّر الصفحة: الأشكال تقف مكانها، والصفحة وحدها تتحرك
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.scenePhase) private var phase
     @Environment(\.displayScale) private var scale
     @AppStorage(Shine.store) private var wanted = true
     @State private var joined = false
     @State private var began = Date()
+    @State private var pause: (at: Date, tilt: CGVector)?
+    @State private var back: (at: Date, tilt: CGVector)?
 
     func body(content: Content) -> some View {
         if on, wanted {
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: still || phase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { t in
-                content.colorEffect(shader(still ? 0 : Shine.turn(t.date.timeIntervalSince(began))))
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: still || rest || phase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { t in
+                content.colorEffect(shader(rest ? pause?.at ?? t.date : t.date))
             }
             .onAppear { began = Date(); join(phase != .background) }
             .onDisappear { join(false) }
             .onChange(of: phase) { _, p in join(p != .background) }
+            .onChange(of: rest) { _, r in
+                // ترجع من حيث وقفت، فلا تقفز
+                if r { pause = (Date(), lean(Date())) }
+                else if let p = pause { let n = Date(); began += n.timeIntervalSince(p.at); back = (n, p.tilt); pause = nil }
+            }
         } else { content }
     }
     private var still: Bool { calm || Demo.still }
@@ -77,8 +85,15 @@ struct Shine: ViewModifier {
     /// تدخل بدورة سريعة تهدأ، ثم دورة كاملة كل نصف دقيقة
     static func turn(_ t: TimeInterval) -> Double { 0.55 * (1 - exp(-max(0, t) * 1.5)) + max(0, t) * 0.034 }
 
-    private func shader(_ turn: Double) -> Shader {
-        let t = calm ? Tilt.rest : Tilt.shared.now, a = FoilArt.of(nation)
+    private func lean(_ d: Date) -> CGVector {
+        let n = calm ? Tilt.rest : Tilt.shared.now
+        if let p = pause { return p.tilt }
+        guard let b = back else { return n }
+        let x = min(1, max(0, d.timeIntervalSince(b.at) / 0.5)), k = x * x * (3 - 2 * x)
+        return CGVector(dx: b.tilt.dx + (n.dx - b.tilt.dx) * k, dy: b.tilt.dy + (n.dy - b.tilt.dy) * k)
+    }
+    private func shader(_ d: Date) -> Shader {
+        let turn = still ? 0 : Shine.turn(d.timeIntervalSince(began)), t = lean(d), a = FoilArt.of(nation)
         return ShaderLibrary.foilPage(.boundingRect, .float2(t), .float(turn), .float(scale), .float3(a.one[0], a.one[1], a.one[2]), .float3(a.two[0], a.two[1], a.two[2]), .image(a.image))
     }
     private func join(_ yes: Bool) {
