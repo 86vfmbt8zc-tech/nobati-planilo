@@ -141,11 +141,20 @@ enum Origin {
     /// النوع حين يكون عنوانه مكتوبًا، وعنوان واحد فقط
     static func kind(_ raw: [String]) -> DocKind? {
         if let m = MRZ.parse(raw), m.kind == .passport { return .passport }
-        let lines = raw.map(split).filter { !$0.isEmpty }
+        // جملة تذكر بطاقة الهوية، أو خانة رقمها في ورقة طويلة، ليست عنوانًا
+        let t = raw.joined(separator: "\n"), lines = DocReader.names(t, field: DocReader.brief(t)).components(separatedBy: "\n").map(split).filter { !$0.isEmpty }
         let hit = titles.filter { $0.1.contains { says(lines, $0) } }.map(\.0)
         return hit.count == 1 ? hit[0] : nil
     }
     static func health(_ raw: [String]) -> Bool { says(raw.map(split), key("tessera sanitaria")) }
+
+    /// حُفظت جوازًا أو بطاقة وهي ورقة تذكر رقمهما فقط: ما هي حقًا؟ ما قرأنا بلده أو اخترته بيدك لا يُراجع
+    static func mistaken(_ d: Doc, _ lines: [String]) -> DocKind? {
+        guard Nation.kinds.contains(d.kind), d.known != hand, d.country.isEmpty, MRZ.parse(lines) == nil, nation(lines) == nil else { return nil }
+        let t = lines.joined(separator: "\n")
+        guard let k = DocReader.kind(t) else { return DocReader.brief(t) ? nil : .other }
+        return Nation.kinds.contains(k) ? nil : k
+    }
 
     /// ما نعرفه من النص عن وثيقة محفوظة. لا يغيّر اسمًا كتبته أنت
     static func settle(_ d: Doc, _ lines: [String], nation seen: Nation? = nil, kind saw: DocKind? = nil, clues: Bool = true) -> Doc {

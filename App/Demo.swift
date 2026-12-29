@@ -107,6 +107,8 @@ enum Demo {
                 }
             }
             let form = ["SPECIMEN INCIDENT REPORT", "Employee ID: SP-ANM-00254", "Date: 14 / 02 / 2026", "Department: Anomalous Materials", "Research Laboratory, Building 0", "Overall effects: none, this page is an example.", "Laboratory materials were not used.", "Location: Research Laboratory", "Witness: none", "Any concerns: none"]
+            // حُفظت جوازًا لأنها تذكر رقمه: يصححها التطبيق وحده
+            v.put(Doc(kind: .passport, number: "9900001"), pdf: paper(["SPECIMEN Share Certificate", "Share Certificate No. 9900001", "Example Holding Limited, a Private Company", "Date of Incorporation Oct 8, 2025", "THIS IS TO CERTIFY that Mario Rossi, with Passport Number X000000, is the owner of 10", "Ordinary class shares with a nominal value of 1.00 each in the above-named Company", "28 October 2025", "Director"], nil), cover: nil)
             v.put(Doc(kind: .certificate, title: "شهادة دراسية", holder: "أمين الظاهري", sensitive: false), pdf: paper(["SPECIMEN DIPLOMA", "Example school, 2 / 06 / 2024"], nil), cover: nil)
             v.put(Doc(kind: .contract, title: "عقد العمل", holder: "أمين الظاهري"), pdf: paper(["CONTRATTO (ESEMPIO)", "Data: 10 / 09 / 2025"], nil), cover: nil)
             v.put(Doc(kind: .other, title: "Specimen_Report A 2026", holder: "أمين الظاهري", number: ""), pdf: paper(form, UIColor(red: 1, green: 0.46, blue: 0.06, alpha: 1)), cover: nil)

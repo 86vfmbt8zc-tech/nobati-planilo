@@ -367,6 +367,32 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(mine.title, "My paper"); XCTAssertEqual(mine.mark, "star.fill")
     }
 
+    /// ورقة تذكر رقم الجواز ليست جوازًا. وما حُفظ خطأً يُصحَّح وحده، وما اخترته أنت يبقى
+    func testMistaken() {
+        let share = ["Share Certificate No. 9900001   Number of Shares: 10", "Share Class: Ordinary", "EXAMPLE PC 1 HOLDING LIMITED", "Incorporated under the Companies Law, as a Private Company", "Date of Incorporation Oct 8, 2025",
+                     "THIS IS TO CERTIFY that Mario Rossi, with Passport Number X000000, is the registered proprietor of 10", "Ordinary class shares with a nominal value of AED 1.00 each in the above-named Company, issued subject to the", "Articles of Association of the Body Corporate incorporator.", "28th October 2025.", "Director   Director"]
+        let more = Array(repeating: "le parti convengono quanto segue in merito al presente rapporto e alle sue condizioni", count: 12)
+        func kind(_ l: [String]) -> DocKind? { DocReader.kind(l.joined(separator: "\n")) }
+        XCTAssertEqual(kind(share), .certificate)
+        XCTAssertEqual(kind(["REPUBBLICA ITALIANA", "PASSAPORTO   PASSPORT", "Passaporto N. Passport No.", "YA0000000"]), .passport)
+        XCTAssertEqual(kind(["Passport No.", "X000000", "ROSSI MARIO"]), .passport)
+        XCTAssertEqual(kind(["REPUBBLICA ITALIANA", "CARTA D'IDENTITA' N. AX0000000", "ROSSI MARIO"]), .identity)
+        XCTAssertEqual(kind(["CONTRATTO DI LAVORO", "Mario Rossi, passaporto n. X000000"] + more), .contract)
+        XCTAssertNil(kind(["Modulo di registrazione", "Passaporto n. X000000", "Carta d'identità n. AX1"] + more))
+        XCTAssertNil(Origin.kind(["Modulo di registrazione", "Carta d'identità n. AX1"] + more))
+        XCTAssertEqual(Origin.kind(["PATENTE DI GUIDA", "REPUBBLICA ITALIANA"]), .license)
+        var d = Doc(kind: .passport, number: "9900001")
+        XCTAssertEqual(Origin.mistaken(d, share), .certificate)
+        XCTAssertNil(Origin.mistaken(d, ["PASSPORT", "X000000"])); XCTAssertNil(Origin.mistaken(d, []))
+        d.known = Origin.hand
+        XCTAssertNil(Origin.mistaken(d, share))
+        XCTAssertNil(Origin.mistaken(Doc(kind: .passport, country: "تونس"), share))
+        var c = Doc(kind: .certificate)
+        c.groom(Groom.look(c, share, nil, me: "ROSSI MARIO"), nil)
+        XCTAssertEqual(c.holder, "ROSSI MARIO"); XCTAssertEqual(c.title, "شهادة أسهم"); XCTAssertEqual(c.number, "9900001"); XCTAssertEqual(c.sign, "chart.pie.fill"); XCTAssertEqual(c.outfit, .book)
+        XCTAssertEqual(c.dated.map { Calendar(identifier: .gregorian).dateComponents([.month, .day], from: $0) }, DateComponents(month: 10, day: 28))
+    }
+
     /// لكل وثيقة شكلها، والجواز والبطاقات الرسمية بأغلفتها حتى تختار
     func testGuise() {
         XCTAssertEqual(Doc(kind: .other).outfit, .folder)

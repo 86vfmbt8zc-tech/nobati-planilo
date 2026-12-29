@@ -143,6 +143,18 @@ extension DocReader {
         return nil
     }
 
+    /// كلام قليل كما على البطاقات، لا ورقة كاملة
+    static func brief(_ t: String) -> Bool { t.split { $0.isWhitespace }.count < 110 }
+    /// ما يصلح اسمًا لوثيقة: ورقة تقول «with passport number …» في جملة، أو فيها خانة «رقم الجواز»، ليست جوازًا.
+    /// field: نقبل الخانة أيضًا، لبطاقة لم يُقرأ منها إلا هي
+    static func names(_ t: String, field: Bool = false) -> String {
+        let long = t.split { $0.isWhitespace }.count > 40
+        return t.components(separatedBy: "\n").flatMap { $0.components(separatedBy: "   ") }.filter { p in
+            !(long && p.split { $0.isWhitespace }.count > 9) && (field || p.firstMatch(of: mention) == nil)
+        }.joined(separator: "\n")
+    }
+    private nonisolated(unsafe) static let mention = #/(?:passaporto|passeport|passport|identity card|carta (?:di|d.) ?identit.?.?|carte (?:nationale )?d.identit.|personalausweis|soggiorno|s.jour|residence permit|patente di guida|driving licen[cs]e|permis de conduire|f.hrerschein)\s*(?:no\b|n[°º.:]|n\s*[°º:]|nr\b|num|#|:)|رقم\s+(?:ال)?(?:جواز|بطاقة|رخصة)|(?:number|numero|numéro|nummer) (?:of|del|di|du|de|des) .{0,8}(?:passaporto|passeport|passport)/#.ignoresCase()
+
     static func kind(_ t: String) -> DocKind? {
         let s = t.lowercased()
         if Find.arabic(t) > 8, tunisian(t.components(separatedBy: "\n")) { return .identity }
@@ -155,9 +167,15 @@ extension DocReader {
             (.insurance, ["assicura", "assurance", "insurance", "polizza", "versicherung", "تأمين"]),
             (.identity, ["carta d'identit", "carte d'identit", "carte nationale d'identit", "identity card", "personalausweis", "بطاقة التعريف", "بطاقة تعريف"]),
             (.contract, ["contratto", "contrat", "contract", "vertrag", "عقد"]),
-            (.certificate, ["diploma", "diplôme", "attestato", "certificato", "certificat", "certificate", "شهادة"])
+            (.certificate, ["diploma", "diplôme", "attestato", "certificato", "certificat", "certificate", "certify that", "si certifica", "شهادة"])
         ]
-        return words.first { w in w.1.contains { s.contains($0) } }?.0
+        let ids: Set<DocKind> = [.passport, .residence, .license, .identity]
+        func first(_ all: String, _ own: String) -> DocKind? { words.first { w in w.1.contains { (ids.contains(w.0) ? own : all).contains($0) } }?.0 }
+        // عنوانها في أعلاها: شهادة أو عقد، مهما ذكرت بعده من وثائق
+        let top = t.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.prefix(4).joined(separator: "\n")
+        if let k = first(top.lowercased(), names(top).lowercased()), k == .contract || k == .certificate { return k }
+        if let k = first(s, names(t).lowercased()) { return k }
+        return brief(t) ? first("", names(t, field: true).lowercased()) : nil
     }
 
     private static func code(_ s: String) -> String? {

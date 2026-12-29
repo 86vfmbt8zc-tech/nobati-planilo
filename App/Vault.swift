@@ -75,6 +75,9 @@ final class Vault: ObservableObject {
         func lines(_ d: Doc) -> [String] { (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") } }
         // ورقة طويلة تذكر «بطاقة الهوية» في وسطها ليست بطاقة هوية
         func short(_ d: Doc) -> Bool { Nation.kinds.contains(d.kind) || (d.pages <= 2 && lines(d).count < 60) }
+        for d in docs where text[d.id] != nil {
+            if let k = Origin.mistaken(d, lines(d)) { var o = d; o.kind = k; put(o, pdf: nil, cover: nil) }
+        }
         // أولًا ما يكفيه نصه، فتظهر أغلفتها في لحظة ولا تنتظر واحدة صعبة
         for d in docs where waiting(d) && text[d.id] != nil && short(d) {
             let l = lines(d)

@@ -33,7 +33,7 @@ enum Smart {
         guard r.kind == nil || r.holder.isEmpty || r.number.isEmpty || r.expiry == nil else { return }
         guard let a = try? await session().respond(to: "Document text:\n" + text, generating: Fields.self, options: GenerationOptions(temperature: 0)).content else { return }
         let flat = squash(text)
-        if hint == nil, r.kind == nil, let k = DocKind(rawValue: a.kind), k != .other { r.kind = k }
+        if hint == nil, r.kind == nil, let k = DocKind(rawValue: a.kind), k != .other, !Nation.kinds.contains(k) || DocReader.brief(text) { r.kind = k }
         if r.holder.isEmpty, a.holder.count > 3, a.holder.split(separator: " ").allSatisfy({ flat.contains(squash(String($0))) }) { r.holder = a.holder }
         if r.number.isEmpty, a.number.filter(\.isNumber).count >= 4, flat.contains(squash(a.number)) { r.number = a.number }
         if r.expiry == nil, let d = DocReader.dates(a.expiry).first, d > Date(), lines.flatMap(DocReader.dates).contains(d) { r.expiry = d }

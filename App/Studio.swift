@@ -21,7 +21,7 @@ struct Studio: View {
     private func send() { late?.cancel(); if doc != sent { change(doc, sent); sent = doc } }
 
     private static let paints: [[Double]] = [[0.43, 0.07, 0.10], [0.10, 0.17, 0.36], [0.04, 0.33, 0.36], [0.08, 0.30, 0.19], [0.31, 0.17, 0.45], [0.87, 0.66, 0.40], [0.89, 0.84, 0.73], [0.16, 0.17, 0.19]]
-    private static let marks = ["doc.fill", "atom", "briefcase.fill", "building.2.fill", "building.columns.fill", "graduationcap.fill", "cross.case.fill", "house.fill", "car.fill", "signature", "scalemass.fill", "banknote.fill", "bolt.fill", "wifi", "shield.fill", "key.fill", "star.fill", "crown.fill", "heart.fill", "globe"]
+    private static let marks = ["doc.fill", "atom", "briefcase.fill", "building.2.fill", "building.columns.fill", "graduationcap.fill", "cross.case.fill", "house.fill", "car.fill", "signature", "scalemass.fill", "banknote.fill", "chart.pie.fill", "bolt.fill", "wifi", "shield.fill", "key.fill", "star.fill", "crown.fill", "heart.fill", "globe"]
 
     var body: some View {
         NavigationStack {

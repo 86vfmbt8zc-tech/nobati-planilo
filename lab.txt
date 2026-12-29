@@ -1,4 +1,14 @@
 KhaznaTests/DayTests/testGroom
 KhaznaTests/DayTests/testGuise
+KhaznaTests/DayTests/testMistaken
 KhaznaTests/KhaznaTests/testTongues
+KhaznaTests/KhaznaTests/testReadsLicense
+KhaznaTests/KhaznaTests/testReadsBlurredIdentity
+KhaznaTests/KhaznaTests/testReadsInsurance
+KhaznaTests/KhaznaTests/testReadsBankCardAndArabicDigits
+KhaznaTests/KhaznaTests/testReadsPassportPicture
+KhaznaTests/KhaznaTests/testKnowsTheCountry
+KhaznaTests/KhaznaTests/testOldCardsGetTheirCountry
+KhaznaTests/KhaznaTests/testNameFromCrowdedRow
+KhaznaTests/KhaznaTests/testOldAlgerianCard
 KhaznaUITests/WalletUITests/test9Cards

@@ -14,6 +14,7 @@ enum Groom {
     /// ما تقوله الوثيقة عن نفسها بلغات أوروبا، وما نسمّيه نحن. الأدق أولًا
     private static let words: [(String, String)] = [
         ("incident report|rapporto di incidente|rapport d incident|unfallbericht|denuncia di infortunio", "تقرير حادثة"),
+        ("share certificate|stock certificate|certificate of shares|certificato azionario|aktienurkunde", "شهادة أسهم"),
         ("medical report|referto|certificato medico|arztbericht|compte rendu medical", "تقرير طبي"),
         ("prescription|ricetta medica|ricetta|ordonnance|rezept", "وصفة طبية"),
         ("payslip|busta paga|cedolino|fiche de paie|bulletin de paie|lohnabrechnung|gehaltsabrechnung|lohnstreifen", "كشف الراتب"),
@@ -52,6 +53,7 @@ enum Groom {
     }
 
     private static let signs: [(String, [String])] = [
+        ("chart.pie.fill", ["shares ", "share certificate", "share class", "shareholder", "azioni ", "azionist", "aktie"]),
         ("atom", ["laborator", "lab ", "research", "ricerca", "physic", "fisica", "scien", "material", "chimic", "chemi", "anomal", "experiment"]),
         ("cross.case.fill", ["medic", "hospital", "ospedal", "salute", "health", "clinic", "paziente", "patient", "arzt"]),
         ("graduationcap.fill", ["universit", "school", "scuola", "student", "diplom", "laurea", "corso ", "course ", "ecole"]),
@@ -146,7 +148,9 @@ enum Groom {
 
     static func day(_ lines: [String]) -> Date? {
         let c = Calendar(identifier: .gregorian)
-        return lines.lazy.flatMap(DocReader.dates).first { $0 < Date().addingTimeInterval(86400) && c.component(.year, from: $0) > 1950 }
+        // تاريخ الميلاد أو تأسيس الشركة ليس تاريخ الورقة
+        let not = ["birth", "born", "nascita", "nato ", "nata ", "naissance", "geboren", "geburt", "incorporation", "costituzione", "ميلاد"]
+        return lines.lazy.filter { l in !not.contains(where: Find.fold(l).contains) }.flatMap(DocReader.dates).first { $0 < Date().addingTimeInterval(86400) && c.component(.year, from: $0) > 1950 }
     }
 
     /// أقوى لون في الصفحة، ولو كان في شعار صغير. ورقة بيضاء وسوداء لا لون لها
@@ -177,7 +181,7 @@ enum Groom {
         // ملف نصه سطر واحد فوق صورة: نقرأ الصورة نفسها
         let lines = saved.count < 6 && page != nil ? saved + DocReader.words(page!) : saved
         var f = Found()
-        if d.kind == .other { f.title = title(lines, d.title); f.number = number(lines) }
+        if d.kind == .other || d.kind == .certificate { f.title = title(lines, d.title); f.number = number(lines) }
         f.unit = unit(lines).map { Lingo.arabic ? arabic(unit: $0) ?? $0 : $0 }
         f.sign = sign(lines)
         f.dated = day(lines)
@@ -205,6 +209,6 @@ extension Doc {
         ideas = l.isEmpty ? nil : l
         // اسم جاء من اسم الملف: نضع مكانه اسمًا يُقرأ، والأول يبقى في الاقتراحات
         let plain = !title.contains { ("\u{0600}"..."\u{06FF}").contains($0) }
-        if kind == .other, titled != true, title.isEmpty || (Lingo.arabic && plain), let n = l.first, n != title { title = n }
+        if kind == .other || (kind == .certificate && title.isEmpty), titled != true, title.isEmpty || (Lingo.arabic && plain), let n = l.first, n != title { title = n }
     }
 }
