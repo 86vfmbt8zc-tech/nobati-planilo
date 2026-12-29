@@ -87,6 +87,7 @@ struct Shine: ViewModifier {
 
     /// أول رسم يترجم البرنامج للمعالج الرسومي، وهذا يأخذ لحظة: نفعله والقائمة ساكنة، لا وقت فتح الوثيقة
     static func warm() async {
+        if ProcessInfo.processInfo.arguments.contains("-cold") { return }
         _ = Tilt.shared                     // جهاز الاتزان يأخذ لحظة أول مرة
         guard #available(iOS 18.0, *) else { return }
         let a = FoilArt.of(nil)

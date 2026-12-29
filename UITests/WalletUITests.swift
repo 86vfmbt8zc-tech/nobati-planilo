@@ -846,7 +846,15 @@ final class WalletUITests: XCTestCase {
         shot("120-nations")
         for (i, n) in names.enumerated() {                                                    // غلاف كل بلد: المنظر والنقشة يتبدّلان
             app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-            XCTAssertTrue(any("open-mark").waitForExistence(timeout: 15), n)
+            if !any("open-mark").waitForExistence(timeout: 15) {
+                shot("190-stuck")
+                try? app.debugDescription.write(toFile: "/tmp/kz-tree.txt", atomically: false, encoding: .utf8)
+                app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                let again = any("open-mark").waitForExistence(timeout: 15)
+                shot("191-again")
+                XCTFail("stuck \(n) again=\(again)")
+                return
+            }
             sleep(2)
             shot("\(160 + i)-land")
             pullDown()
@@ -861,6 +869,14 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(any("page").waitForExistence(timeout: 15))
         sleep(2)
         shot("122-nation-open")
+    }
+    func test1NationsCold() {
+        open("-nations", "-dark", "-cold")
+        let n = "رخصة سياقة إيطالية"
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.waitForExistence(timeout: 180), n)
+        sleep(2)
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(any("open-mark").waitForExistence(timeout: 15), "cold")
     }
     func test1NationsMore() {
         open("-nations", "-more")

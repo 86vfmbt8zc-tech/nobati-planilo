@@ -1,4 +1,2 @@
-KhaznaTests
 KhaznaUITests/WalletUITests/test1Nations
-KhaznaUITests/WalletUITests/test9Map
-KhaznaUITests/WalletUITests/test1Smooth
+KhaznaUITests/WalletUITests/test1NationsCold
