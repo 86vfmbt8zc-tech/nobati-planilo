@@ -13,8 +13,6 @@ struct DocDetail: View {
     var pile: CGFloat = 4000    // أين تنتظر البطاقة التي أمامها وهي في الكومة أسفل الشاشة
     var start = 0               // من البحث: الصفحة التي فيها الكلمة، من واحد
     var word = ""
-    /// تجربة خلف الباب المغلق، لا تُعرض ولا تقرأ ملفًا: صفر مقفلة، وواحد مفتوحة. في غيرها فارغة
-    var trial: Bool?
     @Binding var opened: Bool
     let close: (_ animated: Bool) -> Void
     let edit: () -> Void
@@ -64,7 +62,7 @@ struct DocDetail: View {
         guard let p = pages.first, p.size.height > 0 else { return CardFace.ratio }
         return p.size.width / p.size.height
     }
-    private var isOpen: Bool { trial ?? (step == .open) }
+    private var isOpen: Bool { step == .open }
     /// تنتظر يدك: السحب يفتحها بعد النجاح، أو يعيد البصمة إن لم تنجح
     private var waiting: Bool { step == .shut || step == .ready }
     /// أين تبدأ البطاقة التي أمامها، من أعلى هذه. في الكومة أسفل الشاشة، أو في مكانها من القائمة
@@ -142,7 +140,6 @@ struct DocDetail: View {
     }
 
     private func begin() async {
-        guard trial == nil else { return }
         cover = vault.cover(doc)
         leg = doc.flights?.firstIndex { !$0.over } ?? 0
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
@@ -357,8 +354,7 @@ struct DocDetail: View {
     }
 
     private var scan: some View {
-        let pages = trial == true ? [Rehearsal.sheet] : self.pages
-        return Group {
+        Group {
             if pages.isEmpty {
                 ContentUnavailableView("تعذّر فتح الملف", systemImage: "doc.questionmark", description: Text("ربما نُقل أو حُذف من تطبيق الملفات."))
             } else if pages.count == 1 {
@@ -383,7 +379,7 @@ struct DocDetail: View {
     }
 
     @ViewBuilder private var below: some View {
-        if isOpen, !shown, trial == nil { EmptyView() } else if isOpen {
+        if isOpen, !shown { EmptyView() } else if isOpen {
             VStack(spacing: 18) {
                 if isTicket { InkPicker(ink: $ink).padding(.top, -6) }
                 if pages.count > 1, !isTicket {
@@ -597,35 +593,6 @@ private struct Covered: Shape {
         front.addRect(CGRect(x: r.width, y: cut + c, width: 400, height: 5000 - c))
         front.addRect(CGRect(x: -400, y: -1000, width: r.width + 800, height: 12000))
         return front
-    }
-}
-
-/// أول فتح لوثيقة كان يبني الصفحة من الصفر، فتقف الحركة لحظة. نبنيها مرة خلف البابين المغلقين ولا نعرضها
-@MainActor
-enum Rehearsal {
-    static let sheet = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 28)).image { c in UIColor.white.setFill(); c.fill(CGRect(x: 0, y: 0, width: 40, height: 28)) }
-    private static var done = false
-    static func run(_ vault: Vault) async {
-        guard !done, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        done = true
-        let t = CACurrentMediaTime()
-        var d = Doc(kind: .passport)
-        (d.holder, d.number, d.expiry) = ("خزنة", "0", Date(timeIntervalSinceNow: 4e8))
-        // نافذة تحت نافذة التطبيق، فتُرسم فعلًا ولا يراها أحد
-        let w = UIWindow(windowScene: scene)
-        w.windowLevel = .normal - 1
-        w.isUserInteractionEnabled = false
-        w.accessibilityElementsHidden = true
-        for open in [false, true] {
-            let page = DocDetail(doc: d, from: .zero, size: w.bounds.size, trial: open, opened: .constant(false), close: { _ in }, edit: {})
-            w.rootViewController = UIHostingController(rootView: page.environmentObject(vault).environment(\.scenePhase, .background))
-            w.isHidden = false
-            w.layoutIfNeeded()
-            try? await Task.sleep(for: .seconds(0.06))
-        }
-        w.isHidden = true
-        w.rootViewController = nil
-        Demo.note("rehearsal \(Int((CACurrentMediaTime() - t) * 1000))")
     }
 }
 

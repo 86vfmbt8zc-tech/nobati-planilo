@@ -1,34 +1,5 @@
 import UIKit
 
-#if DEBUG && targetEnvironment(simulator)
-// حين يقف الخيط الرئيسي نسأله أين هو، ونكتب الجواب في ملف. للتجارب وحدها
-@_silgen_name("backtrace") private func frames(_ b: UnsafeMutablePointer<UnsafeMutableRawPointer?>, _ n: Int32) -> Int32
-@_silgen_name("backtrace_symbols_fd") private func names(_ b: UnsafeMutablePointer<UnsafeMutableRawPointer?>, _ n: Int32, _ fd: Int32)
-private nonisolated(unsafe) var stallFile: Int32 = -1
-private nonisolated(unsafe) var beat = 0.0
-private nonisolated(unsafe) var asked = false
-
-private func watchMain() {
-    stallFile = open("/tmp/kz-stalls.txt", O_WRONLY | O_CREAT | O_TRUNC, 0o644)
-    signal(SIGUSR2) { _ in
-        withUnsafeTemporaryAllocation(of: UnsafeMutableRawPointer?.self, capacity: 500) { b in
-            guard let p = b.baseAddress else { return }
-            let n = frames(p, 500)
-            _ = write(stallFile, "==\n", 3)
-            names(p, n, stallFile)
-            asked = false
-        }
-    }
-    let main = pthread_self()
-    Thread.detachNewThread {
-        while true {
-            usleep(40_000)
-            if beat > 0, !asked, CACurrentMediaTime() - beat > 0.075 { asked = true; pthread_kill(main, SIGUSR2) }
-        }
-    }
-}
-#endif
-
 /// وثائق نموذجية للتصوير في المحاكي. لا أثر لها في التطبيق على الهاتف
 @MainActor
 enum Demo {
@@ -46,7 +17,6 @@ enum Demo {
         final class Count: NSObject {
             var last = 0.0, start = 0.0, n = 0, worst = 0.0
             @objc func tick(_ l: CADisplayLink) {
-                beat = CACurrentMediaTime()
                 if last == 0 { last = l.timestamp; start = last; return }
                 n += 1
                 worst = max(worst, l.timestamp - last)
@@ -57,17 +27,10 @@ enum Demo {
                 (start, n, worst) = (last, 0, 0)
             }
         }
-        watchMain()
         let c = Count(), l = CADisplayLink(target: c, selector: #selector(Count.tick))
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         l.add(to: .main, forMode: .common)
     }()
-    static func note(_ s: String) {
-        guard ProcessInfo.processInfo.arguments.contains("-meter") else { return }
-        if !FileManager.default.fileExists(atPath: "/tmp/kz-fps.txt") { FileManager.default.createFile(atPath: "/tmp/kz-fps.txt", contents: nil) }
-        guard let h = FileHandle(forWritingAtPath: "/tmp/kz-fps.txt") else { return }
-        h.seekToEndOfFile(); h.write(Data("# \(s)\n".utf8)); try? h.close()
-    }
     static let query = ProcessInfo.processInfo.arguments.contains("-find") ? "preavviso" : ""
     static let sway = ProcessInfo.processInfo.arguments.contains("-sway")
     static let dark = ProcessInfo.processInfo.arguments.contains("-dark")
@@ -255,7 +218,6 @@ enum Demo {
     static var stranger = false
     static let pass = false
     static let query = ""
-    static func note(_ s: String) {}
     static let meter: Void = ()
     static let wire: (() async throws -> Wire)? = nil
     static let folder: URL? = nil
