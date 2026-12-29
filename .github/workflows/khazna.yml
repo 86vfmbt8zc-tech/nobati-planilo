@@ -14,7 +14,7 @@ concurrency:
 jobs:
   sim:
     runs-on: macos-latest     # محاكي iOS 27 ثقيل على هذا الجهاز؛ النسخة نفسها تُبنى بأدوات 27
-    timeout-minutes: 80
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen

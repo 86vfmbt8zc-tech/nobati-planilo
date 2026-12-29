@@ -56,14 +56,16 @@ jobs:
           set +e
           # أين يذهب الوقت على الخيط الرئيسي، أثناء كل مرحلة من test1Smooth
           rm -f /tmp/kz-fps.txt
-          (for m in "list scroll" "open" "page scroll"; do
+          (for m in "open" "page scroll"; do
              until grep -q "# $m" /tmp/kz-fps.txt 2>/dev/null; do sleep 0.2; done
-             P=$(pgrep -x Khazna | head -1); echo "$m pid=$P" >> /tmp/kz-prof.txt; [ -n "$P" ] && sudo sample "$P" 7 1 -mayDie -file "/tmp/kz-sample-${m// /-}.txt" >> /tmp/kz-prof.txt 2>&1; sudo chmod a+r /tmp/kz-sample-*.txt
-           done) &
+             sudo sample "$(pgrep -x Khazna | head -1)" 8 2 -mayDie -file "/tmp/kz-sample-${m// /-}.txt" >> /tmp/kz-prof.txt 2>&1 &
+           done; wait) &
+          PROF=$!
           xcodebuild -project Khazna.xcodeproj -scheme Khazna -destination "id=$UDID" -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" $(sed 's/^/-only-testing:/' lab.txt | tr '\n' ' ') test-without-building > /tmp/kz-test.log 2>&1
           CODE=$?
           sleep 2; kill -INT $REC; sleep 4
+          for i in $(seq 60); do kill -0 $PROF 2>/dev/null || break; sleep 2; done; sudo chmod a+r /tmp/kz-sample-*.txt 2>/dev/null
           grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 60
           xcrun simctl spawn "$UDID" log show --style compact --last 25m --predicate '(process CONTAINS "KhaznaWidget") OR ((process == "chronod" OR process == "liveactivitiesd" OR process == "SpringBoard" OR process == "runningboardd") AND eventMessage CONTAINS[c] "khazna" AND (eventMessage CONTAINS[c] "error" OR eventMessage CONTAINS[c] "fail" OR eventMessage CONTAINS[c] "activity" OR eventMessage CONTAINS[c] "terminat"))' 2>/dev/null | cut -c1-420 | awk '!seen[substr($0,25,180)]++' | tail -n 900 > /tmp/kz-widget.txt || true
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/*hazna*.ips 2>/dev/null | head -4); do echo "== $f" >> /tmp/kz-crash.txt; head -c 9000 "$f" >> /tmp/kz-crash.txt; done
