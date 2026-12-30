@@ -2,9 +2,22 @@ import SwiftUI
 
 /// شكل غلاف الوثيقة. لكل وثيقة شكلها ولونها ورمزها، لا تشاركها فيه غيرها
 enum Guise: Int, CaseIterable, Identifiable {
-    case seal, book, folder, badge, envelope, lab, page, official, photo
+    case seal, book, folder, badge, envelope, lab, page, official, photo, stub, index, wallet, airmail, ledger, brass
+    case kilim, velvet, mosaic, denim, museum, news, tape, board, marble, wood
+    case receipt, payroll, clinic, keytag, diploma, binder
     var id: Int { rawValue }
-    var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("الرسمية"), L("الصورة")][rawValue] }
+    var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("الرسمية"), L("الصورة"), L("القسيمة"), L("الفهرس"), L("المحفظة"), L("البريد الجوي"), L("السجل"), L("النحاسية"),
+                         L("الكليم"), L("المخمل"), L("الفسيفساء"), L("الجينز"), L("المتحف"), L("الجريدة"), L("الشريط"), L("لوحة المغادرة"), L("الرخام"), L("الصدف"),
+                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة")][rawValue] }
+    /// صفحتها ظاهرة في الغلاف نفسه، فتكبر منه إلى مكانها
+    var grows: Bool { [.page, .folder, .photo, .wallet, .airmail, .museum, .news].contains(self) }
+    /// كما تُعرض عليك: مجموعات
+    static var shelves: [(String, [Guise])] {
+        [(L("الأساسية"), [.seal, .official, .photo, .page, .folder, .book, .envelope, .badge, .lab]),
+         (L("خامات"), [.wallet, .kilim, .velvet, .ledger, .denim, .brass, .marble, .wood, .mosaic]),
+         (L("من الحياة"), [.airmail, .museum, .news, .tape, .board, .stub, .index]),
+         (L("لأوراقك"), [.receipt, .payroll, .clinic, .keytag, .diploma, .binder])]
+    }
 }
 
 extension Doc {
@@ -12,7 +25,9 @@ extension Doc {
     var outfit: Guise {
         if kind == .passport || drawn { return .seal }
         if let g = guise.flatMap({ Guise(rawValue: $0) }) { return g }
-        if hasCover || nation != nil { return .seal }
+        if hasCover { return .seal }
+        if let b = Breed.of(self) { return b.guise }
+        if nation != nil { return .seal }
         switch kind {
         case .other: return .folder
         case .certificate: return .official
@@ -25,7 +40,8 @@ extension Doc {
     var sign: String { mark ?? kind.icon }
     /// لونها: ما اخترته، ثم لون صفحتها، ثم لون الشكل نفسه
     func paint(_ g: Guise) -> [Double] {
-        if let c = tint ?? hue { return c }
+        // ما كانت خامته صورة يبقى بلونه حتى تختار له لونًا
+        if let c = tint ?? (Plate.of(g) == nil ? hue : nil) { return c }
         switch g {
         case .seal: return tone
         case .book: return [0.43, 0.07, 0.10]
@@ -36,6 +52,28 @@ extension Doc {
         case .page: return [0.24, 0.34, 0.46]
         case .official: return [0.05, 0.29, 0.21]
         case .photo: return [0.16, 0.17, 0.19]
+        case .stub: return [0.56, 0.09, 0.13]
+        case .index: return [0.12, 0.35, 0.30]
+        case .wallet: return [0.55, 0.29, 0.13]
+        case .airmail: return [0.12, 0.25, 0.56]
+        case .ledger: return [0.42, 0.11, 0.15]
+        case .brass: return [0.78, 0.60, 0.29]
+        case .kilim: return [0.55, 0.07, 0.14]
+        case .velvet: return [0.42, 0.02, 0.06]
+        case .mosaic: return [0.86, 0.80, 0.68]
+        case .denim: return [0.80, 0.53, 0.35]
+        case .museum: return [0.10, 0.24, 0.19]
+        case .news: return [0.89, 0.86, 0.79]
+        case .tape: return [0.23, 0.25, 0.29]
+        case .board: return [0.11, 0.12, 0.13]
+        case .marble: return [0.08, 0.08, 0.10]
+        case .wood: return [0.38, 0.22, 0.12]
+        case .receipt: return [0.18, 0.42, 0.38]
+        case .payroll: return [0.74, 0.87, 0.75]
+        case .clinic: return [0.08, 0.48, 0.40]
+        case .keytag: return [0.52, 0.11, 0.15]
+        case .diploma: return [0.87, 0.78, 0.60]
+        case .binder: return [0.30, 0.31, 0.33]
         }
     }
     /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
@@ -92,6 +130,10 @@ struct GuiseFace: View {
                 case .page: leaf
                 case .official: official
                 case .photo: photo
+                case .stub: stub
+                case .index: index
+                case .board: board
+                default: if let p = Plate.of(guise) { plate(p) }
                 }
             }
             .frame(width: W, height: H)
@@ -485,6 +527,394 @@ struct GuiseFace: View {
         }
     }
 
+    // MARK: الأشكال الجديدة تشترك في خاناتها: صاحبها ورقمها، وآخرها صلاحيتها
+
+    private var until: (String, String) {
+        doc.validity.map { (L("الصلاحية"), $0.text.replacingOccurrences(of: L("الصلاحية"), with: "").split(separator: " ").joined(separator: " ")) } ?? (L("التاريخ"), dateText(doc.dated ?? doc.added))
+    }
+    private var trio: [(String, String)] {
+        var l: [(String, String)] = []
+        if let b = Breed.of(doc) {
+            // المبلغ لا يُكتب على غلاف وثيقة مقفلة
+            for n in b.shows { if let f = doc.fact(n), !(doc.sensitive && f.code != nil), !f.shown.isEmpty { l.append((L(n), f.shown)) } }
+        }
+        if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }
+        if !doc.number.isEmpty { l.append((L("الرقم"), ltr(digits(doc.number)))) }
+        if l.count < 2, let s = doc.line, !s.isEmpty { l.append((L(doc.lineName), s)) }
+        if l.count < 2 { l.append((L("النوع"), doc.kind.name)) }
+        if l.count < 2 { l.append((L("الصفحات"), digits(max(1, doc.pages)))) }
+        return Array(l.prefix(2)) + [until]
+    }
+    private var mark: String { L("خزنة") + " · " + L("نسخة رقمية") }
+    private let alarm = Color(red: 0.64, green: 0.10, blue: 0.15)
+    private func pair(_ a: String, _ b: String, _ size: CGFloat, dim: Color, ink: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(a).font(.system(size: 9.8)).foregroundStyle(dim)
+            Text(b).font(.system(size: size, weight: .semibold)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.55)
+        }
+    }
+
+    // MARK: القسيمة: ورقة مثقّبة، وكعبها بلونها وعليه رقمها واقفًا
+
+    private var stub: some View {
+        let c = Shade.up(Shade.down(doc.paint(.stub), 0.085), 0.03), acc = Color(c), ink = Color(red: 0.165, green: 0.08, blue: 0.094), dim = Color(red: 0.48, green: 0.42, blue: 0.39), t = trio
+        return ZStack {
+            HStack(spacing: 0) {
+                ZStack {
+                    cream
+                    Canvas { g, s in
+                        for i in 0..<15 {
+                            let y = 150 + CGFloat(i) * 4.2
+                            var p = Path(); p.move(to: CGPoint(x: 0, y: y))
+                            for k in 0..<13 { let a = CGFloat(k) * 22; p.addQuadCurve(to: CGPoint(x: a + 22, y: y), control: CGPoint(x: a + 11, y: y + (k % 2 == 0 ? -5 : 5))) }
+                            g.stroke(p, with: .color(acc.opacity(0.13)), lineWidth: 0.7)
+                        }
+                        // وردة خطوط خلف البيانات
+                        for i in 0..<15 {
+                            let e = Path(ellipseIn: CGRect(x: -92, y: -34, width: 184, height: 68)).applying(CGAffineTransform(rotationAngle: CGFloat(i) * .pi / 15)).applying(CGAffineTransform(translationX: s.width * 0.3, y: 118))
+                            g.stroke(e, with: .color(acc.opacity(0.11)), lineWidth: 0.7)
+                        }
+                    }
+                    .scaleEffect(x: rtl ? 1 : -1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 10) {
+                            name(25, ink)
+                            Spacer(minLength: 6)
+                            if warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15)).foregroundStyle(alarm) }
+                        }
+                        .frame(height: 55)
+                        Rectangle().fill(acc).frame(height: 1.5)
+                        Rectangle().fill(acc).frame(height: 0.6).padding(.top, 1.9)
+                        pair(t[0].0, t[0].1, 16, dim: dim, ink: ink).padding(.top, 9)
+                        HStack(alignment: .top, spacing: 12) {
+                            pair(t[2].0, t[2].1, 13.5, dim: dim, ink: warn ? alarm : ink).frame(maxWidth: .infinity, alignment: .leading)
+                            pair(t[1].0, t[1].1, 13.5, dim: dim, ink: ink).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.top, 7)
+                        Spacer(minLength: 4)
+                        if let b = Bars.of(doc) { Image(uiImage: b).resizable().interpolation(.none).frame(height: 27).blendMode(.multiply) }
+                        HStack(spacing: 6) { Text(mark).font(.system(size: 9.5, weight: .medium)).lineLimit(1); Spacer(minLength: 0); lock }.foregroundStyle(dim).padding(.top, 7)
+                    }
+                    .padding(.horizontal, 18).padding(.bottom, 11)
+                }
+                ZStack {
+                    acc
+                    VStack(spacing: 0) {
+                        ZStack {
+                            Circle().stroke(cream, lineWidth: 1.3)
+                            Circle().stroke(cream.opacity(0.8), lineWidth: 0.6).padding(3.6)
+                            symbol(21).foregroundStyle(cream)
+                        }
+                        .frame(width: 54, height: 54).padding(.top, 31)
+                        Spacer(minLength: 0)
+                        Text(year).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(cream.opacity(0.9)).padding(.bottom, 11)
+                    }
+                    Text("№ " + ltr(serial.1)).font(.system(size: 15, weight: .semibold)).tracking(2.2).foregroundStyle(cream).lineLimit(1).fixedSize()
+                        .rotationEffect(.degrees(-90)).offset(x: 4, y: 38)
+                }
+                .frame(width: 100)
+            }
+            Image("Cards/paper").resizable()
+            Path { p in p.move(to: CGPoint(x: x(100), y: 13)); p.addLine(to: CGPoint(x: x(100), y: H - 13)) }
+                .stroke(.black.opacity(0.42), style: StrokeStyle(lineWidth: 1.1, dash: [3, 4.2]))
+                .environment(\.layoutDirection, .leftToRight)
+        }
+        .mask { Punch(holes: [(x(100), 0, 8), (x(100), H, 8)]).fill(style: FillStyle(eoFill: true)).environment(\.layoutDirection, .leftToRight) }
+    }
+
+    // MARK: الفهرس: بطاقة أرشيف مسطّرة، وصفحتها مصغّرة بمشبك
+
+    private var index: some View {
+        let c = Shade.up(Shade.down(doc.paint(.index), 0.11), 0.04), acc = Color(c), ink = Color(red: 0.105, green: 0.145, blue: 0.196), dim = Color(red: 0.42, green: 0.455, blue: 0.50)
+        let l = Array(trio.prefix(2)) + [(L("النوع"), doc.kind.name), until]
+        return ZStack {
+            ZStack {
+                Color(red: 0.965, green: 0.945, blue: 0.89)
+                ForEach(0..<6, id: \.self) { i in Rectangle().fill(Color(red: 0.435, green: 0.65, blue: 0.775).opacity(0.6)).frame(width: W, height: 0.8).position(x: W / 2, y: 87.4 + CGFloat(i) * 24) }
+                Rectangle().fill(alarm).frame(width: W, height: 1.6).position(x: W / 2, y: 60.8)
+                Rectangle().fill(alarm).frame(width: W, height: 0.6).position(x: W / 2, y: 63.9)
+                Image("Cards/paper").resizable()
+                UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 5, bottomTrailingRadius: 5, topTrailingRadius: 0).fill(acc).frame(width: 88, height: 35)
+                    .shadow(color: .black.opacity(0.4), radius: 1.1, y: 1).position(x: x(60), y: 17.5)
+                PagePeek(doc: doc, blur: doc.sensitive ? 1.7 : 0, wide: 56)
+                    .shadow(color: .black.opacity(0.4), radius: 1.1, y: 1)
+                    .frame(width: 56, height: 80, alignment: .top)
+                    .rotationEffect(.degrees(rtl ? -4 : 4))
+                    .position(x: x(52), y: 116)
+                Image("Cards/clip").resizable().frame(width: 24, height: 48).scaleEffect(x: rtl ? 1 : -1).position(x: x(69), y: 83.5)
+                Text(doc.sensitive ? L("سرّي") : L("محفوظة")).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(acc)
+                    .frame(width: 61, height: 17)
+                    .overlay { RoundedRectangle(cornerRadius: 1.5).stroke(acc, lineWidth: 0.6).padding(-1.5) }
+                    .padding(5)
+                    .overlay { RoundedRectangle(cornerRadius: 3).stroke(acc, lineWidth: 1.8) }
+                    .mask { Image("Cards/worn").resizable().frame(width: W, height: H) }
+                    .opacity(0.85)
+                    .rotationEffect(.degrees(rtl ? -8 : 8))
+                    .position(x: x(60), y: 171)
+            }
+            .frame(width: W, height: H)
+            .environment(\.layoutDirection, .leftToRight)
+            HStack(spacing: 8) {
+                Text(String(doc.kind.name.prefix(1)) + " · " + ltr(String(serial.1.suffix(3)))).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                symbol(13, .semibold)
+            }
+            .foregroundStyle(Color(red: 0.965, green: 0.945, blue: 0.89))
+            .frame(width: 88, height: 35)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(.trailing, 16)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    name(25, ink)
+                    Spacer(minLength: 6)
+                    if warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15)).foregroundStyle(alarm) }
+                }
+                .padding(.trailing, 100).frame(height: 62)
+                ForEach(Array(l.enumerated()), id: \.offset) { i, f in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(f.0).font(.system(size: 10.2)).foregroundStyle(dim).frame(width: 44, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(f.1).font(.system(size: 14, weight: .semibold)).foregroundStyle(i == l.count - 1 && warn ? alarm : ink).lineLimit(1).minimumScaleFactor(0.55)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.trailing, 96).frame(height: 24)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Text(mark).font(.system(size: 9.8, weight: .medium)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(year).font(.system(size: 11.5, weight: .semibold))
+                    lock
+                }
+                .foregroundStyle(dim).padding(.bottom, 22)
+            }
+            .padding(.horizontal, 18)
+        }
+        .mask { Punch(holes: [(W / 2, 207, 7.6)]).fill(style: FillStyle(eoFill: true)) }
+    }
+
+    // MARK: أغلفة خامتها صورة: جلد ونحاس وورق. الكتابة والصفحة فوقها من التطبيق
+
+    private func plate(_ p: Plate) -> some View {
+        let fade = guise.grows ? smooth(0.10, 0.52, open) : 0
+        return ZStack {
+            ZStack {
+                stuff(p)
+                Spots { headline(p); values(p); footline(p) }
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .shadow(color: p.lift, radius: 0, x: 0.3, y: 0.8)
+                extras(p)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
+            .opacity(1 - fade)
+            if let r = p.window { window(r, p.round, shine: guise == .wallet) }
+        }
+        .opacity(guise.grows ? 1 - smooth(0.88, 1, open) : 1)
+    }
+    /// الخامة، وتتشرّب اللون الذي تختاره
+    private func stuff(_ p: Plate) -> some View {
+        ZStack {
+            Image("Covers/" + p.art).resizable()
+            if let t = doc.tint {
+                Color(t).opacity(p.soak).blendMode(.color)
+                    .mask { ZStack { Rectangle(); if let s = p.spare { Rectangle().frame(width: s.width, height: s.height).position(x: s.midX, y: s.midY).blendMode(.destinationOut) } }.compositingGroup() }
+            }
+        }
+        .compositingGroup()
+        .scaleEffect(x: rtl ? 1 : -1)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    private func tone(_ p: Plate, _ i: Int) -> Color { i == 2 && warn ? p.hot : p.ink }
+    @ViewBuilder private func headline(_ p: Plate) -> some View {
+        let face = p.gilt ? AnyShapeStyle(Self.gold) : AnyShapeStyle(p.top ?? p.ink), room = W - p.from - p.to
+        if p.mid {
+            name(p.size, face).multilineTextAlignment(.center).spot(p.from, p.head, room, .center)
+        } else {
+            name(p.size, face).spot(p.from, p.head, room - (p.dates ? 78 : 0))
+            if p.dates {
+                HStack(spacing: 9) {
+                    if warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15)).foregroundStyle(p.top == nil ? p.hot : amber) }
+                    Text(year).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.gilt ? AnyShapeStyle(p.dim) : face)
+                }
+                .spot(p.from, p.head - 5, room, .trailing)
+            }
+        }
+    }
+    @ViewBuilder private func values(_ p: Plate) -> some View {
+        let t = trio, room = W - p.from - p.to, wide = p.wide ?? room
+        switch p.way {
+        case let .rows(y, pitch, lab, size):
+            ForEach(0..<3, id: \.self) { i in
+                Text(t[i].0).font(.system(size: 9.8, weight: .medium)).foregroundStyle(p.dim).spot(p.from, y + CGFloat(i) * pitch, lab - 5)
+                Text(t[i].1).font(.system(size: size, weight: .semibold)).foregroundStyle(tone(p, i)).spot(p.from + lab, y + CGFloat(i) * pitch, wide - lab)
+            }
+        case let .pairs(y, pitch):
+            ForEach(0..<3, id: \.self) { i in
+                Text(t[i].0).font(.system(size: 9.8, weight: .medium)).foregroundStyle(p.dim).spot(p.from, y + CGFloat(i) * pitch, wide)
+                Text(t[i].1).font(.system(size: 14, weight: .semibold)).foregroundStyle(tone(p, i)).spot(p.from, y + 18 + CGFloat(i) * pitch, wide)
+            }
+        case let .stack(a, b, c, big):
+            let side: HorizontalAlignment = p.mid ? .center : .leading
+            Text(t[0].1).font(.system(size: big, weight: .bold)).foregroundStyle(p.ink).spot(p.from, a, wide, side)
+            Text(t[1].1).font(.system(size: big * 0.76, weight: .semibold)).foregroundStyle(p.ink.opacity(0.92)).spot(p.from, b, wide, side)
+            Text(when).font(.system(size: 15, weight: .bold)).foregroundStyle(tone(p, 2)).spot(p.from, c, wide, side)
+        case .own: EmptyView()
+        }
+    }
+    @ViewBuilder private func footline(_ p: Plate) -> some View {
+        let wide = p.wide ?? W - p.from - p.to
+        if p.foot > 0 {
+            Text(mark).font(.system(size: 10, weight: .medium)).foregroundStyle(p.dim).spot(p.from, p.foot, wide - 20)
+            if doc.sensitive { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(p.dim).spot(p.from, p.foot, wide, .trailing) }
+        }
+    }
+    /// ما يخص غلافًا وحده: رمز خطوط، طابع، بكرتان، عمود جريدة
+    @ViewBuilder private func extras(_ p: Plate) -> some View {
+        if let r = p.code, let b = Bars.of(doc) {
+            Image(uiImage: b).resizable().interpolation(.none).frame(width: r.width, height: r.height).blendMode(.multiply).position(x: x(r.midX), y: r.midY).environment(\.layoutDirection, .leftToRight)
+        }
+        switch guise {
+        case .airmail: postage
+        case .museum:
+            Text(doc.kind.name).font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color(red: 0.23, green: 0.16, blue: 0.05)).lineLimit(1).minimumScaleFactor(0.6).frame(width: 66).position(x: x(105), y: 161)
+                .environment(\.layoutDirection, .leftToRight)
+        case .tape: reels
+        case .news: column
+        default: EmptyView()
+        }
+    }
+    /// صفحتها في نافذة الغلاف. حين تُفتح تكبر منها إلى مكانها
+    private func window(_ r: CGRect, _ round: CGFloat, shine: Bool) -> some View {
+        let p = smooth(0.06, 0.86, open), at = rtl ? r.midX : W - r.midX, old = guise == .news
+        return ZStack {
+            PagePeek(doc: doc, blur: doc.sensitive ? 1.6 * (1 - smooth(0, 0.35, open)) : 0, fill: true, open: p, goal: W * goal / r.width, round: round)
+                .frame(width: r.width, height: r.height)
+                .grayscale(old ? 1 - p : 0).colorMultiply(old ? Color(red: 0.90 + 0.10 * p, green: 0.85 + 0.15 * p, blue: 0.74 + 0.26 * p) : .white)
+                .position(x: at + (W / 2 - at) * p, y: r.midY + (r.height / 2 - r.midY) * p)
+            if shine, open < 0.4 { gloss(r, round).position(x: at, y: r.midY).opacity(1 - smooth(0, 0.3, open)) }
+        }
+        .frame(width: W, height: H)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    /// لمعة النافذة وظل حافتها
+    private func gloss(_ r: CGRect, _ round: CGFloat) -> some View {
+        ZStack {
+            Path { q in q.addLines([CGPoint(x: 0, y: 74), CGPoint(x: 96, y: 0), CGPoint(x: 134, y: 0), CGPoint(x: 0, y: 103)]); q.closeSubpath() }.fill(.white.opacity(0.20))
+            Path { q in q.addLines([CGPoint(x: 60, y: 112), CGPoint(x: 172, y: 26), CGPoint(x: 172, y: 40), CGPoint(x: 78, y: 112)]); q.closeSubpath() }.fill(.white.opacity(0.12))
+            LinearGradient(colors: [.black.opacity(0.34), .clear], startPoint: .top, endPoint: .bottom).frame(height: 7).frame(maxHeight: .infinity, alignment: .top)
+        }
+        .frame(width: r.width, height: r.height)
+        .clipShape(RoundedRectangle(cornerRadius: round, style: .continuous))
+    }
+    private var born: Date { doc.dated ?? doc.added }
+    /// ما على الطابع وختم البريد من كتابة: يوم أضفتها
+    private var postage: some View {
+        let day = Calendar(identifier: .gregorian).dateComponents([.day, .month], from: born), ink = Color(red: 0.13, green: 0.15, blue: 0.18), navy = Color(red: 0.106, green: 0.153, blue: 0.25)
+        return ZStack {
+            Text(L("خزنة")).font(.system(size: 9.5, weight: .bold)).frame(width: 50, alignment: rtl ? .trailing : .leading).position(x: x(109), y: 99.5).foregroundStyle(navy)
+            Text(year).font(.system(size: 9.5, weight: .bold)).position(x: x(45), y: 99.5).foregroundStyle(navy)
+            VStack(spacing: -1) {
+                Text(ltr(digits("\(day.day ?? 1).\(day.month ?? 1)"))).font(.system(size: 10.5, weight: .bold))
+                Text(year).font(.system(size: 8.5, weight: .bold))
+            }
+            .foregroundStyle(ink.opacity(0.8)).rotationEffect(.degrees(rtl ? -9 : 9)).position(x: x(130.6), y: 121.5)
+            Text(L("بريد جوي")).font(.system(size: 11.5, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6).frame(width: 66).position(x: x(63), y: 194.5)
+        }
+        .frame(width: W, height: H)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    /// بكرتا الشريط: تدوران حين تُفتح
+    private var reels: some View {
+        let ink = Color(red: 0.137, green: 0.149, blue: 0.176), turn = 620 * smooth(0, 0.62, open)
+        return ZStack {
+            Reel().rotationEffect(.degrees(12 - turn)).frame(width: 31, height: 31).position(x: 122, y: 100)
+            Reel().rotationEffect(.degrees(40 - turn * 1.3)).frame(width: 31, height: 31).position(x: 239, y: 100)
+            Text(doc.holder.isEmpty ? trio[0].1 : doc.holder).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).frame(width: 160, alignment: rtl ? .trailing : .leading).position(x: x(241), y: 61)
+            Text(doc.number.isEmpty ? doc.kind.name : ltr(digits(doc.number))).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).frame(width: 110, alignment: rtl ? .leading : .trailing).position(x: x(95), y: 61)
+            Text(when).font(.system(size: 14, weight: .bold)).foregroundStyle(warn ? alarm : ink).lineLimit(1).minimumScaleFactor(0.6).frame(width: 190, alignment: rtl ? .trailing : .leading).position(x: x(226), y: 148.5)
+            Text(L("الوجه أ")).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).frame(width: 70, alignment: rtl ? .leading : .trailing).position(x: x(75), y: 149)
+            HStack(spacing: 6) { lock; Text(mark).font(.system(size: 9.6, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7) }.foregroundStyle(Color(red: 0.66, green: 0.68, blue: 0.72)).frame(width: 124).position(x: W / 2, y: 206)
+        }
+        .foregroundStyle(ink)
+        .frame(width: W, height: H)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    /// الصفحة الأولى: عنوانها صلاحيتها، وخبرها ما في الوثيقة
+    private var column: some View {
+        let ink = Color(red: 0.11, green: 0.106, blue: 0.098), t = trio
+        return ZStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(dateText(born)).fontWeight(.semibold)
+                Text(L("العدد %@", ltr(serial.1)))
+                Text(mark)
+            }
+            .font(.system(size: 8.6)).frame(width: 108, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(.trailing, 16).padding(.top, 18)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(when).font(.system(size: 22, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
+                Text(t[0].1).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                HStack(alignment: .top, spacing: 10) {
+                    Text(L("قالت خزنة إن هذه الوثيقة محفوظة في هاتف صاحبها وحده، ولا يراها أحد غيره.")).frame(maxWidth: .infinity, alignment: .leading)
+                    Rectangle().fill(ink.opacity(0.4)).frame(width: 0.6, height: 58)
+                    Text(L("%1$@: %2$@. وعدد صفحاتها %3$@.", t[1].0, t[1].1, digits(max(1, doc.pages)))).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.system(size: 8.6)).lineSpacing(2.2).padding(.top, 3)
+            }
+            .frame(width: 185, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 16).padding(.top, 66)
+            HStack {
+                Text(L("الطقس: وثائقك في أمان")).fontWeight(.semibold)
+                Spacer()
+                Text(L("البقية في الداخل"))
+                Spacer()
+                HStack(spacing: 6) { Text(year).fontWeight(.semibold); lock }
+            }
+            .font(.system(size: 8.6)).padding(.horizontal, 16).padding(.bottom, 9).frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .foregroundStyle(ink)
+    }
+
+    // MARK: لوحة المغادرة: صفائح كلوحة المطار، تنقلب واحدة بعد واحدة
+
+    private var board: some View {
+        let sun = Color(red: 1, green: 0.79, blue: 0.235), white = Color(red: 0.957, green: 0.945, blue: 0.91), dim = Color(red: 0.60, green: 0.62, blue: 0.65), t = trio
+        let base = doc.tint.map { Shade.down($0, 0.02) } ?? [0.075, 0.08, 0.088]
+        return ZStack {
+            LinearGradient(colors: [Color(Shade.up(base, Shade.lum(base) + 0.012)), Color(Shade.down(base, Shade.lum(base) * 0.5))], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 11) {
+                    flap(0, 42) { name(25, sun).padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .leading) }
+                    HStack(spacing: 2) { ForEach(Array(year.enumerated()), id: \.offset) { i, c in flap(i, 42) { Text(String(c)).font(.system(size: 20, weight: .semibold)).foregroundStyle(white).frame(width: 21) } } }.environment(\.layoutDirection, .leftToRight)
+                }
+                ForEach(0..<3, id: \.self) { i in
+                    HStack(spacing: 8) {
+                        Text(t[i].0).font(.system(size: 10, weight: .semibold)).foregroundStyle(dim).lineLimit(1).minimumScaleFactor(0.6).frame(width: 49, alignment: .leading)
+                        flap(i + 1, 30) { Text(t[i].1).font(.system(size: 16, weight: i == 2 ? .bold : .semibold)).foregroundStyle(i == 2 ? sun : white).lineLimit(1).minimumScaleFactor(0.55).padding(.horizontal, 11).frame(maxWidth: .infinity, alignment: .leading) }
+                    }
+                }
+                Spacer(minLength: 0)
+                Rectangle().fill(.white.opacity(0.12)).frame(height: 0.8)
+                HStack(spacing: 7) {
+                    Circle().fill(warn ? amber : Color(red: 0.37, green: 0.83, blue: 0.54)).frame(width: 7, height: 7)
+                    Text(L("محفوظة في خزنة")).font(.system(size: 11, weight: .semibold)).foregroundStyle(white.opacity(0.85))
+                    Spacer(minLength: 0)
+                    lock.foregroundStyle(dim)
+                }
+            }
+            .padding(.horizontal, 18).padding(.top, 13).padding(.bottom, 13)
+        }
+    }
+    private func flap(_ i: Int, _ h: CGFloat, @ViewBuilder _ c: () -> some View) -> some View {
+        let a = smooth(0.03 + Double(i) * 0.09, 0.30 + Double(i) * 0.09, open)
+        return c()
+            .frame(height: h)
+            .background { VStack(spacing: 0) { Color(white: 0.21); Color(white: 0.14) } }
+            .overlay { Rectangle().fill(.black.opacity(0.75)).frame(height: 0.9) }
+            .overlay { HStack { Rectangle().fill(.black).frame(width: 1.8, height: 7); Spacer(minLength: 0); Rectangle().fill(.black).frame(width: 1.8, height: 7) } }
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+            .rotation3DEffect(.degrees(-100 * a), axis: (x: 1, y: 0, z: 0), perspective: 0.4)
+            .opacity(1 - smooth(0.7, 1, a))
+    }
+
     // MARK: من الوثيقة: لونها، وصفحتها نفسها تطل من البطاقة ثم تكبر
 
     private var leaf: some View {
@@ -543,6 +973,26 @@ private struct FolderShape: Shape {
         p.addLine(to: CGPoint(x: r.width, y: r.height))
         p.addLine(to: CGPoint(x: 0, y: r.height))
         p.closeSubpath()
+        return p
+    }
+}
+/// بكرة شريط بستة أسنان
+private struct Reel: View {
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(red: 0.953, green: 0.937, blue: 0.902))
+            Circle().fill(Color(red: 0.098, green: 0.106, blue: 0.125)).padding(5.5)
+            ForEach(0..<6, id: \.self) { i in RoundedRectangle(cornerRadius: 0.6).fill(Color(red: 0.953, green: 0.937, blue: 0.902)).frame(width: 3.2, height: 5).offset(y: -7.5).rotationEffect(.degrees(Double(i) * 60)) }
+        }
+    }
+}
+/// البطاقة كلها إلا دوائر مثقوبة فيها: ثقبا القسيمة، وثقب بطاقة الفهرس. تُملأ بقاعدة الزوجي والفردي
+private struct Punch: Shape {
+    static var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+    let holes: [(CGFloat, CGFloat, CGFloat)]
+    func path(in r: CGRect) -> Path {
+        var p = Path(CGRect(x: -40, y: -40, width: r.width + 80, height: r.height + 80))
+        for h in holes { p.addEllipse(in: CGRect(x: h.0 - h.2, y: h.1 - h.2, width: h.2 * 2, height: h.2 * 2)) }
         return p
     }
 }
@@ -625,6 +1075,7 @@ struct PagePeek: View {
     var open = 0.0          // وهي تملؤها: كم كبرت إلى مكان الصفحة المفتوحة
     var goal: CGFloat = 1
     var wide: CGFloat?      // عرضها، وارتفاعها يتبعه. فارغ: ما يتسع له مكانها
+    var round = CardFace.corner
     @State private var page: UIImage?
     private static var kept: [String: UIImage] = [:]
     private var key: String { doc.id.uuidString + "\(Vault.shared.edits[doc.id] ?? 0)" }
@@ -650,7 +1101,7 @@ struct PagePeek: View {
                 if let im { Image(uiImage: im).resizable().frame(width: w, height: tall).blur(radius: blur) }
             }
             .frame(width: g.size.width * (1 + (goal - 1) * open), height: g.size.height + (tall - g.size.height) * open, alignment: r < 1 ? .top : .center)
-            .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: round + (CardFace.corner - round) * open, style: .continuous))
             .frame(width: g.size.width, alignment: .top)
         }
     }
@@ -689,9 +1140,9 @@ struct Unseal<Back: View>: View, Animatable {
         GeometryReader { g in
             let h = g.size.height, w = g.size.width
             switch doc.outfit {
-            case .envelope, .page, .folder, .photo:
+            case .envelope, .page, .folder, .photo, .wallet, .airmail, .museum, .news:
                 if p < 0.001 { face } else { GuiseFace(doc: doc, guise: doc.outfit, twin: twin, open: p, goal: goal) }
-            case .book:
+            case .book, .ledger, .binder:
                 // الغلاف يدور حول كعبه
                 ZStack {
                     face.opacity(angle < 90 ? 1 : 0)
@@ -701,10 +1152,10 @@ struct Unseal<Back: View>: View, Animatable {
                 // النظام يعكس الدوران مع اتجاه الكتابة: كعب الكتاب العربي على اليمين
                 .rotation3DEffect(.degrees(-angle), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.4)
                 .opacity(1 - smooth(0.60, 0.95, p))
-            case .badge:
+            case .badge, .keytag:
                 // تُرفع من شقها وهي تتأرجح
                 face.rotationEffect(.degrees(9 * sin(p * 3 * .pi) * (1 - p)), anchor: .top).offset(y: -smooth(0, 1.05, p) * h * 1.25).opacity(1 - smooth(0.60, 0.94, p))
-            case .lab:
+            case .lab, .velvet, .mosaic, .marble:
                 // بابان ينزلقان
                 let d = smooth(0.02, 0.95, p) * w * 0.66
                 ZStack {
@@ -713,11 +1164,66 @@ struct Unseal<Back: View>: View, Animatable {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .opacity(1 - smooth(0.70, 0.98, p))
+            case .stub:
+                // الكعب ينقطع عند ثقوبه ويسقط، والورقة تمضي إلى الجهة الأخرى
+                let t = smooth(0.04, 0.92, p), s: CGFloat = rtl ? 1 : -1
+                ZStack {
+                    face.mask { Cut(at: rtl ? 100 / 361 : 261 / 361, first: rtl) }
+                        .rotationEffect(.degrees(Double(s) * -11 * t), anchor: rtl ? .bottomLeading : .bottomTrailing).offset(x: -s * t * w * 0.34, y: t * h * 0.5)
+                    face.mask { Cut(at: rtl ? 100 / 361 : 261 / 361, first: !rtl) }.offset(x: s * smooth(0.16, 0.95, p) * w * 0.8)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .opacity(1 - smooth(0.66, 0.97, p))
+            case .index:
+                // تميل إليك من أعلاها كبطاقة تُقلَّب في درجها، ثم تنزل
+                face.rotation3DEffect(.degrees(-86 * smooth(0, 0.78, p)), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)
+                    .offset(y: smooth(0.30, 1, p) * h * 0.55).opacity(1 - smooth(0.56, 0.9, p))
+            case .brass, .denim:
+                // تنفك من براغيها إلا واحدًا، فتتدلى منه ثم تسقط
+                face.rotationEffect(.degrees(66 * smooth(0.03, 0.58, p)), anchor: UnitPoint(x: 0.04, y: 0.06)).offset(y: smooth(0.40, 1, p) * h * 1.4)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .opacity(1 - smooth(0.66, 0.95, p))
+            case .kilim, .diploma:
+                // تُطوى كما يُطوى السجاد: الأسطوانة تمشي والباقي يختفي وراءها
+                let t = smooth(0.03, 0.93, p), edge = w * (1 - t), roll = doc.outfit == .kilim ? Color(red: 0.42, green: 0.05, blue: 0.10) : Color(red: 0.87, green: 0.78, blue: 0.60)
+                ZStack(alignment: .leading) {
+                    face.mask(alignment: .leading) { Rectangle().frame(width: max(0.5, edge)) }
+                    Capsule().fill(roll).overlay { Capsule().fill(LinearGradient(colors: [.black.opacity(0.45), .white.opacity(0.28), .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing)) }
+                        .frame(width: 10 + 22 * t, height: h + 4).shadow(color: .black.opacity(0.45), radius: 4, x: 2)
+                        .offset(x: edge - 9).opacity(smooth(0, 0.05, p))
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .opacity(1 - smooth(0.84, 0.99, p))
+            case .wood, .clinic:
+                // غطاء علبة يُرفع من أسفله، أو ورقة تُقلب حول مشبكها
+                face.rotation3DEffect(.degrees(112 * smooth(0, 0.86, p)), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.45)
+                    .opacity(1 - smooth(0.58, 0.88, p))
+            case .receipt, .payroll:
+                // تخرج من الطابعة إلى أعلى
+                face.offset(y: -h * 1.2 * smooth(0, 1, p)).mask(alignment: .top) { Rectangle().frame(height: h).padding(.horizontal, -20) }.opacity(1 - smooth(0.80, 0.98, p))
+            case .tape:
+                // البكرتان تدوران، ثم يُخرَج الشريط
+                Group { if p < 0.001 { face } else { GuiseFace(doc: doc, guise: .tape, twin: twin, open: p) } }
+                    .offset(y: -h * 1.3 * smooth(0.46, 1, p)).opacity(1 - smooth(0.72, 0.97, p))
+            case .board:
+                Group { if p < 0.001 { face } else { GuiseFace(doc: doc, guise: .board, twin: twin, open: p).clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous)) } }
+                    .opacity(1 - smooth(0.62, 0.95, p))
             case .seal, .official: face
             }
         }
     }
     private var face: some View { CardFace(doc: doc, twin: twin).environment(\.layoutDirection, side) }
+    private var rtl: Bool { side == .rightToLeft }
+
+    /// ما قبل خط عمودي من البطاقة أو ما بعده، بهامش يتسع لما يخرج عنها
+    private struct Cut: Shape {
+        static var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+        let at: CGFloat, first: Bool
+        func path(in r: CGRect) -> Path {
+            let x = r.width * at
+            return Path(first ? CGRect(x: -30, y: -30, width: x + 30, height: r.height + 60) : CGRect(x: x, y: -30, width: r.width - x + 30, height: r.height + 60))
+        }
+    }
 
     private struct Half: Shape {
         static var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
@@ -741,6 +1247,6 @@ struct Drawn: ViewModifier, Animatable {
     }
     func body(content: Content) -> some View {
         let p = angle / 180
-        content.opacity(outfit == .page || outfit == .folder || outfit == .photo ? smooth(0.80, 0.92, p) : 1)
+        content.opacity(outfit.grows ? smooth(0.80, 0.92, p) : 1)
     }
 }

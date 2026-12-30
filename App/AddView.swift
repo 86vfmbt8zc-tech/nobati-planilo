@@ -22,12 +22,13 @@ struct AddView: View {
     @State private var typing = false
     @State private var busy = false
     @State private var note: String?
+    @State private var sent: Data?
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 12) {
-                    if Native.canScan || Demo.on { hero }
+                    if Native.canScan || Demo.on { hero; pass }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                         tile(L("الصور"), L("صورة أو لقطة شاشة"), "photo.on.rectangle", "add-photos") { picking = true }
                         tile(L("الملفات"), L("ملف من هاتفك"), "folder", "add-files") { Task { await pickFile() } }
@@ -91,6 +92,30 @@ struct AddView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("add-camera")
+    }
+
+    /// ورقة لا تريد حفظها: تُمسح وتُرسل فقط
+    private var pass: some View {
+        Button { Task { let l = await Native.scan(); if !l.isEmpty { sent = Paper.pdf(l) } } } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "doc.viewfinder").font(.system(size: 21)).foregroundStyle(Color.accentColor).frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("امسح وشارك")).font(.headline).foregroundStyle(.primary)
+                    Text(L("تُرسل مباشرة ولا تُحفظ في خزنة")).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "square.and.arrow.up").foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 15).frame(maxWidth: .infinity, minHeight: 64)
+            .glassTile()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("add-pass")
+        .confirmationDialog(L("كيف تريد إرسالها؟"), isPresented: Binding(get: { sent != nil }, set: { if !$0 { sent = nil } }), titleVisibility: .visible, presenting: sent) { d in
+            ForEach([Send.Form.file, .scan, .photo, .sharp], id: \.self) { f in Button(f == .file ? L("ملف ملوّن") : Send.title(f)) { Task { await Send.go(d, L("مسح %@", dateText(Date())), f) } } }
+            Button(L("إلغاء"), role: .cancel) {}
+        }
     }
 
     private func tile(_ t: String, _ s: String, _ icon: String, _ id: String, run: @escaping () -> Void) -> some View {

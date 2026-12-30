@@ -43,6 +43,11 @@ struct EditDoc: View {
                         Picker(L("النوع"), selection: Binding(get: { doc.kind }, set: { doc.kind = $0; chosen = true })) {
                             ForEach(DocKind.allCases) { k in Label(k.name, systemImage: k.icon).tag(k) }
                         }
+                        // أنواع أدق، ولكل منها غلافه وخاناته
+                        Menu {
+                            ForEach(Breed.allCases) { b in Button(L(b.title), systemImage: b.icon) { tap(.light); withAnimation { doc.become(b); chosen = true } } }
+                        } label: { HStack { Text(L("نوع أدق")).foregroundStyle(.primary); Spacer(); Text(Breed.of(doc).map { L($0.title) } ?? L("اختر")).foregroundStyle(.secondary); Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary) } }
+                            .accessibilityIdentifier("breed")
                         .onChange(of: doc.kind) { _, k in
                             if isNew { doc.sensitive = k.sensitive }
                             if k == .ticket, flights.isEmpty { flights = [Flight()] }
@@ -75,7 +80,7 @@ struct EditDoc: View {
                     if unread { Text(L("لم نتمكن من قراءة البيانات من هذه الصورة. اكتبها بنفسك، أو جرّب صورة أوضح.")) }
                     if readNote { Text(L("قرأنا هذه البيانات من صورة الوثيقة داخل هاتفك. تأكد منها قبل الحفظ.")) }
                 }
-                if doc.kind != .ticket, doc.kind != .hotel { FactsEditor(facts: $doc.facts) }
+                if doc.kind != .ticket, doc.kind != .hotel { FactsEditor(facts: $doc.facts, hints: Breed.wants(doc)) }
                 Section {
                     Toggle(isOn: $doc.sensitive) { Label(L("تُفتح ببصمة الوجه"), systemImage: "faceid") }
                 } footer: {
@@ -495,6 +500,7 @@ struct AirportPicker: View {
 /// معلومات الوثيقة: ما قرأناه منها، وما تزيده أنت
 private struct FactsEditor: View {
     @Binding var facts: [Fact]?
+    var hints: [String] = []
     private func text(_ i: Int) -> Binding<String> {
         Binding(get: { facts?.indices.contains(i) == true ? facts![i].day != nil || facts![i].code != nil ? facts![i].shown : facts![i].value : "" },
                 set: { v in guard facts?.indices.contains(i) == true, v != text(i).wrappedValue else { return }; facts![i].value = v; facts![i].day = nil; facts![i].code = nil })
@@ -508,12 +514,29 @@ private struct FactsEditor: View {
                 HStack(spacing: 10) {
                     TextField(L("الاسم"), text: name(i)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7).frame(width: 138, alignment: .leading)
                     Divider()
-                    TextField(L("القيمة"), text: text(i))
+                    if facts?.indices.contains(i) == true, facts![i].day != nil {
+                        DatePicker("", selection: Binding(get: { facts?.indices.contains(i) == true ? facts![i].day ?? Date() : Date() }, set: { if facts?.indices.contains(i) == true { facts![i].day = $0 } }), displayedComponents: .date)
+                            .labelsHidden().environment(\.calendar, Calendar(identifier: .gregorian)).frame(maxWidth: .infinity, alignment: .leading)
+                    } else { TextField(L("القيمة"), text: text(i)) }
                 }
                 .accessibilityIdentifier("fact-\(i)")
             }
             .onDelete { facts?.remove(atOffsets: $0) }
             Button { withAnimation { facts = (facts ?? []) + [Fact(name: "", value: "")] } } label: { Label(L("أضف معلومة"), systemImage: "plus") }.accessibilityIdentifier("fact-add")
+            let left = hints.filter { h in facts?.contains { $0.name == h } != true }
+            if !left.isEmpty {
+                // ما يستحق أن يُكتب في هذا النوع
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(left, id: \.self) { h in
+                            Button { tap(.light); withAnimation { facts = (facts ?? []) + [Fact(name: h, value: "", day: Breed.days.contains(h) ? Date() : nil)] } } label: { Label(L(h), systemImage: "plus").font(.footnote.weight(.medium)).padding(.horizontal, 11).frame(height: 34).background(Color.accentColor.opacity(0.13), in: Capsule()) }
+                                .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden).listRowInsets(EdgeInsets(top: 9, leading: 0, bottom: 9, trailing: 0))
+            }
         } header: { Text(L("معلومات أخرى")) }
     }
 }

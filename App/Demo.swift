@@ -114,6 +114,21 @@ enum Demo {
             v.put(Doc(kind: .other, title: "Specimen_Report A 2026", holder: "أمين الظاهري", number: ""), pdf: paper(form, UIColor(red: 1, green: 0.46, blue: 0.06, alpha: 1)), cover: nil)
             return
         }
+        if args.contains("-papers") {
+            // أوراق مربوطة بأشياء من الحياة. الأسماء والمبالغ والعناوين مخترعة
+            let who = "سليم المثال", blank = { (t: String) in Paper.pdf([page(t, CGSize(width: 1000, height: 1414))]) }
+            func back(_ n: Int) -> Date { Calendar.current.date(byAdding: .month, value: -n, to: Date()) ?? Date() }
+            for (i, v0) in ["1,410.00", "1,395.50", "1,480.00"].enumerated() {
+                v.put(Doc(kind: .other, title: "كشف الراتب", holder: who, sensitive: false, facts: [Fact(name: Breed.employer, value: "شركة المثال"), Fact(name: Breed.net, value: v0, code: "EUR")], dated: back(3 - i), groomed: 99), pdf: blank("كشف الراتب"), cover: nil)
+            }
+            v.put(Doc(kind: .other, title: "فاتورة", holder: who, number: "F-000118", sensitive: false, facts: [Fact(name: Facts.company, value: "محل المثال"), Fact(name: Breed.amount, value: "249.00", code: "EUR"), Fact(name: Breed.bought, value: "", day: back(9))], dated: back(9), groomed: 99), pdf: blank("فاتورة"), cover: nil)
+            v.put(Doc(kind: .contract, title: "عقد إيجار", holder: who, expiry: day(250), sensitive: false, facts: [Fact(name: Breed.owner, value: "مالك المثال"), Fact(name: Breed.rentPay, value: "620.00", code: "EUR"), Fact(name: Breed.payday, value: "5"), Fact(name: Breed.address, value: "Piazza Maggiore, Bologna")], dated: back(4), groomed: 99), pdf: blank("عقد إيجار"), cover: nil)
+            v.put(Doc(kind: .car, holder: who, sensitive: false, parked: Parked(lat: 44.4949, lon: 11.3426, at: Date().addingTimeInterval(-5400)), facts: [Fact(name: Breed.check, value: "", day: day(38)), Fact(name: Breed.plate, value: "ZZ000ZZ")], groomed: 99), pdf: blank("أوراق السيارة"), cover: nil)
+            v.put(Doc(kind: .insurance, title: "البطاقة الصحية", holder: who, number: "IT0000000", expiry: day(400), sensitive: false, groomed: 99), pdf: blank("البطاقة الصحية"), cover: nil)
+            v.put(Doc(kind: .passport, holder: who, number: "X000000", expiry: day(900), sensitive: false), pdf: blank("جواز سفر"), cover: nil)
+            v.put(Doc(kind: .residence, holder: who, number: "I00000000", country: "إيطاليا", expiry: day(80), sensitive: false), pdf: Paper.pdf([page("بطاقة إقامة", CGSize(width: 1200, height: 757))]), cover: nil)
+            return
+        }
         if args.contains("-nations") {
             func card(_ l: [String]) -> Data {
                 Paper.pdf([UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 757)).image { c in

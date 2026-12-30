@@ -38,8 +38,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSFaceIDUsageDescription: لفتح وثائقك المقفلة بوجهك.
         NSCameraUsageDescription: لتصوير وثائقك، وشاشة المغادرة في المطار.
-        NSLocationWhenInUseUsageDescription: لنعرف وصولك إلى المطار يوم السفر فنقول لك بوابتك، ونحسب متى تنطلق إليه، ونريك أين الطائرة وهي في الجو.
-        NSLocationAlwaysAndWhenInUseUsageDescription: لنعرف وصولك إلى المطار يوم السفر ولو كان التطبيق مغلقًا، فنقول لك بوابتك ومتى يبدأ الصعود، ونحسب متى تنطلق إليه، ونتابع الطائرة وهي في الجو.
+        NSLocationWhenInUseUsageDescription: لنعرف وصولك إلى المطار يوم السفر فنقول لك بوابتك، ونحسب متى تنطلق إليه، ونريك أين الطائرة وهي في الجو، ونحفظ أين أوقفت سيارتك حين تطلب ذلك.
+        NSLocationAlwaysAndWhenInUseUsageDescription: لنعرف وصولك إلى المطار يوم السفر ولو كان التطبيق مغلقًا، فنقول لك بوابتك ومتى يبدأ الصعود، ونحسب متى تنطلق إليه، ونتابع الطائرة وهي في الجو، ونحفظ أين أوقفت سيارتك حين تطلب ذلك.
         NSMotionUsageDescription: لنعرف من ضغط الهواء متى أقلعت الطائرة ومتى بدأت النزول، فنتابع رحلتك بلا إنترنت.
         NSAlarmKitUsageDescription: ليوقظك منبه السفر في وقته، ولو كان الهاتف صامتًا.
         UIBackgroundModes: [fetch, location]

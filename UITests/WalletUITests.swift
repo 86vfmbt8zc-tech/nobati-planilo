@@ -779,6 +779,45 @@ final class WalletUITests: XCTestCase {
         shot("181-share-photo")
     }
 
+    /// قائمة التجديد تحت الصلاحية، والأوراق وما تُربط به
+    func test9Papers() {
+        func see(_ id: String, _ name: String, _ wait: String) {
+            open("-papers", "-moving", "-dark")
+            let card = app.buttons["card-" + id].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 40))
+            sleep(2)
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            XCTAssertTrue(app.descendants(matching: .any)[wait].firstMatch.waitForExistence(timeout: 25), id)
+            sleep(3)
+            shot(name)
+        }
+        see("residence", "201-renewal", "renewal-head")
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shot("202-renewal-list")
+        let need = app.descendants(matching: .any)["need-استمارة الطلب"].firstMatch
+        XCTAssertTrue(need.exists)
+        need.tap()
+        sleep(2)
+        shot("203-renewal-tick")
+        see("car", "204-car", "bonds")
+        app.swipeUp(velocity: .slow)
+        sleep(2)
+        shot("205-car-bonds")
+        see("other", "206-other", "bonds")
+        app.swipeUp(velocity: .slow)
+        sleep(2)
+        shot("207-other-bonds")
+        see("contract", "208-rent", "bonds")
+        app.swipeUp(velocity: .slow)
+        sleep(4)
+        shot("209-rent-bonds")
+        app.swipeDown(velocity: .fast)
+        app.buttons["مشاركة"].firstMatch.tap()
+        sleep(1)
+        shot("210-share")
+    }
+
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
     func test9Rail() {
         open("-trip")
@@ -882,8 +921,9 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         sleep(1)
         unlock()
-        let door = app.buttons["door-renewal"]
-        XCTAssertTrue(door.waitForExistence(timeout: 15))
+        let head = app.buttons["renewal-head"], door = app.buttons["door-renewal"]
+        XCTAssertTrue(head.waitForExistence(timeout: 15))
+        if !door.exists { for _ in 0..<3 where !head.isHittable { app.swipeUp(velocity: .slow) }; head.tap(); sleep(1) }
         for _ in 0..<3 where !door.isHittable { app.swipeUp(velocity: .slow) }
         sleep(1)
         door.tap()
@@ -1372,7 +1412,9 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         sleep(1)
         unlock()
-        XCTAssertTrue(app.buttons["door-renewal"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["renewal-head"].waitForExistence(timeout: 8))
+        if !app.buttons["door-renewal"].exists { app.buttons["renewal-head"].tap() }
+        for _ in 0..<4 where !app.buttons["door-renewal"].isHittable { app.swipeUp(velocity: .slow) }
         sleep(2)
         app.buttons["door-renewal"].tap()
         sleep(2)

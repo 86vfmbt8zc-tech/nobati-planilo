@@ -430,6 +430,56 @@ final class DayTests: XCTestCase {
         XCTAssertNotNil(try? JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(Doc(kind: .other))))
     }
 
+    /// الأنواع الدقيقة وما تُربط به، وقائمة التجديد، وصيغ المشاركة
+    func testPapers() throws {
+        func doc(_ t: String, _ k: DocKind = .other) -> Doc { Doc(kind: k, title: t) }
+        XCTAssertEqual(Breed.of(doc("كشف الراتب")), .salary); XCTAssertEqual(Breed.of(doc("عقد الكراء", .contract)), .rent); XCTAssertEqual(Breed.of(doc("Busta paga")), .salary)
+        XCTAssertNil(Breed.of(doc("كشف الراتب", .passport))); XCTAssertNil(Breed.of(doc("تقرير حادثة")))
+        for b in Breed.allCases { XCTAssertEqual(Breed.of(doc(b.title, b.kind)), b, b.rawValue); XCTAssertEqual(doc(b.title, b.kind).outfit, b.guise) }
+        XCTAssertEqual(Set(Guise.shelves.flatMap(\.1)), Set(Guise.allCases)); XCTAssertEqual(Guise.shelves.flatMap(\.1).count, Guise.allCases.count)
+        for g in Guise.allCases { if let p = Plate.of(g) { XCTAssertNotNil(UIImage(named: "Covers/" + p.art), p.art) } }
+        XCTAssertEqual(Wages.amount("1.480,00"), 1480); XCTAssertEqual(Wages.amount("1,480.50"), 1480.5); XCTAssertEqual(Wages.amount("620"), 620); XCTAssertEqual(Wages.amount("1.200"), 1200)
+        let c = Calendar(identifier: .gregorian), jan = try XCTUnwrap(c.date(from: DateComponents(year: 2027, month: 1, day: 31, hour: 9)))
+        XCTAssertEqual(c.component(.day, from: Bond.next(day: 31, from: jan)), 31)
+        XCTAssertEqual(c.dateComponents([.month, .day], from: Bond.next(day: 5, from: jan)), DateComponents(month: 2, day: 5))
+        // قائمة حُفظت قديمًا تأخذ الأوراق الجديدة، وما حذفته بعدها لا يرجع
+        var r = Doc(kind: .residence, country: "إيطاليا"); let all = Renewal.needs(r)
+        XCTAssertEqual(all.count, 10); r.needs = Array(all.prefix(7)); XCTAssertEqual(Renewal.needs(r).count, 10); r.needed = Renewal.version; XCTAssertEqual(Renewal.needs(r).count, 7)
+        for k in DocKind.allCases where Renewal.applies(k) { for n in Renewal.start(k) { XCTAssertNotNil(UIImage(named: "Needs/" + Renewal.art(n)), n.title) } }
+        let health = doc("البطاقة الصحية", .insurance), rent = doc("عقد إيجار", .contract), work = doc("عقد العمل", .contract)
+        XCTAssertEqual(Renewal.match(Need(title: "الرقم الجبائي"), r, [rent, health])?.id, health.id); XCTAssertEqual(Renewal.match(Need(title: "شهادة السكن"), r, [work, rent])?.id, rent.id)
+        XCTAssertEqual(Renewal.match(Need(title: "عقد العمل", kind: .contract), r, [rent, work])?.id, work.id)
+        let im = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200)).image { x in UIColor.white.setFill(); x.fill(CGRect(x: 0, y: 0, width: 300, height: 200)); UIColor.red.setFill(); x.fill(CGRect(x: 40, y: 40, width: 80, height: 60)) }
+        let two = Paper.pdf([im, im])
+        XCTAssertEqual(Send.make(two, "x", .file).map(\.1), ["x.pdf"]); XCTAssertEqual(Send.make(two, "x", .photo).count, 2); XCTAssertTrue(Send.make(two, "x", .sharp).allSatisfy { UIImage(data: $0.0) != nil })
+        let g = try XCTUnwrap(Send.make(two, "x", .scan).first); XCTAssertEqual(Paper.sheets(g.0).count, 2)
+    }
+
+    /// الأغلفة كلها على ورقتين نراها بأعيننا
+    @MainActor func testCovers() async throws {
+        let v = Vault.shared
+        var d = Doc(kind: .other, title: "بطاقة إقامة", holder: "سليم بن عمر", number: "KZ 204417", expiry: Calendar.current.date(byAdding: .day, value: 70, to: Date()), sensitive: true, groomed: 99)
+        let scan = UIGraphicsImageRenderer(size: CGSize(width: 1000, height: 630)).image { x in
+            UIColor(white: 0.95, alpha: 1).setFill(); x.fill(CGRect(x: 0, y: 0, width: 1000, height: 630)); UIColor(red: 0.2, green: 0.4, blue: 0.7, alpha: 1).setFill(); x.fill(CGRect(x: 0, y: 0, width: 1000, height: 90))
+            UIColor.gray.setFill(); x.fill(CGRect(x: 60, y: 150, width: 260, height: 330)); for i in 0..<7 { x.fill(CGRect(x: 380, y: 170 + i * 52, width: 520 - (i % 3) * 120, height: 18)) }
+        }
+        _ = v.put(d, pdf: Paper.pdf([Sheet(image: scan, mm: CGSize(width: 85.6, height: 54))]), cover: nil)
+        defer { v.remove(d) }
+        let l = Guise.shelves.flatMap(\.1), w = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for (n, part) in [Array(l.prefix(16)), Array(l.dropFirst(16)), [.wallet, .airmail, .tape, .news, .board, .keytag, .clinic, .stub]].enumerated() {
+            let docs = part.map { g -> Doc in d.guise = g.rawValue; return d }
+            let grid = VStack(spacing: 14) { ForEach(0..<((docs.count + 1) / 2), id: \.self) { r in HStack(spacing: 14) { ForEach(docs.dropFirst(r * 2).prefix(2), id: \.guise) { CardFace(doc: $0).frame(width: 361) } } } }
+                .padding(14).background(.black).environment(\.layoutDirection, n == 2 ? .leftToRight : .rightToLeft)
+            let h = UIHostingController(rootView: grid), win = UIWindow(windowScene: w), s = CGSize(width: 764, height: CGFloat((docs.count + 1) / 2) * 241.6 + 14)
+            win.frame = CGRect(origin: .zero, size: s); win.rootViewController = h; win.isHidden = false; h.view.frame = win.bounds; h.view.layoutIfNeeded()
+            try await Task.sleep(for: .seconds(3))
+            let f = UIGraphicsImageRendererFormat(); f.scale = 2
+            let im = UIGraphicsImageRenderer(size: s, format: f).image { _ in h.view.drawHierarchy(in: CGRect(origin: .zero, size: s), afterScreenUpdates: true) }
+            try im.pngData()?.write(to: URL(fileURLWithPath: "/tmp/kz-200-covers-\(n + 1).png"))
+            win.isHidden = true
+        }
+    }
+
     /// الخط والسماء في تذكرة القطار
     func testRailArt() {
         for (a, l) in RailLines.near { XCTAssertNotNil(Stations.get(a), a); for b in l { XCTAssertNotNil(Stations.get(b), b) } }

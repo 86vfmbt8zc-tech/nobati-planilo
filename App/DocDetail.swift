@@ -434,6 +434,9 @@ struct DocDetail: View {
                         // التذكرة: أبوابها أولًا. وغيرها: ما فيها أولًا، ثم ما تفعله بها
                         if isTicket { more; fields; actions } else {
                             fields.modifier(Cascade(turn: 0))
+                            // تحت الصلاحية مباشرة: ما ينقصك لتجددها
+                            if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { RenewalPanel(id: doc.id) { extra = .renewal }.source(of: "renewal", in: doors, round: 26).modifier(Cascade(turn: 1)) }
+                            if BondsPanel.any(doc, vault.docs) { BondsPanel(doc: doc) { edit() }.modifier(Cascade(turn: 1)) }
                             if doc.facts?.isEmpty == false { facts.modifier(Cascade(turn: 1)) }
                             actions.modifier(Cascade(turn: 2))
                             VStack(spacing: 18) { more }.modifier(Cascade(turn: 3))
@@ -511,7 +514,6 @@ struct DocDetail: View {
         if isTicket, doc.rail == nil { let n = Packing.count(doc); door(L("قائمة السفر"), "checklist", n.ready == n.all ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all)), "bag") { extra = .bag } }
         if doc.wears { door(L("شكل البطاقة"), "paintpalette", doc.outfit.name, "studio") { extra = .studio } }
         if !isTicket, !pages.isEmpty { door(L("وضع التسليم"), "lock.iphone", L("هذه الوثيقة فقط"), "hand") { handOver() } }
-        if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { let n = Renewal.ready(doc, vault.docs); door(L("ملف التجديد"), "checklist", L("%1$@ من %2$@", digits(n.0), digits(n.1)), "renewal") { extra = .renewal } }
     }
     /// تعطي هاتفك لموظف الاستقبال: لا يرى غير هذه الوثيقة
     private func handOver() {
@@ -635,7 +637,7 @@ struct DocDetail: View {
             action(L("معاينة"), "eye") { Native.preview(vault.url(doc), title: doc.name) }
             Menu {
                 Button(L("نسخة محمية"), systemImage: "checkmark.shield") { extra = .copy }
-                Button(L("الملف كما هو"), systemImage: "doc") { if let d = try? Data(contentsOf: vault.url(doc)) { Native.share(d, name: doc.name + ".pdf") } }
+                ForEach(Send.Form.allCases, id: \.self) { f in Button(Send.title(f), systemImage: Send.icon(f)) { if let d = try? Data(contentsOf: vault.url(doc)) { let n = doc.name; Task { await Send.go(d, n, f) } } } }
             } label: { face(L("مشاركة"), "square.and.arrow.up") }
                 .glassy(.roundedRectangle(radius: 22))
         }

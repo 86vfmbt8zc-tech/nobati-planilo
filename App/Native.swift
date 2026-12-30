@@ -1,4 +1,6 @@
 import ContactsUI
+import EventKit
+import EventKitUI
 import UniformTypeIdentifiers
 import PassKit
 import QuickLook
@@ -123,19 +125,43 @@ enum Native {
     static func closePreview() { previewing?.dismiss(animated: false) }
 
     /// نسخة باسم مفهوم، تُحذف بعد المشاركة
-    static func share(_ data: Data, name: String) {
-        guard let top else { return }
+    static func share(_ data: Data, name: String) { share([(data, name)]) }
+    static func share(_ files: [(Data, String)]) {
+        guard let top, !files.isEmpty else { return }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let safe = name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: " ")
-        let f = dir.appendingPathComponent(safe)
+        var out: [URL] = []
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try data.write(to: f, options: [.atomic, .completeFileProtection])
+            for (data, name) in files {
+                let f = dir.appendingPathComponent(name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: " "))
+                try data.write(to: f, options: [.atomic, .completeFileProtection])
+                out.append(f)
+            }
         } catch { return }
-        let vc = UIActivityViewController(activityItems: [f], applicationActivities: nil)
+        let vc = UIActivityViewController(activityItems: out, applicationActivities: nil)
         vc.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: dir) }
         vc.popoverPresentationController?.sourceView = top.view
         top.present(vc, animated: true)
+    }
+
+    /// موعد في تقويم أبل، بشاشتها هي: تراه وتحفظه أنت
+    static func remind(_ title: String, _ day: Date, monthly: Bool = false) {
+        guard let top else { return }
+        let store = EKEventStore(), e = EKEvent(eventStore: store), vc = EKEventEditViewController(), d = EventDelegate()
+        e.title = title
+        e.isAllDay = true
+        e.startDate = day
+        e.endDate = day
+        e.addAlarm(EKAlarm(relativeOffset: -15 * 3600))
+        if monthly { e.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: nil)) }
+        vc.eventStore = store
+        vc.event = e
+        vc.editViewDelegate = d
+        keep = d
+        top.present(vc, animated: true)
+    }
+    private final class EventDelegate: NSObject, EKEventEditViewDelegate {
+        func eventEditViewController(_ c: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) { c.dismiss(animated: true) }
     }
 
     private final class ScanDelegate: NSObject, VNDocumentCameraViewControllerDelegate {

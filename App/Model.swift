@@ -104,6 +104,8 @@ struct Doc: Codable, Identifiable, Hashable {
     var rail: Rail?                 // لتذكرة القطار
     var apart: [UUID]?              // للتذكرة: قطارات قلت إنها ليست من هذه السفرة
     var needs: [Need]?              // للإقامة: ملف التجديد
+    var needed: Int?                // بأي نسخة من القائمة حُفظ ملف التجديد
+    var parked: Parked?             // للسيارة: أين أوقفتها
     var packing: [PackItem]?        // للتذكرة: قائمة السفر
     var start: Date?                // للحجز: وقت الدخول. ولتذكرة القطار: وقت الانطلاق
     var place: String?              // عنوان الفندق
@@ -154,6 +156,12 @@ struct Doc: Codable, Identifiable, Hashable {
         if n <= (kind == .passport ? 180 : 90) { return (L("تنتهي الصلاحية بعد %@", spanText(days: n)), true) }
         return (L("الصلاحية حتى %@", dateText(e)), false)
     }
+}
+
+/// مكان أوقفت فيه السيارة، ومتى
+struct Parked: Codable, Hashable {
+    var lat: Double, lon: Double
+    var at = Date()
 }
 
 /// ورقة يحتاجها ملف التجديد

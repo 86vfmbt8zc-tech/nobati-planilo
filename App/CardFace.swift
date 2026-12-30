@@ -51,7 +51,7 @@ struct CardFace: View, Equatable {
             .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous)
-                    .strokeBorder(.white.opacity(guise == .folder ? 0 : 0.14), lineWidth: 0.5)
+                    .strokeBorder(.white.opacity(guise == .folder || guise == .stub ? 0 : 0.14), lineWidth: 0.5)
             }
             .drawingGroup()
             .dynamicTypeSize(...DynamicTypeSize.xLarge)

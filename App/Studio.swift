@@ -67,8 +67,12 @@ struct Studio: View {
     private func ring(_ on: Bool, _ r: CGFloat) -> some View { RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(on ? Color.accentColor : .clear, lineWidth: 2.5) }
 
     private var shapes: some View {
+        VStack(alignment: .leading, spacing: 18) { ForEach(Array(Guise.shelves.enumerated()), id: \.offset) { _, s in VStack(alignment: .leading, spacing: 8) { Text(s.0).font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).padding(.horizontal, 6); shelf(s.1) } } }
+            .padding(.horizontal, 14)
+    }
+    private func shelf(_ l: [Guise]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 12) {
-            ForEach(Guise.allCases) { g in
+            ForEach(l) { g in
                 Button { tap(.light); withAnimation { doc.guise = g.rawValue } } label: {
                     VStack(spacing: 5) {
                         Mini(doc: with(g), cover: g == .seal ? cover : nil).padding(5).overlay { ring(doc.outfit == g, 14) }
@@ -80,7 +84,6 @@ struct Studio: View {
                 .accessibilityLabel(L("شكل %@", g.name)).accessibilityAddTraits(doc.outfit == g ? .isSelected : []).accessibilityIdentifier("guise-\(g.rawValue)")
             }
         }
-        .padding(.horizontal, 14)
     }
     private func with(_ g: Guise) -> Doc { var d = doc; d.guise = g.rawValue; return d }
 
