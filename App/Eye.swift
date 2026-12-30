@@ -22,9 +22,18 @@ final class Eye {
     func look(_ h: VNImageRequestHandler, tall: Bool) -> [Hit] {
         let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
         let halves = tall ? [CGRect(x: 0, y: 0, width: 1, height: 0.5625), CGRect(x: 0, y: 0.4375, width: 1, height: 0.5625)] : [CGRect(x: 0, y: 0, width: 0.5625, height: 1), CGRect(x: 0.4375, y: 0, width: 0.5625, height: 1)]
-        let phones = model.map { m in ([whole] + halves).map { r in let q = VNCoreMLRequest(model: m); q.imageCropAndScaleOption = .scaleFit; q.regionOfInterest = r; return q } } ?? []
+        var phones: [VNCoreMLRequest] = []
+        if let model {
+            for r in [whole] + halves {
+                let q = VNCoreMLRequest(model: model)
+                q.imageCropAndScaleOption = .scaleFit
+                q.regionOfInterest = r
+                phones.append(q)
+            }
+        }
         let focus = VNGenerateObjectnessBasedSaliencyImageRequest()
-        try? h.perform(phones + [focus])
+        let first: [VNRequest] = phones
+        try? h.perform(first + [focus])
         var hits: [Hit] = []
         for q in phones {
             for o in q.results as? [VNRecognizedObjectObservation] ?? [] {
@@ -36,7 +45,7 @@ final class Eye {
             let r = b.boundingBox.insetBy(dx: -b.boundingBox.width * 0.12, dy: -b.boundingBox.height * 0.12).intersection(whole)
             if r.width > 0.08, r.height > 0.08, r.width * r.height < 0.8 { parts.append(r) }
         }
-        let asks = parts.map { r in let q = VNClassifyImageRequest(); q.regionOfInterest = r; return q }
+        let asks: [VNClassifyImageRequest] = parts.map { r in let q = VNClassifyImageRequest(); q.regionOfInterest = r; return q }
         try? h.perform(asks)
         for q in asks { for c in q.results ?? [] { if let l = Self.names[c.identifier], c.confidence > 0.1 { hits.append(Hit(lens: l, sure: c.confidence)) } } }
         return hits.sorted { $0.sure > $1.sure }
