@@ -138,7 +138,7 @@ struct DocDetail: View {
             .grown(from: e.rawValue, in: doors)
         }
         .onChange(of: vault.edits[doc.id]) { _, _ in Task { await reload() } }
-        .onChange(of: settled) { _, on in if on, doc.sensitive { veiled = shield && Shield.wanted; Task { await look.start() } } else { veiled = false; look.stop() } }
+        .onChange(of: settled) { _, on in if on, doc.sensitive { veiled = shield && Shield.wanted; Task { await look.start(ask: true) } } else { veiled = false; look.stop() } }
         .onChange(of: shield) { _, on in veiled = settled && doc.sensitive && on && Shield.wanted }
         .onDisappear { look.stop() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in if veiled { warn(L("لم تظهر الوثيقة في لقطة الشاشة")) } }
@@ -179,11 +179,13 @@ struct DocDetail: View {
         try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         guard !Task.isCancelled else { return }
         gleam += 1
+        if doc.sensitive { look.warm() }
         // المقفلة تطلب بصمة الوجه وحدها، ثم تنتظر أن تسحبها
         if doc.sensitive { await ask() } else { step = .done; await load(); await reveal() }
     }
 
     private func leave() {
+        look.stop()
         settled = false
         shown = false
         zoomed = false
@@ -241,6 +243,7 @@ struct DocDetail: View {
         let answer: FaceGate.Answer = await Door.shared.used() ? .ok : FaceGate.ask(L("لفتح «%@»", doc.name))
         switch answer {
         case .ok:
+            Task { await look.start(ask: false) }          // ينظر قبل أن تنفتح، فلا تفوته أول لحظة
             Task { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) }       // مع اكتمال علامة النجاح
             withAnimation(.spring(duration: 0.3)) { step = .done }
             // الصفحات تُقرأ أثناء علامة النجاح، فتنفتح مع إصبعك بلا انتظار

@@ -19,8 +19,15 @@ final class KhaznaTests: XCTestCase {
         FaceGate.miss()
         XCTAssertEqual(FaceGate.wait, 5)
         d.removeObject(forKey: "gate-until")
-        XCTAssertEqual(Watch.judge([Eye.Hit(lens: .phone, sure: 0.2)]), nil)
-        XCTAssertEqual(Watch.judge([Eye.Hit(lens: .phone, sure: 0.9)]), .phone)
+        // الواضح يغطي من أول نظرة، والمشكوك فيه من الثانية، ولا ينكشف قبل ثانية من آخر مرة رأيناه
+        var j = Watch.Judge()
+        XCTAssertNil(j.take([Eye.Hit(lens: .phone, sure: 0.2)], at: 0))
+        XCTAssertEqual(j.take([Eye.Hit(lens: .phone, sure: 0.9)], at: 0.03)?.lens, .phone)
+        XCTAssertNil(j.take([], at: 0.5))
+        let gone = j.take([], at: 1.4)
+        XCTAssertNotNil(gone); XCTAssertNil(gone?.lens)
+        XCTAssertNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 2))
+        XCTAssertNotNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 2.03))
         XCTAssertNotNil(Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
         XCTAssertTrue(Shield.works)
     }

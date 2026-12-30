@@ -9,6 +9,7 @@ final class Lookout: ObservableObject {
     static let shared = Lookout()
     static let slot = "lookout"
     static var wanted: Bool { UserDefaults.standard.object(forKey: slot) as? Bool ?? true }
+    private static var allowed: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }
     /// رفضت الكاميرا من قبل، فلا نستطيع أن ننظر
     static var blocked: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
 
@@ -17,20 +18,24 @@ final class Lookout: ObservableObject {
     private var watch: Watch?
     private var turn = 0
 
-    func start() async {
+    /// العين تُحمَّل قبل أن تحتاجها، فأول نظرة لا تنتظر
+    func warm() { if !Demo.on, Self.wanted, Self.allowed { Watch.wake() } }
+
+    /// ask: الوثيقة مفتوحة أمامك، فيمكن أن نطلب إذن الكاميرا أول مرة. وإلا نبدأ بصمت قبل أن تنفتح
+    func start(ask: Bool) async {
         guard watch == nil, Self.wanted else { return }
-        turn += 1
-        let t = turn
-        trusted = false
         if Demo.on {
-            guard Demo.watched else { return }
+            guard ask, Demo.watched else { return }
+            turn += 1
+            let t = turn
             try? await Task.sleep(for: .seconds(1.6))
-            if t == turn { hear(.phone, t) }
+            hear(.phone, t)
             return
         }
-        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined { await FaceGate.quiet { _ = await AVCaptureDevice.requestAccess(for: .video) } }
-        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized, t == turn else { return }
-        let w = Watch { l in Task { @MainActor in Lookout.shared.hear(l, t) } }
+        let t = turn
+        if ask, AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined { await FaceGate.quiet { _ = await AVCaptureDevice.requestAccess(for: .video) } }
+        guard Self.allowed, t == turn, watch == nil else { return }
+        let w = Watch { l in DispatchQueue.main.async { MainActor.assumeIsolated { Lookout.shared.hear(l, t) } } }
         watch = w
         w.run()
     }
@@ -49,61 +54,99 @@ final class Lookout: ObservableObject {
         withAnimation(.easeOut(duration: 0.35)) { seen = nil }
     }
 
+    /// يظهر الضباب في لحظته بلا حركة، ويزول بهدوء
     private func hear(_ l: Eye.Lens?, _ t: Int) {
         guard t == turn, !trusted, l != seen else { return }
-        if l != nil, seen == nil { haptic(.warning) }
-        withAnimation(l == nil ? .easeInOut(duration: 0.6) : .easeOut(duration: 0.16)) { seen = l }
+        if l == nil { withAnimation(.easeInOut(duration: 0.4)) { seen = nil } } else {
+            let first = seen == nil
+            var now = Transaction()
+            now.disablesAnimations = true
+            withTransaction(now) { seen = l }
+            if first { haptic(.warning) }
+        }
     }
 }
 
-/// الكاميرا نفسها: نظرة كل نصف ثانية تقريبًا. يكفي أن تتفق نظرتان ليظهر الضباب، ويزول بعد أربع لا ترى شيئًا
+/// الكاميرا نفسها: ننظر في كل صورة تصل، ولا ننتظر تأكيدًا إن كان الشكل واضحًا. والمشكوك فيه يحتاج نظرتين متتاليتين
 final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    private static let line = DispatchQueue(label: "khazna.lookout", qos: .userInteractive)
+    nonisolated(unsafe) private static var eye: Eye?        // لا يُلمس إلا من line
     private let session = AVCaptureSession()
-    private let line = DispatchQueue(label: "khazna.lookout", qos: .userInitiated)
     private let tell: @Sendable (Eye.Lens?) -> Void
-    private var eye: Eye?
-    private var last = 0.0
-    private var looks: [Eye.Lens?] = []
-    private var on = false
+    private var turn = 0, last = 0.0
+    private var judge = Judge()
 
     init(_ tell: @escaping @Sendable (Eye.Lens?) -> Void) { self.tell = tell }
 
+    /// تُحمَّل وتنظر مرة إلى صورة فارغة: أول نظرة هي الأبطأ
+    static func wake() {
+        line.async {
+            guard eye == nil else { return }
+            let e = Eye(url: Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
+            var b: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 720, 1280, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &b)
+            if let b { for t in 0..<2 { _ = e.look(VNImageRequestHandler(cvPixelBuffer: b), turn: t) } }
+            eye = e
+        }
+    }
+
     func run() {
-        line.async { [self] in
+        Self.line.async { [self] in
             guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front), let i = try? AVCaptureDeviceInput(device: d), session.canAddInput(i) else { return }
-            eye = Eye(url: Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
             session.beginConfiguration()
             session.automaticallyConfiguresApplicationAudioSession = false
             session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
             session.addInput(i)
             let o = AVCaptureVideoDataOutput()
-            o.alwaysDiscardsLateVideoFrames = true
-            o.setSampleBufferDelegate(self, queue: line)
+            o.alwaysDiscardsLateVideoFrames = true          // دائمًا أحدث صورة، لا صف ينتظر
+            o.setSampleBufferDelegate(self, queue: Self.line)
             if session.canAddOutput(o) { session.addOutput(o) }
             if let c = o.connection(with: .video), c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
             session.commitConfiguration()
-            // نظرات قليلة تكفي، فلا يسخن الهاتف
-            if let r = d.activeFormat.videoSupportedFrameRateRanges.first, (try? d.lockForConfiguration()) != nil {
-                d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: CMTimeScale(max(10, r.minFrameRate.rounded(.up))))
+            // ثلاثون صورة في الثانية حتى في الظلام، فلا تطول اللحظة بين صورتين
+            if d.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }), (try? d.lockForConfiguration()) != nil {
+                d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
+                d.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
                 d.unlockForConfiguration()
             }
             session.startRunning()
         }
+        Self.wake()
     }
-    func halt() { line.async { [self] in session.stopRunning(); eye = nil } }
+    func halt() { Self.line.async { [self] in session.stopRunning() } }
 
     func captureOutput(_ o: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
-        let now = CACurrentMediaTime()
-        guard now - last > 0.4, let eye, let p = CMSampleBufferGetImageBuffer(b) else { return }
+        let now = CACurrentMediaTime(), heat = ProcessInfo.processInfo.thermalState
+        // هاتف ساخن: نظرات أقل، ولا نتوقف
+        guard now - last >= (heat == .critical ? 0.5 : heat == .serious ? 0.15 : 0), let eye = Self.eye, let p = CMSampleBufferGetImageBuffer(b) else { return }
         last = now
+        turn += 1
         let tall = CVPixelBufferGetHeight(p) > CVPixelBufferGetWidth(p)
-        looks = Array((looks + [Self.judge(eye.look(VNImageRequestHandler(cvPixelBuffer: p, orientation: tall ? .up : .right), tall: true))]).suffix(4))
-        let hits = looks.compactMap { $0 }
-        if !on, looks.suffix(3).compactMap({ $0 }).count >= 2 { on = true } else if on, looks.count == 4, hits.isEmpty { on = false }
-        tell(on ? hits.last : nil)
+        if let l = judge.take(eye.look(VNImageRequestHandler(cvPixelBuffer: p, orientation: tall ? .up : .right), turn: turn), at: now) { tell(l.lens) }
     }
 
-    static func judge(_ l: [Eye.Hit]) -> Eye.Lens? { l.first { $0.sure >= ($0.lens == .phone ? 0.6 : 0.5) }?.lens }
+    /// متى نغطي ومتى نكشف
+    struct Judge {
+        struct Word { var lens: Eye.Lens? }
+        private var on: Eye.Lens?
+        private var maybe = 0           // كم نظرة متتالية فيها شك
+        private var last = 0.0          // آخر مرة رأينا فيها شيئًا
+        /// يرجع الحال فقط حين يتغير
+        mutating func take(_ l: [Eye.Hit], at t: Double) -> Word? {
+            let clear = l.first { $0.sure >= ($0.lens == .phone ? 0.5 : 0.6) }, faint = l.first { $0.sure >= ($0.lens == .phone ? 0.28 : 0.4) }
+            maybe = faint == nil ? 0 : maybe + 1
+            // وهو مغطى يكفي الشك ليبقى مغطى
+            if let h = clear ?? (maybe >= 2 || on != nil ? faint : nil) {
+                last = t
+                guard on == nil else { return nil }
+                on = h.lens
+                return Word(lens: h.lens)
+            }
+            guard on != nil, t - last > 1.2 else { return nil }
+            on = nil
+            return Word(lens: nil)
+        }
+    }
 }
 
 // MARK: الضباب والتحذير

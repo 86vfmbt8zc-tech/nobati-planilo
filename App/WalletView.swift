@@ -99,7 +99,7 @@ struct WalletView: View {
         }
         .onChange(of: router.target, initial: true) { _, _ in follow() }
         .onChange(of: vault.loaded) { _, _ in follow() }
-        .onChange(of: vault.loaded && !door.shut, initial: true) { _, on in if on { risen = true } }
+        .onChange(of: vault.loaded && !door.shut, initial: true) { _, on in if on { risen = true; Task { try? await Task.sleep(for: .seconds(1.5)); Lookout.shared.warm() } } }
         .onChange(of: hand.on) { _, on in if !on { Task { await door.come() }; follow() } }
         .onChange(of: door.shut) { _, s in if !s { follow() } }
         .onChange(of: phase) { _, p in guardScreen(p) }

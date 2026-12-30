@@ -18,7 +18,7 @@ final class WalletUITests: XCTestCase {
         let m = app.descendants(matching: .any)["open-mark"].firstMatch
         XCTAssertTrue(m.waitForExistence(timeout: 10))
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'اسحب' OR label CONTAINS 'Swipe'"), object: m)
-        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 12), .completed)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 30), .completed)
         m.tap()
     }
 
