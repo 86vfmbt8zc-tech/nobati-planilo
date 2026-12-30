@@ -1153,7 +1153,7 @@
 1152	Bloquear capturas de tela
 1153	Avisar se filmarem minha tela
 1154	Permita a câmera ao Khazna nos ajustes, senão ele não vê quem filma você.
-1155	A câmera frontal só funciona com um documento bloqueado aberto. Procura um telefone ou câmera e não salva imagens.
+1155	A câmera frontal só funciona com um documento bloqueado aberto. Procura um telefone, uma câmera ou alguém olhando com você, e não salva imagens.
 1156	Protegido contra capturas
 1157	%1$@ %2$@
 1158	Líquido
@@ -1171,3 +1171,7 @@
 1170	Comunicação de contrato do empregador
 1171	Formulário do pedido
 1172	Quatro fotos de identidade
+1173	Alguém está olhando sua tela
+1174	O documento fica oculto até você permitir
+1175	Deixo olhar
+1176	Avisar se alguém olhar comigo

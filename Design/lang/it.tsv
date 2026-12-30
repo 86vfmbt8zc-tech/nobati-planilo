@@ -1153,7 +1153,7 @@
 1152	Blocca gli screenshot
 1153	Avvisami se riprendono lo schermo
 1154	Consenti la fotocamera a Khazna dalle impostazioni del telefono, altrimenti non può vedere chi ti riprende.
-1155	La fotocamera frontale lavora solo mentre un documento protetto è aperto. Cerca un telefono o una fotocamera e non salva immagini.
+1155	La fotocamera frontale lavora solo mentre un documento protetto è aperto. Cerca un telefono, una fotocamera o chi guarda con te, e non salva immagini.
 1156	Protetto dagli screenshot
 1157	%1$@ %2$@
 1158	Netto
@@ -1171,3 +1171,7 @@
 1170	Comunicazione di assunzione
 1171	Modulo di domanda
 1172	Quattro fototessere
+1173	Qualcuno guarda il tuo schermo
+1174	Il documento è nascosto finché non lo consenti
+1175	Può guardare
+1176	Avvisami se qualcuno guarda con me

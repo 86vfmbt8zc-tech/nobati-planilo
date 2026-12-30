@@ -46,7 +46,7 @@ enum Demo {
         return u
     }() : nil
     /// كأن هاتفًا وُجّه إلى الشاشة
-    static let watched = on && ProcessInfo.processInfo.arguments.contains("-watched")
+    static let watched: Eye.Lens? = !on ? nil : ProcessInfo.processInfo.arguments.contains("-watched") ? .phone : ProcessInfo.processInfo.arguments.contains("-peek") ? .person : nil
     /// منع اللقطة يعمل في التجارب حين نطلبه، وإلا خرجت صورها فارغة
     static let guarded = on && ProcessInfo.processInfo.arguments.contains("-guard")
     /// كأن التطبيق أُغلق والهاتف في وضع التسليم
@@ -298,7 +298,7 @@ enum Demo {
     static let meter: Void = ()
     static let wire: (() async throws -> Wire)? = nil
     static let folder: URL? = nil
-    static let watched = false
+    static let watched: Eye.Lens? = nil
     static let guarded = false
     static let handed = false
     static let portrait: UIImage? = nil

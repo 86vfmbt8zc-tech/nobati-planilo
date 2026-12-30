@@ -1153,7 +1153,7 @@
 "امنع لقطة الشاشة" = "Bloquer les captures d’écran";
 "نبّهني إذا صُوّرت شاشتي" = "M’avertir si on filme mon écran";
 "اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك." = "Autorisez l’appareil photo pour Khazna dans les réglages, sinon il ne verra pas qui vous filme.";
-"الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا، ولا تحفظ صورة." = "La caméra avant ne marche que lorsqu’un document verrouillé est ouvert. Elle cherche un téléphone ou un appareil photo et n’enregistre aucune image.";
+"الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا أو شخص ينظر معك، ولا تحفظ صورة." = "La caméra avant ne marche que lorsqu’un document verrouillé est ouvert. Elle cherche un téléphone, un appareil photo ou quelqu’un qui regarde avec vous, et n’enregistre aucune image.";
 "محمية من لقطة الشاشة" = "Protégé des captures d’écran";
 "%1$@ %2$@" = "%1$@ %2$@";
 "الصافي" = "Net";
@@ -1171,3 +1171,7 @@
 "إشعار العقد من صاحب العمل" = "Déclaration d’embauche de l’employeur";
 "استمارة الطلب" = "Formulaire de demande";
 "أربع صور شمسية" = "Quatre photos d’identité";
+"شخص ينظر إلى شاشتك" = "Quelqu’un regarde votre écran";
+"الوثيقة مخفية حتى تسمح له" = "Le document est masqué jusqu’à votre accord";
+"أسمح له" = "Je l’autorise";
+"نبّهني إذا نظر شخص معي" = "M’avertir si quelqu’un regarde avec moi";

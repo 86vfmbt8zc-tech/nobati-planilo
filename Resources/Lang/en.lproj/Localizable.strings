@@ -1153,7 +1153,7 @@
 "امنع لقطة الشاشة" = "Block screenshots";
 "نبّهني إذا صُوّرت شاشتي" = "Warn me if my screen is filmed";
 "اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك." = "Allow the camera for Khazna in the phone’s settings, otherwise it can’t see who is filming you.";
-"الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا، ولا تحفظ صورة." = "The front camera works only while a locked document is open in front of you. It looks for a phone or a camera, and saves no picture.";
+"الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا أو شخص ينظر معك، ولا تحفظ صورة." = "The front camera works only while a locked document is open in front of you. It looks for a phone, a camera or someone looking with you, and saves no picture.";
 "محمية من لقطة الشاشة" = "Protected from screenshots";
 "%1$@ %2$@" = "%1$@ %2$@";
 "الصافي" = "Net pay";
@@ -1171,3 +1171,7 @@
 "إشعار العقد من صاحب العمل" = "Employment notice from the employer";
 "استمارة الطلب" = "Application form";
 "أربع صور شمسية" = "Four passport photos";
+"شخص ينظر إلى شاشتك" = "Someone is looking at your screen";
+"الوثيقة مخفية حتى تسمح له" = "The document is hidden until you allow it";
+"أسمح له" = "Let them look";
+"نبّهني إذا نظر شخص معي" = "Warn me if someone looks with me";

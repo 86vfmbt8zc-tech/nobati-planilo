@@ -1153,7 +1153,7 @@
 1152	Bloquer les captures d’écran
 1153	M’avertir si on filme mon écran
 1154	Autorisez l’appareil photo pour Khazna dans les réglages, sinon il ne verra pas qui vous filme.
-1155	La caméra avant ne marche que lorsqu’un document verrouillé est ouvert. Elle cherche un téléphone ou un appareil photo et n’enregistre aucune image.
+1155	La caméra avant ne marche que lorsqu’un document verrouillé est ouvert. Elle cherche un téléphone, un appareil photo ou quelqu’un qui regarde avec vous, et n’enregistre aucune image.
 1156	Protégé des captures d’écran
 1157	%1$@ %2$@
 1158	Net
@@ -1171,3 +1171,7 @@
 1170	Déclaration d’embauche de l’employeur
 1171	Formulaire de demande
 1172	Quatre photos d’identité
+1173	Quelqu’un regarde votre écran
+1174	Le document est masqué jusqu’à votre accord
+1175	Je l’autorise
+1176	M’avertir si quelqu’un regarde avec moi

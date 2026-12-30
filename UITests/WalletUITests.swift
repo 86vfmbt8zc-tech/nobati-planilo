@@ -847,6 +847,15 @@ final class WalletUITests: XCTestCase {
         lost.tap()
         sleep(3)
         shot("215-lost")
+        // شخص ينظر معك
+        open("-home", "-peek", "-moving", "-dark")
+        XCTAssertTrue(pass().waitForExistence(timeout: 40))
+        sleep(2)
+        pass().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        unlock()
+        XCTAssertTrue(trust.waitForExistence(timeout: 15))
+        sleep(1)
+        shot("218-peek")
         // ما يخرج في لقطة الشاشة
         open("-home", "-guard", "-dark")
         XCTAssertTrue(pass().waitForExistence(timeout: 40))

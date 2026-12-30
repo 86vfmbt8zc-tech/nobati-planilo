@@ -26,8 +26,12 @@ final class KhaznaTests: XCTestCase {
         XCTAssertNil(j.take([], at: 0.5))
         let gone = j.take([], at: 1.4)
         XCTAssertNotNil(gone); XCTAssertNil(gone?.lens)
-        XCTAssertNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 2))
-        XCTAssertNotNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 2.03))
+        // شخص يمر لا يُحسب، ومن يبقى ينظر يُحسب
+        XCTAssertNil(j.take([Eye.Hit(lens: .person, sure: 0.9)], at: 1.5))
+        XCTAssertEqual(j.take([Eye.Hit(lens: .person, sure: 0.9)], at: 1.8), Sight(person: true))
+        XCTAssertEqual(j.take([], at: 3.1), Sight())
+        XCTAssertNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 4))
+        XCTAssertNotNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 4.03))
         XCTAssertNotNil(Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
         XCTAssertTrue(Shield.works)
     }

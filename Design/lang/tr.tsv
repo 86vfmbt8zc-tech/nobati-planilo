@@ -1153,7 +1153,7 @@
 1152	Ekran görüntüsünü engelle
 1153	Ekranım çekilirse uyar
 1154	Telefon ayarlarından Khazna’ya kamera izni ver, yoksa seni çekeni göremez.
-1155	Ön kamera yalnızca kilitli bir belge açıkken çalışır. Telefon veya kamera arar, görüntü kaydetmez.
+1155	Ön kamera yalnızca kilitli bir belge açıkken çalışır. Telefon, kamera veya seninle bakan birini arar, görüntü kaydetmez.
 1156	Ekran görüntüsüne karşı korumalı
 1157	%1$@ %2$@
 1158	Net
@@ -1171,3 +1171,7 @@
 1170	İşverenin işe giriş bildirimi
 1171	Başvuru formu
 1172	Dört vesikalık fotoğraf
+1173	Biri ekranına bakıyor
+1174	İzin verene kadar belge gizli
+1175	İzin veriyorum
+1176	Biri benimle bakarsa uyar

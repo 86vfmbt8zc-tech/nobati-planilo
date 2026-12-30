@@ -2,7 +2,7 @@ import AVFoundation
 import SwiftUI
 import Vision
 
-/// يحرس الوثيقة المقفلة وهي مفتوحة: الكاميرا الأمامية تنظر، وإذا رأت هاتفًا أو كاميرا غطّى الضباب الوثيقة وحدها.
+/// يحرس الوثيقة المقفلة وهي مفتوحة: الكاميرا الأمامية تنظر، وإذا رأت هاتفًا أو كاميرا أو شخصًا ينظر معك غطّى الضباب الوثيقة وحدها.
 /// تعمل ما دامت الوثيقة أمامك فقط، ولا تحفظ صورة ولا ترسلها
 @MainActor
 final class Lookout: ObservableObject {
@@ -13,8 +13,12 @@ final class Lookout: ObservableObject {
     /// رفضت الكاميرا من قبل، فلا نستطيع أن ننظر
     static var blocked: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
 
+    /// شخص ينظر معك: خيار وحده، فقد لا يزعجك
+    static let people = "lookout-people"
+
     @Published private(set) var seen: Eye.Lens?
-    private var trusted = false                 // سمحت أنت هذه المرة
+    private var sight = Sight()
+    private var okLens = false, okPeople = false        // سمحت أنت، حتى تُغلق الوثيقة
     private var watch: Watch?
     private var turn = 0
 
@@ -25,17 +29,17 @@ final class Lookout: ObservableObject {
     func start(ask: Bool) async {
         guard watch == nil, Self.wanted else { return }
         if Demo.on {
-            guard ask, Demo.watched else { return }
+            guard ask, let l = Demo.watched else { return }
             turn += 1
             let t = turn
             try? await Task.sleep(for: .seconds(1.6))
-            hear(.phone, t)
+            hear(l == .person ? Sight(person: true) : Sight(lens: l), t)
             return
         }
         let t = turn
         if ask, AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined { await FaceGate.quiet { _ = await AVCaptureDevice.requestAccess(for: .video) } }
         guard Self.allowed, t == turn, watch == nil else { return }
-        let w = Watch { l in DispatchQueue.main.async { MainActor.assumeIsolated { Lookout.shared.hear(l, t) } } }
+        let w = Watch(people: UserDefaults.standard.object(forKey: Self.people) as? Bool ?? true) { l in DispatchQueue.main.async { MainActor.assumeIsolated { Lookout.shared.hear(l, t) } } }
         watch = w
         w.run()
     }
@@ -44,20 +48,28 @@ final class Lookout: ObservableObject {
         turn += 1
         watch?.halt()
         watch = nil
-        trusted = false
+        okLens = false
+        okPeople = false
+        sight = Sight()
         if seen != nil { seen = nil }
     }
 
-    /// أنت راضٍ: موظف يصوّر جوازك مثلًا. حتى تُغلق الوثيقة
+    /// أنت راضٍ. من سمحت له بالنظر لا يفتح الباب لهاتف يصوّر
     func trust() {
-        trusted = true
-        withAnimation(.easeOut(duration: 0.35)) { seen = nil }
+        if seen == .person { okPeople = true } else { okLens = true }
+        show(easing: 0.35)
     }
 
     /// يظهر الضباب في لحظته بلا حركة، ويزول بهدوء
-    private func hear(_ l: Eye.Lens?, _ t: Int) {
-        guard t == turn, !trusted, l != seen else { return }
-        if l == nil { withAnimation(.easeInOut(duration: 0.4)) { seen = nil } } else {
+    private func hear(_ s: Sight, _ t: Int) {
+        guard t == turn else { return }
+        sight = s
+        show(easing: 0.4)
+    }
+    private func show(easing d: Double) {
+        let l = !okLens && sight.lens != nil ? sight.lens : !okPeople && sight.person ? .person : nil
+        guard l != seen else { return }
+        if l == nil { withAnimation(.easeInOut(duration: d)) { seen = nil } } else {
             let first = seen == nil
             var now = Transaction()
             now.disablesAnimations = true
@@ -67,16 +79,20 @@ final class Lookout: ObservableObject {
     }
 }
 
+/// ما أمام الشاشة الآن
+struct Sight: Equatable { var lens: Eye.Lens?; var person = false }
+
 /// الكاميرا نفسها: ننظر في كل صورة تصل، ولا ننتظر تأكيدًا إن كان الشكل واضحًا. والمشكوك فيه يحتاج نظرتين متتاليتين
 final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private static let line = DispatchQueue(label: "khazna.lookout", qos: .userInteractive)
     nonisolated(unsafe) private static var eye: Eye?        // لا يُلمس إلا من line
     private let session = AVCaptureSession()
-    private let tell: @Sendable (Eye.Lens?) -> Void
+    private let tell: @Sendable (Sight) -> Void
+    private let people: Bool
     private var turn = 0, last = 0.0
     private var judge = Judge()
 
-    init(_ tell: @escaping @Sendable (Eye.Lens?) -> Void) { self.tell = tell }
+    init(people: Bool, _ tell: @escaping @Sendable (Sight) -> Void) { self.people = people; self.tell = tell }
 
     /// تُحمَّل وتنظر مرة إلى صورة فارغة: أول نظرة هي الأبطأ
     static func wake() {
@@ -84,7 +100,7 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             guard eye == nil else { return }
             let e = Eye(url: Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
             var b: CVPixelBuffer?
-            CVPixelBufferCreate(nil, 720, 1280, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &b)
+            CVPixelBufferCreate(nil, 1080, 1920, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &b)
             if let b { for t in 0..<2 { _ = e.look(VNImageRequestHandler(cvPixelBuffer: b), turn: t) } }
             eye = e
         }
@@ -95,7 +111,7 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front), let i = try? AVCaptureDeviceInput(device: d), session.canAddInput(i) else { return }
             session.beginConfiguration()
             session.automaticallyConfiguresApplicationAudioSession = false
-            session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
+            session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
             session.addInput(i)
             let o = AVCaptureVideoDataOutput()
             o.alwaysDiscardsLateVideoFrames = true          // دائمًا أحدث صورة، لا صف ينتظر
@@ -122,29 +138,34 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
         last = now
         turn += 1
         let tall = CVPixelBufferGetHeight(p) > CVPixelBufferGetWidth(p)
-        if let l = judge.take(eye.look(VNImageRequestHandler(cvPixelBuffer: p, orientation: tall ? .up : .right), turn: turn), at: now) { tell(l.lens) }
+        let l = eye.look(VNImageRequestHandler(cvPixelBuffer: p, orientation: tall ? .up : .right), turn: turn)
+        if let s = judge.take(people ? l : l.filter { $0.lens != .person }, at: now) { tell(s) }
     }
 
     /// متى نغطي ومتى نكشف
     struct Judge {
-        struct Word { var lens: Eye.Lens? }
-        private var on: Eye.Lens?
+        private var now = Sight()
         private var maybe = 0           // كم نظرة متتالية فيها شك
-        private var last = 0.0          // آخر مرة رأينا فيها شيئًا
+        private var last = 0.0          // آخر مرة رأينا فيها آلة تصوير
+        private var came: Double?, left = 0.0       // متى جاء الشخص، ومتى رأيناه آخر مرة
+
         /// يرجع الحال فقط حين يتغير
-        mutating func take(_ l: [Eye.Hit], at t: Double) -> Word? {
+        mutating func take(_ all: [Eye.Hit], at t: Double) -> Sight? {
+            let was = now, l = all.filter { $0.lens != .person }
             let clear = l.first { $0.sure >= ($0.lens == .phone ? 0.5 : 0.6) }, faint = l.first { $0.sure >= ($0.lens == .phone ? 0.28 : 0.4) }
             maybe = faint == nil ? 0 : maybe + 1
             // وهو مغطى يكفي الشك ليبقى مغطى
-            if let h = clear ?? (maybe >= 2 || on != nil ? faint : nil) {
+            if let h = clear ?? (maybe >= 2 || now.lens != nil ? faint : nil) {
                 last = t
-                guard on == nil else { return nil }
-                on = h.lens
-                return Word(lens: h.lens)
-            }
-            guard on != nil, t - last > 1.2 else { return nil }
-            on = nil
-            return Word(lens: nil)
+                if now.lens == nil { now.lens = h.lens }
+            } else if t - last > 1.2 { now.lens = nil }
+            // من يمر أمامك لا ينظر: نعدّه ناظرًا بعد ربع ثانية
+            if all.contains(where: { $0.lens == .person }) {
+                left = t
+                if came == nil { came = t }
+                if t - (came ?? t) >= 0.25 { now.person = true }
+            } else if t - left > (now.person ? 1.2 : 0.2) { came = nil; now.person = false }
+            return now == was ? nil : now
         }
     }
 }
@@ -194,16 +215,19 @@ struct Caught: View {
         case .phone: return L("هاتف موجّه إلى شاشتك")
         case .camera: return L("كاميرا موجّهة إلى شاشتك")
         case .guardCam: return L("كاميرا مراقبة أمامك")
+        case .person: return L("الوثيقة مخفية حتى تسمح له")
         }
     }
     var body: some View {
         VStack(spacing: 9) {
-            Glasseye().frame(width: 70, height: 70)
+            if lens == .person {
+                Image(systemName: "eye.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(.white).frame(width: 70, height: 70).background(Color(white: 0.12), in: Circle()).accessibilityHidden(true)
+            } else { Glasseye().frame(width: 70, height: 70) }
             VStack(spacing: 2) {
-                Text(L("يتم تصويرك الآن، احذر")).font(.headline)
+                Text(lens == .person ? L("شخص ينظر إلى شاشتك") : L("يتم تصويرك الآن، احذر")).font(.headline)
                 Text(what).font(.subheadline).foregroundStyle(.secondary)
             }
-            Button { tap(.light); trust() } label: { Text(L("اسمح هذه المرة")).font(.footnote.weight(.semibold)).padding(.horizontal, 16).frame(height: 34).background(.primary.opacity(0.10), in: Capsule()) }
+            Button { tap(.light); trust() } label: { Text(lens == .person ? L("أسمح له") : L("اسمح هذه المرة")).font(.footnote.weight(.semibold)).padding(.horizontal, 16).frame(height: 34).background(.primary.opacity(0.10), in: Capsule()) }
                 .buttonStyle(Squeeze(by: 0.95)).accessibilityIdentifier("trust")
         }
         .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14)

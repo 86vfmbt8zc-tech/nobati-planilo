@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage("reminders") private var reminders = true
     @AppStorage(Shield.slot) private var shield = true
     @AppStorage(Lookout.slot) private var lookout = true
+    @AppStorage(Lookout.people) private var peek = true
     @State private var exporting = false
     @State private var restoring: Data?
     @State private var password = ""
@@ -142,7 +143,12 @@ struct SettingsView: View {
             rule
             Toggle(isOn: $lookout) { HStack(spacing: 13) { PortalBadge(icon: "camera.metering.unknown"); Text(L("نبّهني إذا صُوّرت شاشتي")) } }
                 .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("lookout")
-        } note: { lookout && Lookout.blocked ? L("اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك.") : L("الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا، ولا تحفظ صورة.") }
+            if lookout {
+                rule
+                Toggle(isOn: $peek) { HStack(spacing: 13) { PortalBadge(icon: "eye"); Text(L("نبّهني إذا نظر شخص معي")) } }
+                    .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("peek")
+            }
+        } note: { lookout && Lookout.blocked ? L("اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك.") : L("الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا أو شخص ينظر معك، ولا تحفظ صورة.") }
     }
     private var habits: some View {
         group {

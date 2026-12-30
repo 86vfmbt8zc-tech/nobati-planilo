@@ -1153,7 +1153,7 @@
 1152	Block screenshots
 1153	Warn me if my screen is filmed
 1154	Allow the camera for Khazna in the phone’s settings, otherwise it can’t see who is filming you.
-1155	The front camera works only while a locked document is open in front of you. It looks for a phone or a camera, and saves no picture.
+1155	The front camera works only while a locked document is open in front of you. It looks for a phone, a camera or someone looking with you, and saves no picture.
 1156	Protected from screenshots
 1157	%1$@ %2$@
 1158	Net pay
@@ -1171,3 +1171,7 @@
 1170	Employment notice from the employer
 1171	Application form
 1172	Four passport photos
+1173	Someone is looking at your screen
+1174	The document is hidden until you allow it
+1175	Let them look
+1176	Warn me if someone looks with me

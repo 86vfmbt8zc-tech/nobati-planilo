@@ -1153,7 +1153,7 @@
 "امنع لقطة الشاشة" = "Ekran görüntüsünü engelle";
 "نبّهني إذا صُوّرت شاشتي" = "Ekranım çekilirse uyar";
 "اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك." = "Telefon ayarlarından Khazna’ya kamera izni ver, yoksa seni çekeni göremez.";
-"الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا، ولا تحفظ صورة." = "Ön kamera yalnızca kilitli bir belge açıkken çalışır. Telefon veya kamera arar, görüntü kaydetmez.";
+"الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا أو شخص ينظر معك، ولا تحفظ صورة." = "Ön kamera yalnızca kilitli bir belge açıkken çalışır. Telefon, kamera veya seninle bakan birini arar, görüntü kaydetmez.";
 "محمية من لقطة الشاشة" = "Ekran görüntüsüne karşı korumalı";
 "%1$@ %2$@" = "%1$@ %2$@";
 "الصافي" = "Net";
@@ -1171,3 +1171,7 @@
 "إشعار العقد من صاحب العمل" = "İşverenin işe giriş bildirimi";
 "استمارة الطلب" = "Başvuru formu";
 "أربع صور شمسية" = "Dört vesikalık fotoğraf";
+"شخص ينظر إلى شاشتك" = "Biri ekranına bakıyor";
+"الوثيقة مخفية حتى تسمح له" = "İzin verene kadar belge gizli";
+"أسمح له" = "İzin veriyorum";
+"نبّهني إذا نظر شخص معي" = "Biri benimle bakarsa uyar";

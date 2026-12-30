@@ -1153,7 +1153,7 @@
 1152	Screenshots sperren
 1153	Warnen, wenn mein Bildschirm gefilmt wird
 1154	Erlaube Khazna die Kamera in den Einstellungen, sonst sieht es nicht, wer dich filmt.
-1155	Die Frontkamera läuft nur, solange ein gesperrtes Dokument offen ist. Sie sucht nach Telefon oder Kamera und speichert kein Bild.
+1155	Die Frontkamera läuft nur, solange ein gesperrtes Dokument offen ist. Sie sucht nach Telefon, Kamera oder jemandem, der mitliest, und speichert kein Bild.
 1156	Vor Screenshots geschützt
 1157	%1$@ %2$@
 1158	Netto
@@ -1171,3 +1171,7 @@
 1170	Beschäftigungsmeldung des Arbeitgebers
 1171	Antragsformular
 1172	Vier Passfotos
+1173	Jemand schaut auf deinen Bildschirm
+1174	Das Dokument ist verdeckt, bis du es erlaubst
+1175	Darf mitlesen
+1176	Warnen, wenn jemand mitliest
