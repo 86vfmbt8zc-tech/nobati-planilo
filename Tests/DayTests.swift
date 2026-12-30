@@ -1,4 +1,5 @@
 import ActivityKit
+import SwiftUI
 import XCTest
 @testable import Khazna
 

@@ -1,0 +1,38 @@
+name: Khazna eye
+
+# تجربة عين الكاميرا على صور مرخّصة من ويكيميديا، خارج الهاتف
+on:
+  push:
+    branches: [khazna-eye]
+
+concurrency:
+  group: khazna-eye
+  cancel-in-progress: true
+
+jobs:
+  eye:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pictures
+        run: |
+          mkdir -p /tmp/pics
+          python3 - <<'PY'
+          import json, urllib.parse, urllib.request, time
+          UA = {'User-Agent': 'khazna-test/1.0 (https://github.com/86vfmbt8zc-tech/nobati-planilo)'}
+          def get(u): return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=40).read()
+          for tag, q, n in [('phone', 'person taking photo with smartphone', 14), ('cam', 'photographer holding camera', 12), ('cctv', 'surveillance camera closeup', 12), ('no', 'portrait people talking indoors', 14), ('no', 'man reading at table', 8)]:
+              u = 'https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(dict(action='query', format='json', generator='search', gsrnamespace=6, gsrsearch=q + ' filetype:bitmap', gsrlimit=n, prop='imageinfo', iiprop='url', iiurlwidth=800))
+              for p in sorted(json.loads(get(u))['query']['pages'].values(), key=lambda p: p['index']):
+                  t = p['imageinfo'][0].get('thumburl', '')
+                  if not t.lower().split('?')[0].endswith(('.jpg', '.jpeg')): continue
+                  name = tag + '-' + ''.join(c if c.isalnum() else '_' for c in p['title'][5:-4])[:46] + '.jpg'
+                  try: open('/tmp/pics/' + name, 'wb').write(get(t)); time.sleep(0.4)
+                  except Exception as e: print('miss', name, e)
+          PY
+          ls /tmp/pics | wc -l
+      - name: Try
+        run: |
+          swiftc -O App/Eye.swift Tools/eyetry.swift -o /tmp/eyetry
+          /tmp/eyetry Resources/Models/Phones.mlmodel /tmp/pics
