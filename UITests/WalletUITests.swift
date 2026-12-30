@@ -836,6 +836,7 @@ final class WalletUITests: XCTestCase {
         let trust = app.buttons["trust"].firstMatch
         XCTAssertTrue(trust.waitForExistence(timeout: 12))
         sleep(1)
+        XCTAssertFalse(app.staticTexts["سليم المثال"].exists)      // الاسم والرقم تحت الضباب لا يُقرآن
         shot("213-fog")
         trust.tap()
         sleep(1)

@@ -113,7 +113,7 @@ struct Fogged: ViewModifier {
     let on: Bool
     var round: CGFloat = CardFace.corner
     func body(content: Content) -> some View {
-        // لا يبقى تحت الضباب ما يُقرأ: زجاج النظام يرفع كلامه فوق أي غطاء
+        // لا يبقى تحت الضباب ما يُقرأ
         content
             .opacity(on ? 0 : 1)
             .overlay { if on { Mist().clipShape(RoundedRectangle(cornerRadius: round, style: .continuous)).transition(.opacity) } }

@@ -462,11 +462,11 @@ struct DocDetail: View {
                     VStack(spacing: 18) {
                         // التذكرة: أبوابها أولًا. وغيرها: ما فيها أولًا، ثم ما تفعله بها
                         if isTicket { more; fields; actions } else {
-                            fields.modifier(Fogged(on: look.seen != nil, round: 26)).modifier(Cascade(turn: 0))
+                            fields.modifier(Cascade(turn: 0))
                             // تحت الصلاحية مباشرة: ما ينقصك لتجددها
                             if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { RenewalPanel(id: doc.id) { extra = .renewal }.source(of: "renewal", in: doors, round: 26).modifier(Cascade(turn: 1)) }
                             if BondsPanel.any(doc, vault.docs) { BondsPanel(doc: doc) { edit() }.modifier(Cascade(turn: 1)) }
-                            if doc.facts?.isEmpty == false { facts.modifier(Fogged(on: look.seen != nil, round: 26)).modifier(Cascade(turn: 1)) }
+                            if doc.facts?.isEmpty == false { facts.modifier(Cascade(turn: 1)) }
                             actions.modifier(Cascade(turn: 2))
                             VStack(spacing: 18) { more }.modifier(Cascade(turn: 3))
                         }
@@ -638,7 +638,10 @@ struct DocDetail: View {
         }
     }
     /// الاسم والرقم أيضًا لا يدخلان في لقطة الشاشة
-    @ViewBuilder private func shut(@ViewBuilder _ c: () -> some View) -> some View { if doc.sensitive, shield, Shield.wanted { Veil { c() } } else { c() } }
+    private func shut(@ViewBuilder _ c: () -> some View) -> some View {
+        Group { if doc.sensitive, shield, Shield.wanted { Veil { c() } } else { c() } }
+            .modifier(Fogged(on: look.seen != nil, round: 26))      // قبل الزجاج، وإلا رفع النظام الكلام فوق الضباب
+    }
 
     /// ما قرأناه من نصها: الشركة وحدها فوق، والباقي خانتين خانتين
     @ViewBuilder private var facts: some View {
