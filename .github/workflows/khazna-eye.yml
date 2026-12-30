@@ -34,7 +34,5 @@ jobs:
           ls /tmp/pics | wc -l
       - name: Try
         run: |
-          curl -sSL -o /tmp/YOLOv3Int8LUT.mlmodel https://ml-assets.apple.com/coreml/models/Image/ObjectDetection/YOLOv3/YOLOv3Int8LUT.mlmodel
-          ls -l /tmp/*.mlmodel
-          swiftc -parse-as-library -O Tools/eyetry.swift -o /tmp/eyetry
-          /tmp/eyetry /tmp/pics Resources/Models/Phones.mlmodel /tmp/YOLOv3Int8LUT.mlmodel
+          swiftc -parse-as-library -O App/Eye.swift Tools/eyetry.swift -o /tmp/eyetry
+          /tmp/eyetry /tmp/pics Resources/Models/Phones.mlmodel
