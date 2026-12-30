@@ -57,7 +57,7 @@ final class Lookout: ObservableObject {
 }
 
 /// الكاميرا نفسها: نظرة كل نصف ثانية تقريبًا. يكفي أن تتفق نظرتان ليظهر الضباب، ويزول بعد أربع لا ترى شيئًا
-private final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let session = AVCaptureSession()
     private let line = DispatchQueue(label: "khazna.lookout", qos: .userInitiated)
     private let tell: @Sendable (Eye.Lens?) -> Void
@@ -103,7 +103,7 @@ private final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         tell(on ? hits.last : nil)
     }
 
-    static func judge(_ l: [Eye.Hit]) -> Eye.Lens? { l.first { $0.sure >= ($0.lens == .phone ? 0.45 : 0.5) }?.lens }
+    static func judge(_ l: [Eye.Hit]) -> Eye.Lens? { l.first { $0.sure >= ($0.lens == .phone ? 0.6 : 0.5) }?.lens }
 }
 
 // MARK: الضباب والتحذير

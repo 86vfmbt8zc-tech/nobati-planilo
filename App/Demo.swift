@@ -118,6 +118,17 @@ enum Demo {
             v.put(Doc(kind: .other, title: "Specimen_Report A 2026", holder: "أمين الظاهري", number: ""), pdf: paper(form, UIColor(red: 1, green: 0.46, blue: 0.06, alpha: 1)), cover: nil)
             return
         }
+        if args.contains("-home") {
+            // عائلة مخترعة: لكل واحد وثائقه
+            let me = "سليم المثال", her = "ليلى النموذج", boy = "آدم المثال"
+            let small = CGSize(width: 1200, height: 757), tall = CGSize(width: 1000, height: 1414)
+            v.put(Doc(kind: .certificate, title: "شهادة الميلاد", holder: boy, sensitive: false, groomed: 99), pdf: Paper.pdf([page("شهادة ميلاد", tall)]), cover: nil)
+            v.put(Doc(kind: .insurance, title: "البطاقة الصحية", holder: her, number: "IT0000001", expiry: day(500), groomed: 99), pdf: Paper.pdf([page("البطاقة الصحية", small)]), cover: nil)
+            v.put(Doc(kind: .identity, holder: her, number: "A0000001", country: "تونس", expiry: day(1200)), pdf: Paper.pdf([page("بطاقة هوية", small)]), cover: nil)
+            v.put(Doc(kind: .residence, holder: me, number: "I00000000", country: "إيطاليا", expiry: day(400)), pdf: Paper.pdf([page("بطاقة إقامة", small)]), cover: nil)
+            v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(900)), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
+            return
+        }
         if args.contains("-papers") {
             // أوراق مربوطة بأشياء من الحياة. الأسماء والمبالغ والعناوين مخترعة
             let who = "سليم المثال", blank = { (t: String) in Paper.pdf([page(t, CGSize(width: 1000, height: 1414))]) }

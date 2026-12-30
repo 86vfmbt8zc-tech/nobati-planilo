@@ -1,7 +1,3 @@
-KhaznaTests/DayTests/testGuise
+KhaznaTests/KhaznaTests/testFolkAndTries
 KhaznaTests/DayTests/testPapers
-KhaznaTests/DayTests/testCovers
-KhaznaTests/DayTests/testGroom
-KhaznaTests/KhaznaTests/testRenewalForEveryKind
-KhaznaTests/KhaznaTests/testTripAndRenewal
-KhaznaUITests/WalletUITests/test9Papers
+KhaznaUITests/WalletUITests/test9Guard

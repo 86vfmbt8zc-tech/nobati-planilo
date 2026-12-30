@@ -4,6 +4,27 @@ import XCTest
 
 @MainActor
 final class KhaznaTests: XCTestCase {
+    /// ملف لكل شخص من الأسماء، ومن معه تذكرة فقط ليس من العائلة. وخمس محاولات فاشلة تقفل خمس دقائق
+    @MainActor func testFolkAndTries() {
+        let docs = [Doc(kind: .passport, holder: "سليم المثال"), Doc(kind: .residence, holder: "سليم بن عمر المثال"), Doc(kind: .identity, holder: "ليلى النموذج"), Doc(kind: .ticket, holder: "عمر الاختبار"), Doc(kind: .car)]
+        let l = People.folk(docs)
+        XCTAssertEqual(l.map(\.me), [true, false])
+        XCTAssertEqual(l[0].docs.count, 3)
+        XCTAssertEqual(l[1].docs, [docs[2].id])
+        XCTAssertEqual(People.folk([docs[0], docs[1], docs[3]]).count, 1)
+        let d = UserDefaults.standard
+        d.removeObject(forKey: "gate-until"); d.removeObject(forKey: "gate-misses")
+        for _ in 0..<4 { FaceGate.miss() }
+        XCTAssertEqual(FaceGate.wait, 0)
+        FaceGate.miss()
+        XCTAssertEqual(FaceGate.wait, 5)
+        d.removeObject(forKey: "gate-until")
+        XCTAssertEqual(Watch.judge([Eye.Hit(lens: .phone, sure: 0.2)]), nil)
+        XCTAssertEqual(Watch.judge([Eye.Hit(lens: .phone, sure: 0.9)]), .phone)
+        XCTAssertNotNil(Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
+        XCTAssertTrue(Shield.works)
+    }
+
     private var dir: URL!
     private func vault(_ n: String = "a") -> Vault {
         let v = Vault(privateDir: dir.appendingPathComponent(n + "/p"), filesDir: dir.appendingPathComponent(n + "/f"), quiet: true)

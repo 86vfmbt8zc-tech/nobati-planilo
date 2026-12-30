@@ -818,6 +818,48 @@ final class WalletUITests: XCTestCase {
         shot("210-share")
     }
 
+    /// هاتف يصوّر الشاشة: الضباب فوق الوثيقة وحدها. ومن لكل شخص، وضاع جوازي، ولقطة الشاشة
+    func test9Guard() {
+        func pass() -> XCUIElement { app.buttons["card-passport"].firstMatch }
+        open("-home", "-watched", "-moving", "-dark")
+        XCTAssertTrue(pass().waitForExistence(timeout: 40))
+        sleep(2)
+        shot("211-folk")
+        app.buttons["ليلى"].firstMatch.tap()
+        sleep(1)
+        XCTAssertFalse(pass().exists)
+        shot("212-folk-one")
+        app.buttons["الكل"].firstMatch.tap()
+        sleep(1)
+        pass().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        unlock()
+        let trust = app.buttons["trust"].firstMatch
+        XCTAssertTrue(trust.waitForExistence(timeout: 12))
+        sleep(1)
+        shot("213-fog")
+        trust.tap()
+        sleep(1)
+        XCTAssertFalse(trust.exists)
+        shot("214-clear")
+        let lost = app.buttons["door-lost"].firstMatch
+        for _ in 0..<4 where !lost.isHittable { app.swipeUp(velocity: .slow) }
+        lost.tap()
+        sleep(3)
+        shot("215-lost")
+        // ما يخرج في لقطة الشاشة
+        open("-home", "-guard", "-dark")
+        XCTAssertTrue(pass().waitForExistence(timeout: 40))
+        sleep(2)
+        pass().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        unlock()
+        XCTAssertTrue(app.descendants(matching: .any)["grabber"].waitForExistence(timeout: 10))
+        sleep(4)
+        shot("216-shot")
+        app.buttons["معاينة"].firstMatch.tap()
+        sleep(2)
+        shot("217-viewer")
+    }
+
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
     func test9Rail() {
         open("-trip")
