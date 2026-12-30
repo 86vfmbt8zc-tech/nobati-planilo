@@ -19,7 +19,7 @@ enum FaceGate {
         let left = UserDefaults.standard.double(forKey: "gate-until") - Date().timeIntervalSince1970
         return left > 0 && left <= rest ? Int((left / 60).rounded(.up)) : 0
     }
-    static var held: String { L("خزنة مقفلة بعد خمس محاولات. حاول بعد %@.", minutesText(wait)) }
+    static var held: String { L("خزنة مقفلة بعد خمس محاولات. حاول بعد %@.", waitText(wait)) }
     static func miss() {
         misses += 1
         if misses >= limit { misses = 0; UserDefaults.standard.set(Date().timeIntervalSince1970 + rest, forKey: "gate-until") }
@@ -59,4 +59,4 @@ enum FaceGate {
 }
 
 /// بعد «حاول بعد»: دقيقة، دقيقتين، ثلاث دقائق
-func minutesText(_ n: Int) -> String { n <= 1 ? L("دقيقة") : n == 2 ? L("دقيقتين") : L("%@ دقائق", digits(n)) }
+func waitText(_ n: Int) -> String { n <= 1 ? L("دقيقة") : n == 2 ? L("دقيقتين") : L("%@ دقائق", digits(n)) }
