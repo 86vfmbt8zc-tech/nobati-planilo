@@ -1,3 +1,1 @@
-KhaznaTests/KhaznaTests/testFolkAndTries
-KhaznaTests/DayTests/testPapers
 KhaznaUITests/WalletUITests/test9Guard
