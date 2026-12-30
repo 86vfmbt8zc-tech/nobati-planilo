@@ -75,9 +75,9 @@ final class Eye {
     func zoom(_ h: VNImageRequestHandler) -> [Hit] {
         guard let far else { return [] }
         step += 1
-        // مرة حيث رأينا شيئًا أو حول شخص، ومرة نمسح بقية الصورة
+        // مرة حيث رأينا هاتفًا أو حول شخص، ومرة نمسح بقية الصورة
         let r: CGRect
-        if step % 2 == 0, let hot { r = hot } else if !spots.isEmpty, step % 4 != 3 { aim += 1; r = spots[aim % spots.count] } else { tile += 1; r = Self.sweep[tile % Self.sweep.count] }
+        if step % 2 == 0, let hot { r = hot } else if step % 2 == 0, !spots.isEmpty { aim += 1; r = spots[aim % spots.count] } else { tile += 1; r = Self.sweep[tile % Self.sweep.count] }
         far.regionOfInterest = r
         farFaces.regionOfInterest = r
         var all: [VNRequest] = [far, farFaces]
@@ -91,7 +91,7 @@ final class Eye {
             if let o = owner, o.insetBy(dx: -0.03, dy: -0.03).contains(CGPoint(x: b.midX, y: b.midY)) { continue }
             if let p = Self.person(f, b) { hits.append(p) }
         }
-        if hits.contains(where: { $0.sure >= 0.28 }) { hot = r } else if r == hot { hot = nil }
+        if hits.contains(where: { $0.lens != .person && $0.sure >= 0.28 }) { hot = r } else if r == hot { hot = nil }
         return hits
     }
 
