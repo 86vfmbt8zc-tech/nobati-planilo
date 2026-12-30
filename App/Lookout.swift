@@ -137,12 +137,15 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             session.beginConfiguration()
             session.automaticallyConfiguresApplicationAudioSession = false
             session.addInput(i)
-            if best == nil { session.sessionPreset = .high } else { session.sessionPreset = .inputPriority }
+            let own: AVCaptureSession.Preset = best == nil ? .high : .inputPriority
+            if session.canSetSessionPreset(own) { session.sessionPreset = own }
             let o = AVCaptureVideoDataOutput()
-            o.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
             o.alwaysDiscardsLateVideoFrames = true          // دائمًا أحدث صورة، لا صف ينتظر
             o.setSampleBufferDelegate(self, queue: Self.line)
-            if session.canAddOutput(o) { session.addOutput(o) }
+            guard session.canAddOutput(o) else { session.commitConfiguration(); return }
+            session.addOutput(o)
+            let kind = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            if o.availableVideoPixelFormatTypes.contains(kind) { o.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kind] }
             if (try? d.lockForConfiguration()) != nil {
                 if let f = best?.1 { d.activeFormat = f }
                 d.videoZoomFactor = d.minAvailableVideoZoomFactor

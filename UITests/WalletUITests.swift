@@ -20,6 +20,9 @@ final class WalletUITests: XCTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'اسحب' OR label CONTAINS 'Swipe'"), object: m)
         XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 30), .completed)
         m.tap()
+        // المحاكي المزدحم يفوّت اللمسة أحيانًا
+        sleep(2)
+        if m.exists, m.isHittable { m.tap() }
     }
 
     /// ضغطة طويلة ثم سحب: الجواز ينزل تحت الإقامة ويبقى هناك
