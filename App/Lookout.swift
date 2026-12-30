@@ -28,7 +28,7 @@ final class Lookout: ObservableObject {
             if t == turn { hear(.phone, t) }
             return
         }
-        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .video) }
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined { await FaceGate.quiet { _ = await AVCaptureDevice.requestAccess(for: .video) } }
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized, t == turn else { return }
         let w = Watch { l in Task { @MainActor in Lookout.shared.hear(l, t) } }
         watch = w
@@ -114,7 +114,6 @@ struct Fogged: ViewModifier {
     var round: CGFloat = CardFace.corner
     func body(content: Content) -> some View {
         content
-            .blur(radius: on ? 26 : 0)
             .overlay { if on { Mist().clipShape(RoundedRectangle(cornerRadius: round, style: .continuous)).transition(.opacity) } }
             .allowsHitTesting(!on)
             .accessibilityHidden(on)
@@ -136,8 +135,8 @@ private struct Mist: View {
                 }
             }
         }
-        .background(.regularMaterial)
-        .background(Color(.systemBackground).opacity(0.5))
+        .background(.thickMaterial)
+        .background(Color(.systemBackground).opacity(0.6))
     }
 }
 

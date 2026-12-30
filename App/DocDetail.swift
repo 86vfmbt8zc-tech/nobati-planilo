@@ -431,7 +431,7 @@ struct DocDetail: View {
         return Group {
             if veiled {
                 // ما تحت اللوح لا يراه إلا من يصوّر الشاشة
-                Veil { leafArt(i, false) }.allowsHitTesting(false).background { ShieldPlate() }.aspectRatio(pages[i].size, contentMode: .fit)
+                Veil { leafArt(i, false) }.allowsHitTesting(false).background { Under(art: leafArt(i, false)) }.aspectRatio(pages[i].size, contentMode: .fit)
             } else { leafArt(i, early) }
         }
             .overlay { if !marks.isEmpty, pages.count == 1 || i == start - 1 { Highlights(spots: marks) } }
@@ -548,6 +548,7 @@ struct DocDetail: View {
     /// تعطي هاتفك لموظف الاستقبال: لا يرى غير هذه الوثيقة
     private func handOver() {
         tap()
+        look.stop()                         // أعطيت هاتفك بيدك، فلا حراسة
         if !HandOver.shared.start(pages, file: vault.url(doc)) { stuck = true }
     }
     private func door(_ t: String, _ icon: String, _ note: String, _ id: String, open: @escaping () -> Void) -> some View {
@@ -637,7 +638,7 @@ struct DocDetail: View {
         }
     }
     /// الاسم والرقم أيضًا لا يدخلان في لقطة الشاشة
-    @ViewBuilder private func shut(@ViewBuilder _ c: () -> some View) -> some View { if veiled { Veil { c() } } else { c() } }
+    @ViewBuilder private func shut(@ViewBuilder _ c: () -> some View) -> some View { if doc.sensitive, shield, Shield.wanted { Veil { c() } } else { c() } }
 
     /// ما قرأناه من نصها: الشركة وحدها فوق، والباقي خانتين خانتين
     @ViewBuilder private var facts: some View {
@@ -705,6 +706,16 @@ struct DocDetail: View {
             try? await Task.sleep(for: .seconds(1.6))
             withAnimation { copied = false }
         }
+    }
+}
+
+/// تحت اللوح المحمي: الصورة نفسها لحظة وضعه، فلا تومض الشاشة، ثم ما يظهر في لقطة الشاشة
+private struct Under<Art: View>: View {
+    let art: Art
+    @State private var plate = false
+    var body: some View {
+        ZStack { if plate { ShieldPlate() } else { art } }
+            .task { try? await Task.sleep(for: .seconds(0.5)); plate = true }
     }
 }
 

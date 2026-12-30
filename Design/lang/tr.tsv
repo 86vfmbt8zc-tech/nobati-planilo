@@ -1009,3 +1009,165 @@
 1008	Görsel
 1009	Dijital kopya
 1010	Tarih
+1011	Tara ve paylaş
+1012	Doğrudan gönderilir, Khazna’da saklanmaz
+1013	Nasıl göndermek istersin?
+1014	Renkli dosya
+1015	Tarama %@
+1016	Tarihi geçti
+1017	%@ sonra
+1018	Sonraki muayene
+1019	Araç muayenesi
+1020	Tarihini yaz, hatırlatalım
+1021	Yakınında
+1022	Oto tamircisi
+1023	Başvuru yeri
+1024	En yakın postane
+1025	Ev
+1026	Sonraki ödeme
+1027	Kira ödemesi
+1028	İş yeri
+1029	İhbar süresi
+1030	İhbar için son gün: %@
+1031	İşten ayrılmadan önce
+1032	İş ihbarı için son gün
+1033	Garanti
+1034	Bitti
+1035	Satın almadan itibaren iki yıl, farklıysa değiştir
+1036	Garanti bitişi: %@
+1037	En yakın eczane
+1038	En yakın hastane
+1039	Harita
+1040	Hatırlat
+1041	Yaz
+1042	Araban burada
+1043	Ulaştım, yeri sil
+1044	Beni götür
+1045	Park yerini kaydet
+1046	Konumun bulunamadı. Telefon ayarlarından Khazna’ya konum izni ver, sonra yeniden dene.
+1047	Park edince dokun, haritada bulursun
+1048	Maaşın
+1049	Karşılaştırmak için diğer ayların bordrolarını ekle.
+1050	Belge ekran görüntüsünde görünmedi
+1051	Pasaportumu kaybettim
+1052	Şimdi ne yapmalı
+1053	%@ yakında bitiyor
+1054	Bir ay önce takvim hatırlatması
+1055	Tam türü
+1056	Kayıtlı kişi
+1057	Beş denemeden sonra Khazna kilitlendi. %@ sonra yeniden dene.
+1058	bir dakika
+1059	iki dakika
+1060	%@ dakika
+1061	Ben
+1062	Tümü
+1063	Koçan
+1064	Fihrist
+1065	Cüzdan
+1066	Uçak postası
+1067	Kayıt defteri
+1068	Pirinç
+1069	Kilim
+1070	Kadife
+1071	Mozaik
+1072	Kot
+1073	Müze
+1074	Gazete
+1075	Kaset
+1076	Kalkış panosu
+1077	Mermer
+1078	Sedef
+1079	Fiş
+1080	Bordro
+1081	Reçete
+1082	Anahtar
+1083	Diploma
+1084	Klasör
+1085	Temel
+1086	Dokular
+1087	Hayattan
+1088	Belgelerin için
+1089	SAKLI
+1090	UÇAK POSTASI
+1091	A Yüzü
+1092	Sayı %@
+1093	Khazna, bu belgenin yalnızca sahibinin telefonunda durduğunu ve başka kimsenin görmediğini söyledi.
+1094	%1$@: %2$@. Sayfa: %3$@.
+1095	Hava: belgelerin güvende
+1096	Devamı içeride
+1097	Khazna’da saklı
+1098	Ekranına bir telefon doğrultulmuş
+1099	Ekranına bir kamera doğrultulmuş
+1100	Önünde bir güvenlik kamerası var
+1101	Şu anda çekiliyorsun, dikkat
+1102	Bu seferlik izin ver
+1103	Polise bildir
+1104	Kayıp tutanağını iste, bir kopyasını almadan çıkma.
+1105	Konsolosluğu ara
+1106	Randevu al ve hangi belgeleri istediklerini sor.
+1107	Belgelerini hazırla
+1108	Kayıp tutanağı, pasaport kopyası, iki fotoğraf ve varsa kimlik kartın.
+1109	Yakında yolculuk mu var?
+1110	Ülkene dönmek için geçici seyahat belgesi iste.
+1111	Merak etme, gereken her şey burada
+1112	Pasaportun Khazna’da kayıtlı. Şimdi sırayla yapman gerekenler bunlar.
+1113	Pasaport numarası
+1114	Kopyalandı
+1115	Pasaport kopyası
+1116	Konsolosluğa veya polise gönder
+1117	Gönder
+1118	En yakın konsolosluk
+1119	En yakın konsolosluk: %@
+1120	%@ km uzakta
+1121	Aranıyor...
+1122	Bulunamadı. Haritada ara.
+1123	Kimlik sayfasının ve vize sayfalarının kopyası
+1124	İki yüzünün kopyası
+1125	İmzalı en son sözleşme
+1126	Sağlık kartında yazar
+1127	Kira sözleşmesi veya seni barındıranın beyanı
+1128	İşverenden en son yıllık beyanlar
+1129	Pul tütüncüden, havale postaneden
+1130	Adı UNILAV, işvereninden iste
+1131	Postaneden alınan sarı zarfta
+1132	Parmak izi randevusuna götür
+1133	Aslı ve kimlik sayfasının kopyası
+1134	Konsolosluğun kendisinden
+1135	Konsoloslukta doldurulan form
+1136	Konsoloslukta ödenir
+1137	Ehliyet için yetkili doktorda
+1138	Kira sözleşmesi veya adına bir fatura
+1139	/ %@
+1140	Dosyan tamam
+1141	%1$@ kaldı, eksik: %2$@
+1142	Eksik: %@
+1143	Eksik
+1144	Hazır
+1145	Bu belge
+1146	Hazır olarak işaretledin
+1147	Bağlantıyı kaldır
+1148	Listeyi düzenle
+1149	Taranmış gibi, siyah beyaz
+1150	Normal fotoğraf
+1151	En yüksek kaliteli fotoğraf
+1152	Ekran görüntüsünü engelle
+1153	Ekranım çekilirse uyar
+1154	Telefon ayarlarından Khazna’ya kamera izni ver, yoksa seni çekeni göremez.
+1155	Ön kamera yalnızca kilitli bir belge açıkken çalışır. Telefon veya kamera arar, görüntü kaydetmez.
+1156	Ekran görüntüsüne karşı korumalı
+1157	%1$@ %2$@
+1158	Net
+1159	Kira
+1160	Ev sahibi
+1161	Ödeme günü
+1162	İhbar günleri
+1163	Satın alma tarihi
+1164	Garanti bitişi
+1165	Doktor
+1166	Plaka
+1167	Okul
+1168	Bölüm
+1169	Beyaz fonlu vesikalık, 3,5 × 4,5 cm
+1170	İşverenin işe giriş bildirimi
+1171	Başvuru formu
+1172	Dört vesikalık fotoğraf

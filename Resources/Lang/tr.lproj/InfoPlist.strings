@@ -1,8 +1,8 @@
 "CFBundleDisplayName" = "Khazna";
 "NSFaceIDUsageDescription" = "Kilitli belgelerini yüzünle açmak için.";
-"NSCameraUsageDescription" = "Belgelerini ve havalimanındaki kalkış ekranını fotoğraflamak için.";
-"NSLocationWhenInUseUsageDescription" = "Yolculuk günü havalimanına vardığını bilmek, kapını söylemek ve ne zaman yola çıkacağını hesaplamak için. Ve uçağın havada nerede olduğunu göstermek için.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Yolculuk günü uygulama kapalıyken bile havalimanına vardığını bilmek, kapını ve biniş saatini söylemek ve ne zaman yola çıkacağını hesaplamak için. Ve uçağın havada nerede olduğunu göstermek için.";
+"NSCameraUsageDescription" = "Belgelerini ve havalimanındaki kalkış ekranını fotoğraflamak için. Ve açık belgeye bir telefon veya kamera doğrultulursa onu kapatmak için.";
+"NSLocationWhenInUseUsageDescription" = "Yolculuk günü havalimanına vardığını bilmek, kapını söylemek ve ne zaman yola çıkacağını hesaplamak için. Ve uçağın havada nerede olduğunu göstermek için. Ve istediğinde park yerini kaydetmek için.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Yolculuk günü uygulama kapalıyken bile havalimanına vardığını bilmek, kapını ve biniş saatini söylemek ve ne zaman yola çıkacağını hesaplamak için. Ve uçağın havada nerede olduğunu göstermek için. Ve istediğinde park yerini kaydetmek için.";
 "افتح الجواز" = "Pasaportu aç";
 "أضف وثيقة" = "Belge ekle";
 "NSMotionUsageDescription" = "Uçağın ne zaman kalktığını ve alçalmaya başladığını hava basıncından anlayıp uçuşunu internetsiz izlemek için.";

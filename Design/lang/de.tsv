@@ -1009,3 +1009,165 @@
 1008	Bild
 1009	Digitale Kopie
 1010	Datum
+1011	Scannen und teilen
+1012	Wird direkt gesendet und nicht in Khazna gespeichert
+1013	Wie möchtest du es senden?
+1014	Farbige Datei
+1015	Scan %@
+1016	Der Termin ist vorbei
+1017	In %@
+1018	Nächste Hauptuntersuchung
+1019	Fahrzeuguntersuchung
+1020	Trag das Datum ein, wir erinnern dich
+1021	In deiner Nähe
+1022	Autowerkstatt
+1023	Antrag abgeben bei
+1024	Nächstes Postamt
+1025	Zuhause
+1026	Nächste Zahlung
+1027	Miete zahlen
+1028	Arbeitsort
+1029	Kündigungsfrist
+1030	Letzter Tag zum Kündigen: %@
+1031	Vor dem Verlassen der Stelle
+1032	Letzter Tag für die Kündigung
+1033	Garantie
+1034	Abgelaufen
+1035	Zwei Jahre ab Kauf, ändere es bei Bedarf
+1036	Garantie endet: %@
+1037	Nächste Apotheke
+1038	Nächstes Krankenhaus
+1039	Karte
+1040	Erinnern
+1041	Eintragen
+1042	Dein Auto steht hier
+1043	Angekommen, Ort löschen
+1044	Dorthin führen
+1045	Parkplatz merken
+1046	Dein Standort wurde nicht gefunden. Erlaube Khazna den Standort in den Einstellungen und versuch es erneut.
+1047	Beim Parken tippen und später auf der Karte finden
+1048	Dein Lohn
+1049	Füge die anderen Monate hinzu, um sie zu vergleichen.
+1050	Das Dokument ist im Screenshot nicht zu sehen
+1051	Mein Pass ist weg
+1052	Was jetzt zu tun ist
+1053	%@ läuft bald ab
+1054	Kalendererinnerung einen Monat vorher
+1055	Genaue Art
+1056	Gespeicherte Person
+1057	Khazna ist nach fünf Versuchen gesperrt. Versuch es in %@ erneut.
+1058	einer Minute
+1059	zwei Minuten
+1060	%@ Minuten
+1061	Ich
+1062	Alle
+1063	Abschnitt
+1064	Karteikarte
+1065	Brieftasche
+1066	Luftpost
+1067	Register
+1068	Messing
+1069	Kelim
+1070	Samt
+1071	Mosaik
+1072	Jeans
+1073	Museum
+1074	Zeitung
+1075	Kassette
+1076	Abflugtafel
+1077	Marmor
+1078	Perlmutt
+1079	Quittung
+1080	Abrechnung
+1081	Rezept
+1082	Schlüssel
+1083	Urkunde
+1084	Ordner
+1085	Grundlegend
+1086	Materialien
+1087	Aus dem Leben
+1088	Für deine Papiere
+1089	GESICHERT
+1090	LUFTPOST
+1091	Seite A
+1092	Ausgabe %@
+1093	Khazna teilte mit, dieses Dokument liege nur auf dem Telefon seines Besitzers und niemand sonst sehe es.
+1094	%1$@: %2$@. Seiten: %3$@.
+1095	Wetter: Deine Dokumente sind sicher
+1096	Mehr im Innenteil
+1097	In Khazna aufbewahrt
+1098	Ein Telefon ist auf deinen Bildschirm gerichtet
+1099	Eine Kamera ist auf deinen Bildschirm gerichtet
+1100	Vor dir ist eine Überwachungskamera
+1101	Du wirst gerade gefilmt, Vorsicht
+1102	Dieses Mal erlauben
+1103	Melde es der Polizei
+1104	Lass dir die Verlustanzeige geben und geh nicht ohne Kopie.
+1105	Ruf das Konsulat an
+1106	Mach einen Termin und frag, welche Unterlagen nötig sind.
+1107	Leg deine Unterlagen bereit
+1108	Die Verlustanzeige, die Passkopie, zwei Passfotos und deinen Ausweis, falls vorhanden.
+1109	Reist du bald?
+1110	Bitte um ein vorläufiges Reisedokument für die Heimreise.
+1111	Keine Sorge, hier ist alles, was du brauchst
+1112	Dein Pass ist in Khazna gespeichert. Das ist jetzt der Reihe nach zu tun.
+1113	Passnummer
+1114	Kopiert
+1115	Passkopie
+1116	Schick sie ans Konsulat oder an die Polizei
+1117	Senden
+1118	Nächstes Konsulat
+1119	Nächstes Konsulat: %@
+1120	%@ km entfernt
+1121	Wird gesucht...
+1122	Nicht gefunden. Such es auf der Karte.
+1123	Kopie der Datenseite und der Visaseiten
+1124	Kopie beider Seiten
+1125	Der neueste unterschriebene Vertrag
+1126	Steht auf deiner Gesundheitskarte
+1127	Der Mietvertrag oder eine Erklärung deines Gastgebers
+1128	Die letzten Jahresbescheinigungen des Arbeitgebers
+1129	Die Marke im Tabakladen, den Zahlschein auf der Post
+1130	Heißt UNILAV, frag deinen Arbeitgeber danach
+1131	Im gelben Umschlag der Post
+1132	Bring sie zum Fingerabdrucktermin mit
+1133	Das Original und eine Kopie der Datenseite
+1134	Direkt vom Konsulat
+1135	Ein Formular, das du im Konsulat ausfüllst
+1136	Wird im Konsulat bezahlt
+1137	Bei einem für Führerscheine zugelassenen Arzt
+1138	Der Mietvertrag oder eine Rechnung auf deinen Namen
+1139	von %@
+1140	Deine Unterlagen sind vollständig
+1141	Noch %1$@, es fehlen: %2$@
+1142	Es fehlen: %@
+1143	Fehlt
+1144	Bereit
+1145	Dieses Dokument
+1146	Von dir als bereit markiert
+1147	Verknüpfung lösen
+1148	Liste bearbeiten
+1149	Wie gescannt, schwarz-weiß
+1150	Normales Foto
+1151	Foto in höchster Qualität
+1152	Screenshots sperren
+1153	Warnen, wenn mein Bildschirm gefilmt wird
+1154	Erlaube Khazna die Kamera in den Einstellungen, sonst sieht es nicht, wer dich filmt.
+1155	Die Frontkamera läuft nur, solange ein gesperrtes Dokument offen ist. Sie sucht nach Telefon oder Kamera und speichert kein Bild.
+1156	Vor Screenshots geschützt
+1157	%1$@ %2$@
+1158	Netto
+1159	Miete
+1160	Vermieter
+1161	Zahltag
+1162	Kündigungstage
+1163	Kaufdatum
+1164	Garantieende
+1165	Arzt
+1166	Kennzeichen
+1167	Schule
+1168	Fachrichtung
+1169	Passfotos mit weißem Hintergrund, 3,5 × 4,5 cm
+1170	Beschäftigungsmeldung des Arbeitgebers
+1171	Antragsformular
+1172	Vier Passfotos

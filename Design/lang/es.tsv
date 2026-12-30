@@ -1009,3 +1009,165 @@
 1008	Imagen
 1009	Copia digital
 1010	Fecha
+1011	Escanear y compartir
+1012	Se envía directamente y no se guarda en Khazna
+1013	¿Cómo quieres enviarlo?
+1014	Archivo en color
+1015	Escaneo %@
+1016	La fecha ya pasó
+1017	En %@
+1018	Próxima inspección
+1019	Inspección del coche
+1020	Escribe la fecha y te la recordamos
+1021	Cerca de ti
+1022	Taller mecánico
+1023	Dónde se presenta
+1024	Oficina de correos más cercana
+1025	Casa
+1026	Próximo pago
+1027	Pagar el alquiler
+1028	Lugar de trabajo
+1029	Preaviso
+1030	Último día para avisar: %@
+1031	Antes de dejar el trabajo
+1032	Último día del preaviso laboral
+1033	Garantía
+1034	Terminada
+1035	Dos años desde la compra, cámbiala si es distinta
+1036	Fin de la garantía: %@
+1037	Farmacia más cercana
+1038	Hospital más cercano
+1039	Mapa
+1040	Recuérdame
+1041	Escríbela
+1042	Tu coche está aquí
+1043	Ya llegué, borrar el lugar
+1044	Llévame
+1045	Guardar dónde aparcaste
+1046	No encontramos tu ubicación. Permite la ubicación a Khazna en los ajustes del teléfono y vuelve a intentarlo.
+1047	Toca al aparcar y la encontrarás en el mapa
+1048	Tu sueldo
+1049	Añade las nóminas de otros meses para compararlas.
+1050	El documento no salió en la captura
+1051	Perdí mi pasaporte
+1052	Qué hacer ahora
+1053	%@ caduca pronto
+1054	Aviso en el calendario un mes antes
+1055	Tipo exacto
+1056	Persona guardada
+1057	Khazna se bloqueó tras cinco intentos. Prueba en %@.
+1058	un minuto
+1059	dos minutos
+1060	%@ minutos
+1061	Yo
+1062	Todos
+1063	Talón
+1064	Fichero
+1065	Cartera
+1066	Correo aéreo
+1067	Registro
+1068	Latón
+1069	Kilim
+1070	Terciopelo
+1071	Mosaico
+1072	Vaquero
+1073	Museo
+1074	Periódico
+1075	Casete
+1076	Panel de salidas
+1077	Mármol
+1078	Nácar
+1079	Recibo
+1080	Nómina
+1081	Receta
+1082	Llave
+1083	Diploma
+1084	Archivador
+1085	Básicos
+1086	Materiales
+1087	De la vida
+1088	Para tus papeles
+1089	GUARDADO
+1090	CORREO AÉREO
+1091	Cara A
+1092	Número %@
+1093	Khazna dijo que este documento está solo en el teléfono de su dueño y nadie más lo ve.
+1094	%1$@: %2$@. Páginas: %3$@.
+1095	El tiempo: tus documentos están a salvo
+1096	Sigue dentro
+1097	Guardado en Khazna
+1098	Un teléfono apunta a tu pantalla
+1099	Una cámara apunta a tu pantalla
+1100	Hay una cámara de vigilancia delante de ti
+1101	Te están grabando, cuidado
+1102	Permitir esta vez
+1103	Avisa a la policía
+1104	Pide la denuncia de pérdida y no salgas sin una copia.
+1105	Llama al consulado
+1106	Pide cita y pregunta qué papeles necesitan.
+1107	Prepara tus papeles
+1108	La denuncia, la copia del pasaporte, dos fotos y tu documento de identidad si lo tienes.
+1109	¿Viajas pronto?
+1110	Pide un documento de viaje provisional para volver a tu país.
+1111	Tranquilo, aquí tienes todo
+1112	Tu pasaporte está guardado en Khazna. Esto es lo que debes hacer, en orden.
+1113	Número de pasaporte
+1114	Copiado
+1115	Copia del pasaporte
+1116	Envíala al consulado o a la policía
+1117	Enviar
+1118	Consulado más cercano
+1119	Consulado más cercano: %@
+1120	A %@ km
+1121	Buscándolo...
+1122	No lo encontramos. Búscalo en el mapa.
+1123	Copia de la página de datos y de las de visados
+1124	Copia de ambas caras
+1125	El último contrato firmado
+1126	Está en tu tarjeta sanitaria
+1127	El contrato de alquiler o una declaración de quien te aloja
+1128	Los últimos certificados anuales de tu empresa
+1129	El timbre en un estanco, el giro en correos
+1130	Se llama UNILAV, pídelo a tu empresa
+1131	En el sobre amarillo de correos
+1132	Llévalas a la cita de huellas
+1133	El original y una copia de la página de datos
+1134	Del propio consulado
+1135	Un formulario que rellenas en el consulado
+1136	Se paga en el consulado
+1137	Con un médico autorizado para permisos
+1138	El contrato de alquiler o una factura a tu nombre
+1139	de %@
+1140	Tu expediente está completo
+1141	Quedan %1$@, faltan: %2$@
+1142	Faltan: %@
+1143	Falta
+1144	Listo
+1145	Este documento
+1146	Lo marcaste como listo
+1147	Desvincular
+1148	Editar la lista
+1149	Como escaneado, en blanco y negro
+1150	Foto normal
+1151	Foto en máxima calidad
+1152	Bloquear capturas
+1153	Avísame si graban mi pantalla
+1154	Permite la cámara a Khazna en los ajustes; si no, no verá quién te graba.
+1155	La cámara frontal funciona solo con un documento bloqueado abierto. Busca un teléfono o una cámara y no guarda imágenes.
+1156	Protegido de capturas
+1157	%1$@ %2$@
+1158	Neto
+1159	Alquiler
+1160	Propietario
+1161	Día de pago
+1162	Días de preaviso
+1163	Fecha de compra
+1164	Fin de la garantía
+1165	Médico
+1166	Matrícula
+1167	Centro
+1168	Especialidad
+1169	Fotos de carné con fondo blanco, 3,5 × 4,5 cm
+1170	Comunicación de contrato de la empresa
+1171	Formulario de solicitud
+1172	Cuatro fotos de carné

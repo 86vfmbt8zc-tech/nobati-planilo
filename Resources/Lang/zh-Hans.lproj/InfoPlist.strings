@@ -1,8 +1,8 @@
 "CFBundleDisplayName" = "Khazna";
 "NSFaceIDUsageDescription" = "用于通过面容打开你锁定的文件。";
-"NSCameraUsageDescription" = "用于拍摄你的文件和机场的出发信息屏。";
-"NSLocationWhenInUseUsageDescription" = "用于在出行当天得知你已到达机场，告诉你登机口，并计算出发时间。并显示飞机在空中的位置。";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "用于在出行当天即使 App 已关闭也能得知你已到达机场，告诉你登机口和登机时间，并计算出发时间。并显示飞机在空中的位置。";
+"NSCameraUsageDescription" = "用于拍摄你的文件和机场的出发信息屏。并在有手机或相机对准已打开的文件时将其遮挡。";
+"NSLocationWhenInUseUsageDescription" = "用于在出行当天得知你已到达机场，告诉你登机口，并计算出发时间。并显示飞机在空中的位置。并在你需要时保存停车位置。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "用于在出行当天即使 App 已关闭也能得知你已到达机场，告诉你登机口和登机时间，并计算出发时间。并显示飞机在空中的位置。并在你需要时保存停车位置。";
 "افتح الجواز" = "打开护照";
 "أضف وثيقة" = "添加证件";
 "NSMotionUsageDescription" = "用于通过气压判断飞机何时起飞和开始下降，离线跟踪你的航班。";
