@@ -22,7 +22,7 @@ jobs:
           import json, urllib.parse, urllib.request, time
           UA = {'User-Agent': 'khazna-test/1.0 (https://github.com/86vfmbt8zc-tech/nobati-planilo)'}
           def get(u): return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=40).read()
-          for tag, q, n in [('phone', 'photographing with smartphone', 14), ('phone', 'tourist mobile phone photographing', 14), ('phone', 'woman using smartphone camera', 14), ('phone', 'man holding mobile phone', 14), ('phone', 'person filming phone', 12), ('cam', 'photographer camera portrait', 14), ('cam', 'cameraman filming', 10), ('cctv', 'security camera', 12), ('cctv', 'webcam', 8), ('no', 'people conversation cafe', 8), ('no', 'man portrait indoor', 14), ('no', 'family dinner table', 12), ('no', 'office colleagues', 12)]:
+          for tag, q, n in [('phone', 'photographing with smartphone', 14), ('phone', 'tourist mobile phone photographing', 14), ('phone', 'person filming phone', 12), ('phone', 'taking photo with iPhone', 14), ('cam', 'photographer camera portrait', 8), ('no', 'people conversation cafe', 6), ('no', 'man portrait indoor', 14), ('no', 'office colleagues', 12), ('no', 'woman smiling portrait 2020', 14)]:
               u = 'https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(dict(action='query', format='json', generator='search', gsrnamespace=6, gsrsearch=q + ' filetype:bitmap', gsrlimit=n, prop='imageinfo', iiprop='url', iiurlwidth=800))
               for p in sorted(json.loads(get(u)).get('query', {}).get('pages', {}).values(), key=lambda p: p['index']):
                   t = p['imageinfo'][0].get('thumburl', '')
