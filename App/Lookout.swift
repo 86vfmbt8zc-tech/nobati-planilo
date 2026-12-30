@@ -17,7 +17,7 @@ final class Lookout: ObservableObject {
     static let people = "lookout-people"
 
     @Published private(set) var seen: Eye.Lens?
-    private var sight = Sight()
+    private var sight = Around()
     private var okLens = false, okPeople = false        // سمحت أنت، حتى تُغلق الوثيقة
     private var watch: Watch?
     private var turn = 0
@@ -33,7 +33,7 @@ final class Lookout: ObservableObject {
             turn += 1
             let t = turn
             try? await Task.sleep(for: .seconds(1.6))
-            hear(l == .person ? Sight(person: true) : Sight(lens: l), t)
+            hear(l == .person ? Around(person: true) : Around(lens: l), t)
             return
         }
         let t = turn
@@ -50,7 +50,7 @@ final class Lookout: ObservableObject {
         watch = nil
         okLens = false
         okPeople = false
-        sight = Sight()
+        sight = Around()
         if seen != nil { seen = nil }
     }
 
@@ -61,7 +61,7 @@ final class Lookout: ObservableObject {
     }
 
     /// يظهر الضباب في لحظته بلا حركة، ويزول بهدوء
-    private func hear(_ s: Sight, _ t: Int) {
+    private func hear(_ s: Around, _ t: Int) {
         guard t == turn else { return }
         sight = s
         show(easing: 0.4)
@@ -80,19 +80,19 @@ final class Lookout: ObservableObject {
 }
 
 /// ما أمام الشاشة الآن
-struct Sight: Equatable { var lens: Eye.Lens?; var person = false }
+struct Around: Equatable { var lens: Eye.Lens?; var person = false }
 
 /// الكاميرا نفسها: ننظر في كل صورة تصل، ولا ننتظر تأكيدًا إن كان الشكل واضحًا. والمشكوك فيه يحتاج نظرتين متتاليتين
 final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private static let line = DispatchQueue(label: "khazna.lookout", qos: .userInteractive)
     nonisolated(unsafe) private static var eye: Eye?        // لا يُلمس إلا من line
     private let session = AVCaptureSession()
-    private let tell: @Sendable (Sight) -> Void
+    private let tell: @Sendable (Around) -> Void
     private let people: Bool
     private var turn = 0, last = 0.0
     private var judge = Judge()
 
-    init(people: Bool, _ tell: @escaping @Sendable (Sight) -> Void) { self.people = people; self.tell = tell }
+    init(people: Bool, _ tell: @escaping @Sendable (Around) -> Void) { self.people = people; self.tell = tell }
 
     /// تُحمَّل وتنظر مرة إلى صورة فارغة: أول نظرة هي الأبطأ
     static func wake() {
@@ -144,13 +144,13 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
 
     /// متى نغطي ومتى نكشف
     struct Judge {
-        private var now = Sight()
+        private var now = Around()
         private var maybe = 0           // كم نظرة متتالية فيها شك
         private var last = 0.0          // آخر مرة رأينا فيها آلة تصوير
         private var came: Double?, left = 0.0       // متى جاء الشخص، ومتى رأيناه آخر مرة
 
         /// يرجع الحال فقط حين يتغير
-        mutating func take(_ all: [Eye.Hit], at t: Double) -> Sight? {
+        mutating func take(_ all: [Eye.Hit], at t: Double) -> Around? {
             let was = now, l = all.filter { $0.lens != .person }
             let clear = l.first { $0.sure >= ($0.lens == .phone ? 0.5 : 0.6) }, faint = l.first { $0.sure >= ($0.lens == .phone ? 0.28 : 0.4) }
             maybe = faint == nil ? 0 : maybe + 1
