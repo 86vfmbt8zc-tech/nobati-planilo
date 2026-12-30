@@ -19,7 +19,7 @@ struct DocDetail: View {
 
     /// مقفلة، ثم بصمة الوجه، ثم علامة النجاح، ثم تنتظر سحبك، ثم مفتوحة
     private enum Step { case shut, asking, done, ready, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio, view, lost; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.drawn }
     /// القطار والطائرة في مكان واحد، تقلّب بينهما
@@ -56,6 +56,10 @@ struct DocDetail: View {
     @State private var photo = false        // الصفحات صور، لا ملف فيه نص حقيقي
     @State private var raw: Data?           // الصفحات قبل الضبط، لشاشة الضبط
     @State private var marks: [CGRect] = []  // أين الكلمة التي بحثت عنها
+    @ObservedObject private var look = Lookout.shared
+    @AppStorage(Shield.slot) private var shield = true
+    @State private var veiled = false       // الصفحة خلف لوح لا تراه لقطة الشاشة
+    @State private var caught: String?      // حاول أحد لقطة الشاشة
 
     private let bar: CGFloat = 44
     private var width: CGFloat { size.width - 32 }
@@ -124,6 +128,8 @@ struct DocDetail: View {
             case .wallet: if let f = doc.nextFlight { WalletGuide(doc: doc, flight: f) }
             case .renewal: Renewal(id: doc.id)
             case .bag: PackingView(id: doc.id)
+            case .view: SafeViewer(url: vault.url(doc), title: doc.name)
+            case .lost: LostPassport(id: doc.id)
             case .studio: Studio(given: doc, cover: cover) { vault.wear($0, since: $1) }
             case .adjust:
                 let r = raw ?? vault.origin(doc) ?? Data()
@@ -132,6 +138,11 @@ struct DocDetail: View {
             .grown(from: e.rawValue, in: doors)
         }
         .onChange(of: vault.edits[doc.id]) { _, _ in Task { await reload() } }
+        .onChange(of: settled) { _, on in if on, doc.sensitive { veiled = shield && Shield.wanted; Task { await look.start() } } else { veiled = false; look.stop() } }
+        .onChange(of: shield) { _, on in veiled = settled && doc.sensitive && on && Shield.wanted }
+        .onDisappear { look.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in if veiled { warn(L("لم تظهر الوثيقة في لقطة الشاشة")) } }
+        .overlay(alignment: .top) { if let caught { Notch(text: caught).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity)) } }
         .alert(L("وضع التسليم"), isPresented: $stuck) { Button(L("حسنًا")) {} } message: { Text(L("فعّل رمز الدخول في هاتفك أولًا، فبه أو ببصمة وجهك تخرج من هذا الوضع.")) }
         .modifier(FullBright(on: zoomed))
         .modifier(BoardingAdder(shown: $boarding, id: doc.id))
@@ -144,7 +155,9 @@ struct DocDetail: View {
     /// الصفحة تحت الغلاف قبل أن ينفتح
     private var pageThere: Bool { isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) }
     private var inner: some View {
-        sheet.modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, outfit: doc.outfit)).accessibilityHidden(!isOpen)
+        sheet.modifier(Fogged(on: look.seen != nil))
+            .overlay { if let l = look.seen { Caught(lens: l) { look.trust() }.transition(.scale(scale: 0.92).combined(with: .opacity)) } }
+            .modifier(PageShade(angle: angle)).modifier(Drawn(angle: angle, outfit: doc.outfit)).accessibilityHidden(!isOpen)
     }
     /// غلاف ينقلب كغلاف الجواز: الأصلي والرسمي
     private var plain: Bool { doc.outfit == .seal || doc.outfit == .official }
@@ -393,18 +406,34 @@ struct DocDetail: View {
         .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).strokeBorder(.black.opacity(0.10), lineWidth: 0.5) }
         .contentShape(Rectangle())
-        .onTapGesture { if isOpen, !pages.isEmpty { Native.preview(vault.url(doc), title: doc.name) } }
+        .onTapGesture { if isOpen, !pages.isEmpty { preview() } }
         .accessibilityElement()
         .accessibilityLabel(pages.isEmpty ? L("تعذّر فتح الملف") : L("صورة الوثيقة. المس مرتين للتكبير"))
         .accessibilityIdentifier("page")
+    }
+
+    private func leafArt(_ i: Int, _ early: Bool) -> some View {
+        Image(uiImage: pages[i]).resizable().aspectRatio(contentMode: early ? .fill : .fit)
+            .modifier(Shine(nation: doc.foil, on: doc.foil != nil && shines(i), rest: moving))
+    }
+    /// المقفلة تكبر في شاشتنا، فلا تدخل في لقطة الشاشة. وغيرها في معاينة أبل
+    private func preview() { if doc.sensitive, shield, Shield.wanted { extra = .view } else { Native.preview(vault.url(doc), title: doc.name) } }
+    private func warn(_ t: String) {
+        haptic(.warning)
+        withAnimation(.spring(duration: 0.4, bounce: 0.2)) { caught = t }
+        Task { try? await Task.sleep(for: .seconds(3)); withAnimation(.easeIn(duration: 0.25)) { caught = nil } }
     }
 
     /// صفحة واحدة. رسوم البلد تلمع فوق وثائق الدول، وغيرها عليه ختم صغير في أسفله.
     /// وهي تحت الغلاف تملأ عرضه من أعلاها، فلا تظهر خلفه ورقة صغيرة بين فراغين
     private func leafView(_ i: Int) -> some View {
         let early = !isOpen && doc.kind.shape == .sheet
-        return Image(uiImage: pages[i]).resizable().aspectRatio(contentMode: early ? .fill : .fit)
-            .modifier(Shine(nation: doc.foil, on: doc.foil != nil && shines(i), rest: moving))
+        return Group {
+            if veiled {
+                // ما تحت اللوح لا يراه إلا من يصوّر الشاشة
+                Veil { leafArt(i, false) }.allowsHitTesting(false).background { ShieldPlate() }.aspectRatio(pages[i].size, contentMode: .fit)
+            } else { leafArt(i, early) }
+        }
             .overlay { if !marks.isEmpty, pages.count == 1 || i == start - 1 { Highlights(spots: marks) } }
             .overlay {
                 if shown, doc.foil == nil, i == 0 {
@@ -433,11 +462,11 @@ struct DocDetail: View {
                     VStack(spacing: 18) {
                         // التذكرة: أبوابها أولًا. وغيرها: ما فيها أولًا، ثم ما تفعله بها
                         if isTicket { more; fields; actions } else {
-                            fields.modifier(Cascade(turn: 0))
+                            fields.modifier(Fogged(on: look.seen != nil, round: 26)).modifier(Cascade(turn: 0))
                             // تحت الصلاحية مباشرة: ما ينقصك لتجددها
                             if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { RenewalPanel(id: doc.id) { extra = .renewal }.source(of: "renewal", in: doors, round: 26).modifier(Cascade(turn: 1)) }
                             if BondsPanel.any(doc, vault.docs) { BondsPanel(doc: doc) { edit() }.modifier(Cascade(turn: 1)) }
-                            if doc.facts?.isEmpty == false { facts.modifier(Cascade(turn: 1)) }
+                            if doc.facts?.isEmpty == false { facts.modifier(Fogged(on: look.seen != nil, round: 26)).modifier(Cascade(turn: 1)) }
                             actions.modifier(Cascade(turn: 2))
                             VStack(spacing: 18) { more }.modifier(Cascade(turn: 3))
                         }
@@ -512,6 +541,7 @@ struct DocDetail: View {
         if let h = Trips.host(doc, vault.docs) { door(L("رحلة %@", h.flight.toCity), "airplane", h.flight.depart.map { dayText($0, h.flight.start?.tz) } ?? "", "trip") { extra = .trip } }
         if isTicket, doc.rail == nil { door(L("وثائق الرحلة"), "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
         if isTicket, doc.rail == nil { let n = Packing.count(doc); door(L("قائمة السفر"), "checklist", n.ready == n.all ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all)), "bag") { extra = .bag } }
+        if doc.kind == .passport { door(L("ضاع جوازي"), "exclamationmark.shield", L("ماذا تفعل الآن"), "lost") { extra = .lost } }
         if doc.wears { door(L("شكل البطاقة"), "paintpalette", doc.outfit.name, "studio") { extra = .studio } }
         if !isTicket, !pages.isEmpty { door(L("وضع التسليم"), "lock.iphone", L("هذه الوثيقة فقط"), "hand") { handOver() } }
     }
@@ -546,6 +576,9 @@ struct DocDetail: View {
         return l
     }
 
+    /// قبل شهر من الانتهاء، إن بقي أكثر من شهر
+    private var early: Date? { doc.expiry.flatMap { Calendar.current.date(byAdding: .month, value: -1, to: $0) }.flatMap { $0 > Date() ? $0 : nil } }
+
     /// البطاقة الرقمية: صورتك من الوثيقة نفسها، واسمك
     private func person(_ im: UIImage) -> some View {
         HStack(spacing: 14) {
@@ -563,7 +596,7 @@ struct DocDetail: View {
 
     @ViewBuilder private var fields: some View {
         if portrait != nil || !rows.isEmpty || doc.contactPhone != nil {
-            VStack(spacing: 0) {
+            shut { VStack(spacing: 0) {
                 if let portrait { person(portrait); if !rows.isEmpty { Divider().padding(.leading, 16) } }
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     if i > 0 { Divider().padding(.leading, 16) }
@@ -572,6 +605,11 @@ struct DocDetail: View {
                         Spacer(minLength: 12)
                         Text(r.1).fontWeight(.medium).multilineTextAlignment(.trailing)
                             .foregroundStyle(r.0 == L("الصلاحية") && doc.validity?.warn == true ? Color.orange : .primary)
+                        // موعد في تقويمك قبل شهر من الانتهاء
+                        if r.0 == L("الصلاحية"), let m = early {
+                            Button { tap(.light); Native.remind(L("قرب انتهاء %@", doc.name), m) } label: { Image(systemName: "calendar.badge.plus").frame(width: 30, height: 30) }
+                                .foregroundStyle(Color.accentColor).accessibilityLabel(L("ذكّرني في التقويم قبل شهر")).accessibilityIdentifier("calendar")
+                        }
                         if r.2 {
                             Button(action: copyNumber) { Image(systemName: copied ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)).frame(width: 30, height: 30) }
                                 .accessibilityLabel(copied ? L("نُسخ الرقم") : L("انسخ الرقم"))
@@ -594,16 +632,18 @@ struct DocDetail: View {
                     }
                     .buttonStyle(.plain).foregroundStyle(Color.accentColor)
                 }
-            }
+            } }
             .glassPlate(old: 14, solid: true)
         }
     }
+    /// الاسم والرقم أيضًا لا يدخلان في لقطة الشاشة
+    @ViewBuilder private func shut(@ViewBuilder _ c: () -> some View) -> some View { if veiled { Veil { c() } } else { c() } }
 
     /// ما قرأناه من نصها: الشركة وحدها فوق، والباقي خانتين خانتين
     @ViewBuilder private var facts: some View {
         let l = doc.facts ?? [], firm = l.first { $0.name == Facts.company }, rest = l.filter { $0 != firm }
         if !l.isEmpty {
-            VStack(spacing: 0) {
+            shut { VStack(spacing: 0) {
                 if let firm {
                     HStack(spacing: 13) {
                         Image(systemName: "building.2.fill").font(.system(size: 17)).foregroundStyle(Color.accentColor).frame(width: 42, height: 42).background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -624,7 +664,7 @@ struct DocDetail: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-            }
+            } }
             .glassPlate(old: 14, solid: true)
             .accessibilityIdentifier("facts")
         }
@@ -634,7 +674,7 @@ struct DocDetail: View {
         HStack(spacing: 10) {
             if CodeSheet.has(doc), !isTicket { action(L("رمز"), "qrcode") { extra = .code }.source(of: "code", in: doors, round: 22) }
             if photo { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } }.source(of: "adjust", in: doors, round: 22) }
-            action(L("معاينة"), "eye") { Native.preview(vault.url(doc), title: doc.name) }
+            action(L("معاينة"), "eye", run: preview)
             Menu {
                 Button(L("نسخة محمية"), systemImage: "checkmark.shield") { extra = .copy }
                 ForEach(Send.Form.allCases, id: \.self) { f in Button(Send.title(f), systemImage: Send.icon(f)) { if let d = try? Data(contentsOf: vault.url(doc)) { let n = doc.name; Task { await Send.go(d, n, f) } } } }
@@ -665,6 +705,15 @@ struct DocDetail: View {
             try? await Task.sleep(for: .seconds(1.6))
             withAnimation { copied = false }
         }
+    }
+}
+
+/// كلمة قصيرة تنزل من أعلى الشاشة ثم تذهب
+private struct Notch: View {
+    let text: String
+    var body: some View {
+        Label(text, systemImage: "eye.slash.fill").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white)
+            .padding(.horizontal, 18).frame(height: 44).background(.black, in: Capsule()).padding(.horizontal, 20)
     }
 }
 

@@ -45,6 +45,10 @@ enum Demo {
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }() : nil
+    /// كأن هاتفًا وُجّه إلى الشاشة
+    static let watched = on && ProcessInfo.processInfo.arguments.contains("-watched")
+    /// منع اللقطة يعمل في التجارب حين نطلبه، وإلا خرجت صورها فارغة
+    static let guarded = on && ProcessInfo.processInfo.arguments.contains("-guard")
     /// كأن التطبيق أُغلق والهاتف في وضع التسليم
     static let handed = on && ProcessInfo.processInfo.arguments.contains("-handed")
     /// ميل ثابت للتصوير، لأن المحاكي لا يميل: ‎-tilt=0.3,-0.1
@@ -283,6 +287,8 @@ enum Demo {
     static let meter: Void = ()
     static let wire: (() async throws -> Wire)? = nil
     static let folder: URL? = nil
+    static let watched = false
+    static let guarded = false
     static let handed = false
     static let portrait: UIImage? = nil
     static let live: Live? = nil

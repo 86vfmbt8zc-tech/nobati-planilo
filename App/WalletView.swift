@@ -10,7 +10,7 @@ struct WalletView: View {
 
     private struct Shown: Equatable { var id: UUID; var from: CGRect; var page = 0; var word = ""; var token = UUID() }
     private enum Sheet: Identifiable {
-        case add(DocKind?), edit(Doc), file(URL), settings, restore, copy, search, bundle, trip(UUID), mail, link(URL)
+        case add(DocKind?), edit(Doc), file(URL), settings, restore, copy, search, bundle, trip(UUID), mail, link(URL), lost(UUID)
         var id: String {
             switch self {
             case .add: return "add"
@@ -24,6 +24,7 @@ struct WalletView: View {
             case .trip(let i): return "trip" + i.uuidString
             case .mail: return "mail"
             case .link(let u): return u.absoluteString
+            case .lost: return "lost"
             }
         }
         /// الزر الذي تكبر منه
@@ -31,7 +32,7 @@ struct WalletView: View {
             switch self {
             case .add(nil): return "add"
             case .search: return "search"
-            case .settings, .bundle: return "more"
+            case .settings, .bundle, .lost: return "more"
             default: return nil
             }
         }
@@ -43,6 +44,7 @@ struct WalletView: View {
 
     @State private var deck = Place()       // مكان أول بطاقة في الشاشة. لا يعيد الرسم عند كل حركة تمرير
     @State private var grab: Grab?
+    @State private var who: String?         // وثائق شخص واحد. فارغ: الكل
     @State private var draft: [UUID]?       // الترتيب أثناء السحب
     @State private var head: CGFloat = 0    // ارتفاع ما فوق البطاقات
     @State private var room = CGSize.zero   // قياس الشاشة
@@ -91,6 +93,7 @@ struct WalletView: View {
             case .search: SearchView { d, page, word in Task { try? await Task.sleep(for: .seconds(0.5)); jump(d, page: page, word: word) } }
             case .bundle: OneFile()
             case .trip(let i): TripView(id: i)
+            case .lost(let i): LostPassport(id: i)
             } }
             .grown(from: s.door, in: doors)
         }
@@ -132,12 +135,14 @@ struct WalletView: View {
     /// كومتان: وثائقك فوق، والتذاكر والحجوزات وحدها أسفل الشاشة.
     /// داخل كل كومة ترتيبك أنت إذا رتّبتها بيدك. وإلا فالرحلة القادمة هي الظاهرة كاملة
     private var settled: [Doc] {
-        let docs = vault.docs.filter { !$0.kind.travels }, trips = vault.docs.filter(\.kind.travels)
+        let own = who.flatMap { n in folk.first { $0.name == n } }?.docs, all = own.map { o in vault.docs.filter { o.contains($0.id) } } ?? vault.docs
+        let docs = all.filter { !$0.kind.travels }, trips = all.filter(\.kind.travels)
         if vault.manual { return docs + trips }
         // تذاكر من معك في الخلف، ثم تذاكرك أنت
         let next = TravelBar.next(vault.docs), rest = trips.filter { $0.id != next?.id }, theirs = rest.filter { Trips.other($0, vault.docs) }
         return docs + theirs.reversed() + rest.filter { d in !theirs.contains { $0.id == d.id } }.reversed() + trips.filter { $0.id == next?.id }
     }
+    private var folk: [Person] { People.folk(vault.docs) }
     /// أين تبدأ كومة السفر. صفر: كومة واحدة
     private func split(_ all: [Doc]) -> Int { all.firstIndex(where: \.kind.travels) ?? 0 }
 
@@ -147,6 +152,8 @@ struct WalletView: View {
             VStack(alignment: .leading, spacing: 0) {
               VStack(alignment: .leading, spacing: 0) {
                 header.opacity(piled ? 0 : 1)
+                let family = folk
+                if family.count > 1 { FolkStrip(folk: family, pick: $who).padding(.bottom, 14).opacity(piled ? 0 : 1) }
                 if let t = TravelBar.next(vault.docs) {
                     VStack(spacing: 10) {
                         TravelBar(doc: t) { sheet = .trip(t.id) }
@@ -176,7 +183,7 @@ struct WalletView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: tall + slot(all.count - 1, all, 0), alignment: .top)
                 .background {
-                    CardGrip(can: { shown == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop)
+                    CardGrip(can: { shown == nil && who == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop)
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("wallet")) } action: { deck.rect = $0 }
                 .padding(.horizontal, 16)
@@ -281,6 +288,7 @@ struct WalletView: View {
                     }
                     Menu {
                         Button(L("ملف واحد من عدة وثائق"), systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
+                        if let p = vault.docs.first(where: { $0.kind == .passport }) { Button(L("ضاع جوازي"), systemImage: "exclamationmark.shield") { Task { if await FaceGate.ask(L("لفتح «%@»", p.name)) == .ok { sheet = .lost(p.id) } } } }
                         Button(L("الإعدادات"), systemImage: "gearshape") { sheet = .settings }.accessibilityIdentifier("settings")
                     } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
                         .source(of: "more", in: doors, round: 24)
@@ -360,6 +368,7 @@ struct WalletView: View {
     private func jump(_ d: Doc, page: Int = 0, word: String = "") {
         sheet = nil
         if shown?.id == d.id, word.isEmpty { return }
+        if let n = who, folk.first(where: { $0.name == n })?.docs.contains(d.id) != true { who = nil }
         hide(false)
         // لحظة قصيرة حتى تأخذ البطاقات أماكنها إذا كان التطبيق يُفتح الآن
         Task {

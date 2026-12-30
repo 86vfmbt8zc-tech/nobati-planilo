@@ -11,7 +11,27 @@ enum FaceGate {
     /// في الهاتف رمز دخول، فيمكن أن نطلب بصمتك للرجوع
     static var ready: Bool { Demo.on || LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
 
+    /// خمس محاولات فاشلة متتابعة: خمس دقائق لا يُسأل فيها أحد، ولو أُغلق التطبيق
+    private static let limit = 5, rest = 300.0
+    private static var misses: Int { get { UserDefaults.standard.integer(forKey: "gate-misses") } set { UserDefaults.standard.set(newValue, forKey: "gate-misses") } }
+    /// كم دقيقة بقيت على القفل
+    static var wait: Int {
+        let left = UserDefaults.standard.double(forKey: "gate-until") - Date().timeIntervalSince1970
+        return left > 0 && left <= rest ? Int((left / 60).rounded(.up)) : 0
+    }
+    static var held: String { L("خزنة مقفلة بعد خمس محاولات. حاول بعد %@.", minutesText(wait)) }
+    static func miss() {
+        misses += 1
+        if misses >= limit { misses = 0; UserDefaults.standard.set(Date().timeIntervalSince1970 + rest, forKey: "gate-until") }
+    }
+
     static func ask(_ reason: String) async -> Answer {
+        if wait > 0 { return .failed(held) }
+        let a = await check(reason)
+        if a == .ok { misses = 0 }
+        return a
+    }
+    private static func check(_ reason: String) async -> Answer {
         busy = true
         defer { busy = false }
         if Demo.on {
@@ -32,7 +52,11 @@ enum FaceGate {
         } catch let err as LAError where [.userCancel, .systemCancel, .appCancel].contains(err.code) {
             return .cancelled
         } catch {
-            return .failed(L("لم نتعرّف عليك."))
+            if (error as? LAError)?.code == .authenticationFailed { miss() }
+            return .failed(wait > 0 ? held : L("لم نتعرّف عليك."))
         }
     }
 }
+
+/// بعد «حاول بعد»: دقيقة، دقيقتين، ثلاث دقائق
+func minutesText(_ n: Int) -> String { n <= 1 ? L("دقيقة") : n == 2 ? L("دقيقتين") : L("%@ دقائق", digits(n)) }

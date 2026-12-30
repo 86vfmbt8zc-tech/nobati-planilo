@@ -44,7 +44,7 @@ final class Door: ObservableObject {
         } else {
             tried = v == visit                      // خرجت والسؤال أمامك: نسألك حين ترجع
             if case .failed = a { haptic(.error) }
-            Curtain.handle { Task { await Door.shared.ask() } }
+            Curtain.handle(note: FaceGate.wait > 0 ? FaceGate.held : nil) { Task { await Door.shared.ask() } }
         }
     }
     private func pass() {

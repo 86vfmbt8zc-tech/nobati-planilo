@@ -23,7 +23,7 @@ enum Curtain {
     }
 
     /// زر على الباب حين لا تنجح البصمة. بلا فعل: يختفي
-    static func handle(_ go: (() -> Void)?) { (window?.rootViewController as? Doors)?.handle(go) }
+    static func handle(note: String? = nil, _ go: (() -> Void)?) { (window?.rootViewController as? Doors)?.handle(note, go) }
 
     static func lift() {
         guard let w = window else { return }
@@ -58,7 +58,7 @@ private final class Doors: UIViewController {
     }
 
     private var knob: UIButton?
-    func handle(_ go: (() -> Void)?) {
+    func handle(_ note: String?, _ go: (() -> Void)?) {
         knob?.removeFromSuperview()
         knob = nil
         view.isAccessibilityElement = go == nil
@@ -66,8 +66,9 @@ private final class Doors: UIViewController {
         words.forEach { $0.alpha = go == nil ? 1 : 0 }
         guard let go else { return }
         var c = UIButton.Configuration.filled()
-        c.title = L("المس للدخول")
-        c.image = UIImage(systemName: "faceid")
+        c.title = note ?? L("المس للدخول")
+        c.titleAlignment = .center
+        c.image = UIImage(systemName: note == nil ? "faceid" : "lock.fill")
         c.imagePadding = 10
         c.cornerStyle = .capsule
         c.baseBackgroundColor = UIColor(Ink.gilt)
@@ -79,7 +80,7 @@ private final class Doors: UIViewController {
         b.accessibilityIdentifier = "door-open"
         b.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(b)
-        NSLayoutConstraint.activate([b.centerXAnchor.constraint(equalTo: view.centerXAnchor), b.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -46)])
+        NSLayoutConstraint.activate([b.centerXAnchor.constraint(equalTo: view.centerXAnchor), b.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40), b.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -46)])
         b.alpha = 0
         UIView.animate(withDuration: 0.25) { b.alpha = 1 }
         knob = b

@@ -68,7 +68,12 @@ struct EditDoc: View {
                 }
                 Section {
                     TextField(doc.formal, text: $doc.title)
-                    TextField(L("الاسم الكامل"), text: $doc.holder).textContentType(.name)
+                    HStack {
+                        TextField(L("الاسم الكامل"), text: $doc.holder).textContentType(.name)
+                        // من تحفظ وثائقهم: لمسة بدل الكتابة
+                        let known = People.folk(vault.docs).map(\.name).filter { !$0.isEmpty && $0 != doc.holder }
+                        if !known.isEmpty { Menu { ForEach(known, id: \.self) { n in Button(n) { doc.holder = n } } } label: { Image(systemName: "person.2.fill") }.accessibilityLabel(L("شخص محفوظ")).accessibilityIdentifier("known") }
+                    }
                     TextField(doc.kind == .ticket || doc.kind == .hotel ? L("رقم الحجز") : L("الرقم"), text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
                     if Nation.kinds.contains(doc.kind) { nationPicker }
                     if doc.kind != .ticket { Toggle(doc.kind == .hotel ? L("له تاريخ مغادرة") : L("لها تاريخ انتهاء"), isOn: $hasExpiry.animation()) }

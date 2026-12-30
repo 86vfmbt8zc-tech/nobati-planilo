@@ -5,6 +5,8 @@ struct SettingsView: View {
     @EnvironmentObject private var vault: Vault
     @Environment(\.dismiss) private var dismiss
     @AppStorage("reminders") private var reminders = true
+    @AppStorage(Shield.slot) private var shield = true
+    @AppStorage(Lookout.slot) private var lookout = true
     @State private var exporting = false
     @State private var restoring: Data?
     @State private var password = ""
@@ -130,6 +132,19 @@ struct SettingsView: View {
     }
 
     private var tastes: some View {
+        VStack(spacing: 20) { guards; habits }
+    }
+    /// ما يحمي الوثيقة وهي مفتوحة
+    private var guards: some View {
+        group {
+            Toggle(isOn: $shield) { HStack(spacing: 13) { PortalBadge(icon: "eye.slash"); Text(L("امنع لقطة الشاشة")) } }
+                .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("shield")
+            rule
+            Toggle(isOn: $lookout) { HStack(spacing: 13) { PortalBadge(icon: "camera.metering.unknown"); Text(L("نبّهني إذا صُوّرت شاشتي")) } }
+                .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("lookout")
+        } note: { lookout && Lookout.blocked ? L("اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك.") : L("الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا، ولا تحفظ صورة.") }
+    }
+    private var habits: some View {
         group {
             Toggle(isOn: $reminders) { HStack(spacing: 13) { PortalBadge(icon: "bell"); Text(L("نبّهني قبل انتهاء الصلاحية")) } }
                 .tint(.green).padding(.horizontal, 14).padding(.vertical, 10)

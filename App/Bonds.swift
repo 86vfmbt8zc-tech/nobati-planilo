@@ -234,7 +234,7 @@ private struct ParkRow: View {
 }
 
 /// صورة خريطة ساكنة وعليها دبوس يسقط في مكانه
-private struct Spotted: View {
+struct Spotted: View {
     var at: CLLocationCoordinate2D?
     var find: String?
     let icon: String
