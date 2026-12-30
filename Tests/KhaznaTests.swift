@@ -30,8 +30,13 @@ final class KhaznaTests: XCTestCase {
         XCTAssertNil(j.take([Eye.Hit(lens: .person, sure: 0.9)], at: 1.5))
         XCTAssertEqual(j.take([Eye.Hit(lens: .person, sure: 0.9)], at: 1.8), Around(person: true))
         XCTAssertEqual(j.take([], at: 3.1), Around())
-        XCTAssertNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 4))
-        XCTAssertNotNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 4.03))
+        // البعيد يحتاج وقتًا أطول قبل أن نعدّه ينظر
+        XCTAssertNil(j.take([Eye.Hit(lens: .person, sure: 0.9, far: true)], at: 3.2))
+        XCTAssertNil(j.take([Eye.Hit(lens: .person, sure: 0.9, far: true)], at: 3.6))
+        XCTAssertEqual(j.take([Eye.Hit(lens: .person, sure: 0.9, far: true)], at: 3.9), Around(person: true))
+        XCTAssertEqual(j.take([], at: 5.2), Around())
+        XCTAssertNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 6))
+        XCTAssertNotNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 6.03))
         XCTAssertNotNil(Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
         XCTAssertTrue(Shield.works)
     }

@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import VideoToolbox
 import Vision
 
 /// يحرس الوثيقة المقفلة وهي مفتوحة: الكاميرا الأمامية تنظر، وإذا رأت هاتفًا أو كاميرا أو شخصًا ينظر معك غطّى الضباب الوثيقة وحدها.
@@ -82,15 +83,16 @@ final class Lookout: ObservableObject {
 /// ما أمام الشاشة الآن
 struct Around: Equatable { var lens: Eye.Lens?; var person = false }
 
-/// الكاميرا نفسها: ننظر في كل صورة تصل، ولا ننتظر تأكيدًا إن كان الشكل واضحًا. والمشكوك فيه يحتاج نظرتين متتاليتين
+/// الكاميرا نفسها: أوسع زاوية وأعلى دقة. ننظر في كل صورة تصل، والنظرة السريعة لا تنتظر المكبّرة
 final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private static let line = DispatchQueue(label: "khazna.lookout", qos: .userInteractive)
     nonisolated(unsafe) private static var eye: Eye?        // لا يُلمس إلا من line
     private let session = AVCaptureSession()
     private let tell: @Sendable (Around) -> Void
     private let people: Bool
-    private var turn = 0, last = 0.0
+    private var last = 0.0, cost = 0.02
     private var judge = Judge()
+    private let shrink = Shrink()
 
     init(people: Bool, _ tell: @escaping @Sendable (Around) -> Void) { self.people = people; self.tell = tell }
 
@@ -100,31 +102,54 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             guard eye == nil else { return }
             let e = Eye(url: Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
             var b: CVPixelBuffer?
-            CVPixelBufferCreate(nil, 1080, 1920, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &b)
-            if let b { for t in 0..<2 { _ = e.look(VNImageRequestHandler(cvPixelBuffer: b), turn: t) } }
+            CVPixelBufferCreate(nil, 756, 1008, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &b)
+            if let b { let h = VNImageRequestHandler(cvPixelBuffer: b); for _ in 0..<3 { _ = e.glance(h); _ = e.zoom(h) } }
             eye = e
         }
     }
 
+    /// أوسع كاميرا أمامية في هذا الهاتف، وأوسع صورها، ثم أدقها
+    private static func widest() -> (AVCaptureDevice, AVCaptureDevice.Format)? {
+        let l = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInUltraWideCamera, .builtInWideAngleCamera], mediaType: .video, position: .front).devices
+        func size(_ f: AVCaptureDevice.Format) -> CMVideoDimensions { CMVideoFormatDescriptionGetDimensions(f.formatDescription) }
+        /// ما يراه بالطول وبالعرض معًا
+        func view(_ f: AVCaptureDevice.Format) -> Double {
+            let s = size(f), t = tan(Double(f.videoFieldOfView) * .pi / 360)
+            return (t * t * Double(s.height) / Double(s.width) * 50).rounded()
+        }
+        let all = l.flatMap { d in d.formats.map { (d, $0) } }.filter { _, f in
+            let s = size(f)
+            return CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange && s.width >= 1900 && s.width <= 4100 && f.videoFieldOfView > 0
+                && f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
+        }
+        return all.max { (view($0.1), Int(size($0.1).width) * Int(size($0.1).height)) < (view($1.1), Int(size($1.1).width) * Int(size($1.1).height)) }
+    }
+
     func run() {
         Self.line.async { [self] in
-            guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front), let i = try? AVCaptureDeviceInput(device: d), session.canAddInput(i) else { return }
+            let best = Self.widest()
+            guard let d = best?.0 ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front), let i = try? AVCaptureDeviceInput(device: d), session.canAddInput(i) else { return }
             session.beginConfiguration()
             session.automaticallyConfiguresApplicationAudioSession = false
-            session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
             session.addInput(i)
+            if best == nil { session.sessionPreset = .high } else { session.sessionPreset = .inputPriority }
             let o = AVCaptureVideoDataOutput()
+            o.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
             o.alwaysDiscardsLateVideoFrames = true          // دائمًا أحدث صورة، لا صف ينتظر
             o.setSampleBufferDelegate(self, queue: Self.line)
             if session.canAddOutput(o) { session.addOutput(o) }
-            if let c = o.connection(with: .video), c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
-            session.commitConfiguration()
-            // ثلاثون صورة في الثانية حتى في الظلام، فلا تطول اللحظة بين صورتين
-            if d.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }), (try? d.lockForConfiguration()) != nil {
-                d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
-                d.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+            if (try? d.lockForConfiguration()) != nil {
+                if let f = best?.1 { d.activeFormat = f }
+                d.videoZoomFactor = d.minAvailableVideoZoomFactor
+                // ثلاثون صورة في الثانية حتى في الظلام، فلا تطول اللحظة بين صورتين
+                if d.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) {
+                    d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
+                    d.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+                }
                 d.unlockForConfiguration()
             }
+            if let c = o.connection(with: .video), c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
+            session.commitConfiguration()
             session.startRunning()
         }
         Self.wake()
@@ -136,35 +161,66 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
         // هاتف ساخن: نظرات أقل، ولا نتوقف
         guard now - last >= (heat == .critical ? 0.5 : heat == .serious ? 0.15 : 0), let eye = Self.eye, let p = CMSampleBufferGetImageBuffer(b) else { return }
         last = now
-        turn += 1
-        let tall = CVPixelBufferGetHeight(p) > CVPixelBufferGetWidth(p)
-        let l = eye.look(VNImageRequestHandler(cvPixelBuffer: p, orientation: tall ? .up : .right), turn: turn)
-        if let s = judge.take(people ? l : l.filter { $0.lens != .person }, at: now) { tell(s) }
+        let way: CGImagePropertyOrientation = CVPixelBufferGetHeight(p) > CVPixelBufferGetWidth(p) ? .up : .right
+        // القريب أولًا، ونغطي قبل أن نبحث عن البعيد
+        say(eye.glance(VNImageRequestHandler(cvPixelBuffer: shrink.half(p) ?? p, orientation: way)))
+        // وما بقي من وقت الصورة للتكبير: مرة على الأقل، ومرتان أو ثلاث على الهواتف السريعة
+        let full = VNImageRequestHandler(cvPixelBuffer: p, orientation: way)
+        for n in 0..<3 {
+            let t = CACurrentMediaTime()
+            if n > 0, heat != .nominal || t - now + cost > 0.031 { break }
+            say(eye.zoom(full))
+            cost += (CACurrentMediaTime() - t - cost) * 0.2
+        }
+    }
+    private func say(_ l: [Eye.Hit]) {
+        if let s = judge.take(people ? l : l.filter { $0.lens != .person }, at: CACurrentMediaTime()) { tell(s) }
+    }
+
+    /// صورة مصغّرة للنظرة السريعة، تصنعها شريحة الفيديو نفسها
+    private final class Shrink {
+        private var tool: VTPixelTransferSession?, pool: CVPixelBufferPool?, size = (0, 0)
+        func half(_ p: CVPixelBuffer) -> CVPixelBuffer? {
+            let w = CVPixelBufferGetWidth(p), h = CVPixelBufferGetHeight(p), k = 1080 / Double(max(w, h))
+            guard k < 0.8 else { return nil }
+            if size != (w, h) {
+                size = (w, h)
+                let a: [CFString: Any] = [kCVPixelBufferWidthKey: Int(Double(w) * k) / 2 * 2, kCVPixelBufferHeightKey: Int(Double(h) * k) / 2 * 2, kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+                CVPixelBufferPoolCreate(nil, nil, a as CFDictionary, &pool)
+                if tool == nil { VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &tool) }
+            }
+            var o: CVPixelBuffer?
+            guard let tool, let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &o) == kCVReturnSuccess, let o, VTPixelTransferSessionTransferImage(tool, from: p, to: o) == noErr else { return nil }
+            return o
+        }
     }
 
     /// متى نغطي ومتى نكشف
     struct Judge {
         private var now = Around()
-        private var maybe = 0           // كم نظرة متتالية فيها شك
-        private var last = 0.0          // آخر مرة رأينا فيها آلة تصوير
-        private var came: Double?, left = 0.0       // متى جاء الشخص، ومتى رأيناه آخر مرة
+        private var doubt = -9.0        // آخر مرة رأينا فيها شيئًا غير واضح
+        private var last = -9.0         // آخر مرة رأينا فيها آلة تصوير
+        private var came: Double?, left = -9.0, distant = false     // متى جاء الشخص، ومتى رأيناه آخر مرة، وهل هو بعيد
 
         /// يرجع الحال فقط حين يتغير
         mutating func take(_ all: [Eye.Hit], at t: Double) -> Around? {
-            let was = now, l = all.filter { $0.lens != .person }
+            let was = now, l = all.filter { $0.lens != .person }.sorted { $0.sure > $1.sure }
             let clear = l.first { $0.sure >= ($0.lens == .phone ? 0.5 : 0.6) }, faint = l.first { $0.sure >= ($0.lens == .phone ? 0.28 : 0.4) }
-            maybe = faint == nil ? 0 : maybe + 1
-            // وهو مغطى يكفي الشك ليبقى مغطى
-            if let h = clear ?? (maybe >= 2 || now.lens != nil ? faint : nil) {
+            // المشكوك فيه يحتاج نظرتين في نصف ثانية. وهو مغطى يكفي الشك ليبقى مغطى
+            let again = faint != nil && t - doubt < 0.5
+            if faint != nil { doubt = t }
+            if let h = clear ?? (again || now.lens != nil ? faint : nil) {
                 last = t
                 if now.lens == nil { now.lens = h.lens }
             } else if t - last > 1.2 { now.lens = nil }
-            // من يمر أمامك لا ينظر: نعدّه ناظرًا بعد ربع ثانية
-            if all.contains(where: { $0.lens == .person }) {
+            // من يمر أمامك لا ينظر: نعدّه ناظرًا بعد ربع ثانية، والبعيد بعد أكثر من نصفها
+            let p = all.filter { $0.lens == .person }
+            if !p.isEmpty {
                 left = t
-                if came == nil { came = t }
-                if t - (came ?? t) >= 0.25 { now.person = true }
-            } else if t - left > (now.person ? 1.2 : 0.2) { came = nil; now.person = false }
+                if came == nil { came = t; distant = true }
+                if p.contains(where: { !$0.far }) { distant = false }
+                if t - (came ?? t) >= (distant ? 0.6 : 0.25) { now.person = true }
+            } else if t - left > (now.person ? 1.2 : distant ? 0.8 : 0.2) { came = nil; now.person = false }
             return now == was ? nil : now
         }
     }
