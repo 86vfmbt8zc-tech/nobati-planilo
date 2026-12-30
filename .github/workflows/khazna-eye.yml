@@ -22,7 +22,7 @@ jobs:
           import json, urllib.parse, urllib.request, time
           UA = {'User-Agent': 'khazna-test/1.0 (https://github.com/86vfmbt8zc-tech/nobati-planilo)'}
           def get(u): return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=40).read()
-          for tag, q, n in [('phone', 'smartphone photographing', 12), ('phone', 'taking selfie smartphone', 10), ('phone', 'holding smartphone hand', 10), ('cam', 'photographer camera DSLR', 14), ('cctv', 'surveillance camera wall', 14), ('no', 'people conversation cafe', 10), ('no', 'man portrait indoor', 10), ('no', 'reading book person', 8)]:
+          for tag, q, n in [('phone', 'photographing with smartphone', 14), ('phone', 'tourist mobile phone photographing', 14), ('phone', 'woman using smartphone camera', 14), ('phone', 'man holding mobile phone', 14), ('phone', 'person filming phone', 12), ('cam', 'photographer camera portrait', 14), ('cam', 'cameraman filming', 10), ('cctv', 'security camera', 12), ('cctv', 'webcam', 8), ('no', 'people conversation cafe', 8), ('no', 'man portrait indoor', 14), ('no', 'family dinner table', 12), ('no', 'office colleagues', 12)]:
               u = 'https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(dict(action='query', format='json', generator='search', gsrnamespace=6, gsrsearch=q + ' filetype:bitmap', gsrlimit=n, prop='imageinfo', iiprop='url', iiurlwidth=800))
               for p in sorted(json.loads(get(u)).get('query', {}).get('pages', {}).values(), key=lambda p: p['index']):
                   t = p['imageinfo'][0].get('thumburl', '')
@@ -34,5 +34,7 @@ jobs:
           ls /tmp/pics | wc -l
       - name: Try
         run: |
-          swiftc -O App/Eye.swift Tools/eyetry.swift -o /tmp/eyetry
-          /tmp/eyetry Resources/Models/Phones.mlmodel /tmp/pics
+          curl -sSL -o /tmp/YOLOv3Int8LUT.mlmodel https://ml-assets.apple.com/coreml/models/Image/ObjectDetection/YOLOv3/YOLOv3Int8LUT.mlmodel
+          ls -l /tmp/*.mlmodel
+          swiftc -O Tools/eyetry.swift -o /tmp/eyetry
+          /tmp/eyetry /tmp/pics Resources/Models/Phones.mlmodel /tmp/YOLOv3Int8LUT.mlmodel
