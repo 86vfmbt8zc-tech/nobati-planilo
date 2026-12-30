@@ -12,9 +12,12 @@ final class Eye {
 
     /// مسح الصورة قطعة قطعة، من الأعلى حيث يقف الناس: ست كبيرة بينها اثنتا عشرة صغيرة للبعيد جدًا
     private static let sweep: [CGRect] = {
-        let big = [0.58, 0.29, 0].flatMap { y in [0, 0.44].map { CGRect(x: $0, y: y, width: 0.56, height: 0.42) } }
-        let small = [0.745, 0.53, 0.32, 0.10].flatMap { y in [0.33, 0, 0.66].map { CGRect(x: $0, y: y, width: 0.34, height: 0.255) } }
-        return (0..<6).flatMap { [small[$0 * 2], big[$0], small[$0 * 2 + 1]] }
+        var big: [CGRect] = [], small: [CGRect] = [], all: [CGRect] = []
+        let rows: [CGFloat] = [0.58, 0.29, 0], fine: [CGFloat] = [0.745, 0.53, 0.32, 0.10]
+        for y in rows { for x: CGFloat in [0, 0.44] { big.append(CGRect(x: x, y: y, width: 0.56, height: 0.42)) } }
+        for y in fine { for x: CGFloat in [0.33, 0, 0.66] { small.append(CGRect(x: x, y: y, width: 0.34, height: 0.255)) } }
+        for i in 0..<6 { all += [small[i * 2], big[i], small[i * 2 + 1]] }
+        return all
     }()
 
     /// الطلبات تُصنع مرة واحدة، فلا تضيع لحظة عند كل نظرة
@@ -56,9 +59,14 @@ final class Eye {
         let others = owner == nil ? l : Array(l.dropFirst())
         for f in others { if let p = Self.person(f, f.boundingBox) { hits.append(p) } }
         if people {
-            let b = (bodies.results ?? []).filter { $0.confidence > 0.35 }.map(\.boundingBox).filter { b in owner.map { !b.insetBy(dx: -0.02, dy: -0.02).contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? true }
-            spots = b.map { Self.square(CGPoint(x: $0.midX, y: $0.maxY - $0.height * 0.42), max(0.15, $0.width * 1.5)) } + others.map { Self.square(CGPoint(x: $0.boundingBox.midX, y: $0.boundingBox.midY - $0.boundingBox.height * 0.4), max(0.15, $0.boundingBox.width * 4.5)) }
-            spots = Array(spots.prefix(4))
+            var l: [CGRect] = []
+            for o in bodies.results ?? [] where o.confidence > 0.35 {
+                let b = o.boundingBox
+                if let me = owner, b.insetBy(dx: -0.02, dy: -0.02).contains(CGPoint(x: me.midX, y: me.midY)) { continue }
+                l.append(Self.square(CGPoint(x: b.midX, y: b.maxY - b.height * 0.42), max(0.15, b.width * 1.5)))
+            }
+            for f in others { let b = f.boundingBox; l.append(Self.square(CGPoint(x: b.midX, y: b.midY - b.height * 0.4), max(0.15, b.width * 4.5))) }
+            spots = Array(l.prefix(4))
         }
         return hits
     }
@@ -67,8 +75,9 @@ final class Eye {
     func zoom(_ h: VNImageRequestHandler) -> [Hit] {
         guard let far else { return [] }
         step += 1
+        // مرة حيث رأينا شيئًا أو حول شخص، ومرة نمسح بقية الصورة
         let r: CGRect
-        if step % 2 == 0, let hot { r = hot } else if step % 2 == 0 || step % 4 == 1, !spots.isEmpty { aim += 1; r = spots[aim % spots.count] } else { tile += 1; r = Self.sweep[tile % Self.sweep.count] }
+        if step % 2 == 0, let hot { r = hot } else if !spots.isEmpty, step % 4 != 3 { aim += 1; r = spots[aim % spots.count] } else { tile += 1; r = Self.sweep[tile % Self.sweep.count] }
         far.regionOfInterest = r
         farFaces.regionOfInterest = r
         var all: [VNRequest] = [far, farFaces]
@@ -97,9 +106,15 @@ final class Eye {
         return b.width >= 0.022 && turned < (far ? 0.45 : 0.7) ? Hit(lens: .person, sure: f.confidence, far: far) : nil
     }
     private static func phones(_ q: VNCoreMLRequest?) -> [Hit] {
-        (q?.results as? [VNRecognizedObjectObservation] ?? []).compactMap { o in o.labels.first.flatMap { $0.identifier == "cell phone" ? Hit(lens: .phone, sure: min($0.confidence, o.confidence)) : nil } }
+        var hits: [Hit] = []
+        for o in q?.results as? [VNRecognizedObjectObservation] ?? [] {
+            if let l = o.labels.first, l.identifier == "cell phone" { hits.append(Hit(lens: .phone, sure: min(l.confidence, o.confidence))) }
+        }
+        return hits
     }
     private static func things(_ q: VNClassifyImageRequest) -> [Hit] {
-        (q.results ?? []).compactMap { c in names[c.identifier].map { Hit(lens: $0, sure: c.confidence) } }
+        var hits: [Hit] = []
+        for c in q.results ?? [] { if let l = names[c.identifier] { hits.append(Hit(lens: l, sure: c.confidence)) } }
+        return hits
     }
 }

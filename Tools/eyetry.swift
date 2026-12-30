@@ -16,6 +16,8 @@ import Vision
         let a = CommandLine.arguments, u = try MLModel.compileModel(at: URL(fileURLWithPath: a[2])), w = 3024, h = 4032
         let files = try FileManager.default.contentsOfDirectory(atPath: a[1]).sorted().filter { $0.hasSuffix(".jpg") }
         let room = canvas(w, h) { c in c.setFillColor(CGColor(red: 0.62, green: 0.60, blue: 0.57, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h)); c.setFillColor(CGColor(red: 0.45, green: 0.36, blue: 0.30, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h / 4)) }
+        var tiles = [CGRect(x: 0, y: 0, width: 1, height: 1)]
+        for y: CGFloat in [0.66, 0.38, 0] { for x: CGFloat in [0, 0.44] { tiles.append(CGRect(x: x, y: y, width: 0.56, height: 0.34)) } }
         let old = try VNCoreMLModel(for: MLModel(contentsOf: u))
         for f in files {
             guard let im = load(a[1] + "/" + f) else { continue }
@@ -35,7 +37,7 @@ import Vision
                 // ما كان في النسخة السابقة: صورة 1080 وست قطع
                 let was = canvas(1080, 1440) { $0.draw(full, in: CGRect(x: 0, y: 0, width: 1080, height: 1440)) }
                 var b: Float = 0
-                for r in [CGRect(x: 0, y: 0, width: 1, height: 1)] + [0.66, 0.38, 0].flatMap({ y in [CGRect(x: 0, y: y, width: 0.56, height: 0.34), CGRect(x: 0.44, y: y, width: 0.56, height: 0.34)] }) {
+                for r in tiles {
                     let q = VNCoreMLRequest(model: old); q.imageCropAndScaleOption = .scaleFit; q.regionOfInterest = r
                     try? VNImageRequestHandler(cgImage: was).perform([q])
                     for o in q.results as? [VNRecognizedObjectObservation] ?? [] { if let l = o.labels.first, l.identifier == "cell phone" { b = max(b, l.confidence) } }

@@ -117,12 +117,17 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             let s = size(f), t = tan(Double(f.videoFieldOfView) * .pi / 360)
             return (t * t * Double(s.height) / Double(s.width) * 50).rounded()
         }
-        let all = l.flatMap { d in d.formats.map { (d, $0) } }.filter { _, f in
-            let s = size(f)
-            return CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange && s.width >= 1900 && s.width <= 4100 && f.videoFieldOfView > 0
-                && f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
+        var best: (AVCaptureDevice, AVCaptureDevice.Format)?, top = (0.0, 0)
+        for d in l {
+            for f in d.formats {
+                let s = size(f), kind = CMFormatDescriptionGetMediaSubType(f.formatDescription)
+                guard kind == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, (1900...4100).contains(s.width), f.videoFieldOfView > 0 else { continue }
+                guard f.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) else { continue }
+                let mark = (view(f), Int(s.width) * Int(s.height))
+                if mark > top { top = mark; best = (d, f) }
+            }
         }
-        return all.max { (view($0.1), Int(size($0.1).width) * Int(size($0.1).height)) < (view($1.1), Int(size($1.1).width) * Int(size($1.1).height)) }
+        return best
     }
 
     func run() {
