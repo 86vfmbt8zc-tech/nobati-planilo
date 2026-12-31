@@ -43,10 +43,14 @@ final class Fold: ObservableObject {
     func report(_ d: Date, _ x: CGFloat, _ w: CGFloat) {
         guard w > 0 else { return }
         width = w
-        seen[d] = x
+        // يوم في المنتصف تمامًا: لا يظهر معه غيره. وعند القفز من الخزانة لا يخبر اليوم السابق أنه ذهب
+        if abs(x) < 0.5 { seen = [d: x] } else { seen[d] = x }
         settle()
     }
-    func gone(_ d: Date) { seen[d] = nil }
+    func gone(_ d: Date) {
+        seen[d] = nil
+        settle()
+    }
     private func settle() {
         // الأقرب إلى الوسط، وجاره الظاهر معه. بلا حساب للاتجاه، فيصح في اللغتين
         let l = order.enumerated().compactMap { i, d in seen[d].map { (i: i, x: abs($0)) } }.sorted { $0.x < $1.x }
