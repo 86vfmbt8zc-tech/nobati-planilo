@@ -85,4 +85,5 @@ jobs:
         run: |
           TAG="miqat-sim-${{ github.run_number }}"
           cat /tmp/sim-build.log /tmp/sim-xcode.log > /tmp/sim-xcode.txt || true
-          gh release create "$TAG" $(ls /tmp/miqat-sim.mp4 /tmp/isl-*.png /tmp/isl-away.log /tmp/isl-crash.log 2>/dev/null) /tmp/sim-xcode.txt --title "sim $TAG" --notes "فيديو المحاكي" --prerelease
+          V=""; case "${{ inputs.pick }}" in film|motion|island|alarm) V=/tmp/miqat-sim.mp4 ;; esac
+          gh release create "$TAG" $V $(find /tmp/ -maxdepth 1 -name 'isl-*' -size +0) /tmp/sim-xcode.txt --title "sim $TAG" --notes "فيديو المحاكي" --prerelease
