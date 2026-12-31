@@ -104,6 +104,47 @@ final class TabsUITests: XCTestCase {
 		a.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + 40, dy: f.minY + 30)).press(forDuration: 0.3); sleep(2); dump("f")
 	}
 
+	/// أول فتح بلا مفتاح، وبطاقة يوم الراحة، وطلب يوم من الفريق مرتين، وملاحظة تُكتب
+	func testMore() throws {
+		var app = XCUIApplication()
+		app.launch()
+		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		for _ in 0..<4 { let b = board.alerts.buttons; if b.count > 0 { b.element(boundBy: max(0, b.count - 1)).tap() }; sleep(1) }
+		shot("m-fresh", wait: 6)
+		press(app, "notice-key")
+		shot("m-key", wait: 2)
+		app.terminate()
+		app = start(["-at", "9.6"])
+		_ = app.descendants(matching: .any).matching(identifier: "today").firstMatch.waitForExistence(timeout: 40)
+		sleep(4)
+		press(app, "tab-days"); press(app, "suit-5"); sleep(1)
+		press(app, "shirt-5")
+		shot("m-rest-card", wait: 2)
+		drag(app, 0.8, 0.25)
+		shot("m-rest-card-low")
+		press(app, "done"); sleep(1)
+		press(app, "tab-days"); press(app, "suit-1"); sleep(1)
+		press(app, "shirt-1"); sleep(2)
+		shot("m-morrow-card")
+		drag(app, 0.8, 0.35)
+		press(app, "mates")
+		shot("m-team-asked", wait: 2)
+		press(app, "day-2")
+		shot("m-team-moved")
+		press(app, "tab-today"); sleep(1)
+		press(app, "shirt-1"); sleep(2)
+		drag(app, 0.8, 0.35)
+		press(app, "mates")
+		shot("m-team-again", wait: 2)
+		press(app, "tab-today"); sleep(1)
+		press(app, "shirt-1"); sleep(2)
+		drag(app, 0.8, 0.2)
+		press(app, "note"); sleep(1)
+		app.typeText("Dinner")
+		shot("m-note")
+		app.terminate()
+	}
+
 	// اللغات الثلاث الأخرى: لا نص عربي ولا كلام مقصوص
 	func testTongues() throws {
 		for l in ["de", "it", "en"] {
