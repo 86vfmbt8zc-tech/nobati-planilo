@@ -103,7 +103,7 @@ struct DocDetail: View {
                 .mask { Covered(cut: cut, rest: true).fill(style: FillStyle(eoFill: true)) }
                 .scaleEffect(1 - min(fall, 500) / 5000)
                 .offset(y: up ? fall : from.minY - bar - (back ? 0 : lift))
-                below.opacity(1 - Double(min(fall, 130)) / 130)
+                below.opacity(back ? 0 : 1 - Double(min(fall, 130)) / 130)       // الختم لا يعود فوق البطاقة وهي راجعة
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 40)
