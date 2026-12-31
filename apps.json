@@ -1,0 +1,40 @@
+{
+ "v": 1,
+ "apps": [
+  {
+   "id": "com.dh4hr1.khazna",
+   "name": {
+    "ar": "خزنة",
+    "en": "Khazna"
+   },
+   "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
+   "version": "1.100",
+   "date": "2026-12-31T16:20:24Z",
+   "size": 83285999,
+   "sha256": "112e0d12864543bb3754ea8dcb103c058283b52aa2fe95b50127a76359304785",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-100/Khazna.ipa",
+   "notes": {
+    "ar": "بطاقة المواصلات: افتحها بتقريبها من هاتفك"
+   }
+  },
+  {
+   "id": "com.dh4hr1.miqat",
+   "name": {
+    "ar": "ميقات",
+    "en": "Miqat"
+   },
+   "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/miqat.png",
+   "latest": {
+    "page": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/latest/download/Miqat.ipa",
+    "tag": "miqat-",
+    "version": "1."
+   },
+   "version": "1.51",
+   "date": "2026-12-31T08:29:42Z",
+   "size": 15067855,
+   "sha256": "13a1a9a60fc3818b497b3bf55c948922c11f4ebb1a528a731b6a574433725841",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/miqat-51/Miqat.ipa",
+   "notes": {}
+  }
+ ]
+}
