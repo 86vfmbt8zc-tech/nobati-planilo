@@ -149,7 +149,8 @@ final class Knots: ObservableObject {
     func at(_ t: Double) -> (Frame, Frame, Double)? {
         guard frames.count > 1 else { return nil }
         let p = max(0, min(1, t)) * Double(frames.count - 1), i = min(frames.count - 2, Int(p))
-        return (frames[i], frames[i + 1], p - Double(i))
+        // إصبعك قد يقف في المنتصف: لقطة واحدة واضحة أكثر الوقت، لا صورتان فوق بعضهما
+        return (frames[i], frames[i + 1], max(0, min(1, (p - Double(i) - 0.5) * 2.6 + 0.5)))
     }
 }
 

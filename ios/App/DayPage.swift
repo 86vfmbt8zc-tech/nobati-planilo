@@ -42,6 +42,8 @@ struct DayPage: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .foregroundStyle(Ink.ink)
+        // ما يصعد تحت المقبض يخفت قبل أن يختلط به
+        .mask { VStack(spacing: 0) { LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 30); Rectangle() }.ignoresSafeArea() }
         .background { Paper() }
         .presentationBackground { Paper() }
         .presentationCornerRadius(22)
