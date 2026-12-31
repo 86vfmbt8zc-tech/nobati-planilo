@@ -7,10 +7,11 @@ enum Guise: Int, CaseIterable, Identifiable {
     case receipt, payroll, clinic, keytag, diploma, binder
     case code
     case ramadan, fitr, adha
+    case transit
     var id: Int { rawValue }
     var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("الرسمية"), L("الصورة"), L("القسيمة"), L("الفهرس"), L("المحفظة"), L("البريد الجوي"), L("السجل"), L("النحاسية"),
                          L("الكليم"), L("المخمل"), L("الفسيفساء"), L("الجينز"), L("المتحف"), L("الجريدة"), L("الشريط"), L("لوحة المغادرة"), L("الرخام"), L("الصدف"),
-                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة"), L("هندسة البرمجيات"), L("رمضان"), L("عيد الفطر"), L("عيد الأضحى")][rawValue] }
+                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة"), L("هندسة البرمجيات"), L("رمضان"), L("عيد الفطر"), L("عيد الأضحى"), L("المواصلات")][rawValue] }
     /// صفحتها ظاهرة في الغلاف نفسه، فتكبر منه إلى مكانها
     var grows: Bool { [.page, .folder, .photo, .wallet, .airmail, .museum, .news].contains(self) }
     /// كما تُعرض عليك: مجموعات
@@ -24,7 +25,7 @@ enum Guise: Int, CaseIterable, Identifiable {
     private static var rest: [(String, [Guise])] {
         [(L("الأساسية"), [.seal, .official, .photo, .page, .folder, .book, .envelope, .badge, .lab]),
          (L("خامات"), [.wallet, .kilim, .velvet, .ledger, .denim, .brass, .marble, .wood, .mosaic]),
-         (L("من الحياة"), [.airmail, .museum, .news, .tape, .board, .stub, .index]),
+         (L("من الحياة"), [.transit, .airmail, .museum, .news, .tape, .board, .stub, .index]),
          (L("لأوراقك"), [.receipt, .payroll, .clinic, .keytag, .diploma, .binder, .code])]
     }
 }
@@ -35,6 +36,7 @@ extension Doc {
         if kind == .passport || drawn { return .seal }
         if let g = guise.flatMap({ Guise(rawValue: $0) }) { return g }
         if hasCover { return .seal }
+        if kind == .transit { return .transit }
         if let b = Breed.of(self) { return b.guise }
         if nation != nil { return .seal }
         switch kind {
@@ -87,6 +89,7 @@ extension Doc {
         case .ramadan: return [0.13, 0.09, 0.32]
         case .fitr: return [0.05, 0.33, 0.25]
         case .adha: return [0.11, 0.10, 0.09]
+        case .transit: return [0.03, 0.23, 0.29]
         }
     }
     /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
@@ -161,7 +164,7 @@ struct GuiseFace: View {
     private var warn: Bool { doc.validity?.warn == true }
     private var year: String { digits(Calendar(identifier: .gregorian).component(.year, from: doc.dated ?? doc.added)) }
     /// السطر الأخير: الصلاحية إن كانت لها، وإلا تاريخها
-    private var when: String { doc.validity?.text ?? dateText(doc.dated ?? doc.added) }
+    private var when: String { doc.validity?.text ?? (doc.kind == .transit ? doc.ride.line : nil) ?? dateText(doc.dated ?? doc.added) }
     private var facts: [(String, String)] {
         var l: [(String, String)] = []
         if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }
@@ -554,6 +557,7 @@ struct GuiseFace: View {
         if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }
         if !doc.number.isEmpty { l.append((L("الرقم"), ltr(digits(doc.number)))) }
         if l.count < 2, let s = doc.line, !s.isEmpty { l.append((L(doc.lineName), s)) }
+        if l.count < 2, doc.kind == .transit { l.append((L("الشبكة"), doc.ride.network)) }
         if l.count < 2 { l.append((L("النوع"), doc.kind.name)) }
         if l.count < 2 { l.append((L("الصفحات"), digits(max(1, doc.pages)))) }
         return Array(l.prefix(2)) + [until]
@@ -792,6 +796,12 @@ struct GuiseFace: View {
         case .tape: reels
         case .news: column
         case .code: program
+        case .transit:
+            ZStack {
+                TrainPass()
+                Image(systemName: "wave.3.right").font(.system(size: 21, weight: .bold)).foregroundStyle(.white).position(x: 34, y: 33)
+            }
+            .frame(width: W, height: H).scaleEffect(x: rtl ? 1 : -1).environment(\.layoutDirection, .leftToRight)
         default: EmptyView()
         }
     }
@@ -1216,6 +1226,22 @@ struct Unseal<Back: View>: View, Animatable {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .opacity(1 - smooth(0.66, 0.97, p))
+            case .transit:
+                // بابا القطار: يخرجان من مكانهما قليلًا، ثم ينزلق كل منهما إلى جهته
+                let out = smooth(0, 0.13, p), d = smooth(0.11, 0.95, p) * w * 0.60
+                ZStack {
+                    ForEach([true, false], id: \.self) { left in
+                        face.overlay {
+                            HStack(spacing: 0) { Rectangle().fill(.black.opacity(0.75)); Rectangle().fill(Color(red: 0.95, green: 0.72, blue: 0.24)) }
+                                .frame(width: 7).scaleEffect(x: left ? -1 : 1).position(x: w / 2 + (left ? -3.5 : 3.5), y: h / 2).opacity(out)
+                        }
+                        .mask { Cut(at: 0.5, first: left) }
+                        .shadow(color: .black.opacity(0.42 * out), radius: 9 * out)
+                        .scaleEffect(1 + 0.018 * out).offset(x: left ? -d : d)
+                    }
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .opacity(1 - smooth(0.74, 0.99, p))
             case .index:
                 // تميل إليك من أعلاها كبطاقة تُقلَّب في درجها، ثم تنزل
                 face.rotation3DEffect(.degrees(-86 * smooth(0, 0.78, p)), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)

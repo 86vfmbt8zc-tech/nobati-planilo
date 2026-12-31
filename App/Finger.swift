@@ -97,7 +97,7 @@ import SwiftUI
     /// لكل خامة لمستها: النحاس حاد، والقماش ناعم
     private func feel(_ s: Foley.Stuff, _ k: CGFloat = 1) {
         switch s {
-        case .metal: hard.impactOccurred(intensity: 0.75 * k)
+        case .metal, .doors: hard.impactOccurred(intensity: 0.75 * k)
         case .glass: hard.impactOccurred(intensity: 0.45 * k)
         case .clack, .keys: hard.impactOccurred(intensity: 0.60 * k)
         case .stone: deep.impactOccurred(intensity: 0.55 * k)

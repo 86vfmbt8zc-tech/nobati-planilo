@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class Router: ObservableObject {
     static let shared = Router()
-    enum Target: Equatable { case passport, doc(UUID), trip(UUID), add, file(URL), link(URL) }
+    enum Target: Equatable { case passport, transit, doc(UUID), trip(UUID), add, file(URL), link(URL) }
     @Published var target: Target?
 }
 
@@ -17,6 +17,19 @@ struct OpenPassportIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         Router.shared.target = .passport
+        return .result()
+    }
+}
+
+/// لتطبيق «الاختصارات»: تقرّب بطاقة المواصلات من الهاتف فتنفتح خزنة عليها
+struct OpenTransitIntent: AppIntent {
+    static let title: LocalizedStringResource = "افتح بطاقة المواصلات"
+    static let description = IntentDescription("يفتح خزنة على بطاقة المواصلات مباشرة.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        Router.shared.target = .transit
         return .result()
     }
 }

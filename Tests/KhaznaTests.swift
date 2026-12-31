@@ -17,6 +17,30 @@ final class KhaznaTests: XCTestCase {
         XCTAssertTrue(d.career)
     }
 
+    /// بطاقة المواصلات: غلافها، وقراءتها من صورتها، وشريحتها، وصفحتها المرسومة
+    @MainActor func testTransit() throws {
+        var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000")
+        XCTAssertEqual(d.outfit, .transit)
+        XCTAssertFalse(DocKind.transit.sensitive)
+        XCTAssertNotNil(UIImage(named: "Covers/transit"))
+        XCTAssertNotNil(UIImage(named: "Covers/transit-train"))
+        d.ride.plan = .u19
+        XCTAssertEqual(try JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(d)).ride.plan, .u19)
+        XCTAssertNotNil(TransitBack.page(d))
+        let r = DocReader.parse(["südtirolmobil Pass", "Nr. 1234 5678 9012", "MARIO ESEMPIO"], hint: nil)
+        XCTAssertEqual(r.kind, .transit)
+        XCTAssertEqual(r.number.filter(\.isNumber), "123456789012")
+        XCTAssertNotEqual(DocReader.kind("Reisepass Passaporto"), .transit)
+        let a = Chip.print(Data([4, 1, 2, 3, 4, 5, 6]))
+        XCTAssertEqual(a?.count, 32)
+        XCTAssertEqual(a, Chip.print(Data([4, 1, 2, 3, 4, 5, 6])))
+        XCTAssertNotEqual(a, Chip.print(Data([4, 1, 2, 3, 4, 5, 7])))
+        XCTAssertNil(Chip.print(Data([8, 1, 2, 3])))               // رقم يتبدّل كل مرة
+        func signed(_ e: String) -> Data { Data([0x30, 0x82]) + Data("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>Entitlements</key><dict>\(e)</dict></dict></plist>".utf8) + Data([0, 1]) }
+        XCTAssertTrue(Chip.granted(signed("<key>com.apple.developer.nfc.readersession.formats</key><array><string>TAG</string></array>")))
+        XCTAssertFalse(Chip.granted(signed("<key>get-task-allow</key><false/>")))
+    }
+
     /// الكاميرا عالقة: بصمة الخروج لا تنتظرها، ولا تكتمل مرتين حين تعود
     func testExitNeverWaits() async {
         let stuck = DispatchSemaphore(value: 0)

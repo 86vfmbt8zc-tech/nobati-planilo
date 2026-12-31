@@ -51,6 +51,8 @@ enum Demo {
     static let guarded = on && ProcessInfo.processInfo.arguments.contains("-guard")
     /// كأن التطبيق أُغلق والهاتف في وضع التسليم
     static let handed = on && ProcessInfo.processInfo.arguments.contains("-handed")
+    /// شريحة تُقرأ في التجارب بلا بطاقة
+    static let chip = on && ProcessInfo.processInfo.arguments.contains("-chip")
     /// ميل ثابت للتصوير، لأن المحاكي لا يميل: ‎-tilt=0.3,-0.1
     static let tilt: CGVector? = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-tilt=") }.map { a in
         let v = a.dropFirst(6).split(separator: ",").compactMap { Double($0) }
@@ -122,6 +124,11 @@ enum Demo {
             // ملف مشفّر وصل من هاتف آخر، رمزه معروف في التجربة
             let u = FileManager.default.temporaryDirectory.appendingPathComponent("نسخة." + Sealed.ext)
             if let m = try? Sealed.make(Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), name: "جواز سفر", life: .day, code: "1234123412341234"), (try? m.file.write(to: u)) != nil { Router.shared.target = .file(u) }
+        }
+        if args.contains("-transit") {
+            var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000 0000", expiry: day(210), sensitive: false)
+            d.ride.drawn = true
+            v.put(d, pdf: TransitBack.page(d), cover: nil)
         }
         if args.contains("-career") {
             let who = "سليم المثال"
@@ -343,6 +350,7 @@ enum Demo {
     static let watched: Eye.Lens? = nil
     static let guarded = false
     static let handed = false
+    static let chip = false
     static let portrait: UIImage? = nil
     static let live: Live? = nil
     static let trip = false

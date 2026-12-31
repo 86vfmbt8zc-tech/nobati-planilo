@@ -3,7 +3,7 @@ import Foundation
 enum DocShape { case booklet, card, sheet }
 
 enum DocKind: String, Codable, CaseIterable, Identifiable {
-    case passport, ticket, hotel, residence, identity, license, car, bank, insurance, certificate, contract, other
+    case passport, ticket, hotel, residence, identity, license, car, bank, insurance, certificate, contract, other, transit
     var id: String { rawValue }
 
     var name: String {
@@ -20,6 +20,7 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
         case .certificate: return L("شهادة")
         case .contract: return L("عقد")
         case .other: return L("وثيقة")
+        case .transit: return L("بطاقة مواصلات")
         }
     }
     /// تذكرة أو حجز: له يوم ويمضي، فمكانه وحده أسفل المحفظة
@@ -32,7 +33,7 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
         case .hotel: return L("الحجز")
         case .license: return L("الرخصة")
         case .car: return L("الأوراق")
-        case .residence, .identity, .bank: return L("البطاقة")
+        case .residence, .identity, .bank, .transit: return L("البطاقة")
         case .insurance, .other: return L("الوثيقة")
         case .certificate: return L("الشهادة")
         case .contract: return L("العقد")
@@ -52,12 +53,13 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
         case .certificate: return "graduationcap.fill"
         case .contract: return "signature"
         case .other: return "doc.fill"
+        case .transit: return "tram.fill"
         }
     }
     var shape: DocShape {
         switch self {
         case .passport: return .booklet
-        case .residence, .identity, .license, .bank, .insurance: return .card
+        case .residence, .identity, .license, .bank, .insurance, .transit: return .card
         case .ticket, .hotel, .car, .certificate, .contract, .other: return .sheet
         }
     }
@@ -78,6 +80,7 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
         case .certificate: return [0.30, 0.17, 0.42]
         case .contract: return [0.17, 0.22, 0.30]
         case .other: return [0.23, 0.25, 0.28]
+        case .transit: return [0.03, 0.23, 0.29]
         }
     }
 }
@@ -123,6 +126,7 @@ struct Doc: Codable, Identifiable, Hashable {
     var ideas: [String]?            // أسماء اقترحناها، ومنها اسم الملف الأول
     var titled: Bool?               // كتبت اسمها بيدك
     var groomed: Int?               // بأي نسخة رتّبنا غلافها
+    var pass: Pass?                 // لبطاقة المواصلات: شبكتها ونوعها وشريحتها
     var made: Int?                  // بأي نسخة من الضبط صُنع الملف. فارغ: لم تُضبط الوثيقة بعد
 
     /// أقرب رحلة لم تنته في هذه التذكرة، أو آخرها

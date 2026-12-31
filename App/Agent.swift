@@ -152,7 +152,7 @@ final class Agent: ObservableObject {
     private static func apart(_ a: DocKind?, _ b: DocKind?, _ pages: [DocReader.Page], _ group: [Int], _ i: Int) -> Bool {
         if let x = group.lazy.compactMap({ pages[$0].mrz }).first, let y = pages[i].mrz { return x.number != y.number }
         guard let a, let b, a != b else { return false }
-        let sure: Set<DocKind> = [.passport, .ticket, .residence, .identity, .license, .bank]
+        let sure: Set<DocKind> = [.passport, .ticket, .residence, .identity, .license, .bank, .transit]
         return sure.contains(a) || sure.contains(b)
     }
 

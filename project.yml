@@ -42,6 +42,8 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: لنعرف وصولك إلى المطار يوم السفر ولو كان التطبيق مغلقًا، فنقول لك بوابتك ومتى يبدأ الصعود، ونحسب متى تنطلق إليه، ونتابع الطائرة وهي في الجو، ونحفظ أين أوقفت سيارتك حين تطلب ذلك.
         NSMotionUsageDescription: لنعرف من ضغط الهواء متى أقلعت الطائرة ومتى بدأت النزول، فنتابع رحلتك بلا إنترنت.
         NSAlarmKitUsageDescription: ليوقظك منبه السفر في وقته، ولو كان الهاتف صامتًا.
+        NFCReaderUsageDescription: لنتعرّف على بطاقة المواصلات حين تقرّبها من هاتفك، فنفتحها لك.
+        com.apple.developer.nfc.readersession.iso7816.select-identifiers: [D2760000850101, D2760000850100, 315449432E49434131, 315449432E494341]
         UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.khazna.refresh]
         UIFileSharingEnabled: true

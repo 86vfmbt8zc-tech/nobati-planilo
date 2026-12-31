@@ -987,6 +987,65 @@ final class WalletUITests: XCTestCase {
         return Double(hit) / Double(all)
     }
 
+    /// بطاقة المواصلات: تُضاف برقمها، ويصل القطار وتنفتح أبوابه، وتُربط بشريحتها، ويفتحها رابط الاختصارات
+    func test9Transit() {
+        open("-moving", "-dark", "-chip")
+        XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 40))
+        sleep(2)
+        app.buttons["add"].tap()
+        let row = app.buttons["add-transit"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        sleep(1)
+        shot("280-ride-add")
+        row.tap()
+        let number = app.textFields["الرقم"]
+        XCTAssertTrue(number.waitForExistence(timeout: 10))
+        number.tap()
+        number.typeText("0000 0000 0000")
+        shot("281-ride-form")
+        app.buttons["حفظ"].tap()
+        let card = app.buttons["card-transit"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        sleep(3)
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let link = app.buttons["ride-chip"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 15))
+        sleep(2)
+        shot("282-ride-open")
+        link.tap()
+        sleep(3)
+        shot("283-ride-linked")
+        app.swipeUp()
+        sleep(1)
+        shot("284-ride-rules")
+        app.swipeDown()
+        sleep(1)
+        app.buttons["ride-guide"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["guide-open"].waitForExistence(timeout: 10))
+        sleep(2)
+        shot("285-ride-guide")
+        app.swipeUp()
+        sleep(1)
+        shot("286-ride-guide-more")
+        app.navigationBars.buttons["تم"].firstMatch.tap()
+        sleep(1)
+        pullDown()
+        sleep(2)
+        app.buttons["more"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["near"].waitForExistence(timeout: 5))
+        app.buttons["near"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ride"].firstMatch.waitForExistence(timeout: 15))
+        // وما يفعله تطبيق الاختصارات
+        open("-moving", "-dark", "-transit")
+        XCTAssertTrue(app.buttons["card-transit"].firstMatch.waitForExistence(timeout: 40))
+        sleep(2)
+        shot("287-ride-home")
+        app.open(URL(string: "khazna://transit")!)
+        XCTAssertTrue(app.descendants(matching: .any)["ride"].firstMatch.waitForExistence(timeout: 20))
+        sleep(2)
+        shot("288-ride-shortcut")
+    }
+
     /// ما تلمسه هو ما ينفتح: آخر ما يظهر من الجواز، فوق البطاقة التي أمامه بقليل. وترجع البطاقة إلى مكانها بالضبط
     func test9Aim() {
         for (n, up) in [("270", 5.0), ("272", 40.0)] {

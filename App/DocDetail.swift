@@ -20,7 +20,7 @@ struct DocDetail: View {
 
     /// مقفلة، ثم بصمة الوجه، ثم علامة النجاح، ثم تنتظر سحبك، ثم مفتوحة
     private enum Step { case shut, asking, done, ready, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio, lost; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio, lost, ride; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.drawn }
     /// القطار والطائرة في مكان واحد، تقلّب بينهما
@@ -50,6 +50,7 @@ struct DocDetail: View {
     @State private var deleting = false
     @State private var stuck = false        // لا رمز دخول في الهاتف، فلا وضع تسليم
     @State private var settled = false      // انتهت حركة الغلاف
+    @State private var train = 0            // قطار بطاقة المواصلات يعبر غلافها
     @State private var gleam = 0            // كم مرة عبرت اللمعة الغلاف
     @State private var shown = false        // المعلومات تحت الصفحة تظهر بعد أن يستقر الغلاف
     @State private var past = false         // سحبت ما يكفي لفتحها
@@ -90,6 +91,7 @@ struct DocDetail: View {
                     if pageThere { inner }
                     front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
+                    .environment(\.trainTurn, train)
                     .modifier(Gleam(run: gleam))
                     .shadow(color: .black.opacity(isOpen ? plain ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
@@ -131,6 +133,7 @@ struct DocDetail: View {
             case .renewal: Renewal(id: doc.id)
             case .bag: PackingView(id: doc.id)
             case .lost: LostPassport(id: doc.id)
+            case .ride: TransitGuide()
             case .studio: Studio(given: doc, cover: cover) { vault.wear($0, since: $1) }
             case .adjust:
                 let r = raw ?? vault.origin(doc) ?? Data()
@@ -182,6 +185,8 @@ struct DocDetail: View {
 
     private func begin() async {
         cover = vault.cover(doc)
+        let rides = doc.outfit == .transit && !calm && !Demo.still
+        if rides { train += 1 }
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
         // أسرع من الصعود: تظهر كاملة قبل أن تذوب البطاقات التي كانت أمامها
         withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
@@ -191,7 +196,13 @@ struct DocDetail: View {
         Foley.warm(Foley.stuff(doc))
         if doc.sensitive { look.warm() }
         // المقفلة تطلب بصمة الوجه وحدها، ثم تنتظر أن تسحبها
-        if doc.sensitive { await ask() } else { step = .done; await load(); await reveal() }
+        if doc.sensitive { await ask() } else {
+            step = .done
+            await load()
+            // القطار يصل ويقف، ثم تنفتح أبوابه
+            if rides { try? await Task.sleep(for: .seconds(0.72 * Demo.pace)) }
+            await reveal()
+        }
     }
 
     private func leave() {
@@ -485,6 +496,7 @@ struct DocDetail: View {
                             // تحت الصلاحية مباشرة: ما ينقصك لتجددها
                             if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { RenewalPanel(id: doc.id) { extra = .renewal }.source(of: "renewal", in: doors, round: 26).modifier(Cascade(turn: 1)) }
                             if BondsPanel.any(doc, vault.docs) { BondsPanel(doc: doc) { edit() }.modifier(Cascade(turn: 1)) }
+                            if doc.kind == .transit { TransitPanel(doc: doc) { extra = .ride }.modifier(Cascade(turn: 1)) }
                             if doc.outfit == .code { CodeBanner(doc: doc).modifier(Cascade(turn: 1)) }
                             if doc.career { CareerPanel(doc: doc).modifier(Fogged(on: look.seen != nil, round: 26, blades: false)).modifier(Cascade(turn: 1)) }
                             if doc.facts?.isEmpty == false { facts.modifier(Cascade(turn: 1)) }
@@ -694,7 +706,7 @@ struct DocDetail: View {
     private var actions: some View {
         HStack(spacing: 10) {
             if CodeSheet.has(doc), !isTicket { action(L("رمز"), "qrcode") { extra = .code }.source(of: "code", in: doors, round: 22) }
-            if photo { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } }.source(of: "adjust", in: doors, round: 22) }
+            if photo, doc.pass?.drawn != true { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } }.source(of: "adjust", in: doors, round: 22) }
             action(L("معاينة"), "eye", run: preview)
             action(L("مشاركة"), "square.and.arrow.up") { extra = .copy }.source(of: "copy", in: doors, round: 22).accessibilityIdentifier("share")
         }

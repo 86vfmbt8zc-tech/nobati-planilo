@@ -312,6 +312,7 @@ struct WalletView: View {
                             .accessibilityLabel(L("بحث"))
                     }
                     Menu {
+                        if Chip.ready, vault.docs.contains(where: { $0.pass?.chip != nil }) { Button(L("قرّب بطاقة"), systemImage: "wave.3.right") { Task { await near() } }.accessibilityIdentifier("near") }
                         Button(L("ملف واحد من عدة وثائق"), systemImage: "doc.on.doc") { sheet = .bundle }.disabled(vault.docs.isEmpty)
                         if let p = vault.docs.first(where: { $0.kind == .passport }) { Button(L("ضاع جوازي"), systemImage: "exclamationmark.shield") { Task { if await FaceGate.ask(L("لفتح «%@»", p.name)) == .ok { sheet = .lost(p.id) } } } }
                         Button(L("الإعدادات"), systemImage: "gearshape") { sheet = .settings }.accessibilityIdentifier("settings")
@@ -380,6 +381,9 @@ struct WalletView: View {
         case .passport:
             door.guide()
             if let d = vault.docs.first(where: { $0.kind == .passport }) { jump(d) } else { sheet = .add(.passport) }
+        case .transit:
+            door.guide()
+            if let d = vault.docs.first(where: { $0.kind == .transit }) { jump(d) } else { sheet = .add(.transit) }
         case .doc(let id):
             door.guide()
             if let d = vault.docs.first(where: { $0.id == id }) { jump(d) }
@@ -388,6 +392,14 @@ struct WalletView: View {
         case .add: sheet = .add(nil)
         case .file(let u): sheet = .file(u)
         case .link(let u): LinkView.waiting = u; sheet = .link(u)
+        }
+    }
+    /// تقرّب بطاقة من الهاتف: ننظر أيها هي ونفتحها
+    private func near() async {
+        switch await Chip.read(L("قرّب البطاقة من أعلى ظهر الهاتف")) {
+        case .read(let c): if let d = vault.docs.first(where: { $0.pass?.chip == c }) { haptic(.success); jump(d) } else { haptic(.warning); vault.problem = L("لا نعرف هذه البطاقة. افتح بطاقتك هنا أولًا واربطها بشريحتها.") }
+        case .cancelled: break
+        case .failed(let why): haptic(.error); vault.problem = why
         }
     }
     private func jump(_ d: Doc, page: Int = 0, word: String = "") {

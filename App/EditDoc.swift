@@ -54,6 +54,7 @@ struct EditDoc: View {
                         }
                     }
                 }
+                if doc.kind == .transit { TransitEditor(pass: $doc.ride) }
                 pagesSection
                 if doc.kind == .ticket {
                     // طائرة أو قطار في الخانة نفسها. نعرفها وحدنا من الصورة، وهذه لمن يكتب بيده
@@ -99,7 +100,7 @@ struct EditDoc: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("إلغاء")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("حفظ"), action: save).disabled(busy || (isNew && pdf == nil && !typed)).fontWeight(.semibold)
+                    Button(L("حفظ"), action: save).disabled(busy || (isNew && pdf == nil && !typed && doc.kind != .transit)).fontWeight(.semibold)
                 }
             }
             .overlay { if busy { VStack(spacing: 12) { ProgressView().controlSize(.large); if reading { Text(L("نقرأ الوثيقة…")).font(.footnote) } }.padding(26).glassPlate() } }
@@ -227,7 +228,8 @@ struct EditDoc: View {
             Button { Task { if let u = await Native.file([.pdf, .image]) { await add(files: [u]) } } } label: { Label(L("من الملفات"), systemImage: "folder") }
             PhotosPicker(selection: $photos, maxSelectionCount: 12, matching: .images) { Label(L("من الصور"), systemImage: "photo.on.rectangle") }
         } header: { Text(thumbs.isEmpty ? L("الوثيقة") : pagesText(thumbs.count)) } footer: {
-            if thumbs.isEmpty, doc.kind == .passport { Text(L("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.").westernIfNeeded) }
+            if thumbs.isEmpty, doc.kind == .transit { Text(L("صورتها اختيارية، يكفي أن تكتب رقمها.")) }
+            else if thumbs.isEmpty, doc.kind == .passport { Text(L("صوّر الصفحة التي فيها صورتك كما جاءت. تُعدَّل وتُقص وحدها على مقاس الجواز، ١٢٫٥ × ٨٫٨ سم.").westernIfNeeded) }
             else if looks.contains(where: { $0 != .raw }) { Text(L("أزلنا الظل وصفرة الضوء وما حول الصفحة. الأصل محفوظ، وترجع إليه من «ضبط الصورة».")) }
         }
     }
@@ -377,11 +379,15 @@ struct EditDoc: View {
         if pdf == nil, isNew, doc.kind == .ticket, let r = rail {
             pdf = Paper.note([r.name, r.number, r.depart.map { L("%1$@، %2$@", dayText($0, r.start?.tz), clock($0, r.start?.tz).time) } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
-        if pdf == nil, isNew, let f = flights.first {
+        if pdf == nil, isNew, doc.kind == .ticket, let f = flights.first {
             pdf = Paper.note([doc.name, f.airline, f.number, f.depart.map { L("%1$@، %2$@", dayText($0, f.start?.tz), clock($0, f.start?.tz).time) } ?? "", doc.holder, doc.number].filter { !$0.isEmpty })
         }
         doc.title = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
         doc.facts = doc.facts?.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty && !($0.value.trimmingCharacters(in: .whitespaces).isEmpty && $0.day == nil) }
+        if doc.kind == .transit {
+            // بلا صورة: نرسم صفحتها من بياناتها، ونعيد رسمها كلما بدّلتها
+            if pdf == nil, isNew || doc.pass?.drawn == true { doc.ride.drawn = true; pdf = TransitBack.page(doc) } else if pdf != nil { doc.ride.drawn = nil }
+        } else { doc.pass = nil }
         if doc.title != auto { doc.titled = doc.title.isEmpty ? nil : true }
         // ما عرفناه أو اخترته أنت لا يُراجَع بعد الآن
         if chosen { doc.known = Origin.hand } else if !doc.country.isEmpty, doc.known != Origin.hand { doc.known = Origin.version }

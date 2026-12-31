@@ -20,6 +20,7 @@ struct AddView: View {
     @State private var photos: [PhotosPickerItem] = []
     @State private var picking = false
     @State private var typing = false
+    @State private var riding = false
     @State private var busy = false
     @State private var note: String?
     @State private var sent: Data?
@@ -35,6 +36,7 @@ struct AddView: View {
                         tile(L("رابط"), L("صفحة حجز أو تذكرة"), "link", "add-link") { path.append(.link) }
                         tile(L("جيميل"), inbox.user == nil ? L("تذاكرك من بريدك") : fresh == 0 ? L("ابحث في بريدك") : L("وجدت %@ لم تضفها", digits(fresh)), "envelope", "add-mail") { path.append(.mail) }
                     }
+                    transit
                     HStack {
                         Text(L("نسخت نصًا أو صورة؟")).foregroundStyle(.secondary)
                         Spacer()
@@ -67,6 +69,7 @@ struct AddView: View {
             photos = []
             Task { await load(l) }
         }
+        .sheet(isPresented: $riding) { EditDoc(doc: Doc(kind: .transit), isNew: true, saved: { _ in dismiss() }) }
         .sheet(isPresented: $typing) { EditDoc(doc: Doc(kind: .other), isNew: true, chooseKind: true, saved: { _ in dismiss() }) }
         .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
     }
@@ -116,6 +119,25 @@ struct AddView: View {
             ForEach([Send.Form.file, .scan, .photo, .sharp], id: \.self) { f in Button(f == .file ? L("ملف ملوّن") : Send.title(f)) { Task { await Send.go(d, L("مسح %@", dateText(Date())), f) } } }
             Button(L("إلغاء"), role: .cancel) {}
         }
+    }
+
+    private var transit: some View {
+        Button { riding = true } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "tram.fill").font(.system(size: 21)).foregroundStyle(Color.accentColor).frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("بطاقة مواصلات")).font(.headline).foregroundStyle(.primary)
+                    Text(L("تُفتح حين تقرّبها من هاتفك")).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "wave.3.right").foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 15).frame(maxWidth: .infinity, minHeight: 64)
+            .glassTile()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("add-transit")
     }
 
     private func tile(_ t: String, _ s: String, _ icon: String, _ id: String, run: @escaping () -> Void) -> some View {

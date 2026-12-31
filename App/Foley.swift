@@ -6,7 +6,7 @@ import SwiftUI
 /// يسكت مع زر الصامت، ولا يوقف ما تسمعه
 @MainActor enum Foley {
     static let slot = "foley"
-    enum Stuff: String, CaseIterable { case paper, tear, leather, metal, cloth, stone, wood, clack, keys, glass }
+    enum Stuff: String, CaseIterable { case paper, tear, leather, metal, cloth, stone, wood, clack, keys, glass, doors }
 
     static func stuff(_ g: Guise) -> Stuff {
         switch g {
@@ -19,6 +19,7 @@ import SwiftUI
         case .board, .tape: return .clack
         case .code, .lab: return .keys
         case .ramadan, .fitr: return .glass
+        case .transit: return .doors
         default: return .paper
         }
     }
@@ -69,6 +70,7 @@ import SwiftUI
         case .wood: l = [(0.03, 0.28, 0.45, 0.34), (0.43, 0.85, 0.50, 0), (0.505, 0.35, 0.55, 0)]
         case .clack: l = [0.02, 0.067, 0.118, 0.174, 0.235, 0.302, 0.375, 0.454, 0.541, 0.635].map { ($0, 0.48, 0.80, 0) }
         case .keys: l = [0.02, 0.125, 0.205, 0.345, 0.43].map { ($0, 0.55, 0.65, 0) }
+        case .doors: l = [(0.02, 0.35, 0.80, 0), (0.24, 0.30, 0.70, 0), (0.46, 0.40, 0.25, 0.42), (0.92, 0.90, 0.30, 0)]
         case .glass: l = [(0.02, 0.42, 0.90, 0), (0.085, 0.32, 0.95, 0), (0.16, 0.34, 0.85, 0), (0.27, 0.20, 0.95, 0)]
         }
         return l.map { t, power, sharp, long in

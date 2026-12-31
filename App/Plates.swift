@@ -47,6 +47,7 @@ struct Plate {
         case .ramadan: return Plate(art: "ramadan", way: .rows(107, 28, 46, 14.5), from: 26, to: 192, head: 64, size: 26, foot: 199, ink: rgb(0xF7EFDC), dim: rgb(0xC3B2E6), hot: sun, gilt: true, dates: false, lift: deep, soak: 0.6)
         case .fitr: return Plate(art: "fitr", way: .rows(107, 28, 46, 14.5), from: 26, to: 190, head: 64, size: 26, foot: 199, ink: rgb(0xF6F1DF), dim: rgb(0xA6D3BF), hot: sun, gilt: true, dates: false, lift: deep, soak: 0.6)
         case .adha: return Plate(art: "adha", way: .stack(81, 103, 212, 17), from: 24, to: 24, head: 50, size: 30, foot: 125, ink: rgb(0xF3E4BE), dim: rgb(0xA8997A), hot: sun, gilt: true, lift: deep, soak: 0.4)
+        case .transit: return Plate(art: "transit", way: .stack(79, 99, 121, 17), from: 24, to: 172, head: 48, size: 26, foot: 0, ink: rgb(0xFFFFFF), dim: rgb(0xBFE0DE), hot: rgb(0xFFD98F), dates: false, lift: deep, soak: 0.35)
         default: return nil
         }
     }
