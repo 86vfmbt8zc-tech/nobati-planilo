@@ -160,6 +160,24 @@ final class TabsUITests: XCTestCase {
 		print("FILM end")
 	}
 
+	// الحصاد وحده: صفحاته تتبدل وحدها، ثم بلمسات سريعة إلى الأمام والخلف
+	func testRecap() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["-shots", "-moving", "-dark"]
+		app.launch()
+		sleep(5)
+		press(app, "harvest-bar")
+		sleep(11)
+		func at(_ x: CGFloat) { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.6)).tap() }
+		at(0.4); at(0.4)
+		sleep(2)
+		at(0.93)
+		sleep(2)
+		at(0.4)
+		sleep(17)
+		print("FILM end")
+	}
+
 	// الجزيرة بعد نهاية النوبة، فوق تطبيق داكن: لا شيء مقصوص ولا خط حولها
 	// كيف تنفتح الجزيرة وتنغلق عند كل تنبيه
 	func test8Motion() throws {

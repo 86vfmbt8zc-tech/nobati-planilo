@@ -41,6 +41,7 @@ struct HarvestPage: View {
     @State private var at = 0
     @State private var fill = 0.0            // كم مضى من الصفحة
     @State private var held = false
+    @State private var ready = 0             // آخر منظر رُسم تحت الحالي
 
     private enum Part: CaseIterable { case cover, days, hours, week, money, year, end }
     private let long = 4.5
@@ -58,12 +59,13 @@ struct HarvestPage: View {
     private func story(_ h: Harvest) -> some View {
         let list = parts(h), i = min(at, list.count - 1), part = list[i]
         return ZStack(alignment: .top) {
-            ground(part).id(i).transition(.opacity).ignoresSafeArea()
+            grounds(list, i)
             page(part, h)
                 .id(i)
-                .transition(calm ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 26)), removal: .opacity.combined(with: .offset(y: -18))))
+                .transition(calm ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 26)).animation(.spring(duration: 0.5, bounce: 0.05).delay(0.1)), removal: .opacity.combined(with: .offset(y: -18)).animation(.easeOut(duration: 0.2))))
                 .padding(.horizontal, 26).padding(.top, 74).padding(.bottom, 30)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .zIndex(1)           // بلا رقم ينزل الخارج تحت المنظر فيختفي كلامه دفعة واحدة
             HStack(spacing: 0) {
                 Color.clear.contentShape(Rectangle()).onTapGesture { step(-1, list.count) }.frame(maxWidth: 110)
                 Color.clear.contentShape(Rectangle()).onTapGesture { step(1, list.count) }
@@ -71,6 +73,7 @@ struct HarvestPage: View {
             .padding(.top, 70).padding(.bottom, part == .end ? 130 : 0)
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.22).sequenced(before: DragGesture(minimumDistance: 0)).onChanged { v in if case .second = v { held = true } }.onEnded { _ in held = false })
             .accessibilityHidden(true)
+            .zIndex(2)
             VStack(spacing: 14) {
                 HStack(spacing: 5) {
                     ForEach(0..<list.count, id: \.self) { k in
@@ -91,6 +94,7 @@ struct HarvestPage: View {
                 }
             }
             .padding(.horizontal, 18).padding(.top, 16)
+            .zIndex(3)
         }
         .foregroundStyle(.white)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -98,6 +102,10 @@ struct HarvestPage: View {
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(34)
         .task(id: "\(i)-\(held)") { await run(list.count) }
+        .task(id: i) {
+            try? await Task.sleep(for: .seconds(1.8))        // بعد أن تهدأ حركة الصفحة
+            if !Task.isCancelled { ready = i + 1 }
+        }
         .accessibilityAction(named: tr("التالي", "Next", "Weiter", "Avanti")) { step(1, list.count) }
     }
 
@@ -121,6 +129,14 @@ struct HarvestPage: View {
     private func name(_ h: Harvest) -> String { monthNames[rome.component(.month, from: h.date) - 1] }
 
     // MARK: الخلفية
+
+    /// المناظر مرصوصة والحالي فوق التالي: التالي يُرسم قبل دوره، ثم يخفت الحالي فينكشف
+    private func grounds(_ list: [Part], _ i: Int) -> some View {
+        let last = min(max(i, ready), i + 1, list.count - 1)
+        return ForEach(max(0, i - 1)...last, id: \.self) { k in
+            ground(list[k]).ignoresSafeArea().opacity(k < i ? 0 : 1).transition(.identity).zIndex(-Double(k) / 100)
+        }
+    }
 
     @ViewBuilder private func ground(_ p: Part) -> some View {
         switch p {

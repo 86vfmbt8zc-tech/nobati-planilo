@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       pick:
-        description: "home أو pages أو tongues أو film أو done أو island"
+        description: "home أو pages أو tongues أو film أو recap أو done أو island"
         default: home
       runner:
         description: "نظام المحاكي"
@@ -58,6 +58,7 @@ jobs:
             pages) PICK="-only-testing:MiqatUITests/TabsUITests/testPages" ;;
             tongues) PICK="-only-testing:MiqatUITests/TabsUITests/testTongues" ;;
             film) PICK="-only-testing:MiqatUITests/TabsUITests/testSlow -only-testing:MiqatUITests/TabsUITests/testFilm" ;;
+            recap) PICK="-only-testing:MiqatUITests/TabsUITests/testRecap" ;;
             done) PICK="-only-testing:MiqatUITests/TabsUITests/test7Done" ;;
             motion) PICK="-only-testing:MiqatUITests/TabsUITests/test8Motion" ;;
             langisland) PICK="-only-testing:MiqatUITests/TabsUITests/testLanguageIsland" ;;
@@ -86,5 +87,5 @@ jobs:
         run: |
           TAG="miqat-sim-${{ github.run_number }}"
           cat /tmp/sim-build.log /tmp/sim-xcode.log > /tmp/sim-xcode.txt || true
-          V=""; case "${{ inputs.pick }}" in film|motion|island|alarm) V=/tmp/miqat-sim.mp4 ;; esac
+          V=""; case "${{ inputs.pick }}" in film|recap|motion|island|alarm) V=/tmp/miqat-sim.mp4 ;; esac
           gh release create "$TAG" $V $(find /tmp/ -maxdepth 1 -name 'isl-*' -size +0) /tmp/sim-xcode.txt --title "sim $TAG" --notes "فيديو المحاكي" --prerelease
