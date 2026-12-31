@@ -87,8 +87,9 @@ struct HomeView: View {
                     }
                 }
                 .id(lang)            // لغة أخرى: تُرسم الصفحات من جديد، وما فوقها يبقى مفتوحًا
-                if let g = grow { Growing(piece: g, size: size) }
-                VStack { Spacer(minLength: 0); Sash(size: size, tab: Binding(get: { tab }, set: { turn($0) })) }
+                // بلا رقم تنزل البدلة تحت الصفحات وهي تخفت، فتختفي دفعة واحدة
+                if let g = grow { Growing(piece: g, size: size).zIndex(1) }
+                VStack { Spacer(minLength: 0); Sash(size: size, tab: Binding(get: { tab }, set: { turn($0) })) }.zIndex(2)
             }
             .frame(width: size.width, height: size.height)
             .offset(y: -geo.safeAreaInsets.top)

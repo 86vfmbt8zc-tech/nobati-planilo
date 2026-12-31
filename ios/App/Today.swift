@@ -236,17 +236,19 @@ private struct Neck: View {
     let knot: Double
     let width: CGFloat
     let island: CGFloat
+    @State private var before = 0.0
     init(fold: Fold, dress: [Dress], knot: Double, width: CGFloat, island: CGFloat) {
         self.fold = fold; self.dress = dress; self.knot = knot; self.width = width; self.island = island
     }
     var body: some View {
         let t = fold.between(dress.count) { dress[$0].tied }
-        Bow(t: t * knot, width: width, island: island)
+        Bow(t: t * knot, width: width, island: island, before: before)
             // الياقة البيضاء تصعد خلف الساعة والبطارية: ظل من فوق يبقيهما ظاهرتين
             .overlay(alignment: .top) {
                 LinearGradient(stops: [.init(color: Ink.coal.opacity(0.94), location: 0), .init(color: Ink.coal.opacity(0.80), location: 0.45), .init(color: Ink.coal.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
                     .frame(width: width, height: island + 62).opacity(knot == 1 ? 1 - t : 0).allowsHitTesting(false)
             }
+            .onChange(of: t * knot > 0.996 ? 1 : t < 0.004 ? 0 : before, initial: true) { _, now in before = now }
             .task(id: t > 0.004 && t < 0.996) { if t > 0.004, t < 0.996 { await knots.load() } else if knot == 1 { knots.rest() } }
     }
 }

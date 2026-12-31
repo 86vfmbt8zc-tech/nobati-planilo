@@ -159,6 +159,8 @@ struct Bow: View, Animatable {
     let width: CGFloat
     /// أين منتصف الجزيرة من أعلى الشاشة
     let island: CGFloat
+    /// كيف كان قبل أن يتحرك: يبقى كذلك إن تأخرت اللقطات
+    var before = 0.0
     var animatableData: Double {
         get { t }
         set { t = newValue }
@@ -169,7 +171,7 @@ struct Bow: View, Animatable {
         ZStack(alignment: .topLeading) {
             if t > 0.998 { still("tied") } else if t < 0.002 { still("untied") }
             else if let (a, b, f) = Knots.shared.at(t) { shot(a); shot(b).opacity(f) }
-            else { still(t > 0.5 ? "tied" : "untied") }          // اللقطات في الطريق
+            else { still(before > 0.5 ? "tied" : "untied") }
         }
         .frame(width: 400 * k, height: 424 * k, alignment: .topLeading)
         .offset(y: island - 33.5 * k)          // في الصورة منتصف الجزيرة على بعد ٣٣٫٥ من أعلاها
