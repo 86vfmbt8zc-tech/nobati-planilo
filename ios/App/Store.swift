@@ -94,6 +94,7 @@ final class Store: ObservableObject {
         if let d = data, let file = try? JSONDecoder().decode(RemoteFile.self, from: d) {
             updated = file.updated ?? ""
             days = file.days.compactMap(DayPlan.init(remote:)).sorted { $0.date < $1.date }
+            Changes.shared.compare(days)
             await announceChanges()
         }
         // الجزيرة أولا: ما تستنّاش بقية التحميل
@@ -152,6 +153,12 @@ final class Store: ObservableObject {
         if Store.sample {
             slips = Payslip.samples()
             hoursBalance = slips.last?.balance ?? 0
+            Weather.loadSample()
+            let soon = rome.startOfDay(for: Date())
+            if let d = rome.date(byAdding: .day, value: 2, to: soon) { Notes.shared.load(d, tr("الزي النظيف", "Clean uniform", "Saubere Uniform", "Divisa pulita")) }
+            if let d = rome.date(byAdding: .day, value: 3, to: soon), let p = days.first(where: { rome.isDate($0.date, inSameDayAs: d) }) {
+                Changes.shared.load([Change(day: d, old: ["6:00 - 12:30"], new: p.intervals.map(\.text), seen: Date().addingTimeInterval(-5400))])
+            }
             Stays.shared.load(sample: days.flatMap(\.intervals).filter { $0.end < Date() }.map {
                 Stay(start: $0.start, end: $0.end, came: $0.start.addingTimeInterval(-600), left: $0.end.addingTimeInterval(540))
             })
@@ -266,7 +273,7 @@ final class Store: ObservableObject {
     }
 
     private func wakeReminder(_ i: Int, _ iv: Interval, _ plan: Commute.Plan?) -> Reminder? {
-        guard let t = wakeTime(for: iv, plan: plan), t > Date() else { return nil }
+        guard !Quiet.on(iv.start), let t = wakeTime(for: iv, plan: plan), t > Date() else { return nil }
         return Reminder(id: "w\(i)", date: t, title: tr("صباح الخير، نوبتك ", "Good morning, your shift is at ", "Guten Morgen, deine Schicht beginnt um ", "Buongiorno, il tuo turno è alle ") + ltr(clockText(iv.start)),
                         body: iv.text, start: iv.start, stop: tr("استيقظت", "I'm up", "Bin wach", "Sono sveglio"))
     }
@@ -424,14 +431,16 @@ final class Store: ObservableObject {
 
     func night(_ d: DayPlan) async -> (String, String) {
         let shifts = d.intervals.sorted { $0.start < $1.start }
+        let memo = Notes.shared[d.date]
         guard let first = shifts.first else { return (tr("غدًا راحة", "Day off tomorrow", "Morgen frei", "Domani riposo"),
-                    tr("لا نوبات غدًا. نم مرتاحًا.", "No shifts tomorrow. Sleep well.", "Morgen keine Schicht. Schlaf gut.", "Nessun turno domani. Dormi bene.")) }
+                    memo.isEmpty ? tr("لا نوبات غدًا. نم مرتاحًا.", "No shifts tomorrow. Sleep well.", "Morgen keine Schicht. Schlaf gut.", "Nessun turno domani. Dormi bene.") : memo) }
         let plan = await Commute.shared.plan(for: first.start)
         var parts: [String] = []
-        if let w = wakeTime(for: first, plan: plan) { parts.append(tr("استيقظ ", "wake up at ", "aufstehen um ", "sveglia alle ") + ltr(clockText(w))) }
+        if !Quiet.on(first.start), let w = wakeTime(for: first, plan: plan) { parts.append(tr("استيقظ ", "wake up at ", "aufstehen um ", "sveglia alle ") + ltr(clockText(w))) }
         if let p = plan { parts.append(tr("اخرج ", "leave at ", "losgehen um ", "esci alle ") + ltr(clockText(p.leave)) + (p.sky.map { " (" + $0.name + ")" } ?? "")) }
         if let m = mates(d.date, from: first.start, to: shifts.last!.end) { parts.append(tr("معك ", "with ", "mit ", "con ") + m) }
-        return (tomorrowWord.firstUp + " " + shifts.map { ltr($0.text) }.joined(separator: andWord), parts.joined(separator: comma).firstUp)
+        let line = parts.joined(separator: comma).firstUp
+        return (tomorrowWord.firstUp + " " + shifts.map { ltr($0.text) }.joined(separator: andWord), memo.isEmpty ? line : line.isEmpty ? memo : memo + "\n" + line)
     }
 
     /// أسماء من يعمل معك بين وقتين، ثلاثة على الأكثر

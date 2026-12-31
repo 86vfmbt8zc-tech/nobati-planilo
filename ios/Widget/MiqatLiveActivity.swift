@@ -117,7 +117,7 @@ private struct Bar: View {
         } else {
             ProgressView(timerInterval: min(from, Date())...t, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                 .progressViewStyle(.linear)
-                .tint(urgency(state) == .white ? accent : urgency(state))
+                .tint(urgency(state) == .white ? Ink.gilt : urgency(state))
         }
     }
 }
@@ -194,15 +194,15 @@ private struct DoneInfo: View {
     }
 }
 
-// شارة اليورو الخضراء
+// شارة اليورو الذهبية، بلون الشعار
 private struct EuroBadge: View {
     var size: CGFloat = 38
     var body: some View {
         Image(systemName: "eurosign")
             .font(.system(size: size * 0.5, weight: .heavy))
-            .foregroundStyle(.black)
+            .foregroundStyle(Color(hex: 0x0A2A34))
             .frame(width: size, height: size)
-            .background(Circle().fill(accent))
+            .background(Circle().fill(LinearGradient(colors: [Ink.pale, Ink.gilt], startPoint: .top, endPoint: .bottom)))
     }
 }
 
@@ -265,7 +265,7 @@ struct MiqatLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: MiqatAttributes.self) { context in
             LockCard(state: context.state)
-                .activityBackgroundTint(Color.white.opacity(0.12))
+                .activityBackgroundTint(Hue.petrol.tone.top.color.opacity(0.92))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let st = context.state
@@ -310,7 +310,7 @@ struct MiqatLiveActivity: Widget {
                         VStack(spacing: 6) {
                             Bar(state: st)
                             HStack {
-                                Image(systemName: "clock.fill").foregroundStyle(accent)
+                                Image(systemName: "clock.fill").foregroundStyle(Ink.gilt)
                                 Text(shiftTimes(st)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 Spacer(minLength: 8)
                                 Text(mates(st) ?? title(st)).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))

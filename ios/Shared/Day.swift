@@ -180,3 +180,18 @@ func relativeDayName(_ d: Date, from now: Date = Date()) -> String {
     if rome.isDate(d, inSameDayAs: rome.date(byAdding: .day, value: 1, to: now)!) { return tomorrowWord }
     return dayNames[rome.component(.weekday, from: d) - 1]
 }
+
+// العطل الرسمية في جنوب التيرول. العمل فيها يُدفع فوق الراتب
+func isHoliday(_ d: Date) -> Bool {
+    let c = rome.dateComponents([.year, .month, .day], from: d)
+    let fixed: Set<Int> = [101, 106, 425, 501, 602, 815, 1004, 1101, 1208, 1225, 1226]
+    if fixed.contains(c.month! * 100 + c.day!) { return true }
+    // الفصح ويومه التالي، واثنين العنصرة بعده بخمسين يومًا
+    let y = c.year!, a = y % 19, b = y / 100, k = y % 100
+    let h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30
+    let l = (32 + 2 * (b % 4) + 2 * (k / 4) - h - k % 4) % 7
+    let m = (a + 11 * h + 22 * l) / 451
+    let n = h + l - 7 * m + 114
+    let easter = rome.date(from: DateComponents(year: y, month: n / 31, day: n % 31 + 1))!
+    return [0, 1, 50].contains(rome.dateComponents([.day], from: easter, to: rome.startOfDay(for: d)).day ?? -1)
+}

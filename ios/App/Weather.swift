@@ -30,6 +30,41 @@ struct Sky: Hashable {
     }
 }
 
+/// حال الجو كما يُعرض: أيقونة ودرجة، وما ينزل من السماء
+struct Air: Hashable {
+    enum Falling { case none, snow, rain }
+    var code: Int
+    var degrees: Int
+    var night: Bool
+
+    var falling: Falling {
+        switch code {
+        case 71...77, 85, 86: return .snow
+        case 51...67, 80...82, 95...99: return .rain
+        default: return .none
+        }
+    }
+    var icon: String {
+        switch code {
+        case 0, 1: return night ? "moon.stars.fill" : "sun.max.fill"
+        case 2: return night ? "cloud.moon.fill" : "cloud.sun.fill"
+        case 45, 48: return "cloud.fog.fill"
+        case 95...99: return "cloud.bolt.rain.fill"
+        default: return falling == .snow ? "cloud.snow.fill" : falling == .rain ? "cloud.rain.fill" : "cloud.fill"
+        }
+    }
+    var name: String {
+        switch code {
+        case 0, 1: return tr("صافٍ", "Clear", "Klar", "Sereno")
+        case 2: return tr("غيوم متفرقة", "Partly cloudy", "Leicht bewölkt", "Poco nuvoloso")
+        case 45, 48: return tr("ضباب", "Fog", "Nebel", "Nebbia")
+        case 95...99: return tr("عاصفة", "Storm", "Gewitter", "Temporale")
+        default: return falling == .snow ? tr("ثلج", "Snow", "Schnee", "Neve") : falling == .rain ? tr("مطر", "Rain", "Regen", "Pioggia") : tr("غائم", "Cloudy", "Bewölkt", "Nuvoloso")
+        }
+    }
+    var heat: String { ltr("\(degrees)°") }
+}
+
 @MainActor
 enum Weather {
     private struct Reply: Codable {
@@ -78,7 +113,24 @@ enum Weather {
         return Sky(kind: kind, degrees: Int(t.rounded()))
     }
 
+    /// حال الجو في ساعة: للعرض على البطاقات
+    static func air(at date: Date) -> Air? {
+        guard let h = cached?.hourly, let i = h.time.lastIndex(where: { $0 <= date.timeIntervalSince1970 }),
+              date.timeIntervalSince1970 - h.time[i] < 3600, i < h.weather_code.count, i < h.temperature_2m.count,
+              let code = h.weather_code[i], let t = h.temperature_2m[i] else { return nil }
+        return Air(code: code, degrees: Int(t.rounded()), night: Orb.isNight(date))
+    }
+
     #if DEBUG
+    /// أسبوع شتوي للتصوير: ثلج اليوم، ثم صحو، ثم غيوم ومطر
+    static func loadSample() {
+        let start = rome.startOfDay(for: Date()).timeIntervalSince1970, only = UserDefaults.standard.string(forKey: "sky").flatMap(Int.init)
+        let hours = (0..<168).map { start + Double($0) * 3600 }
+        let codes = [73, 1, 2, 3, 61, 0, 71]
+        cached = Reply(hourly: .init(time: hours, temperature_2m: (0..<168).map { -3 + 5 * sin((Double($0 % 24) - 8) / 24 * 2 * .pi) + Double($0 / 24 % 3) },
+                                     weather_code: (0..<168).map { only ?? codes[$0 / 24] }, snow_depth: nil))
+        fetched = Date()
+    }
     static func load(sample code: Int, degrees: Double) {
         let start = (Date().timeIntervalSince1970 / 3600).rounded(.down) * 3600
         let hours = (0..<72).map { start + Double($0) * 3600 }

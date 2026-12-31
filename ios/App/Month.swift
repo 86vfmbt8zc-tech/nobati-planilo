@@ -2,13 +2,15 @@ import SwiftUI
 
 // MARK: الشهر
 // الشهر كله في نظرة: تحت كل يوم «خط اليوم» مصغّرًا، فيظهر الصباح والمساء وطول العمل.
-// ثم ثلاث حسابات للساعات جنبًا إلى جنب: الجدول، وحضورك الفعلي، وما حسبه الفندق في كشف الراتب.
+// اسحب الشبكة يمينًا أو يسارًا لتبدّل الشهر. وتحتها ثلاث حسابات للساعات: الجدول، وحضورك الفعلي، وما حسبه الفندق
 
-struct MonthView: View {
+struct MonthPage: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var stays = Stays.shared
-    @State private var month = MonthView.first(of: Date())
+    @State private var month = MonthPage.first(of: Date())
     @State private var picked = rome.startOfDay(for: Date())
+    @State private var ahead = true           // آخر تبديل كان إلى الأمام
+    @State private var recap: String?
 
     private static func first(of d: Date) -> Date { rome.date(from: rome.dateComponents([.year, .month], from: d))! }
 
@@ -20,41 +22,73 @@ struct MonthView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Leaf(title: tr("الشهر", "Month", "Monat", "Mese")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    grid.padding(.horizontal, 12)
+                    head.padding(.horizontal, 16)
+                    grid.padding(.horizontal, 16)
                     MonthDay(date: picked, plan: plan(picked), slip: store.slips.first { $0.hours(on: picked) != nil })
                         .padding(.horizontal, 16)
+                        .id(picked).transition(.opacity)
                     MonthTotals(month: month, plans: dates.compactMap(plan), slip: slip)
                         .padding(.horizontal, 16)
-                    if let s = slip ?? store.slips.last {
-                        SlipCard(slip: s, latest: slip == nil).padding(.horizontal, 16)
+                    if let s = slip {
+                        NoticeBar(icon: "sparkles", title: tr("حصاد الشهر", "Month recap", "Monatsrückblick", "Riepilogo del mese"), line: tr("شاهد شهرك في نصف دقيقة", "Your month in half a minute", "Dein Monat in einer halben Minute", "Il tuo mese in mezzo minuto"), hue: .green) { recap = s.month }
+                            .padding(.horizontal, 16)
                     }
                 }
-                .padding(.bottom, 28)
+                .padding(.top, 10).padding(.bottom, 28)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(monthNames[rome.component(.month, from: month) - 1].firstUp + " " + loc("\(rome.component(.year, from: month))"))
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+            .sheet(item: Binding(get: { recap.map { Tag(id: $0) } }, set: { recap = $0?.id })) { HarvestPage(month: $0.id).modifier(Tongue()) }
+        }
+    }
+    private struct Tag: Identifiable { let id: String }
+
+    // MARK: الرأس
+
+    private var head: some View {
+        let n = rome.component(.month, from: month)
+        let work = max(dates.compactMap(plan).filter { !$0.isRest }.count, slip.map { Int($0.days) } ?? 0)
+        return ZStack(alignment: .bottom) {
+            DayScene(art: n <= 3 || n == 12 ? "dawn" : n <= 6 ? "whole" : n <= 9 ? "lake" : "dusk", tone: (n <= 3 || n == 12 ? Hue.navy : n <= 6 ? .green : n <= 9 ? .petrol : .graphite).tone, veil: 0.88)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(monthNames[n - 1].firstUp).font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
+                    Text(loc("\(rome.component(.year, from: month))") + (work > 0 ? comma + tr("أيام العمل \(loc("\(work)"))", "\(work) working days", "\(work) Arbeitstage", "\(work) giorni di lavoro") : "")).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.92))
+                }
+                .contentTransition(.opacity)
+                Spacer()
+                HStack(spacing: 8) {
                     arrow("chevron.backward", -1, tr("الشهر السابق", "Previous month", "Voriger Monat", "Mese precedente"))
                     arrow("chevron.forward", 1, tr("الشهر التالي", "Next month", "Nächster Monat", "Mese successivo"))
                 }
             }
+            .padding(16)
         }
+        .frame(height: 150)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func arrow(_ icon: String, _ step: Int, _ label: String) -> some View {
-        let to = rome.date(byAdding: .month, value: step, to: month)!
-        return Button { go(to) } label: { Image(systemName: icon) }
-            .accessibilityLabel(label)
-            .disabled(!bounds.contains(to))
+        let can = bounds.contains(rome.date(byAdding: .month, value: step, to: month)!)
+        return Button { go(step) } label: {
+            Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.pale.opacity(can ? 1 : 0.35)).frame(width: 40, height: 40).background(.white.opacity(can ? 0.16 : 0.07), in: Circle())
+        }
+        .buttonStyle(Squeeze(by: 0.9))
+        .accessibilityLabel(label).accessibilityIdentifier(step > 0 ? "next-month" : "last-month")
+        .disabled(!can)
     }
 
-    private func go(_ to: Date) {
-        month = to
-        picked = rome.isDate(Date(), equalTo: to, toGranularity: .month) ? rome.startOfDay(for: Date()) : to
+    private func go(_ step: Int) {
+        let to = rome.date(byAdding: .month, value: step, to: month)!
+        guard bounds.contains(to) else { return haptic(.warning) }
+        tap()
+        ahead = step > 0
+        withAnimation(.snappy(duration: 0.34)) {
+            month = to
+            picked = rome.isDate(Date(), equalTo: to, toGranularity: .month) ? rome.startOfDay(for: Date()) : to
+        }
     }
 
     // MARK: الشبكة
@@ -65,41 +99,51 @@ struct MonthView: View {
     private func plan(_ d: Date) -> DayPlan? { store.days.first { rome.isDate($0.date, inSameDayAs: d) } }
 
     private var grid: some View {
-        let lead = (rome.component(.weekday, from: month) + 5) % 7          // الأسبوع يبدأ الاثنين
         let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
         return VStack(spacing: 6) {
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(0..<7, id: \.self) { i in
-                    Text(shortDayNames[(i + 1) % 7])
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    Text(shortDayNames[(i + 1) % 7]).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
-            LazyVGrid(columns: columns, spacing: 2) {
-                ForEach(0..<(lead + dates.count), id: \.self) { i in
-                    if i < lead { Color.clear.frame(height: 52) } else { cell(dates[i - lead]) }
-                }
-            }
+            weeks(columns)
+                .id(month)
+                .transition(.asymmetric(insertion: .move(edge: ahead ? .trailing : .leading).combined(with: .opacity), removal: .move(edge: ahead ? .leading : .trailing).combined(with: .opacity)))
         }
         .padding(10)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
+            let dx = v.predictedEndTranslation.width, dy = v.predictedEndTranslation.height
+            guard abs(dx) > 60, abs(dx) > abs(dy) * 1.6 else { return }
+            go((Lang.now.rtl ? dx > 0 : dx < 0) ? 1 : -1)
+        })
+    }
+    private func weeks(_ columns: [GridItem]) -> some View {
+        let lead = (rome.component(.weekday, from: month) + 5) % 7          // الأسبوع يبدأ الاثنين
+        let list = dates
+        return LazyVGrid(columns: columns, spacing: 2) {
+            ForEach(0..<(lead + list.count), id: \.self) { i in
+                if i < lead { Color.clear.frame(height: 52) } else { cell(list[i - lead]) }
+            }
+        }
     }
 
     private func cell(_ d: Date) -> some View {
         let on = rome.isDate(d, inSameDayAs: picked), today = rome.isDateInToday(d)
         let p = plan(d), counted = slip?.hours(on: d) ?? 0
-        return Button { picked = d } label: {
+        return Button { tap(.soft); withAnimation(.snappy(duration: 0.22)) { picked = d } } label: {
             VStack(spacing: 5) {
                 Text(loc("\(rome.component(.day, from: d))"))
                     .font(.system(.body, design: .rounded).weight(today ? .heavy : .medium))
-                    .foregroundStyle(on ? .white : today ? .green : isHoliday(d) ? .red : .primary)
+                    .foregroundStyle(on ? Ink.gilt : today ? .accentColor : isHoliday(d) ? .red : .primary)
                 Group {
                     if let p, !p.isRest {
                         MiniDay(intervals: p.intervals, day: d, tint: on ? .white : nil)
                     } else if counted > 0 {
                         Text(hoursText(counted)).font(.caption2.monospacedDigit()).foregroundStyle(on ? .white : .secondary)
+                    } else if p?.isRest == true {
+                        Image(systemName: "leaf.fill").font(.system(size: 8)).foregroundStyle(on ? .white : Color(.systemGray3))
                     } else {
                         Color.clear
                     }
@@ -108,7 +152,7 @@ struct MonthView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .background(on ? Color.green : .clear, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .background { if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Hue.petrol.tone.top.color).transition(.scale(scale: 0.8).combined(with: .opacity)) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -291,61 +335,3 @@ private struct MonthTotals: View {
 }
 
 private var holidayWord: String { tr("عطلة رسمية", "Public holiday", "Feiertag", "Festivo") }
-
-private func daysText(_ n: Int) -> String {
-    guard Lang.now == .ar else { return "\(n)" + tr("", n == 1 ? " day" : " days", n == 1 ? " Tag" : " Tage", n == 1 ? " giorno" : " giorni") }
-    switch n {
-    case 1: return "يوم"
-    case 2: return "يومان"
-    case 3...10: return loc("\(n)") + " أيام"
-    default: return loc("\(n)") + " يومًا"
-    }
-}
-
-// MARK: كشف الراتب
-
-private struct SlipCard: View {
-    let slip: Payslip
-    let latest: Bool
-
-    var body: some View {
-        let name = slip.date.map { monthNames[rome.component(.month, from: $0) - 1] } ?? ""
-        VStack(alignment: .leading, spacing: 10) {
-            Text(latest ? tr("آخر كشف راتب، \(name)", "Latest payslip, \(name)", "Letzte Lohnabrechnung, \(name)", "Ultima busta paga, \(name)")
-                        : tr("كشف الراتب", "Payslip", "Lohnabrechnung", "Busta paga")).font(.title3.weight(.bold)).padding(.horizontal, 4)
-            Panel {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(tr("الصافي", "Net", "Netto", "Netto")).foregroundStyle(.secondary)
-                    Spacer()
-                    (Text(loc("\(Int(slip.net.rounded()))")).font(.system(size: 34, weight: .bold, design: .rounded)) + Text(euroMark).font(.headline))
-                        .foregroundStyle(.green)
-                }
-                .padding(14)
-                if let b = slip.balance {
-                    Divider().padding(.leading, 14)
-                    let h = hoursLabel(abs(b))
-                    row(balanceTitle, b == 0 ? tr("متعادل", "Even", "Ausgeglichen", "In pari")
-                        : b < 0 ? tr("عليك \(h)", "You owe \(h)", "Du schuldest \(h)", "Devi \(h)") : tr("لك \(h)", "\(h) in your favour", "\(h) Guthaben", "\(h) a credito"), b < 0 ? .red : .green)
-                }
-                Divider().padding(.leading, 14)
-                row(tr("إجازات باقية", "Leave remaining", "Resturlaub", "Ferie residue"),
-                    hoursLabel(slip.leaveHours) + comma + approx(daysText(Int((slip.leaveHours / Payslip.contractDay).rounded(.down)))), .primary)
-                if let h = slip.holiday {
-                    Divider().padding(.leading, 14)
-                    row(tr("زيادة العطل قبل الضرائب", "Holiday bonus before tax", "Feiertagszuschlag brutto", "Maggiorazione festiva lorda"), euroText(Int(h.amount.rounded())), .primary)
-                }
-            }
-        }
-    }
-
-    private func row(_ title: String, _ value: String, _ color: Color) -> some View {
-        HStack {
-            Text(title)
-            Spacer(minLength: 8)
-            Text(value).font(.system(.body, design: .rounded).weight(.semibold)).foregroundStyle(color)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .accessibilityElement(children: .combine)
-    }
-}

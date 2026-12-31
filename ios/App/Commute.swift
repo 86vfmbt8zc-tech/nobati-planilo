@@ -304,6 +304,9 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // خطة نوبة: متى أنبّهك للتحضير ومتى تنطلق
     func plan(for start: Date) async -> Plan? {
+        #if DEBUG
+        if Store.sample { return Plan(start: start, arrive: start.addingTimeInterval(-600), leave: start.addingTimeInterval(-1080), prep: start.addingTimeInterval(-1500), prepMinutes: 7, seconds: 480, by: .walk, fromHome: true, sky: nil) }
+        #endif
         guard let h = home, let w = work else { return nil }
         let arrive = start.addingTimeInterval(-Double(earlyMinutes) * 60)
         var t = await trip(from: h, to: w, arrive: arrive)

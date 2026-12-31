@@ -20,6 +20,9 @@ targets:
     sources:
       - path: App
       - path: Shared
+      - path: AppIcon.icon            # أيقونة بطبقات، يضيئها النظام ويلوّنها
+        type: file
+        buildPhase: resources
     scheme: {}
     info:
       path: App/Info.plist
@@ -38,12 +41,28 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: يحسب التطبيق وقت انطلاقك من مكانك الحالي حتى وهو مغلق، ويتابعك في الطريق إلى العمل، ويحدّث أرباحك في الجزيرة أثناء النوبة.
         UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.miqat.refresh]
-        UILaunchScreen: {}
+        UIAppFonts: [KhaznaKufi.ttf]
+        UILaunchScreen: { UIColorName: Launch, UIImageName: Crest }
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dh4hr1.miqat
+            CFBundleURLSchemes: [miqat]
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: team
+            UIApplicationShortcutItemTitle: الفريق
+            UIApplicationShortcutItemIconSymbolName: person.3.fill
+          - UIApplicationShortcutItemType: month
+            UIApplicationShortcutItemTitle: الشهر
+            UIApplicationShortcutItemIconSymbolName: calendar
+          - UIApplicationShortcutItemType: pay
+            UIApplicationShortcutItemTitle: الراتب
+            UIApplicationShortcutItemIconSymbolName: eurosign
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dh4hr1.miqat
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: Tuxedo
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
       - target: MiqatWidget
   MiqatWidget:
@@ -58,6 +77,7 @@ targets:
         CFBundleLocalizations: [ar, en, de, it]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [KhaznaKufi.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

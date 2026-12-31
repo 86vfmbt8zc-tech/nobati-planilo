@@ -1,99 +1,8 @@
 import SwiftUI
 
-// الأسلوب: «خطّ اليوم». كل شيء في التطبيق يُقرأ على محور وقت واحد، من الصباح (يسار) إلى الليل (يمين):
-// قوس اليوم في الصفحة الأولى، وخطوط الزملاء في صفحة الفريق.
-// الألوان لها معنى ثابت: الرملي للصباح، والأزرق الهادئ للمساء، والأخضر لك أنت ولأرباحك.
-
-// MARK: الجذر
-
-struct RootView: View {
-    @Binding var tab: Int
-
-    var body: some View {
-        TabView(selection: $tab) {
-            TodayView().tabItem { Label(todayWord.firstUp, systemImage: "house.fill") }.tag(0)
-            MonthView().tabItem { Label(tr("الشهر", "Month", "Monat", "Mese"), systemImage: "calendar") }.tag(1)
-            TeamView().tabItem { Label(tr("الفريق", "Team", "Team", "Team"), systemImage: "person.3.fill") }.tag(2)
-            SettingsView().tabItem { Label(tr("الإعدادات", "Settings", "Einstellungen", "Impostazioni"), systemImage: "gearshape.fill") }.tag(3)
-        }
-        .tint(.green)
-        // التنقل بين التبويبات عادي بلا انتقال «القطرة» (بطلب أمين). الكود باقٍ في LiquidTransition.swift للتجربة فقط
-        #if DEBUG
-        .onAppear {
-            if ProcessInfo.processInfo.arguments.contains("-liquid") { LiquidTransition.shared.install() }
-        }
-        #endif
-    }
-}
-
-#if DEBUG
-// نسخة تجربة فقط (المحاكي): نفس تركيب تبويبات «ختم» (Tab API الجديد)، لتجربة الانتقال عليها
-@available(iOS 18.0, *)
-struct LabRootView: View {
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @AppStorage("lab.tabCustomization") private var customization = TabViewCustomization()
-    var body: some View {
-        VStack(spacing: 0) {
-            TabView {
-                Tab("اليوم", systemImage: "house.fill") { TodayView() }
-                Tab("الفريق", systemImage: "person.3.fill") { TeamView() }
-                Tab("الإعدادات", systemImage: "gearshape.fill") { SettingsView() }
-                Tab("إضافي", systemImage: "star") { Text("إضافي") }
-                    .customizationID("tab.extra")
-                    .defaultVisibility(.hidden, for: .tabBar)
-                    .customizationBehavior(.reorderable, for: .tabBar, .sidebar)
-                    .hidden(horizontalSizeClass == .compact)
-                TabSection("قسم") {
-                    Tab("الكل", systemImage: "globe.desk") {
-                        NavigationStack { Text("الكل") }
-                    }
-                }
-                .defaultVisibility(.hidden, for: .tabBar)
-                .hidden(horizontalSizeClass == .compact)
-            }
-            .tabViewStyle(.sidebarAdaptable)
-            .tabViewCustomization($customization)
-        }
-        .tint(.green)
-        .onAppear { LiquidTransition.shared.install() }
-    }
-}
-#endif
-
-// MARK: الصباح والمساء
-
-enum Period {
-    case morning, evening
-
-    var name: String {
-        self == .morning ? tr("الصباح", "Morning", "Frühschicht", "Mattina") : tr("المساء", "Evening", "Spätschicht", "Sera")
-    }
-    /// النوبة كاملة وسط الجملة: «نوبة الصباح»
-    var shift: String {
-        self == .morning ? tr("نوبة الصباح", "morning shift", "Frühschicht", "turno del mattino")
-                         : tr("نوبة المساء", "evening shift", "Spätschicht", "turno serale")
-    }
-    var icon: String { self == .morning ? "sun.max.fill" : "moon.fill" }
-    var color: Color { self == .morning ? Palette.morning : Palette.evening }
-
-    init(startHour: Double) { self = startHour < 14 ? .morning : .evening }
-}
-
-extension Interval {
-    var period: Period { Period(startHour: Double(rome.component(.hour, from: start))) }
-}
-
-extension DayPlan {
-    var hours: Double { intervals.reduce(0) { $0 + $1.hours } }
-    func has(_ p: Period) -> Bool { intervals.contains { $0.period == p } }
-}
+// قطع تتكرر في أكثر من صفحة
 
 // MARK: نصوص
-
-/// الساعة من بداية اليوم (تتعدى 24 إذا النوبة تكمل بعد منتصف الليل)
-func dayHour(_ d: Date, in day: Date) -> Double {
-    d.timeIntervalSince(rome.startOfDay(for: day)) / 3600
-}
 
 /// اليوم، الثلاثاء 22 ديسمبر
 func fullDateLine(_ d: Date) -> String {
@@ -109,7 +18,7 @@ struct Panel<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
@@ -148,7 +57,7 @@ struct DayStrip: View {
                     .foregroundStyle(on ? Color.white.opacity(0.9) : Color.secondary)
                 Text(loc("\(rome.component(.day, from: d.date))"))
                     .font(.system(.title3, design: .rounded).weight(.bold))
-                    .foregroundStyle(on ? Color.white : (today ? Color.green : Color.primary))
+                    .foregroundStyle(on ? Ink.gilt : (today ? Color.accentColor : Color.primary))
                 // الصباح يسارًا والمساء يمينًا، مثل محور الوقت في بقية التطبيق
                 HStack(spacing: 4) {
                     dot(d.has(.morning), Period.morning.color, on)
@@ -157,7 +66,7 @@ struct DayStrip: View {
                 .environment(\.layoutDirection, .leftToRight)
             }
             .frame(width: 50, height: 78)
-            .background(on ? Color.green : Color(.secondarySystemGroupedBackground),
+            .background(on ? Hue.petrol.tone.top.color : Color(.secondarySystemGroupedBackground),
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
@@ -220,3 +129,19 @@ func arabicName(_ name: String) -> String {
     }
     return out.isEmpty ? name : out
 }
+
+// MARK: جمل الطريق والرصيد
+
+func arriveText(_ d: Date) -> String {
+    let at = ltr(clockText(d))
+    return tr("تصل \(at)", "arrive \(at)", "Ankunft \(at)", "arrivi \(at)")
+}
+func earlyText(_ minutes: Int) -> String {
+    let m = minutesText(minutes)
+    return tr("تصل قبل النوبة بـ \(m)", "you'll be \(m) early", "du bist \(m) vor Beginn da", "arrivi \(m) prima del turno")
+}
+func lateText(_ minutes: Int) -> String {
+    let m = minutesText(minutes)
+    return tr("ستتأخر \(m)", "you'll be \(m) late", "du kommst \(m) zu spät", "farai \(m) di ritardo")
+}
+var balanceTitle: String { tr("رصيد الساعات", "Hours balance", "Stundenkonto", "Banca ore") }
