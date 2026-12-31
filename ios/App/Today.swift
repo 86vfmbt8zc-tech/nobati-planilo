@@ -187,6 +187,7 @@ struct TodayPage: View {
         guard !dressed else { return }
         if Demo.still || calm {
             (lit, knot, dressed) = (true, 1, true)
+            Knots.shared.rest()
             return
         }
         // الجدول يصل بعد لحظة أول مرة
