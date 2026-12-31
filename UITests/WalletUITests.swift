@@ -958,12 +958,15 @@ final class WalletUITests: XCTestCase {
     /// أشكال تذكرة الطائرة الستة: على البطاقة، ومفتوحة، ثم الاختيار بينها
     func test9Air() {
         for n in 1...6 {
-            open("-air=\(n)", "-moving")
-            let card = app.buttons["card-ticket"].firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 40))
+            open("-air=\(n)", "-few", "-moving")
+            let door = app.buttons["door-ticket"].firstMatch
+            XCTAssertTrue(door.waitForExistence(timeout: 40))
+            app.swipeUp()
             sleep(2)
             shot("23\(n)-air-card")
-            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            app.swipeDown()
+            sleep(1)
+            door.tap()
             XCTAssertTrue(app.buttons["look-air-\(n)"].waitForExistence(timeout: 25))
             if n == 5 { shot("235-air-moving") }
             sleep(4)
