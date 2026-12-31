@@ -219,8 +219,11 @@ final class TabsUITests: XCTestCase {
 		sleep(4)
 		press(app, "tab-today")
 		sleep(2)
-		press(app, "notice-harvest")
-		sleep(34)
+		// يخرج ويرجع: البابيون يُعقد من جديد
+		XCUIDevice.shared.press(.home)
+		sleep(5)
+		app.activate()
+		sleep(4)
 		print("FILM end")
 	}
 

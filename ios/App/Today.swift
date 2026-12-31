@@ -127,6 +127,7 @@ struct TodayPage: View {
         .task(id: "\(phase)\(dayKey(Date()))\(store.updated)") { sky = Weather.air(at: Demo.now) }
         .task(id: Set(dress.map(\.cloth))) { await Gallery.shared.ahead(Set(dress.map(\.cloth))) }
         .onChange(of: days.map(\.date), initial: true) { _, l in fold.lay(l) }
+        .onChange(of: phase) { _, now in leave(now) }
     }
 
     // MARK: القميص يومًا بعد يوم
@@ -212,6 +213,25 @@ struct TodayPage: View {
         if tie { tap(.rigid) }
         try? await Task.sleep(for: .seconds(0.6 * pace))
         Knots.shared.rest()
+    }
+}
+
+extension TodayPage {
+    /// ينفكّ البابيون وأنت تخرج، هكذا تراه في قائمة التطبيقات، ويُعقد كلما رجعت
+    private func leave(_ now: ScenePhase) {
+        guard dressed, !calm, !Demo.still, days.first?.isRest == false else { return }
+        switch now {
+        case .background: knot = 0
+        case .inactive where knot == 0: Task { await Knots.shared.load() }         // والتطبيق يكبر من أيقونته
+        case .active where knot == 0:
+            Task {
+                await Knots.shared.load()
+                withAnimation(.timingCurve(0.40, 0, 0.18, 1, duration: 0.9 * Demo.pace)) { knot = 1 }
+                try? await Task.sleep(for: .seconds(1.1 * Demo.pace))
+                Knots.shared.rest()
+            }
+        default: break
+        }
     }
 }
 
