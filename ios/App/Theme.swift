@@ -55,7 +55,7 @@ struct Rise: ViewModifier {
         content
             .offset(y: up || calm ? 0 : from + CGFloat(min(turn, 8)) * 9)
             .opacity(up ? 1 : 0.011)        // ليس صفرًا: تُرسم خلف الباب وهو مغلق، فتصعد لحظة ينفتح
-            .animation(.spring(duration: 0.55, bounce: 0.16).delay(0.2 + Double(min(turn, 8)) * 0.034), value: up)      // حين يكون الباب قد انفرج
+            .animation(.spring(duration: 0.55, bounce: 0.16).delay(0.2 + Double(min(turn, 8)) * 0.034).speed(1 / Demo.pace), value: up)      // حين يكون الباب قد انفرج
     }
 }
 
@@ -70,7 +70,7 @@ struct Cascade: ViewModifier {
             .scaleEffect(on || calm ? 1 : 0.965, anchor: .top)
             .opacity(on ? 1 : 0)
             .onAppear {
-                withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.50, bounce: 0.18).delay(0.06 + Double(min(turn, 5)) * 0.045)) { on = true }
+                withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.50, bounce: 0.18).delay(0.06 + Double(min(turn, 5)) * 0.045).speed(1 / Demo.pace)) { on = true }
             }
     }
 }

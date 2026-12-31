@@ -101,6 +101,25 @@ final class TabsUITests: XCTestCase {
 		}
 	}
 
+	// الباب والبطاقات بحركة أبطأ ثلاث مرات ونصفًا. نسرّع الفيديو بعدها، فتظهر كما هي على الهاتف
+	func testSlow() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["-shots", "-moving", "-slow", "-dark"]
+		app.launch()
+		sleep(14)
+		press(app, "today")
+		sleep(8)
+		press(app, "pile")
+		sleep(6)
+		drag(app, 0.8, 0.3)
+		sleep(3)
+		press(app, "card-1")
+		sleep(8)
+		press(app, "pile")
+		sleep(6)
+		print("SLOW end")
+	}
+
 	// فيديو الحركة: الباب، والبطاقات، والظرف، والحصاد
 	func testFilm() throws {
 		let app = XCUIApplication()

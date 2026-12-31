@@ -57,7 +57,7 @@ jobs:
             home) PICK="-only-testing:MiqatUITests/TabsUITests/testHome" ;;
             pages) PICK="-only-testing:MiqatUITests/TabsUITests/testPages" ;;
             tongues) PICK="-only-testing:MiqatUITests/TabsUITests/testTongues" ;;
-            film) PICK="-only-testing:MiqatUITests/TabsUITests/testFilm" ;;
+            film) PICK="-only-testing:MiqatUITests/TabsUITests/testSlow -only-testing:MiqatUITests/TabsUITests/testFilm" ;;
             done) PICK="-only-testing:MiqatUITests/TabsUITests/test7Done" ;;
             motion) PICK="-only-testing:MiqatUITests/TabsUITests/test8Motion" ;;
             langisland) PICK="-only-testing:MiqatUITests/TabsUITests/testLanguageIsland" ;;
