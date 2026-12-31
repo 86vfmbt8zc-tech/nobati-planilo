@@ -107,7 +107,7 @@ struct TripView: View {
                             pack(doc)
                             Button { bundle = true } label: { Label(L("كل وثائق الرحلة في ملف واحد"), systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 34) }
                                 .glassy()
-                            if at(doc)?.flight.rail != true { VStack(spacing: 4) { Text(L("لون التذكرة")).font(.footnote).foregroundStyle(.secondary); TicketStyles(leg: at(doc)) } }
+                            if at(doc)?.flight.rail != true { VStack(spacing: 4) { Text(L("شكل التذكرة")).font(.footnote).foregroundStyle(.secondary); TicketStyles(leg: at(doc)) } }
                         }
                         .padding(16)
                     }
@@ -324,7 +324,7 @@ struct TicketPager: View {
         VStack(spacing: 12) {
             TabView(selection: $leg) {
                 ForEach(Array(l.enumerated()), id: \.element.id) { i, x in
-                    TicketView(flight: x.flight, holder: x.doc.holder, booking: x.doc.number, code: TicketPager.code(x.doc, x.n), width: width, ink: x.doc.ink, look: x.flight.rail && x.doc.rail?.bus != true ? x.doc.look : nil, zoomed: $zoomed, addCode: x.flight.rail ? nil : addCode).tag(i)
+                    TicketView(flight: x.flight, holder: x.doc.holder, booking: x.doc.number, code: TicketPager.code(x.doc, x.n), width: width, ink: x.doc.ink, look: x.flight.rail && x.doc.rail?.bus != true ? x.doc.look : nil, shape: x.doc.air, zoomed: $zoomed, addCode: x.flight.rail ? nil : addCode).tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))

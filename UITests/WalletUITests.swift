@@ -955,6 +955,47 @@ final class WalletUITests: XCTestCase {
         shot("217-viewer")
     }
 
+    /// أشكال تذكرة الطائرة الستة: على البطاقة، ومفتوحة، ثم الاختيار بينها
+    func test9Air() {
+        for n in 1...6 {
+            open("-air=\(n)", "-moving")
+            let card = app.buttons["card-ticket"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 40))
+            sleep(2)
+            shot("23\(n)-air-card")
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            XCTAssertTrue(app.buttons["look-air-\(n)"].waitForExistence(timeout: 25))
+            if n == 5 { shot("235-air-moving") }
+            sleep(4)
+            shot("24\(n)-air")
+            if n == 6 {
+                for _ in 0..<3 where !app.buttons["look-air-5"].isHittable { app.swipeUp(velocity: .slow) }
+                sleep(1)
+                shot("247-air-choose")
+                app.buttons["look-air-5"].tap()
+                sleep(1)
+                XCTAssertTrue(app.buttons["look-air-5"].isSelected)
+                app.buttons["look-air-5"].swipeRight()
+                sleep(1)
+                shot("248-air-choose")
+            }
+        }
+        for n in 32...34 {
+            open("-career", "-code", "-guise=\(n)", "-moving")
+            XCTAssertTrue(app.buttons["card-certificate"].firstMatch.waitForExistence(timeout: 40))
+            sleep(2)
+            shot("25\(n - 32)-feast")
+        }
+        for t in ["0.10,-0.04", "0.35,0.10"] {
+            open("-home", "-moving", "-tilt=" + t)
+            XCTAssertTrue(app.buttons["card-passport"].firstMatch.waitForExistence(timeout: 40))
+            sleep(1)
+            app.buttons["card-passport"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            sleep(3)
+            shot(t.hasPrefix("0.10") ? "255-gold-a" : "256-gold-b")
+        }
+    }
+
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
     func test9Rail() {
         open("-trip")

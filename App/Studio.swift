@@ -73,7 +73,7 @@ struct Studio: View {
     private func shelf(_ l: [Guise]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 12) {
             ForEach(l) { g in
-                Button { tap(.light); withAnimation { doc.guise = g.rawValue } } label: {
+                Button { withAnimation { doc.guise = g.rawValue }; Foley.play(Foley.stuff(doc)) } label: {
                     VStack(spacing: 5) {
                         Mini(doc: with(g), cover: g == .seal ? cover : nil).padding(5).overlay { ring(doc.outfit == g, 14) }
                         Text(g.name).font(.footnote.weight(doc.outfit == g ? .semibold : .regular)).foregroundStyle(doc.outfit == g ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.7)

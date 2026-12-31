@@ -233,3 +233,20 @@ static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * 
     float3 hue = inkHue(c.x * 0.9 + c.y * 0.5 + lean * 1.5, float3(0.62, 0.10, 0.14), float3(0.80, 0.60, 0.16)) * 0.88;
     return half4(half3(hue * k), half(k));
 }
+
+/// الذهب على الأغلفة يلمع حين تميل هاتفك، وما حوله لا يتغير. الذهب يُعرف من لونه: أصفر مضيء، لا بني ولا أبيض
+[[ stitchable ]] half4 gilded(float2 pos, half4 color, float4 box, float2 tilt, float power) {
+    if (color.a < 0.01h) return color;
+    float3 c = float3(color.rgb) / float(color.a);
+    float high = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b)), rich = (high - low) / max(high, 1e-3);
+    float g = c.g / max(c.r, 1e-3), order = step(c.b, c.g) * step(c.g, c.r + 0.02);
+    float gold = order * smoothstep(0.42, 0.62, high) * smoothstep(0.16, 0.34, rich) * smoothstep(0.62, 0.72, g) * (1.0 - smoothstep(0.93, 0.99, g));
+    float2 uv = (pos - box.xy) / box.zw;
+    // شريطا ضوء مائلان، يمشيان بعكس ميلك كما على المعدن
+    float s = uv.x * 0.92 + uv.y * 0.38, at = 0.62 - tilt.x * 1.9 - tilt.y * 1.1;
+    float a = (s - at) / 0.105, b = (s - at - 0.46) / 0.060, d = (s - at + 0.52) / 0.075;
+    float light = exp(-a * a) + 0.45 * exp(-b * b) + 0.45 * exp(-d * d);
+    float3 lit = c * (0.90 + 0.10 * light) + float3(1.0, 0.93, 0.74) * light * 0.46;
+    c = mix(c, clamp(lit, 0.0, 1.0), gold * power);
+    return half4(half3(c) * color.a, color.a);
+}

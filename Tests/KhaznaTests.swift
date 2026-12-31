@@ -4,6 +4,21 @@ import XCTest
 
 @MainActor
 final class KhaznaTests: XCTestCase {
+    /// شكل تذكرة الطائرة لا يختلط بشكل القطار، ولكل غلاف صوته وصورته
+    func testAirAndFoley() {
+        var d = Doc(kind: .ticket, sensitive: false, flights: [Flight(from: "FCO", to: "IST", number: "KZ 204")])
+        XCTAssertEqual(d.air, .map)
+        d.form = 4
+        XCTAssertEqual(d.air, .sky)
+        d.form = 99
+        XCTAssertEqual(d.air, .map)
+        for n in ["wall", "wall-wide", "wing", "tag", "tag-wide", "retro", "retro-wide", "jet", "sky-dawn", "sky-day", "sky-dusk", "sky-night", "city-dome", "city-arch", "city-gable", "city-tower", "city-palm"] { XCTAssertNotNil(UIImage(named: "Air/" + n), n) }
+        for s in Foley.Stuff.allCases { XCTAssertNotNil(Bundle.main.url(forResource: s.rawValue, withExtension: "m4a"), s.rawValue) }
+        for g in Guise.allCases { if let p = Plate.of(g) { XCTAssertNotNil(UIImage(named: "Covers/" + p.art), p.art) } }
+        XCTAssertEqual(Set(Guise.shelves.flatMap(\.1)).count, Guise.allCases.count)
+        for l in AirLook.allCases { XCTAssertFalse(l.name.isEmpty) }
+    }
+
     /// المشفّرة: لا تُفتح إلا برمزها، وقبل أن تنتهي
     func testSealed() throws {
         let pdf = Data("صفحة".utf8), m = try Sealed.make(pdf, name: "ورقة", life: .hour)

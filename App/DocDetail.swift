@@ -88,6 +88,7 @@ struct DocDetail: View {
                     if pageThere { inner }
                     front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
+                    .modifier(Gilded(on: !isTicket && !isOpen, power: max(0, 1 - angle / 25)))
                     .modifier(Gleam(run: gleam))
                     .shadow(color: .black.opacity(isOpen ? plain ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
@@ -184,6 +185,7 @@ struct DocDetail: View {
         try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
         guard !Task.isCancelled else { return }
         gleam += 1
+        Foley.warm(Foley.stuff(doc))
         if doc.sensitive { look.warm() }
         // المقفلة تطلب بصمة الوجه وحدها، ثم تنتظر أن تسحبها
         if doc.sensitive { await ask() } else { step = .done; await load(); await reveal() }
@@ -287,6 +289,7 @@ struct DocDetail: View {
         // الصفحة تأخذ مكانها تحت الغلاف قبل أن ينقلب، فلا تتقطع الحركة
         if step == .done { try? await Task.sleep(for: .milliseconds(60)) }
         guard !Task.isCancelled, up, step == .done || step == .ready else { return }
+        Foley.play(Foley.stuff(doc))
         // نابض ثقيل بلا ارتداد: يبدأ بسرعة إصبعك ويهدأ وحده
         withAnimation(calm ? .easeOut(duration: 0.25) : .interpolatingSpring(mass: 1, stiffness: 58, damping: 15.2, initialVelocity: push).speed(1 / Demo.pace)) {
             angle = 180

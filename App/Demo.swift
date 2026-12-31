@@ -130,7 +130,7 @@ enum Demo {
                      Fact(name: Career.phone, value: "+390000000"), Fact(name: Career.mail, value: "info@example.com"), Fact(name: Career.site, value: "www.example.com")]
             if !args.contains("-code") { v.put(Doc(kind: .certificate, title: "شهادة خبرة", holder: who, sensitive: false, facts: f, dated: day(-90), groomed: 99), pdf: Paper.pdf([page("شهادة خبرة", CGSize(width: 1000, height: 1414))]), cover: nil) }
             var d = Doc(kind: .certificate, title: "هندسة البرمجيات", holder: who, sensitive: false, facts: f, dated: day(-90), groomed: 99)
-            d.guise = Guise.code.rawValue
+            d.guise = args.compactMap { $0.hasPrefix("-guise=") ? Int($0.dropFirst(7)) : nil }.first ?? Guise.code.rawValue
             v.put(d, pdf: Paper.pdf([page("شهادة خبرة", CGSize(width: 1000, height: 1414))]), cover: nil)
             return
         }
@@ -220,7 +220,9 @@ enum Demo {
         }
         let out = soon() ?? (trip ? Flight(from: "BLQ", to: "DJE", number: "BJ 000", depart: hour(9, 11, 40), arrive: hour(9, 13, 20), seat: "14A") : nil) ?? Flight(from: "FCO", to: "DJE", number: "BJ 000", depart: fly(24, 9, 30, "Europe/Rome"), arrive: fly(24, 11, 10, "Africa/Tunis"))
         let home = Flight(from: "DJE", to: "FCO", number: "BJ 001", depart: fly(38, 18, 40, "Africa/Tunis"), arrive: fly(38, 20, 25, "Europe/Rome"), boarding: fly(38, 18, 0, "Africa/Tunis"), gate: "7", seat: "14A")
-        v.put(Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, codes: [DocCode(shape: .aztec, text: bcbp)], flights: [out, home], packing: Packing.start.enumerated().map { PackItem(title: $1, done: $0 < 3) }), pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
+        var plane = Doc(kind: .ticket, holder: me, number: "XX0000", sensitive: false, codes: [DocCode(shape: .aztec, text: bcbp)], flights: [out, home], packing: Packing.start.enumerated().map { PackItem(title: $1, done: $0 < 3) })
+        plane.form = args.compactMap { $0.hasPrefix("-air=") ? Int($0.dropFirst(5)) : nil }.first
+        v.put(plane, pdf: Paper.pdf([page("تذكرة سفر", CGSize(width: 1000, height: 1414))]), cover: nil)
         guard !args.contains("-few") else { return }
         v.put(Doc(kind: .contract, title: "عقد العمل", sensitive: false), pdf: UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
             c.beginPage()

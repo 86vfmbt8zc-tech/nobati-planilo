@@ -8,6 +8,8 @@ struct SettingsView: View {
     @AppStorage(Shield.slot) private var shield = true
     @AppStorage(Lookout.slot) private var lookout = true
     @AppStorage(Lookout.people) private var peek = true
+    @AppStorage(Foley.slot) private var foley = true
+    @AppStorage(Gilded.slot) private var gilded = true
     @State private var exporting = false
     @State private var restoring: Data?
     @State private var password = ""
@@ -155,6 +157,13 @@ struct SettingsView: View {
             Toggle(isOn: $reminders) { HStack(spacing: 13) { PortalBadge(icon: "bell"); Text(L("نبّهني قبل انتهاء الصلاحية")) } }
                 .tint(.green).padding(.horizontal, 14).padding(.vertical, 10)
                 .onChange(of: reminders) { _, _ in Task { await Reminders.schedule(vault.docs) } }
+            rule
+            Toggle(isOn: $foley) { HStack(spacing: 13) { PortalBadge(icon: "speaker.wave.2"); Text(L("صوت الغلاف حين ينفتح")) } }
+                .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("foley")
+                .onChange(of: foley) { _, on in if on { Foley.play(.metal) } }
+            rule
+            Toggle(isOn: $gilded) { HStack(spacing: 13) { PortalBadge(icon: "sparkles"); Text(L("ذهب الأغلفة يلمع مع يدك")) } }
+                .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("gilded")
             rule
             NavigationLink { TonguePage() } label: { PortalRow(icon: "globe", title: L("اللغة")) { Text(Lingo.all.first { $0.id == Lingo.code }?.name ?? "").foregroundStyle(.secondary); PortalMore() } }.accessibilityIdentifier("tongue")
             rule

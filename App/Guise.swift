@@ -6,14 +6,22 @@ enum Guise: Int, CaseIterable, Identifiable {
     case kilim, velvet, mosaic, denim, museum, news, tape, board, marble, wood
     case receipt, payroll, clinic, keytag, diploma, binder
     case code
+    case ramadan, fitr, adha
     var id: Int { rawValue }
     var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("الرسمية"), L("الصورة"), L("القسيمة"), L("الفهرس"), L("المحفظة"), L("البريد الجوي"), L("السجل"), L("النحاسية"),
                          L("الكليم"), L("المخمل"), L("الفسيفساء"), L("الجينز"), L("المتحف"), L("الجريدة"), L("الشريط"), L("لوحة المغادرة"), L("الرخام"), L("الصدف"),
-                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة"), L("هندسة البرمجيات")][rawValue] }
+                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة"), L("هندسة البرمجيات"), L("رمضان"), L("عيد الفطر"), L("عيد الأضحى")][rawValue] }
     /// صفحتها ظاهرة في الغلاف نفسه، فتكبر منه إلى مكانها
     var grows: Bool { [.page, .folder, .photo, .wallet, .airmail, .museum, .news].contains(self) }
     /// كما تُعرض عليك: مجموعات
     static var shelves: [(String, [Guise])] {
+        let feasts = (L("المناسبات"), [Guise.ramadan, .fitr, .adha]), l = rest
+        // في موسمها تأتي أولًا
+        return season ? [feasts] + l : l + [feasts]
+    }
+    /// رمضان وشوّال وذو الحجة، بالتقويم الهجري في الهاتف
+    static var season: Bool { [9, 10, 12].contains(Calendar(identifier: .islamicUmmAlQura).component(.month, from: Date())) }
+    private static var rest: [(String, [Guise])] {
         [(L("الأساسية"), [.seal, .official, .photo, .page, .folder, .book, .envelope, .badge, .lab]),
          (L("خامات"), [.wallet, .kilim, .velvet, .ledger, .denim, .brass, .marble, .wood, .mosaic]),
          (L("من الحياة"), [.airmail, .museum, .news, .tape, .board, .stub, .index]),
@@ -76,6 +84,9 @@ extension Doc {
         case .diploma: return [0.87, 0.78, 0.60]
         case .binder: return [0.30, 0.31, 0.33]
         case .code: return [0.07, 0.11, 0.38]
+        case .ramadan: return [0.13, 0.09, 0.32]
+        case .fitr: return [0.05, 0.33, 0.25]
+        case .adha: return [0.11, 0.10, 0.09]
         }
     }
     /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
@@ -1185,7 +1196,7 @@ struct Unseal<Back: View>: View, Animatable {
             case .badge, .keytag:
                 // تُرفع من شقها وهي تتأرجح
                 face.rotationEffect(.degrees(9 * sin(p * 3 * .pi) * (1 - p)), anchor: .top).offset(y: -smooth(0, 1.05, p) * h * 1.25).opacity(1 - smooth(0.60, 0.94, p))
-            case .lab, .velvet, .mosaic, .marble, .code:
+            case .lab, .velvet, .mosaic, .marble, .code, .ramadan, .fitr:
                 // بابان ينزلقان
                 let d = smooth(0.02, 0.95, p) * w * 0.66
                 ZStack {
@@ -1213,7 +1224,7 @@ struct Unseal<Back: View>: View, Animatable {
                 face.rotationEffect(.degrees(66 * smooth(0.03, 0.58, p)), anchor: UnitPoint(x: 0.04, y: 0.06)).offset(y: smooth(0.40, 1, p) * h * 1.4)
                     .environment(\.layoutDirection, .leftToRight)
                     .opacity(1 - smooth(0.66, 0.95, p))
-            case .kilim, .diploma:
+            case .kilim, .diploma, .adha:
                 // تُطوى كما يُطوى السجاد: الأسطوانة تمشي والباقي يختفي وراءها
                 let t = smooth(0.03, 0.93, p), edge = w * (1 - t), roll = doc.outfit == .kilim ? Color(red: 0.42, green: 0.05, blue: 0.10) : Color(red: 0.87, green: 0.78, blue: 0.60)
                 ZStack(alignment: .leading) {

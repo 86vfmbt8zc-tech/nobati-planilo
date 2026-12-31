@@ -44,6 +44,9 @@ struct Plate {
         case .diploma: return Plate(art: "diploma", way: .rows(104, 27, 54, 15), from: 43, to: 44, wide: 188, head: 66, size: 27, foot: 187, ink: rgb(0x3A2410), dim: rgb(0x8A6A3A), hot: red, lift: paper)
         case .binder: return Plate(art: "binder", way: .rows(82, 33, 44, 15), from: 39, to: 98, head: 40, size: 20, foot: 193, ink: rgb(0x1C1E22), dim: rgb(0x757A83), hot: red, top: .white, lift: .clear)
         case .code: return Plate(art: "code", way: .rows(107, 27, 44, 14), from: 28, to: 186, head: 66, size: 25, foot: 196, ink: rgb(0xEEF1FF), dim: rgb(0x9DA9E6), hot: sun, gilt: true, dates: false, lift: deep, soak: 0.7)
+        case .ramadan: return Plate(art: "ramadan", way: .rows(107, 28, 46, 14.5), from: 26, to: 192, head: 64, size: 26, foot: 199, ink: rgb(0xF7EFDC), dim: rgb(0xC3B2E6), hot: sun, gilt: true, dates: false, lift: deep, soak: 0.6)
+        case .fitr: return Plate(art: "fitr", way: .rows(107, 28, 46, 14.5), from: 26, to: 190, head: 64, size: 26, foot: 199, ink: rgb(0xF6F1DF), dim: rgb(0xA6D3BF), hot: sun, gilt: true, dates: false, lift: deep, soak: 0.6)
+        case .adha: return Plate(art: "adha", way: .stack(88, 113, 212, 17), from: 24, to: 24, head: 54, size: 30, foot: 128, ink: rgb(0xF3E4BE), dim: rgb(0xA8997A), hot: sun, gilt: true, lift: deep, soak: 0.4)
         default: return nil
         }
     }

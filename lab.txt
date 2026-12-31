@@ -1,2 +1,2 @@
-KhaznaTests/KhaznaTests/testSecretsLive
-KhaznaUITests/WalletUITests/test9Sealed
+KhaznaTests/KhaznaTests/testAirAndFoley
+KhaznaUITests/WalletUITests/test9Air

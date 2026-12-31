@@ -220,7 +220,7 @@ private struct StationClock: View {
 }
 
 /// الساعة على القلّابات. flat: على الغلاف، بلا حركة
-private struct FlapTime: View {
+struct FlapTime: View {
     let date: Date
     let zone: TimeZone?
     var t = 1.0
@@ -659,16 +659,44 @@ struct TicketStyles: View {
     @EnvironmentObject private var vault: Vault
     private var ink: TicketInk { leg?.doc.ink ?? .royal }
     private var look: RailLook { leg?.doc.look ?? .peaks }
+    private var plane: Flight? { leg.flatMap { $0.doc.rail == nil && !$0.flight.rail ? $0.flight : nil } }
     private var train: Flight? { leg.flatMap { $0.flight.rail && $0.doc.rail?.bus != true ? $0.flight : nil } }
 
     var body: some View {
         VStack(spacing: 8) {
             if let train { looks(train).transition(.opacity) }
+            if let plane { shapes(plane).transition(.opacity) }
             // لوحة المحطة لها ألوانها
-            if train == nil || look != .board { InkPicker(ink: Binding(get: { ink }, set: { x in if let d = leg?.doc { vault.dress(d.id, ink: x) } })).transition(.opacity) }
+            if plane != nil ? leg?.doc.air == .map : train == nil || look != .board { InkPicker(ink: Binding(get: { ink }, set: { x in if let d = leg?.doc { vault.dress(d.id, ink: x) } })).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.22), value: look)
         .animation(.easeOut(duration: 0.22), value: train == nil)
+    }
+    private func shapes(_ f: Flight) -> some View {
+        let now = leg?.doc.air ?? .map
+        return ScrollViewReader { r in
+            ScrollView(.horizontal) {
+                HStack(spacing: 12) {
+                    ForEach(AirLook.allCases) { l in
+                        Button { if let d = leg?.doc { withAnimation { vault.dress(d.id, air: l) } }; tap(.light); withAnimation { r.scrollTo(l.id, anchor: .center) } } label: {
+                            VStack(spacing: 5) {
+                                Group { if l == .map { MapThumb(flight: f, ink: ink) } else { AirBack(look: l, flight: f, k: 104.0 / 361) } }
+                                    .frame(width: 104, height: 104 * 228 / 361)
+                                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                    .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(now == l ? Color.accentColor : .clear, lineWidth: 2.5).padding(-4) }
+                                Text(l.name).font(.caption.weight(now == l ? .semibold : .regular)).foregroundStyle(now == l ? Color.primary : .secondary).lineLimit(1).minimumScaleFactor(0.7).frame(width: 104)
+                            }
+                            .padding(.top, 5).contentShape(Rectangle())
+                        }
+                        .buttonStyle(Squeeze(by: 0.95)).id(l.id)
+                        .accessibilityLabel(L("شكل %@", l.name)).accessibilityAddTraits(now == l ? .isSelected : []).accessibilityIdentifier("look-air-\(l.rawValue)")
+                    }
+                }
+                .padding(.horizontal, 18).padding(.bottom, 4)
+            }
+            .scrollIndicators(.hidden)
+            .task { r.scrollTo(now.id, anchor: .center) }
+        }
     }
     private func looks(_ f: Flight) -> some View {
         HStack(spacing: 10) {

@@ -275,6 +275,8 @@ struct TicketView: View {
     var ink: TicketInk
     /// شكل تذكرة القطار. فارغ: طائرة أو حافلة، فعلى الخريطة
     var look: RailLook?
+    /// شكل تذكرة الطائرة
+    var shape = AirLook.map
     @Binding var zoomed: Bool
     var addCode: (() -> Void)?
 
@@ -282,13 +284,13 @@ struct TicketView: View {
     @Environment(\.displayScale) private var scale
     @State private var map: RouteMap?
     @State private var at = 0.0
-    @State private var stamped = false
+    @State var stamped = false
 
     var k: CGFloat { width / 361 }
     private var cut: CGFloat { 396 * k }
 
     var body: some View {
-        if let look, flight.rail { train(look) } else { chart }
+        if let look, flight.rail { train(look) } else if shape != .map, !flight.rail { air(shape) } else { chart }
     }
     private var chart: some View {
         ZStack(alignment: .top) {
@@ -310,7 +312,7 @@ struct TicketView: View {
 
     // MARK: ختم الوصول
 
-    private var landed: Bool { !flight.rail && flight.over && flight.arrive != nil }
+    var landed: Bool { !flight.rail && flight.over && flight.arrive != nil }
     /// مرة واحدة ينزل أمامك، ثم يبقى على التذكرة
     private var stampKey: String { "stamp-\(flight.from)\(flight.to)\(Int(flight.arrive?.timeIntervalSince1970 ?? 0))" }
     private var stamp: some View {
@@ -334,7 +336,7 @@ struct TicketView: View {
         }
         return spots.min { cost($0) < cost($1) }!
     }
-    private func press() async {
+    func press() async {
         guard landed, !stamped else { return }
         if UserDefaults.standard.bool(forKey: stampKey) || calm { stamped = true; return }
         try? await Task.sleep(for: .seconds(1.9))
@@ -456,6 +458,7 @@ struct TicketView: View {
         .foregroundStyle(ink.text)
     }
 
+    private var plain: Bool { shape == .map || flight.rail }
     private var wide: Bool { code?.shape == .pdf417 || code?.shape == .bars }
 
     @ViewBuilder func tile(_ side: CGFloat = 76) -> some View {
@@ -475,7 +478,7 @@ struct TicketView: View {
                     Text(L("بطاقة الصعود")).font(.system(size: 12 * k, weight: .medium))
                 }
                 .frame(width: 94 * k, height: 94 * k)
-                .overlay { RoundedRectangle(cornerRadius: 12 * k, style: .continuous).strokeBorder(ink.line.opacity(0.6), style: StrokeStyle(lineWidth: 1.4 * k, dash: [5 * k, 4 * k])) }
+                .overlay { RoundedRectangle(cornerRadius: 12 * k, style: .continuous).strokeBorder((plain ? ink.line : shape.tone.line).opacity(0.6), style: StrokeStyle(lineWidth: 1.4 * k, dash: [5 * k, 4 * k])) }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -487,7 +490,7 @@ struct TicketView: View {
     @ViewBuilder var big: some View {
         if zoomed, let code, let im = CodeArt.image(code) {
             ZStack {
-                ink.base
+                plain ? ink.base : shape.tone.base
                 VStack(spacing: 20 * k) {
                     Text(L("من %1$@ إلى %2$@", flight.fromCity, flight.toCity)).font(.system(size: 17 * k, weight: .semibold))
                     Image(uiImage: im).interpolation(.none).resizable().scaledToFit()
@@ -500,7 +503,7 @@ struct TicketView: View {
                         }
                     }
                 }
-                .foregroundStyle(ink.text)
+                .foregroundStyle(plain ? ink.text : shape.tone.text)
             }
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(.spring(duration: 0.36, bounce: 0.05)) { zoomed = false } }
@@ -525,7 +528,7 @@ struct TicketFace: View {
     private var flight: Flight { doc.rail?.flight ?? doc.nextFlight ?? Flight() }
 
     var body: some View {
-        if let r = doc.rail, !r.bus { RailFace(doc: doc, flight: flight, look: doc.look, twin: twin) } else { chart }
+        if let r = doc.rail, !r.bus { RailFace(doc: doc, flight: flight, look: doc.look, twin: twin) } else if doc.air != .map { AirFace(doc: doc, flight: flight, look: doc.air, twin: twin) } else { chart }
     }
     private var chart: some View {
         GeometryReader { g in
@@ -561,6 +564,22 @@ struct TicketFace: View {
                 }
             }
         }
+    }
+}
+
+/// الخريطة نفسها صغيرة، لزر الاختيار
+struct MapThumb: View {
+    let flight: Flight
+    let ink: TicketInk
+    @Environment(\.displayScale) private var scale
+    @State private var map: RouteMap?
+    var body: some View {
+        ZStack {
+            ink.base
+            if let map { Image(uiImage: map.image).resizable(); RoadView(map: map, ink: ink, k: 104.0 / 361, rail: false, at: 0.5) }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .task(id: ink) { map = await RouteMap.drawn(flight, ink: ink, size: CGSize(width: 104, height: 104 * 228 / 361), k: 104.0 / 361, compact: true, scale: scale) }
     }
 }
 
