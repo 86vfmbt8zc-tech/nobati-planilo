@@ -21,7 +21,7 @@ enum Secret: String, CaseIterable, Identifiable {
 
     /// أماكنها في الصفحة. النسب من أعلى اليسار. ما لا نجده تغطيه أنت بإصبعك
     static func find(_ im: UIImage, number: String) -> [Spot] {
-        guard let cg = im.cgImage else { return [] }
+        guard let cg = Paper.shrink(im, to: 2000).cgImage else { return [] }
         let text = VNRecognizeTextRequest(), bars = VNDetectBarcodesRequest(), faces = VNDetectFaceRectanglesRequest()
         text.recognitionLevel = .accurate
         text.usesLanguageCorrection = false
@@ -135,6 +135,7 @@ struct SharePage: View {
     @State private var page = 0
     @State private var drag: CGRect?
     @State private var looking = true
+    @State private var late = false             // طال البحث: تغطي بنفسك
     @State private var busy = false
     @State private var sealed = false
     @State private var life = Sealed.Life.day
@@ -143,6 +144,8 @@ struct SharePage: View {
     private var stamp: Stamp? { stamped ? Stamp(to: to, tongue: tongue) : nil }
     private func spots(_ i: Int) -> [Secret.Spot] { (found[i] ?? []).filter { s in s.kind.map(hides.contains) == true && !bare.contains(s.id) } + (mine[i] ?? []) }
     private var kinds: [Secret] { let l = Set(found.values.joined().compactMap(\.kind)); return Secret.allCases.filter(l.contains) }
+    /// لا مشاركة قبل أن نعرف ما يجب تغطيته
+    private var waiting: Bool { looking && !late && !hides.isEmpty }
     /// لا غطاء ولا كتابة: الملف الأصلي نفسه
     private var clean: Bool { stamp == nil && sheets.indices.allSatisfy { spots($0).isEmpty } }
 
@@ -165,7 +168,7 @@ struct SharePage: View {
             .bottomButton {
                 if party != nil {
                     Button { Task { await go() } } label: { Label(sealed ? L("شفّرها وشارك") : L("شارك"), systemImage: sealed ? "lock.fill" : "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-                        .glassyMain().disabled(busy || sheets.isEmpty || (looking && !hides.isEmpty)).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("share-go")
+                        .glassyMain().disabled(busy || sheets.isEmpty || waiting).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("share-go")
                 }
             }
             .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
@@ -242,8 +245,8 @@ struct SharePage: View {
                     .frame(maxWidth: .infinity)
                 }
                 HStack(spacing: 8) {
-                    if looking { ProgressView().controlSize(.small) }
-                    Text(looking ? L("نبحث عمّا يجب تغطيته...") : L("راجعها قبل الإرسال. اسحب بإصبعك لتغطي شيئًا آخر، والمس الأسود لتكشفه.")).font(.footnote).foregroundStyle(.secondary)
+                    if waiting { ProgressView().controlSize(.small) }
+                    Text(waiting ? L("نبحث عمّا يجب تغطيته...") : late && looking ? L("طال البحث. اسحب بإصبعك على ما تريد تغطيته.") : L("راجعها قبل الإرسال. اسحب بإصبعك لتغطي شيئًا آخر، والمس الأسود لتكشفه.")).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 16)
@@ -329,6 +332,8 @@ struct SharePage: View {
         raw = d
         sheets = await Task.detached(priority: .userInitiated) { Paper.sheets(d) }.value
         let n = doc.number
+        let slow = Task { try? await Task.sleep(for: .seconds(20)); if !Task.isCancelled { withAnimation { late = true } } }
+        defer { slow.cancel() }
         for (i, s) in sheets.enumerated() {
             let l = await Task.detached(priority: .userInitiated) { Secret.find(s.image, number: n) }.value
             guard !Task.isCancelled else { return }

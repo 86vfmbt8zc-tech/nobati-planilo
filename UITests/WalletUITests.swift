@@ -866,7 +866,8 @@ final class WalletUITests: XCTestCase {
         shot("224-share-who")
         any("party-hotel").tap()
         // المشاركة مقفلة حتى نعرف ما يجب تغطيته
-        for _ in 0..<40 where !any("share-go").isEnabled { sleep(1) }
+        _ = any("hide-strip").waitForExistence(timeout: 150)
+        XCTAssertTrue(any("hide-strip").exists)
         XCTAssertTrue(any("share-go").isEnabled)
         sleep(1)
         shot("225-share-hotel")
