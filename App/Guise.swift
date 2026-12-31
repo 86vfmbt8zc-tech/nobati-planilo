@@ -1190,8 +1190,10 @@ struct Unseal<Back: View>: View, Animatable {
     var body: some View {
         let p = min(1, max(0, angle / 180))
         GeometryReader { g in
-            let h = g.size.height, w = g.size.width
+            let h = g.size.height, w = g.size.width, shut = p < 0.001
             switch doc.outfit {
+            // وهي مقفلة وجه واحد: لو كانت نصفين لوقع ظل أحدهما على الآخر فبان خط في وسطها
+            case .lab where shut, .velvet where shut, .mosaic where shut, .marble where shut, .code where shut, .ramadan where shut, .fitr where shut, .stub where shut, .transit where shut: face
             case .envelope, .page, .folder, .photo, .wallet, .airmail, .museum, .news:
                 if p < 0.001 { face } else { GuiseFace(doc: doc, guise: doc.outfit, twin: twin, open: p, goal: goal) }
             case .book, .ledger, .binder:
