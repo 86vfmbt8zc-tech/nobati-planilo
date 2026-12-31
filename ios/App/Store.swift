@@ -355,7 +355,7 @@ final class Store: ObservableObject {
         ensureDays()
         guard !days.isEmpty else { return }              // لم تُحمّل النوبات بعد: لا نمسح ما هو مجدول
         let center = UNUserNotificationCenter.current()
-        guard remindersOn else {
+        guard remindersOn || wakeOn else {
             center.removeAllPendingNotificationRequests()
             due = []
             await cancelAlarms()
@@ -364,7 +364,8 @@ final class Store: ObservableObject {
             return
         }
         await requestPermissions()
-        let list = await reminders(fresh: fresh)
+        // منبّه الاستيقاظ له زرّه وحده، ولا يسكت إذا أُوقف التنبيه قبل النوبة
+        let list = await reminders(fresh: fresh).filter { remindersOn || $0.id.hasPrefix("w") }
         center.removeAllPendingNotificationRequests()
         await cancelAlarms()
         for r in list {

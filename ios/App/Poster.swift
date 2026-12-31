@@ -135,11 +135,13 @@ struct HarvestPoster: View {
                         stat(loc("\(harvest.rest)"), tr("يوم راحة", "days off", "freie Tage", "di riposo"), u)
                     }
                     Spacer(minLength: 0)
+                    if !harvest.slip.daily.isEmpty {
                     HStack(alignment: .bottom, spacing: 2.6 * u) {
                         let top = max(1, harvest.slip.daily.max() ?? 1)
                         ForEach(Array(harvest.slip.daily.enumerated()), id: \.offset) { _, h in Capsule().fill(h > 0 ? Ink.gilt : .white.opacity(0.25)).frame(height: max(3, 52 * u * CGFloat(h / top))) }
                     }
                     .frame(height: 54 * u, alignment: .bottom)
+                    }
                     if let l = harvest.longest { Text(tr("أطول يوم ", "Longest day ", "Längster Tag ", "Giornata più lunga ") + dayMonth(l.day) + comma + hoursLabel(l.hours)).font(.system(size: 12 * u, weight: .medium)).foregroundStyle(.white.opacity(0.88)).padding(.top, 9 * u) }
                 }
                 .padding(.horizontal, 32 * u).padding(.top, 25 * u).padding(.bottom, 30 * u)

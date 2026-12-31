@@ -51,11 +51,13 @@ struct HomeView: View {
     @ObservedObject private var looks = Looks.shared
     @ObservedObject private var notes = Notes.shared
     @ObservedObject private var changes = Changes.shared
+    @ObservedObject private var stays = Stays.shared
     @ObservedObject private var gate = Gate.shared
     @AppStorage("harvestSeen") private var harvestSeen = ""
     @AppStorage("lang") private var lang = Lang.ar.rawValue
 
-    private struct Shown: Equatable { var day: Date; var from: CGRect; var token = UUID() }
+    /// البطاقة المفتوحة، ومعها يومها: لو سقط من الجدول وهي مفتوحة تبقى حتى تغلقها
+    private struct Shown { var plan: DayPlan; var from: CGRect; var token = UUID(); var day: Date { plan.date } }
     /// أماكن الكومتين وبطاقة اليوم في الشاشة. لا تعيد الرسم عند كل حركة تمرير
     private final class Place { var hero = CGRect.zero, first = CGRect.zero, second = CGRect.zero }
 
@@ -67,6 +69,7 @@ struct HomeView: View {
     @State private var settled = false        // انتهت الحركة، والكومة الآن فوق الصفحة المفتوحة
     @State private var leaving = false
     @State private var page: Page?
+    @State private var nights = 0             // كم مرّ من منتصف ليل والتطبيق مفتوح
     @Namespace private var doors
 
     private let strip = DayFace.strip
@@ -77,12 +80,13 @@ struct HomeView: View {
     private var coming: [DayPlan] { store.coming().filter { !rome.isDateInToday($0.date) } }
 
     var body: some View {
+        let _ = nights
         GeometryReader { geo in
             ZStack(alignment: .top) {
                 Color(.systemGroupedBackground).ignoresSafeArea()
                 list(geo.size, geo.safeAreaInsets.bottom).id(lang)      // لغة أخرى: تُرسم الصفحة من جديد، وما فوقها يبقى مفتوحًا
-                if let s = shown, let p = plan(s.day) {
-                    DayPage(plan: p, from: s.from, size: geo.size, bottom: geo.safeAreaInsets.bottom, leaving: leaving, settled: settled, pile: settled ? pile(s.day) : [], close: hide) { page = $0 }
+                if let s = shown {
+                    DayPage(plan: plan(s.day) ?? s.plan, from: s.from, size: geo.size, bottom: geo.safeAreaInsets.bottom, leaving: leaving, settled: settled, pile: settled ? pile(s.day) : [], close: hide) { page = $0 }
                         .id(s.token)
                         .transition(.identity)
                 }
@@ -122,6 +126,7 @@ struct HomeView: View {
                 Doors.open { risen = true }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in nights += 1 }
         .onChange(of: gate.page, initial: true) { _, p in
             guard let p else { return }
             gate.page = nil
@@ -309,11 +314,11 @@ struct HomeView: View {
     // MARK: الفتح والإغلاق
 
     private func show(_ d: Date, _ from: CGRect) {
-        guard shown == nil, from.width > 0 else { return }
+        guard shown == nil, from.width > 0, let p = plan(d) else { return }
         tap()
         leaving = false
         settled = false
-        let s = Shown(day: d, from: from)
+        let s = Shown(plan: p, from: from)
         shown = s
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
         Task {

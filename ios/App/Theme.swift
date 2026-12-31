@@ -6,6 +6,14 @@ import UIKit
 func tap(_ s: UIImpactFeedbackGenerator.FeedbackStyle = .light) { UIImpactFeedbackGenerator(style: s).impactOccurred() }
 func haptic(_ t: UINotificationFeedbackGenerator.FeedbackType) { UINotificationFeedbackGenerator().notificationOccurred(t) }
 
+/// عمل يكتمل ولو خرجت من التطبيق في لحظتها
+@MainActor func finish(_ work: @escaping @MainActor () async -> Void) {
+    var id = UIBackgroundTaskIdentifier.invalid
+    func end() { if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid } }
+    id = UIApplication.shared.beginBackgroundTask { end() }
+    Task { @MainActor in await work(); end() }
+}
+
 /// للتصوير في المحاكي فقط: الحركة المستمرة تتوقف، والسريعة تبطؤ
 enum Demo {
     #if DEBUG
@@ -120,11 +128,7 @@ struct PullToClose: ViewModifier {
                     guard on, old == .interacting, new != .interacting else { return }
                     if over > 62 || (over > 16 && abs(c.velocity?.dy ?? 0) > 900) { close() }
                 }
-        } else {
-            content.simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
-                if on, v.translation.height > 200, v.startLocation.y < 420 { close() }
-            })
-        }
+        } else { content }                // الأقدم: لمس الكومة في الأسفل يرجع البطاقة
     }
 }
 

@@ -108,6 +108,12 @@ final class Changes: ObservableObject {
     @Published private(set) var all: [Change] = Shelf.read("changes", [Change].self) ?? []
     @Published private(set) var readAt = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "changesRead"))
     private static let key = "changesLast"
+    /// 18:15-22:15 للمقارنة، و6:15 - 10:15 للعرض
+    private static func mark(_ iv: Interval) -> String {
+        func at(_ d: Date) -> String { let c = rome.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour!, c.minute!) }
+        return at(iv.start) + "-" + at(iv.end)
+    }
+    private static func said(_ m: String) -> String { m.split(separator: "-").map { twelveHour(String($0)) }.joined(separator: " - ") }
 
     /// ما تغيّر ولم تفتحه بعد، من اليوم فصاعدًا
     var fresh: [Change] { all.filter { $0.seen > readAt && $0.day >= rome.startOfDay(for: Date()) } }
@@ -121,7 +127,7 @@ final class Changes: ObservableObject {
     /// يقارن الجدول الجديد بآخر جدول رأيناه. يوم يظهر لأول مرة ليس تغييرًا
     func compare(_ days: [DayPlan]) {
         let today = rome.startOfDay(for: Date())
-        let now = Dictionary(days.filter { $0.date >= today }.map { (dayKey($0.date), $0.intervals.map(\.text)) }, uniquingKeysWith: { a, _ in a })
+        let now = Dictionary(days.filter { $0.date >= today }.map { (dayKey($0.date), $0.intervals.map(Self.mark)) }, uniquingKeysWith: { a, _ in a })
         guard !now.isEmpty else { return }
         let old = Shelf.read(Self.key, [String: [String]].self)
         Shelf.write(now, Self.key)
@@ -129,7 +135,7 @@ final class Changes: ObservableObject {
         var found: [Change] = []
         for p in days where p.date >= today {
             let k = dayKey(p.date)
-            if let o = old[k], let n = now[k], o != n { found.append(Change(day: p.date, old: o, new: n, seen: Date())) }
+            if let o = old[k], let n = now[k], o != n { found.append(Change(day: p.date, old: o.map(Self.said), new: n.map(Self.said), seen: Date())) }
         }
         guard !found.isEmpty else { return }
         let limit = Date().addingTimeInterval(-90 * 86400)

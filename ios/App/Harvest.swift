@@ -149,7 +149,7 @@ struct HarvestPage: View {
         case .days:
             VStack(alignment: .leading, spacing: 20) {
                 Big(value: Double(h.worked), unit: tr("يوم عمل", "days worked", "Arbeitstage", "giorni di lavoro"))
-                DotMonth(harvest: h).modifier(Late(0.2))
+                if !h.slip.daily.isEmpty { DotMonth(harvest: h).modifier(Late(0.2)) }
                 Text(h.rest > 0 ? tr("وارتحت \(daysText(h.rest))", "And \(daysText(h.rest)) off", "Und \(daysText(h.rest)) frei", "E \(daysText(h.rest)) di riposo") : "").font(.title2.weight(.semibold)).modifier(Late(1.0))
                 Spacer()
             }
@@ -157,7 +157,7 @@ struct HarvestPage: View {
             VStack(alignment: .leading, spacing: 18) {
                 Big(value: h.slip.hours, unit: tr("ساعة حسبها الفندق", "hours counted by the hotel", "vom Hotel gezählte Stunden", "ore contate dall'hotel"), digits: 1)
                 Text(tr("أي \(hoursText(h.slip.hours / 24)) أيام كاملة، ليلًا ونهارًا", "That's \(hoursText(h.slip.hours / 24)) full days, day and night", "Das sind \(hoursText(h.slip.hours / 24)) volle Tage, rund um die Uhr", "Sono \(hoursText(h.slip.hours / 24)) giorni interi, giorno e notte")).font(.title3).foregroundStyle(.white.opacity(0.9)).modifier(Late(0.5))
-                HourBars(daily: h.slip.daily).frame(height: 130).modifier(Late(0.25)).padding(.top, 8)
+                if !h.slip.daily.isEmpty { HourBars(daily: h.slip.daily).frame(height: 130).modifier(Late(0.25)).padding(.top, 8) }
                 if let l = h.longest {
                     line("crown.fill", tr("أطول يوم", "Longest day", "Längster Tag", "Giornata più lunga"), dayNames[rome.component(.weekday, from: l.day) - 1].firstUp + " " + dayMonth(l.day) + comma + hoursLabel(l.hours)).modifier(Late(0.9))
                 }

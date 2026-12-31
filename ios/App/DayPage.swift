@@ -244,7 +244,7 @@ struct LinePanel: View {
             quiet.toggle()
             tap()
             Quiet.set(plan.date, quiet)
-            Task { await store.schedule() }
+            finish { await Store.shared.schedule() }
         } label: {
             Label(quiet ? tr("لن يرنّ هذا اليوم", "Won't ring this day", "Klingelt an dem Tag nicht", "Quel giorno non suona") : tr("أسكته هذا اليوم فقط", "Mute it this day only", "Nur an dem Tag stumm", "Silenzia solo quel giorno"), systemImage: quiet ? "bell.slash.fill" : "bell.fill").font(.footnote.weight(.medium))
         }
@@ -371,6 +371,7 @@ private struct AirPanel: View {
 private struct NotePanel: View {
     let day: Date
     @ObservedObject private var notes = Notes.shared
+    @Environment(\.scenePhase) private var phase
     @State private var text = ""
     @FocusState private var typing: Bool
     var body: some View {
@@ -386,11 +387,13 @@ private struct NotePanel: View {
         .contentShape(Rectangle())
         .onTapGesture { typing = true }
         .onAppear { text = notes[day] }
-        .onChange(of: typing) { _, on in
-            guard !on, notes[day] != text else { return }
-            notes[day] = text
-            Task { await Store.shared.schedule() }       // تظهر في ملخص الليلة
-        }
-        .onDisappear { if notes[day] != text { notes[day] = text } }
+        .onChange(of: typing) { _, on in if !on { save() } }
+        .onChange(of: phase) { _, p in if p != .active { save() } }
+        .onDisappear(perform: save)
+    }
+    private func save() {
+        guard notes[day] != text.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        notes[day] = text
+        finish { await Store.shared.schedule() }       // تظهر في ملخص الليلة
     }
 }

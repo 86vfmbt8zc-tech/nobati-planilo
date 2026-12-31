@@ -63,8 +63,11 @@ struct ShiftProvider: AppIntentTimelineProvider {
             while t < s.end { marks.insert(t); t = t.addingTimeInterval(900) }
             marks.insert(s.end)
         }
-        let entries = marks.filter { $0 >= now }.sorted().map { t in
-            ShiftEntry(date: t, content: Self.content(shifts, at: t), week: Array(plans.filter { $0.date > t && !rome.isDate($0.date, inSameDayAs: t) }.prefix(6)))
+        let entries = marks.filter { $0 >= now }.sorted().map { t -> ShiftEntry in
+            let c = Self.content(shifts, at: t)
+            var from = t
+            if case let .shift(s, _, _) = c { from = s.start }          // بعد إجازة طويلة: الأيام التي تلي أول نوبة
+            return ShiftEntry(date: t, content: c, week: Array(plans.filter { $0.date > from }.prefix(5)))
         }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(2 * 3600)))
     }
@@ -126,6 +129,7 @@ private struct Main: View {
 
 struct ShiftWidgetView: View {
     @Environment(\.widgetFamily) private var actual
+    @Environment(\.widgetRenderingMode) private var paint
     let entry: ShiftEntry
     var shown: WidgetFamily?          // للتصوير خارج الشاشة الرئيسية
     private var family: WidgetFamily { shown ?? actual }
@@ -198,7 +202,7 @@ struct ShiftWidgetView: View {
         case .systemLarge:
             VStack(spacing: 0) {
                 Main(shift: s, today: today, now: now, wide: true).frame(height: 138)
-                    .overlay(alignment: .topTrailing) { SunPath(intervals: today, day: s.start, now: rome.isDate(now, inSameDayAs: s.start) ? now : nil).frame(width: 190, height: 84).padding(.top, 6) }
+                    .overlay(alignment: .topTrailing) { SunPath(intervals: today, day: s.start, now: rome.isDate(now, inSameDayAs: s.start) ? now : nil, flat: paint != .fullColor).frame(width: 190, height: 84).padding(.top, 6) }
                     .padding(.bottom, 12)
                 VStack(spacing: 0) {
                     ForEach(Array(rows(s, then, 5).enumerated()), id: \.element.date) { _, d in

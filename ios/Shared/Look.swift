@@ -227,6 +227,7 @@ struct SunPath: View {
     var now: Date?
     var labels = false
     var weight: CGFloat = 4.5
+    var flat = false            // النظام يلوّن الأداة بلون واحد
 
     private struct Map {
         let lo: Double, hi: Double, c: CGPoint, rx: CGFloat, ry: CGFloat
@@ -287,11 +288,11 @@ struct SunPath: View {
             }
             if let now {
                 let f = (dayHour(now, in: day) - m.lo) / (m.hi - m.lo)
-                if f >= 0, f <= 1 { Orb.draw(ctx, at: m.at(f), night: Orb.isNight(now), r: 9.5, in: size) }
+                if f >= 0, f <= 1 { Orb.draw(ctx, at: m.at(f), night: Orb.isNight(now), r: 9.5, in: size, flat: flat) }
             } else {
                 for iv in intervals {
                     let f = (m.frac(dayHour(iv.start, in: day)) + m.frac(dayHour(iv.end, in: day))) / 2
-                    Orb.draw(ctx, at: m.at(f), night: iv.period == .evening, r: 8, in: size)
+                    Orb.draw(ctx, at: m.at(f), night: iv.period == .evening, r: 8, in: size, flat: flat)
                 }
             }
         }
@@ -317,7 +318,7 @@ enum Orb {
         return h < s.rise || h > s.set
     }
 
-    static func draw(_ ctx: GraphicsContext, at p: CGPoint, night: Bool, r: CGFloat, in size: CGSize) {
+    static func draw(_ ctx: GraphicsContext, at p: CGPoint, night: Bool, r: CGFloat, in size: CGSize, flat: Bool = false) {
         // الهالة لا تُقص عند الحافة: تصغر كلما اقتربت من الأفق
         let halo = min(r * 3.1, p.x, size.width - p.x, p.y, size.height - p.y)
         if halo > r * 1.2 {
@@ -327,7 +328,7 @@ enum Orb {
         let disc = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
         if night {
             let bite = Path(ellipseIn: CGRect(x: p.x - r * 0.42, y: p.y - r * 1.22, width: r * 1.76, height: r * 1.76))
-            ctx.fill(disc, with: .color(Color(hex: 0x18245C)))
+            if !flat { ctx.fill(disc, with: .color(Color(hex: 0x18245C))) }
             ctx.fill(disc.subtracting(bite), with: .color(Ink.pale))
         } else {
             ctx.fill(disc, with: .color(Ink.pale))

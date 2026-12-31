@@ -5,6 +5,8 @@ import SwiftUI
 
 struct CardInfo: Equatable {
     var day: Date
+    var title: String            // غدًا، ثم أسماء الأيام
+    var real: [Stay?]            // دخولك وخروجك الفعلي
     var shifts: [Interval]
     var guise = Guise()
     var pay = 0
@@ -17,7 +19,9 @@ struct CardInfo: Equatable {
     @MainActor
     init(_ p: DayPlan, guise: Guise? = nil) {
         day = p.date
+        title = relativeDayName(p.date).firstUp
         shifts = p.intervals.sorted { $0.start < $1.start }
+        real = shifts.map { Stays.shared.stay(for: $0) }
         self.guise = guise ?? Looks.shared[p.kind]
         let s = Store.shared
         pay = s.earn(p.hours)
@@ -35,7 +39,7 @@ struct CardInfo: Equatable {
     }
     var spoken: String {
         let what = shifts.isEmpty ? restWord : shifts.map { $0.period.name + " " + ltr($0.text) }.joined(separator: andWord)
-        return relativeDayName(day).firstUp + comma + dayMonth(day) + comma + what
+        return title + comma + dayMonth(day) + comma + what
     }
 }
 
@@ -220,7 +224,7 @@ struct CardStrip: View {
     var body: some View {
         HStack(alignment: .center, spacing: 9) {
             VStack(alignment: .leading, spacing: Lang.now.rtl ? -1 : 1) {
-                Text(relativeDayName(info.day).firstUp).font(.kufi(23)).foregroundStyle(name).lineLimit(1).minimumScaleFactor(0.7)
+                Text(info.title).font(.kufi(23)).foregroundStyle(name).lineLimit(1).minimumScaleFactor(0.7)
                 Text(dayMonth(info.day)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(soft).lineLimit(1)
             }
             .layoutPriority(1)
@@ -386,7 +390,7 @@ private struct Punches: View {
             ForEach(0..<rows, id: \.self) { i in
                 Rectangle().fill(line).frame(height: 0.8)
                 if info.shifts.indices.contains(i) {
-                    let iv = info.shifts[i], stay = Stays.shared.stay(for: iv)
+                    let iv = info.shifts[i], stay = info.real[i]
                     HStack(spacing: 0) {
                         cell { Text(iv.period.name).font(.system(size: 13.5 * k, weight: .semibold)).foregroundStyle(ink) }
                         cell { stamp(iv.start, stay?.came) }
