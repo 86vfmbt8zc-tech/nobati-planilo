@@ -21,12 +21,9 @@ struct WeekCard: View {
 
     /// سبعة أيام من الاثنين إلى الأحد، حتى التي بلا جدول
     private func week(_ n: Int, _ now: Date) -> [Day] {
-        let today = rome.startOfDay(for: now), back = (rome.component(.weekday, from: today) + 5) % 7
-        return (0..<7).map { i in
-            let d = rome.date(byAdding: .day, value: i - back + n * 7, to: today)!
-            guard let p = store.days.first(where: { rome.isDate($0.date, inSameDayAs: d) }) else { return Day(today: d == today) }
+        store.weekDays(n).map { p in
             let done = p.intervals.reduce(0) { $0 + max(0, min(now, $1.end).timeIntervalSince($1.start)) } / 3600
-            return Day(hours: p.hours, done: min(done, p.hours), today: d == today)
+            return Day(hours: p.hours, done: min(done, p.hours), today: rome.isDate(p.date, inSameDayAs: now))
         }
     }
     private func pay(_ l: [Day]) -> Int { l.reduce(0) { $0 + store.earn($1.hours) } }

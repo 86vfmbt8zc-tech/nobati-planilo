@@ -237,11 +237,11 @@ final class Store: ObservableObject {
         return nil
     }
 
-    // أسبوع رقم k من اليوم (0 = هذا الأسبوع، 1 = اللي بعده ...)
+    /// من الاثنين إلى الأحد: صفر هذا الأسبوع، وواحد القادم. الجزيرة وبطاقة الأسبوع تقرآن الرقم نفسه
     func weekDays(_ k: Int = 0) -> [DayPlan] {
-        let start = rome.startOfDay(for: Date())
-        return (k * 7..<(k * 7 + 7)).map { i in
-            let d = rome.date(byAdding: .day, value: i, to: start)!
+        let today = rome.startOfDay(for: Date()), back = (rome.component(.weekday, from: today) + 5) % 7
+        return (0..<7).map { i in
+            let d = rome.date(byAdding: .day, value: i - back + k * 7, to: today)!
             if let p = days.first(where: { rome.isDate($0.date, inSameDayAs: d) }) { return p }
             return DayPlan(raw: RemoteDay(date: "-", off: false, times: nil), date: d, intervals: [])
         }
