@@ -8,7 +8,7 @@ struct Squeeze: ButtonStyle {
     func makeBody(configuration c: Configuration) -> some View {
         c.label
             .scaleEffect(c.isPressed ? by : 1)
-            .animation(c.isPressed ? .easeOut(duration: 0.11) : .spring(duration: 0.32, bounce: 0.34), value: c.isPressed)
+            .animation(c.isPressed ? .easeOut(duration: 0.11) : .spring(duration: 0.44, bounce: 0.52), value: c.isPressed)
     }
 }
 

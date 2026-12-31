@@ -1,5 +1,1 @@
-KhaznaTests/KhaznaTests/testCareer
-KhaznaTests/KhaznaTests/testCareerMends
-KhaznaTests/KhaznaTests/testAirAndFoley
 KhaznaUITests/WalletUITests/test9Touch
-KhaznaUITests/WalletUITests/test1Order

@@ -21,6 +21,8 @@ import SwiftUI
 
     /// كم تخرج البطاقة من جيبها حين تلمسها
     static let rise: CGFloat = 15
+    /// وكم تفسح لها التي أمامها
+    private static let gap: CGFloat = 11
     /// لعبت بها بإصبعك يمينًا ويسارًا، فرفعه ليس لمسة تفتحها
     @ObservationIgnored private(set) var strayed = false
     @ObservationIgnored private var start = CGPoint.zero
@@ -80,7 +82,7 @@ import SwiftUI
         guard let k = index else { return 0 }
         if i == k { return -Self.rise }
         let far = CGFloat(abs(i - k) - 1)
-        return i > k ? 11 * exp(-far / 1.7) : -5 * exp(-far / 1.3)
+        return i > k ? Self.gap * exp(-far / 1.7) : -5 * exp(-far / 1.3)
     }
     /// لكل خامة لمستها: النحاس حاد، والقماش ناعم
     private func feel(_ s: Foley.Stuff, _ k: CGFloat = 1) {
@@ -100,7 +102,7 @@ import SwiftUI
 
     func raise(_ d: UUID, _ i: Int, top t: CGFloat, bare b: CGFloat, at p: CGPoint) {
         top = t + (id == d ? -Self.rise : 0)
-        bare = b
+        bare = b + (id == d ? Self.rise + Self.gap : 0)     // جارتها ابتعدت عنها قليلًا
         start = p
         last = (p, CACurrentMediaTime())
         speed = .zero
@@ -226,12 +228,15 @@ struct Lifted<Face: View>: View {
         let y = finger.landing ? home : finger.top + finger.move.height + (out ? -10 : 0)
         let x = finger.landing ? 0 : finger.move.width * 0.55
         let seen = up ? size.height : finger.landing ? slit : finger.bare
+        // ما يظهر منها ينكشف بلا ارتداد، والارتداد لحركتها هي
+        let whole = seen >= size.height - 1
         face
-            .mask(alignment: .top) { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).padding(.top, -40).padding(.horizontal, up ? -20 : 0).frame(height: seen + (seen >= size.height - 1 ? 24 : 0)) }
+            .mask(alignment: .top) { RoundedRectangle(cornerRadius: whole ? 0 : CardFace.corner, style: .continuous).padding(.top, -40).padding(.horizontal, -20).frame(height: seen + (whole ? 24 : 0)) }
             .background(alignment: .top) {
-                RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).fill(.black).frame(height: seen)
+                RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).fill(.black).padding(1).frame(height: seen)
                     .shadow(color: .black.opacity(up ? 0.46 : 0), radius: up ? 24 : 4, y: up ? 18 : 2)
             }
+            .animation(.smooth(duration: 0.26), value: seen)
             .rotation3DEffect(.degrees(calm ? 0 : swing + finger.sway.height * -15), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.5)
             .rotation3DEffect(.degrees(calm ? 0 : finger.sway.width * 13), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .rotationEffect(.degrees(calm ? 0 : finger.sway.width * 4.5))
