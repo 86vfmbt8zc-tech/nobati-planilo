@@ -544,11 +544,12 @@ extension TicketView {
     }
     /// حرف لكل قلّابة، وإذا طال النص فقلّابة واحدة له
     private func value(_ s: String, _ t: Double, _ wait: Double) -> some View {
-        let clean = s.filter { !"\u{2066}\u{2069} :".contains($0) }, l = clean.count <= 6 ? clean.map { String($0) } : [clean]
+        let clean = s.filter { !"\u{2066}\u{2069} ".contains($0) }, l = clean.count <= 6 ? clean.map { String($0) } : [clean]
         let one: CGFloat = clean.count <= 5 ? 23 : 19
         return HStack(spacing: 2 * k) {
             ForEach(Array(l.enumerated()), id: \.offset) { i, c in
-                Flap(t: t, delay: wait + Double(i) * 0.04, list: c.count == 1 ? Flap.roll(Character(c), 4) : [" ", c], size: CGSize(width: (l.count == 1 ? 118 : one) * k, height: 36 * k), font: .system(size: 21 * k, weight: .semibold).monospacedDigit())
+                if c == ":" { Text(verbatim: ":").font(.system(size: 21 * k, weight: .semibold)).foregroundStyle(hue(0xF4EFE2)).frame(width: 8 * k).offset(y: -1.5 * k) }
+                else { Flap(t: t, delay: wait + Double(i) * 0.04, list: c.count == 1 ? Flap.roll(Character(c), 4) : [" ", c], size: CGSize(width: (l.count == 1 ? 118 : one) * k, height: 36 * k), font: .system(size: 21 * k, weight: .semibold).monospacedDigit()) }
             }
         }
         .environment(\.layoutDirection, .leftToRight)
