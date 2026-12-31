@@ -17,6 +17,19 @@ final class KhaznaTests: XCTestCase {
         XCTAssertTrue(d.career)
     }
 
+    /// الكاميرا عالقة: بصمة الخروج لا تنتظرها، ولا تكتمل مرتين حين تعود
+    func testExitNeverWaits() async {
+        let stuck = DispatchSemaphore(value: 0)
+        Watch.gate.async { stuck.wait() }
+        let w = Watch(people: true) { _ in }, t = Date()
+        await w.pause(limit: 0.3)
+        XCTAssertLessThan(Date().timeIntervalSince(t), 1.5)
+        stuck.signal()
+        let u = Date()
+        await w.pause(limit: 5)
+        XCTAssertLessThan(Date().timeIntervalSince(u), 2)
+    }
+
     /// شكل تذكرة الطائرة لا يختلط بشكل القطار، ولكل غلاف صوته وصورته
     func testAirAndFoley() {
         var d = Doc(kind: .ticket, sensitive: false, flights: [Flight(from: "FCO", to: "IST", number: "KZ 204")])

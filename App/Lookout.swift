@@ -92,6 +92,8 @@ struct Around: Equatable { var lens: Eye.Lens?; var person = false }
 /// الكاميرا نفسها: أوسع زاوية وأعلى دقة. ننظر في كل صورة تصل، والنظرة السريعة لا تنتظر المكبّرة
 final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private static let line = DispatchQueue(label: "khazna.lookout", qos: .userInteractive)
+    /// تشغيل الكاميرا وإيقافها وحدهما: إيقافها ينتظر آخر صورة، والصور تصل على line، فلو كانا معًا انتظر كل منهما الآخر
+    static let gate = DispatchQueue(label: "khazna.lookout.gate", qos: .userInitiated)
     nonisolated(unsafe) private static var eye: Eye?        // لا يُلمس إلا من line
     private let session = AVCaptureSession()
     private let tell: @Sendable (Around) -> Void
@@ -137,7 +139,7 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
     }
 
     func run() {
-        Self.line.async { [self] in
+        Self.gate.async { [self] in
             let best = Self.widest()
             guard let d = best?.0 ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front), let i = try? AVCaptureDeviceInput(device: d), session.canAddInput(i) else { return }
             session.beginConfiguration()
@@ -168,9 +170,30 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
         }
         Self.wake()
     }
-    func halt() { Self.line.async { [self] in session.stopRunning() } }
-    func pause() async { await withCheckedContinuation { c in Self.line.async { [self] in session.stopRunning(); c.resume() } } }
-    func resume() { Self.line.async { [self] in session.startRunning() } }
+    func halt() { Self.gate.async { [self] in session.stopRunning() } }
+    /// لا ينتظر أكثر من لحظة: بصمتك تُطلب ولو تأخرت الكاميرا، وإلا بقيت محبوسًا في الشاشة الكاملة
+    func pause(limit: Double = 0.8) async {
+        await withCheckedContinuation { c in
+            let once = Once { c.resume() }
+            Self.gate.async { [self] in session.stopRunning(); once.go() }
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + limit) { once.go() }
+        }
+    }
+    func resume() { Self.gate.async { [self] in session.startRunning() } }
+
+    /// أول من يصل يكمل، والثاني لا يفعل شيئًا
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var work: (@Sendable () -> Void)?
+        init(_ w: @escaping @Sendable () -> Void) { work = w }
+        func go() {
+            lock.lock()
+            let w = work
+            work = nil
+            lock.unlock()
+            w?()
+        }
+    }
 
     func captureOutput(_ o: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
         let now = CACurrentMediaTime(), heat = ProcessInfo.processInfo.thermalState

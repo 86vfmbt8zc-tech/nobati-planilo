@@ -119,7 +119,8 @@ private struct HandView: View {
     @State private var fill: CGFloat = 0
     @State private var asking = false
     @State private var hint = true
-    @State private var no = false
+    @State private var no: String?          // لماذا لم تخرج
+    @State private var since = Date.distantPast
     private let press = 0.7
 
     var body: some View {
@@ -169,7 +170,7 @@ private struct HandView: View {
 
     private var controls: some View {
         VStack(spacing: 14) {
-            if no { Text(L("لم نتعرّف عليك.")).foregroundStyle(.red).transition(.opacity) }
+            if let no { Text(no).foregroundStyle(.red).transition(.opacity) }
             else if hint, !hand.pages.isEmpty { Text(hand.free ? L("وصلتك للقراءة فقط، ولا تُحفظ في هاتفك.") : L("لا يظهر غير هذه الوثيقة، والخروج ببصمة وجهك.")).foregroundStyle(.secondary).transition(.opacity) }
             GlassGroup(spacing: 10) {
                 HStack(spacing: 10) {
@@ -201,7 +202,9 @@ private struct HandView: View {
     }
 
     private func ask() {
-        guard !asking else { return }
+        // سؤال بقي معلّقًا لا يمنعك من المحاولة ثانية
+        guard !asking || Date().timeIntervalSince(since) > 6 else { return }
+        since = Date()
         if hand.free { tap(.medium); hand.finish(); return }
         asking = true
         tap(.medium)
@@ -209,11 +212,12 @@ private struct HandView: View {
             switch await FaceGate.ask(L("للخروج من وضع التسليم")) {
             case .ok: haptic(.success); hand.finish()
             case .cancelled: break
-            case .failed:
+            case .failed(let why):
                 haptic(.error)
-                withAnimation { no = true }
-                try? await Task.sleep(for: .seconds(2.5))
-                withAnimation { no = false }
+                asking = false
+                withAnimation { no = why }
+                try? await Task.sleep(for: .seconds(3))
+                withAnimation { no = nil }
             }
             asking = false
         }

@@ -1,2 +1,3 @@
-KhaznaUITests/WalletUITests/test9Aim
-KhaznaUITests/WalletUITests/test9Touch
+KhaznaTests/KhaznaTests/testExitNeverWaits
+KhaznaUITests/WalletUITests/test1Hand
+KhaznaUITests/WalletUITests/test1Handed
