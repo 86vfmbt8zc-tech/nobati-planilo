@@ -36,12 +36,8 @@ struct MiqatApp: App {
                 .environmentObject(store)
                 .environment(\.layoutDirection, Lang.now.rtl ? .rightToLeft : .leftToRight)
                 .environment(\.locale, Lang.now.locale)
-                #if DEBUG
-                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-dark") ? .dark
-                                      : ProcessInfo.processInfo.arguments.contains("-light") ? .light : nil)
-                #endif
                 .onOpenURL { u in if u.scheme == "miqat", let h = u.host() { Gate.shared.open(h) } }
-                .task { store.ensureDays(); await store.refresh() }
+                .task { Attires.shared.share(); await store.refresh() }
                 .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
                     Task { await store.heartbeat() }
                 }
@@ -52,7 +48,7 @@ struct MiqatApp: App {
     }
 }
 
-/// الباب يوضع قبل أول صورة من التطبيق، والضغط المطوّل على الأيقونة يفتح صفحة بعينها
+/// الضغط المطوّل على الأيقونة يفتح صفحة بعينها
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ app: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if let i = options.shortcutItem { Gate.shared.open(i.type) }

@@ -45,7 +45,9 @@ enum Language {
         let way: UISemanticContentAttribute = l.rtl ? .forceRightToLeft : .forceLeftToRight
         UIView.appearance().semanticContentAttribute = way
         UINavigationBar.appearance().semanticContentAttribute = way
-        UITabBar.appearance().semanticContentAttribute = way
+        // العناوين بخط التطبيق
+        if let f = UIFont(name: "MiqatMarkazi-SemiBold", size: 24) { UINavigationBar.appearance().titleTextAttributes = [.font: f, .foregroundColor: UIColor(Ink.chalk)] }
+        if let f = UIFont(name: "MiqatMarkazi-Medium", size: 20) { UIBarButtonItem.appearance().setTitleTextAttributes([.font: f], for: .normal) }
     }
 
     /// أسماء اللغات: كلها بالعربية في الواجهة العربية، وكل لغة باسمها في غيرها

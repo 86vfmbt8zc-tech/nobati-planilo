@@ -24,13 +24,6 @@ struct MiqatAttributes: ActivityAttributes {
     var name: String
 }
 
-enum MiqatColor {
-    static let deep = Color(red: 0.06, green: 0.42, blue: 0.22)
-    static let green = Color(red: 0.19, green: 0.82, blue: 0.40)
-    static let mint = Color(red: 0.72, green: 0.96, blue: 0.78)
-    static let ink = Color.black
-}
-
 // أرقام حسب إعداد الهاتف (غربية أو عربية شرقية) وتبقى من اليسار لليمين
 func loc(_ s: String) -> String {
     guard Lang.now == .ar else { return s }

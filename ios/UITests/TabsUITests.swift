@@ -19,62 +19,66 @@ final class TabsUITests: XCTestCase {
 		if b.waitForExistence(timeout: 6) { b.tap() } else { print("MISSING", id) }
 	}
 
-	// الصفحة الأولى، وفتح بطاقة ثم إرجاعها بالسحب
+	/// اليوم التالي: بالعربية هو إلى اليسار، فالإصبع يسحب إلى اليمين
+	private func next(_ app: XCUIApplication, back: Bool = false) {
+		let a = app.coordinate(withNormalizedOffset: CGVector(dx: back ? 0.8 : 0.2, dy: 0.6)), b = app.coordinate(withNormalizedOffset: CGVector(dx: back ? 0.15 : 0.85, dy: 0.6))
+		a.press(forDuration: 0.04, thenDragTo: b)
+	}
+
+	// القميص في كل أوقات اليوم، ثم بطاقته، ثم الخزانة
 	func testHome() throws {
-		for mode in ["dark", "light"] {
-			var app = start(["-" + mode, "-at", mode == "dark" ? "19.2" : "9.6"])
-			XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today").firstMatch.waitForExistence(timeout: 40))
-			shot(mode + "-1-home", wait: 5)
-			press(app, "today")
-			shot(mode + "-2-today", wait: 2.5)
-			drag(app, 0.8, 0.25)
-			shot(mode + "-3-today-low")
-			drag(app, 0.3, 0.9)
-			drag(app, 0.3, 0.9)
-			shot(mode + "-4-back", wait: 2)
-			press(app, "week")
-			shot(mode + "-4-week", wait: 1.5)
-			press(app, "week")
-			drag(app, 0.8, 0.2)
-			shot(mode + "-5-deck")
-			press(app, "card-2")
-			shot(mode + "-6-card", wait: 2.5)
-			drag(app, 0.8, 0.25)
-			shot(mode + "-7-card-low")
-			press(app, "pile")
-			shot(mode + "-8-closed", wait: 2)
-			app.terminate()
-			app = start(["-" + mode, "-at", mode == "dark" ? "23.4" : "16.3", "-sky", mode == "dark" ? "0" : "61"])
-			shot(mode + "-9-other-hour", wait: 6)
+		var app = start(["-at", "9.6"])
+		XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today").firstMatch.waitForExistence(timeout: 40))
+		shot("1-today", wait: 5)
+		press(app, "today")
+		shot("2-card", wait: 2.5)
+		drag(app, 0.8, 0.25)
+		shot("3-card-low")
+		drag(app, 0.8, 0.25)
+		shot("4-card-end")
+		press(app, "done")
+		sleep(1)
+		next(app)
+		shot("5-tomorrow", wait: 2)
+		press(app, "tab-days")
+		shot("6-days", wait: 2)
+		drag(app, 0.8, 0.3)
+		shot("7-days-low")
+		for i in 2...7 {
+			press(app, "tab-days")
+			press(app, "suit-\(i)")
+			shot("8-suit-\(i)", wait: 1.6)
+		}
+		app.terminate()
+		for (n, h, sky) in [("a", "5.2", "0"), ("b", "15.5", "73"), ("c", "19.2", "61"), ("d", "21.6", "2"), ("e", "23.4", "0")] {
+			app = start(["-at", h, "-sky", sky])
+			shot("9-hour-" + n, wait: 6)
 			app.terminate()
 		}
 	}
 
 	// كل صفحة وحدها
 	func testPages() throws {
-		func page(_ n: String, _ args: [String] = [], mode: String = "dark", then: ((XCUIApplication) -> Void)? = nil) {
-			let app = start(["-" + mode, "-open", n.components(separatedBy: "_")[0], "-at", "9.6"] + args)
-			shot("p-" + n + "-" + mode, wait: 8)
+		func page(_ n: String, _ args: [String] = [], then: ((XCUIApplication) -> Void)? = nil) {
+			let app = start(["-open", n, "-at", "9.6"] + args)
+			shot("p-" + n, wait: 8)
 			then?(app)
 			app.terminate()
 		}
-		page("team")
+		page("team") { a in self.press(a, "day-2"); self.shot("p-team-2") }
 		page("month") { a in self.press(a, "last-month"); self.shot("p-month-2"); self.drag(a, 0.8, 0.2); self.shot("p-month-3") }
 		page("pay") { a in
 			let e = a.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'slip-'")).firstMatch
+			self.drag(a, 0.8, 0.35); self.shot("p-pay-1b")
 			if e.waitForExistence(timeout: 4) { e.tap() } else { print("MISSING slip") }
 			self.shot("p-pay-2", wait: 1.6); self.drag(a, 0.8, 0.35); self.shot("p-pay-3")
 		}
-		page("harvest") { a in for i in 1...6 { a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); self.shot("p-harvest-\(i)", wait: 2.4) } }
-		page("looks") { a in for l in 1...4 { self.press(a, "look-\(l)"); self.shot("p-look-\(l)", wait: 1.8) } }
-		page("settings") { a in for p in ["places", "looks", "about"] { self.press(a, "part-" + p); self.shot("p-set-" + p); self.drag(a, 0.8, 0.3); self.shot("p-set-" + p + "-low") } }
+		page("harvest") { a in for i in 1...6 { a.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap(); self.shot("p-harvest-\(i)", wait: 2.4) } }
+		page("tailor") { a in for c in [1, 3, 5] { self.press(a, "cloth-\(c)"); self.shot("p-cloth-\(c)", wait: 1.2) }; self.press(a, "flower-1"); self.shot("p-flower"); self.press(a, "done"); self.shot("p-after-tailor", wait: 2) }
+		page("settings") { a in for p in ["places", "looks", "about"] { self.press(a, "part-" + p); self.shot("p-set-" + p); self.drag(a, 0.8, 0.3); self.shot("p-set-" + p + "-low") }; self.press(a, "change-log"); self.shot("p-set-log"); a.navigationBars.buttons.firstMatch.tap(); sleep(1); self.press(a, "maker"); self.shot("p-set-maker", wait: 2) }
 		page("road", then: { a in self.press(a, "fly"); self.shot("p-road-2", wait: 4) })
 		page("posters")
-		page("month", mode: "light")
-		page("pay", mode: "light")
-		page("settings", mode: "light") { a in self.drag(a, 0.8, 0.2); self.shot("p-set-low-light") }
-		page("team", mode: "light")
-		let lab = start(["-dark", "-widgetLab"])
+		let lab = start(["-widgetLab"])
 		shot("p-widgets", wait: 5)
 		drag(lab, 0.8, 0.2)
 		shot("p-widgets-2")
@@ -84,78 +88,78 @@ final class TabsUITests: XCTestCase {
 	// اللغات الثلاث الأخرى: لا نص عربي ولا كلام مقصوص
 	func testTongues() throws {
 		for l in ["de", "it", "en"] {
-			var app = start(["-dark", "-lang", l, "-at", "9.6"])
+			var app = start(["-lang", l, "-at", "9.6"])
 			shot("l-" + l + "-1", wait: 6)
 			press(app, "today")
 			shot("l-" + l + "-2", wait: 2.5)
 			drag(app, 0.8, 0.25)
 			shot("l-" + l + "-3")
 			app.terminate()
-			for p in ["team", "month", "pay", "looks", "settings", "harvest"] {
-				app = start(["-dark", "-lang", l, "-open", p, "-at", "9.6"])
+			app = start(["-lang", l, "-at", "23.4"])
+			shot("l-" + l + "-4", wait: 6)
+			app.terminate()
+			for p in ["days", "team", "month", "pay", "tailor", "settings", "harvest", "2"] {
+				app = start(["-lang", l, "-open", p, "-at", "9.6"])
 				shot("l-" + l + "-" + p, wait: 7)
-				if p == "harvest" { for i in 1...3 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); shot("l-" + l + "-harvest-\(i)", wait: 2.2) } }
+				if p == "harvest" { for i in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap(); shot("l-" + l + "-harvest-\(i)", wait: 2.2) } }
 				if p == "settings" { press(app, "part-places"); shot("l-" + l + "-places") }
 				app.terminate()
 			}
 		}
 	}
 
-	// الباب والبطاقات بحركة أبطأ ثلاث مرات ونصفًا. نسرّع الفيديو بعدها، فتظهر كما هي على الهاتف
+	// الحركة أبطأ ثلاث مرات ونصفًا. نسرّع الفيديو بعدها، فتظهر كما هي على الهاتف
 	func testSlow() throws {
 		let app = XCUIApplication()
-		app.launchArguments = ["-shots", "-moving", "-slow", "-dark"]
+		app.launchArguments = ["-shots", "-moving", "-slow"]
 		app.launch()
 		sleep(14)
-		press(app, "today")
-		sleep(8)
-		press(app, "pile")
-		sleep(6)
-		drag(app, 0.8, 0.3)
-		sleep(3)
-		press(app, "card-1")
-		sleep(8)
-		press(app, "pile")
-		sleep(6)
+		press(app, "tab-days")
+		sleep(7)
+		press(app, "suit-2")
+		sleep(7)
 		print("SLOW end")
 	}
 
-	// فيديو الحركة: الباب، والبطاقات، والظرف، والحصاد
+	// فيديو الحركة: لبس البدلة، والأيام، والبابيون ينفك ليوم الراحة، والجيب، والحصاد
 	func testFilm() throws {
 		let app = XCUIApplication()
-		app.launchArguments = ["-shots", "-moving", "-dark"]
+		app.launchArguments = ["-shots", "-moving"]
 		app.launch()
 		sleep(6)
-		press(app, "week")
-		sleep(2)
-		press(app, "week")
+		for _ in 0..<5 { next(app); usleep(900_000) }
+		for _ in 0..<5 { next(app, back: true); usleep(500_000) }
 		sleep(1)
+		press(app, "card")
 		press(app, "today")
 		sleep(3)
-		drag(app, 0.3, 0.85)
+		press(app, "done")
 		sleep(2)
-		drag(app, 0.8, 0.3)
+		press(app, "tab-days")
+		sleep(3)
+		press(app, "week")
 		sleep(1)
-		press(app, "card-3")
-		sleep(4)
-		press(app, "pile")
-		sleep(2)
-		drag(app, 0.25, 0.9)
+		press(app, "suit-3")
+		sleep(3)
+		press(app, "tab-days")
 		sleep(1)
-		press(app, "door-month")
+		press(app, "month")
 		sleep(3)
 		press(app, "last-month")
 		sleep(2)
 		press(app, "done")
 		sleep(2)
-		press(app, "door-pay")
+		press(app, "tab-team")
 		sleep(3)
+		press(app, "tab-pay")
+		sleep(3)
+		drag(app, 0.8, 0.35)
 		let e = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'slip-'")).firstMatch
 		if e.waitForExistence(timeout: 4) { e.tap() }
 		sleep(4)
-		press(app, "done")
+		press(app, "tab-today")
 		sleep(2)
-		press(app, "harvest-bar")
+		press(app, "notice-harvest")
 		sleep(34)
 		print("FILM end")
 	}
@@ -163,11 +167,9 @@ final class TabsUITests: XCTestCase {
 	// الحصاد وحده: صفحاته تتبدل وحدها، ثم بلمسات سريعة إلى الأمام والخلف
 	func testRecap() throws {
 		let app = XCUIApplication()
-		app.launchArguments = ["-shots", "-moving", "-dark"]
+		app.launchArguments = ["-shots", "-moving", "-open", "harvest"]
 		app.launch()
-		sleep(5)
-		press(app, "harvest-bar")
-		sleep(11)
+		sleep(17)
 		func at(_ x: CGFloat) { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.6)).tap() }
 		at(0.4); at(0.4)
 		sleep(2)
@@ -271,8 +273,10 @@ final class TabsUITests: XCTestCase {
 			let app = XCUIApplication()
 			app.launchArguments = ["-islandDone", "working", "-lang", l]
 			app.launch()
-			XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
-			app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+			sleep(4)
+			press(app, "settings")
+			sleep(2)
+			drag(app, 0.8, 0.45)
 			let b = app.buttons[button].firstMatch
 			XCTAssertTrue(b.waitForExistence(timeout: 5))
 			b.tap()

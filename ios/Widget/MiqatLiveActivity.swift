@@ -10,10 +10,10 @@ struct MiqatWidgetBundle: WidgetBundle {
     }
 }
 
-private let accent = Color(red: 0.19, green: 0.82, blue: 0.40)
-private let warn = Palette.caution
+private let accent = Ink.cash
+private let caution = Color(red: 1.0, green: 0.80, blue: 0.0), alarm = Color(red: 1.0, green: 0.27, blue: 0.23)
 private func alertColor(_ s: MiqatAttributes.ContentState) -> Color {
-    switch s.style { case 1: return Color(red: 1.0, green: 0.27, blue: 0.23); case 2: return Color(red: 0.19, green: 0.82, blue: 0.40); case 3: return Color(red: 1.0, green: 0.80, blue: 0.0); case 4: return accent; default: return Palette.caution }
+    switch s.style { case 1: return alarm; case 2, 4: return accent; default: return caution }
 }
 private func alertIcon(_ s: MiqatAttributes.ContentState) -> String {
     switch s.style { case 0: return "exclamationmark.triangle.fill"; case 4: return "checkmark.circle.fill"; default: return "figure.walk" }
@@ -55,8 +55,8 @@ private func urgency(_ s: MiqatAttributes.ContentState) -> Color {
     if isDone(s) { return accent }
     if stage(s) == "alert" { return alertColor(s) }
     let left = target(s).timeIntervalSinceNow
-    if left <= 2 * 3600 { return Color(red: 1.0, green: 0.27, blue: 0.23) }
-    if left <= 3 * 3600 { return Color(red: 1.0, green: 0.80, blue: 0.0) }
+    if left <= 2 * 3600 { return alarm }
+    if left <= 3 * 3600 { return caution }
     return .white
 }
 
@@ -117,7 +117,7 @@ private struct Bar: View {
         } else {
             ProgressView(timerInterval: min(from, Date())...t, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                 .progressViewStyle(.linear)
-                .tint(urgency(state) == .white ? Ink.gilt : urgency(state))
+                .tint(urgency(state))
         }
     }
 }
@@ -194,15 +194,19 @@ private struct DoneInfo: View {
     }
 }
 
-// شارة اليورو الذهبية، بلون الشعار
-private struct EuroBadge: View {
+// وردة العروة: برعم قبل النوبة، وتتفتح معها كلما تجدّدت الجزيرة
+private struct Buttonhole: View {
+    let state: MiqatAttributes.ContentState
     var size: CGFloat = 38
     var body: some View {
-        Image(systemName: "eurosign")
-            .font(.system(size: size * 0.5, weight: .heavy))
-            .foregroundStyle(Color(hex: 0x0A2A34))
-            .frame(width: size, height: size)
-            .background(Circle().fill(LinearGradient(colors: [Ink.pale, Ink.gilt], startPoint: .top, endPoint: .bottom)))
+        let part: Double = {
+            switch stage(state) {
+            case "done": return 1
+            case "working": return 0.25 + 0.75 * Date().timeIntervalSince(state.start) / max(1, state.end.timeIntervalSince(state.start))
+            default: return 0.15
+            }
+        }()
+        Image("Rose/\(min(4, max(0, Int((part * 4).rounded()))))").resizable().frame(width: size, height: size)
     }
 }
 
@@ -236,7 +240,7 @@ private struct LockCard: View {
             } else {
                 VStack(spacing: 10) {
                     HStack(spacing: 12) {
-                        EuroBadge(size: 46)
+                        Buttonhole(state: state, size: 54)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(earnLine(state)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.65))
                             Money(state: state, size: 34)
@@ -265,7 +269,7 @@ struct MiqatLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: MiqatAttributes.self) { context in
             LockCard(state: context.state)
-                .activityBackgroundTint(Hue.petrol.tone.top.color.opacity(0.92))
+                .activityBackgroundTint(Color(hex: 0x111114).opacity(0.94))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let st = context.state
@@ -277,7 +281,7 @@ struct MiqatLiveActivity: Widget {
                     if alert {
                         Image(systemName: alertIcon(st)).font(.system(size: 26, weight: .bold)).foregroundStyle(alertColor(st)).padding(.leading, 4)
                     } else {
-                        EuroBadge(size: 40).padding(.leading, 4)
+                        Buttonhole(state: st, size: 46).padding(.leading, 2)
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
@@ -310,7 +314,7 @@ struct MiqatLiveActivity: Widget {
                         VStack(spacing: 6) {
                             Bar(state: st)
                             HStack {
-                                Image(systemName: "clock.fill").foregroundStyle(Ink.gilt)
+                                Image(systemName: "clock.fill").foregroundStyle(.white.opacity(0.7))
                                 Text(shiftTimes(st)).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 Spacer(minLength: 8)
                                 Text(mates(st) ?? title(st)).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
@@ -321,17 +325,17 @@ struct MiqatLiveActivity: Widget {
                 }
             } compactLeading: {
                 if alert { Image(systemName: alertIcon(st)).foregroundStyle(alertColor(st)) }
-                else { EuroBadge(size: 22) }
+                else { Buttonhole(state: st, size: 27) }
             } compactTrailing: {
                 if alert {
-                    if walking(st) { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else if st.style == 4 { Text(say(st, "وصلت", "Arrived", "Da", "Arrivato")).font(.system(size: 13, weight: .heavy)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(warn) }
+                    if walking(st) { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else if st.style == 4 { Text(say(st, "وصلت", "Arrived", "Da", "Arrivato")).font(.system(size: 13, weight: .heavy)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(caution) }
                 } else {
                     Text(plus(st) + "€").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(accent)
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
             } minimal: {
                 if alert { Image(systemName: alertIcon(st)).foregroundStyle(alertColor(st)) }
-                else { EuroBadge(size: 20) }
+                else { Buttonhole(state: st, size: 25) }
             }
             .keylineTint(.clear)      // بلا خط ملوّن حول الجزيرة
         }

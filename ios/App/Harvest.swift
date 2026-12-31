@@ -50,7 +50,7 @@ struct HarvestPage: View {
         if let s = store.slips.first(where: { $0.month == month }) ?? store.slips.last, let h = Harvest(s, store.slips) {
             story(h).task { if month == store.slips.last?.month { seen = month } }
         } else {
-            ContentUnavailableView(tr("لا حصاد بعد", "No recap yet", "Noch kein Rückblick", "Ancora nessun riepilogo"), systemImage: "sparkles", description: Text(tr("يظهر مع أول كشف راتب.", "It appears with your first payslip.", "Er erscheint mit der ersten Abrechnung.", "Appare con la prima busta paga.")))
+            Empty(title: tr("لا حصاد بعد", "No recap yet", "Noch kein Rückblick", "Ancora nessun riepilogo"), line: tr("يظهر مع أول كشف راتب.", "It appears with your first payslip.", "Er erscheint mit der ersten Abrechnung.", "Appare con la prima busta paga.")).presentationBackground { Lining() }
         }
     }
 
@@ -61,6 +61,7 @@ struct HarvestPage: View {
         return ZStack(alignment: .top) {
             grounds(list, i)
             page(part, h)
+                .foregroundStyle(part == .cover ? Ink.ink : Ink.chalk)
                 .id(i)
                 .transition(calm ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 26)).animation(.spring(duration: 0.5, bounce: 0.05).delay(0.1)), removal: .opacity.combined(with: .offset(y: -18)).animation(.easeOut(duration: 0.2))))
                 .padding(.horizontal, 26).padding(.top, 74).padding(.bottom, 30)
@@ -80,14 +81,14 @@ struct HarvestPage: View {
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(.white.opacity(0.26))
-                                Capsule().fill(Ink.gilt).frame(width: g.size.width * (k < i ? 1 : k == i ? fill : 0))
+                                Capsule().fill(.white).frame(width: g.size.width * (k < i ? 1 : k == i ? fill : 0))
                             }
                         }
                         .frame(height: 3.5)
                     }
                 }
                 HStack {
-                    Text(tr("حصاد \(name(h))", "\(name(h)) recap", "Rückblick \(name(h))", "Riepilogo \(name(h))")).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
+                    Text(tr("حصاد \(name(h))", "\(name(h)) recap", "Rückblick \(name(h))", "Riepilogo \(name(h))")).font(.suit(20, .semi)).foregroundStyle(.white.opacity(0.92))
                     Spacer()
                     Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).frame(width: 34, height: 34).background(.white.opacity(0.16), in: Circle()) }
                         .accessibilityLabel(tr("إغلاق", "Close", "Schließen", "Chiudi")).accessibilityIdentifier("close-harvest")
@@ -101,6 +102,7 @@ struct HarvestPage: View {
         .environment(\.colorScheme, .dark)
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(34)
+        .presentationBackground(Ink.coal)
         .task(id: "\(i)-\(held)") { await run(list.count) }
         .task(id: i) {
             try? await Task.sleep(for: .seconds(1.8))        // بعد أن تهدأ حركة الصفحة
@@ -140,13 +142,9 @@ struct HarvestPage: View {
 
     @ViewBuilder private func ground(_ p: Part) -> some View {
         switch p {
-        case .cover: DayScene(art: "whole", tone: Hue.petrol.tone, veil: 0.99, ink: 0.8)
-        case .days: DayScene(art: "dawn", tone: Hue.petrol.tone, veil: 0.99, ink: 0.55)
-        case .hours: DayScene(art: "dusk", tone: Hue.navy.tone, veil: 0.99, ink: 0.55)
-        case .week: DayScene(art: "whole", tone: Hue.graphite.tone, veil: 0.99, ink: 0.5)
-        case .money: LinearGradient(colors: [Hue.green.tone.top.color, Hue.green.tone.body.color], startPoint: .top, endPoint: .bottom).overlay { Rays(middle: UnitPoint(x: 0.5, y: 0.40), color: Ink.gilt.opacity(0.13)) }
-        case .year: DayScene(art: "dusk", tone: Hue.wine.tone, veil: 0.99, ink: 0.5)
-        case .end: DayScene(art: "lake", tone: Hue.petrol.tone, veil: 0.99, ink: 0.55)
+        case .cover: Dressing()
+        case .week, .year: LinearGradient(colors: [Color(hex: 0x1E1E22), Color(hex: 0x0B0B0D)], startPoint: .top, endPoint: .bottom)
+        default: Lining()
         }
     }
 
@@ -155,38 +153,40 @@ struct HarvestPage: View {
     @ViewBuilder private func page(_ p: Part, _ h: Harvest) -> some View {
         switch p {
         case .cover:
-            VStack(spacing: 10) {
-                Spacer()
-                LiveCrest(side: 250)
-                Text(name(h).firstUp).font(.kufi(52, relativeTo: .largeTitle)).foregroundStyle(Ink.gilt).modifier(Late(0.3))
-                Text(tr("هذا ما فعلته في \(loc("\(h.count)")) يومًا", "What you did in \(h.count) days", "Das hast du in \(h.count) Tagen geschafft", "Cosa hai fatto in \(h.count) giorni")).font(.title3).foregroundStyle(.white.opacity(0.9)).modifier(Late(0.45))
-                Spacer(); Spacer()
+            GeometryReader { g in
+                VStack(spacing: -4) {
+                    Text(tr("حصاد", "Your", "Dein", "Il tuo")).font(.suit(30)).foregroundStyle(Ink.soft)
+                    Text(name(h).firstUp).font(.suit(74, .semi, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4).modifier(Late(0.3))
+                    Text(tr("هذا ما فعلته في \(loc("\(h.count)")) يومًا", "What you did in \(h.count) days", "Das hast du in \(h.count) Tagen geschafft", "Cosa hai fatto in \(h.count) giorni")).font(.suit(22, .semi)).foregroundStyle(Ink.wine).lineLimit(3).modifier(Late(0.45))
+                }
+                .multilineTextAlignment(.center)
+                .frame(width: g.size.width * 0.56).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.12)
             }
         case .days:
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 18) {
                 Big(value: Double(h.worked), unit: tr("يوم عمل", "days worked", "Arbeitstage", "giorni di lavoro"))
-                if !h.slip.daily.isEmpty { DotMonth(harvest: h).modifier(Late(0.2)) }
-                Text(h.rest > 0 ? tr("وارتحت \(daysText(h.rest))", "And \(daysText(h.rest)) off", "Und \(daysText(h.rest)) frei", "E \(daysText(h.rest)) di riposo") : "").font(.title2.weight(.semibold)).modifier(Late(1.0))
+                if !h.slip.daily.isEmpty { StudMonth(harvest: h).modifier(Late(0.2)) }
+                Text(h.rest > 0 ? tr("وارتحت \(daysText(h.rest))", "And \(daysText(h.rest)) off", "Und \(daysText(h.rest)) frei", "E \(daysText(h.rest)) di riposo") : "").font(.suit(30, .semi)).modifier(Late(1.0))
                 Spacer()
             }
         case .hours:
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 14) {
                 Big(value: h.slip.hours, unit: tr("ساعة حسبها الفندق", "hours counted by the hotel", "vom Hotel gezählte Stunden", "ore contate dall'hotel"), digits: 1)
-                Text(tr("أي \(hoursText(h.slip.hours / 24)) أيام كاملة، ليلًا ونهارًا", "That's \(hoursText(h.slip.hours / 24)) full days, day and night", "Das sind \(hoursText(h.slip.hours / 24)) volle Tage, rund um die Uhr", "Sono \(hoursText(h.slip.hours / 24)) giorni interi, giorno e notte")).font(.title3).foregroundStyle(.white.opacity(0.9)).modifier(Late(0.5))
-                if !h.slip.daily.isEmpty { HourBars(daily: h.slip.daily).frame(height: 130).modifier(Late(0.25)).padding(.top, 8) }
+                Text(tr("أي \(hoursText(h.slip.hours / 24)) أيام كاملة، ليلًا ونهارًا", "That's \(hoursText(h.slip.hours / 24)) full days, day and night", "Das sind \(hoursText(h.slip.hours / 24)) volle Tage, rund um die Uhr", "Sono \(hoursText(h.slip.hours / 24)) giorni interi, giorno e notte")).font(.suit(24)).foregroundStyle(Ink.ash).modifier(Late(0.5))
+                if !h.slip.daily.isEmpty { Stitches(daily: h.slip.daily).frame(height: 150).modifier(Late(0.25)).padding(.top, 12) }
                 if let l = h.longest {
-                    line("crown.fill", tr("أطول يوم", "Longest day", "Längster Tag", "Giornata più lunga"), dayNames[rome.component(.weekday, from: l.day) - 1].firstUp + " " + dayMonth(l.day) + comma + hoursLabel(l.hours)).modifier(Late(0.9))
+                    line("crown.fill", tr("أطول يوم", "Longest day", "Längster Tag", "Giornata più lunga"), dayNames[rome.component(.weekday, from: l.day) - 1].firstUp + " " + dayMonth(l.day) + comma + hoursLabel(l.hours)).modifier(Late(0.9)).padding(.top, 8)
                 }
                 Spacer()
             }
         case .week:
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 26) {
                 if let w = h.weekday {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(tr("أكثر يوم عملت فيه", "Your busiest weekday", "Dein stärkster Wochentag", "Il giorno in cui lavori di più")).font(.title3).foregroundStyle(.white.opacity(0.9))
-                        Text(dayNames[(w.index + 1) % 7].firstUp).font(.kufi(50, relativeTo: .largeTitle)).foregroundStyle(Ink.gilt)
+                    VStack(alignment: .leading, spacing: -8) {
+                        Text(tr("أكثر يوم عملت فيه", "Your busiest weekday", "Dein stärkster Wochentag", "Il giorno in cui lavori di più")).font(.suit(25)).foregroundStyle(Ink.ash)
+                        Text(dayNames[(w.index + 1) % 7].firstUp).font(.suit(66, .semi, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.5)
                     }
-                    WeekBars(hours: h.weekdays, best: w.index).frame(height: 190).modifier(Late(0.2))
+                    WeekRail(hours: h.weekdays, best: w.index).modifier(Late(0.2)).padding(.horizontal, -26)
                 }
                 if h.sundays > 0 {
                     line("sun.max.fill", tr("أيام الأحد التي عملتها", "Sundays you worked", "Sonntage im Dienst", "Domeniche lavorate"), loc("\(h.sundays)")).modifier(Late(0.8))
@@ -194,22 +194,23 @@ struct HarvestPage: View {
                 Spacer()
             }
         case .money:
-            VStack(spacing: 16) {
+            VStack(spacing: 8) {
                 Spacer()
-                Rosette().frame(width: 190, height: 190)
-                Big(value: h.slip.net, unit: tr("يورو في حسابك", "euros paid to you", "Euro auf deinem Konto", "euro sul tuo conto"), centered: true, tint: Ink.pale)
-                if h.slip.hours > 0 { Text(tr("أي \(euros(h.slip.net / h.slip.hours)) يورو لكل ساعة", "That's \(euros(h.slip.net / h.slip.hours)) euros an hour", "Das sind \(euros(h.slip.net / h.slip.hours)) Euro pro Stunde", "Cioè \(euros(h.slip.net / h.slip.hours)) euro all'ora")).font(.title3).foregroundStyle(.white.opacity(0.9)).modifier(Late(0.8)) }
+                Bloom()
+                Big(value: h.slip.net, unit: tr("يورو في حسابك", "euros paid to you", "Euro auf deinem Konto", "euro sul tuo conto"), centered: true)
+                if h.slip.hours > 0 { Text(tr("أي \(euros(h.slip.net / h.slip.hours)) يورو لكل ساعة", "That's \(euros(h.slip.net / h.slip.hours)) euros an hour", "Das sind \(euros(h.slip.net / h.slip.hours)) Euro pro Stunde", "Cioè \(euros(h.slip.net / h.slip.hours)) euro all'ora")).font(.suit(24)).foregroundStyle(Ink.ash).modifier(Late(0.8)) }
                 Spacer(); Spacer()
             }
         case .year:
             if let y = h.year {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(loc("\(rome.component(.year, from: h.date))")).font(.system(size: 60, weight: .bold, design: .rounded)).foregroundStyle(Ink.gilt)
-                        Text(tr("من كشوف \(monthsText(y.slips))", "From \(y.slips) payslips", "Aus \(y.slips) Abrechnungen", "Da \(y.slips) buste paga")).font(.title3).foregroundStyle(.white.opacity(0.9))
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: -8) {
+                        Text(loc("\(rome.component(.year, from: h.date))")).font(.clock(92))
+                        Text(tr("من كشوف \(monthsText(y.slips))", "From \(y.slips) payslips", "Aus \(y.slips) Abrechnungen", "Da \(y.slips) buste paga")).font(.suit(24)).foregroundStyle(Ink.ash)
                     }
+                    SeamLine().modifier(Late(0.1))
                     ForEach(Array([(y.net, tr("يورو", "euros", "Euro", "euro")), (y.hours, tr("ساعة", "hours", "Stunden", "ore")), (y.days, tr("يوم عمل", "days worked", "Arbeitstage", "giorni di lavoro"))].enumerated()), id: \.offset) { i, r in
-                        Big(value: r.0, unit: r.1, size: 44, wait: 0.2 + Double(i) * 0.25).modifier(Late(0.15 + Double(i) * 0.25))
+                        Big(value: r.0, unit: r.1, size: 60, wait: 0.2 + Double(i) * 0.25).modifier(Late(0.15 + Double(i) * 0.25))
                     }
                     Spacer()
                 }
@@ -218,11 +219,11 @@ struct HarvestPage: View {
         case .end:
             VStack(spacing: 18) {
                 Spacer(minLength: 0)
-                HarvestPoster(harvest: h).frame(width: 300, height: 375).clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).shadow(color: .black.opacity(0.4), radius: 20, y: 12)
+                HarvestPoster(harvest: h).frame(width: 300, height: 375).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 20, y: 12)
                 Spacer(minLength: 0)
-                Button { tap(); Poster.share(harvest: h) } label: { Label(tr("شارك الحصاد", "Share the recap", "Rückblick teilen", "Condividi il riepilogo"), systemImage: "square.and.arrow.up").font(.headline).foregroundStyle(Color(hex: 0x0A2A34)).frame(maxWidth: .infinity).frame(height: 52).background(Ink.gilt, in: Capsule()) }
+                Button { tap(); Poster.share(harvest: h) } label: { Pill(text: tr("شارك الحصاد", "Share the recap", "Rückblick teilen", "Condividi il riepilogo"), icon: "square.and.arrow.up") }
                     .buttonStyle(Squeeze()).accessibilityIdentifier("share-harvest")
-                Text(tr("الصورة بلا مبلغ الراتب", "The picture leaves out the pay", "Das Bild zeigt kein Gehalt", "L'immagine non mostra lo stipendio")).font(.footnote).foregroundStyle(.white.opacity(0.75))
+                Text(tr("الصورة بلا مبلغ الراتب", "The picture leaves out the pay", "Das Bild zeigt kein Gehalt", "L'immagine non mostra lo stipendio")).font(.suit(18)).foregroundStyle(Ink.ash)
             }
         }
     }
@@ -230,9 +231,10 @@ struct HarvestPage: View {
     private func monthsText(_ n: Int) -> String { n == 2 ? "شهرين" : loc("\(n)") + (n <= 10 ? " أشهر" : " شهرًا") }
     private func line(_ icon: String, _ t: String, _ v: String) -> some View {
         HStack(spacing: 13) {
-            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(Ink.gilt).frame(width: 44, height: 44).background(.white.opacity(0.12), in: Circle())
-            VStack(alignment: .leading, spacing: 1) { Text(t).font(.subheadline).foregroundStyle(.white.opacity(0.85)); Text(v).font(.headline) }
+            Badge(icon: icon, side: 44)
+            VStack(alignment: .leading, spacing: -3) { Text(t).font(.suit(20)).foregroundStyle(Ink.ash); Text(v).font(.suit(24, .semi)) }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -256,7 +258,7 @@ struct Rolling: View, Animatable {
         get { value }
         set { value = newValue }
     }
-    var body: some View { Text(digits == 0 ? loc("\(Int(value.rounded()))") : hoursText(value)).monospacedDigit() }
+    var body: some View { Text(digits == 0 ? loc("\(Int(value.rounded()))") : hoursText(value)) }
 }
 
 private struct Big: View {
@@ -264,54 +266,83 @@ private struct Big: View {
     let unit: String
     var digits = 0
     var centered = false
-    var size: CGFloat = 86
+    var size: CGFloat = 122
     var wait = 0.1
-    var tint = Ink.gilt
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var shown = 0.0
     var body: some View {
-        VStack(alignment: centered ? .center : .leading, spacing: -4) {
-            Rolling(value: shown, digits: digits).font(.system(size: size, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.5)
-            Text(unit).font(size > 60 ? .title2.weight(.semibold) : .title3.weight(.medium))
+        VStack(alignment: centered ? .center : .leading, spacing: 0) {
+            Rolling(value: shown, digits: digits).font(.clock(size)).lineLimit(1).minimumScaleFactor(0.5).frame(height: size * 0.80)
+            Text(unit).font(.suit(size > 80 ? 30 : 23, .semi)).foregroundStyle(Ink.ash)
         }
         .onAppear { if calm || Demo.still { shown = value } else { withAnimation(.easeOut(duration: 1.25).delay(wait)) { shown = value } } }
         .accessibilityElement(children: .ignore).accessibilityLabel(loc("\(Int(value.rounded()))") + " " + unit)
     }
 }
 
-/// الشهر يمتلئ يومًا بعد يوم
-private struct DotMonth: View {
+/// البدلة تُلبس في أول الحصاد: البابيون يُعقد أمامك
+private struct Dressing: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var t = 0.0
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .top) {
+                Shirt()
+                Jacket(cloth: .black)
+                Rose(open: t, size: 76 * g.size.width / 393).position(x: g.size.width / 2 + 157 * g.size.width / 393, y: g.size.height * 0.315)
+                Bow(t: t, width: g.size.width, island: 26 * g.size.width / 393)
+            }
+            .frame(width: g.size.width, height: g.size.height).clipped()
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .task {
+            guard !calm, !Demo.still else { t = 1; return }
+            await Knots.shared.load()
+            withAnimation(.timingCurve(0.40, 0, 0.18, 1, duration: 1.25 * Demo.pace).delay(0.2)) { t = 1 }
+            try? await Task.sleep(for: .seconds(1.4 * Demo.pace))
+            await Knots.shared.rest()
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// علبة الشهر تمتلئ زرًا بعد زر
+private struct StudMonth: View {
     let harvest: Harvest
     @State private var on = false
     var body: some View {
         let lead = (rome.component(.weekday, from: harvest.date) + 5) % 7
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
             ForEach(0..<(lead + harvest.count), id: \.self) { i in
-                if i < lead { Color.clear.frame(height: 40) } else {
-                    let d = i - lead, h = harvest.slip.daily.indices.contains(d) ? harvest.slip.daily[d] : 0, work = h > 0
+                if i < lead { Color.clear.frame(height: 47) } else {
+                    let d = i - lead, h = harvest.slip.daily.indices.contains(d) ? harvest.slip.daily[d] : 0
                     ZStack {
-                        Circle().fill(work ? AnyShapeStyle(Ink.gilt.opacity(0.45 + 0.55 * min(1, h / 9))) : AnyShapeStyle(.white.opacity(0.13)))
-                        Text(loc("\(d + 1)")).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(work ? Color(hex: 0x0A2A34) : .white.opacity(0.7))
+                        Hole(width: 13)
+                        if h > 0 { Stud(size: 21 + 9 * min(1, h / 9)).scaleEffect(on ? 1 : 0.1).opacity(on ? 1 : 0).animation(.spring(duration: 0.4, bounce: 0.42).delay(0.35 + Double(d) * 0.03), value: on) }
                     }
-                    .frame(height: 40).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
-                    .animation(.spring(duration: 0.4, bounce: 0.35).delay(0.3 + Double(d) * 0.026), value: on)
+                    .frame(height: 47)
                 }
             }
         }
+        .padding(10)
+        .background { Picture("velvet") }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(8).background { Satin(shape: RoundedRectangle(cornerRadius: 19, style: .continuous)) }
         .onAppear { on = true }
         .accessibilityHidden(true)
     }
 }
 
-private struct HourBars: View {
+/// كل يوم غرزة بطول ساعاته، والأطول بالخيط الأحمر
+private struct Stitches: View {
     let daily: [Double]
     @State private var t = 0.0
     var body: some View {
         let top = max(1, daily.max() ?? 1), best = daily.firstIndex(of: daily.max() ?? 0), long = Wave.whole(daily.count)
         Grow(t: t) { part in
-            HStack(alignment: .bottom, spacing: 3) {
+            HStack(alignment: .bottom, spacing: 3.5) {
                 ForEach(Array(daily.enumerated()), id: \.offset) { i, h in
-                    Capsule().fill(i == best ? Ink.gilt : .white.opacity(h > 0 ? 0.55 : 0.18)).frame(height: max(4, 126 * CGFloat(h / top) * part(i)))
+                    Capsule().fill(i == best ? AnyShapeStyle(Ink.thread) : h > 0 ? AnyShapeStyle(LinearGradient(colors: [.white, Color(hex: 0xA5A8B1)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.16))).frame(height: max(4, 146 * CGFloat(h / top) * part(i)))
                 }
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -321,78 +352,45 @@ private struct HourBars: View {
     }
 }
 
-private struct WeekBars: View {
+/// أيام الأسبوع على قضيب واحد، وأكثرها عملًا يتقدم وعليه وردته
+private struct WeekRail: View {
     let hours: [Double]
     let best: Int
-    @State private var t = 0.0
-    var body: some View {
-        let top = max(1, hours.max() ?? 1), long = Wave.whole(7, 0.07)
-        Grow(t: t, step: 0.07) { part in
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(0..<7, id: \.self) { i in
-                    VStack(spacing: 7) {
-                        Text(hoursText(hours[i])).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(i == best ? Ink.gilt : .white.opacity(0.8)).opacity(part(i))
-                        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(i == best ? AnyShapeStyle(LinearGradient(colors: [Ink.pale, Ink.gilt], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.24)))
-                            .frame(height: max(6, 136 * CGFloat(hours[i] / top) * part(i)))
-                        Text(shortDayNames[(i + 1) % 7]).font(.system(size: 12, weight: i == best ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-        .onAppear { withAnimation(.linear(duration: long).delay(0.3)) { t = long } }
-        .accessibilityHidden(true)
-    }
-}
-
-/// وردة أوراق النقد، تدور ببطء
-private struct Rosette: View {
     @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var turn = false
+    @State private var angle = 0.0
     var body: some View {
-        ZStack {
-            ForEach(0..<2, id: \.self) { k in
-                Canvas { c, s in
-                    let m = CGPoint(x: s.width / 2, y: s.height / 2), r = Double(min(s.width, s.height)) / 2 - 2, waves = k == 0 ? 18.0 : 12
-                    for j in 0..<14 {
-                        let shift = Double(j) / 14 * 2 * .pi
-                        var p = Path()
-                        for i in 0...520 {
-                            let t = Double(i) / 520 * 2 * .pi, q = r * (k == 0 ? 0.86 + 0.13 * sin(waves * t + shift) : 0.60 + 0.12 * sin(waves * t + shift))
-                            let at = CGPoint(x: m.x + CGFloat(q * cos(t)), y: m.y + CGFloat(q * sin(t)))
-                            if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                Rectangle().fill(LinearGradient(colors: [.white, Color(hex: 0xB9BCC3), Color(hex: 0x565960), Color(hex: 0x8F9299)], startPoint: .top, endPoint: .bottom)).frame(height: 5).padding(.top, 8)
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(0..<7, id: \.self) { i in
+                        VStack(spacing: 3) {
+                            Hanging(attire: hours[i] > 0 ? Attire(cloth: .black, flower: i == best ? .red : .none) : nil, width: 66).rotationEffect(.degrees(angle * (i % 2 == 0 ? 1 : -1)), anchor: UnitPoint(x: 0.553, y: 0.10))
+                                .frame(width: 50, height: 114, alignment: .top).opacity(i == best ? 1 : 0.62)
+                            Text(shortDayNames[(i + 1) % 7].firstUp).font(.suit(18, i == best ? .bold : .medium)).foregroundStyle(i == best ? Ink.chalk : Ink.ash)
+                            Text(hoursText(hours[i])).font(.suit(18, .semi)).foregroundStyle(i == best ? Ink.rose : Ink.ash)
                         }
-                        c.stroke(p, with: .color(Ink.gilt.opacity(0.8)), lineWidth: 0.7)
+                        .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity).zIndex(i == best ? 9 : Double(7 - i))
                     }
                 }
-                .rotationEffect(.degrees(turn ? (k == 0 ? 360 : -360) : 0))
-                .animation(calm || Demo.still ? nil : .linear(duration: k == 0 ? 60 : 42).repeatForever(autoreverses: false), value: turn)
+                .padding(.horizontal, 14)
             }
-            Image(systemName: "eurosign").font(.system(size: 58, weight: .bold)).foregroundStyle(Ink.pale)
         }
-        .onAppear { turn = true }
+        .onAppear {
+            guard !calm, !Demo.still else { return }
+            angle = 4.5
+            withAnimation(.interpolatingSpring(mass: 1, stiffness: 26, damping: 2.1)) { angle = 0 }
+        }
         .accessibilityHidden(true)
     }
 }
 
-/// الشعار وعقرباه على وقتك الآن. عند الظهور يدوران إليه
-struct LiveCrest: View {
-    let side: CGFloat
+/// الوردة الكبيرة تتفتح أمامك
+private struct Bloom: View {
     @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var on = false
+    @State private var open = 0.0
     var body: some View {
-        let now = dayHour(Demo.now, in: Demo.now), r = side * 0.1731 * 2
-        ZStack {
-            Image("CrestBare").resizable().frame(width: side, height: side)
-            Group {
-                Image("HandHour").resizable().rotationEffect(.degrees(on || calm ? now / 12 * 360 : now / 12 * 360 - 120))
-                Image("HandMinute").resizable().rotationEffect(.degrees(on || calm ? now.truncatingRemainder(dividingBy: 1) * 360 : now.truncatingRemainder(dividingBy: 1) * 360 - 540))
-            }
-            .frame(width: r, height: r).offset(x: side * (0.5011 - 0.5), y: side * (0.4741 - 0.5))
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .onAppear { withAnimation(.timingCurve(0.3, 0, 0.1, 1, duration: 1.3)) { on = true } }
-        .accessibilityHidden(true)
+        Rose(open: open, size: 270).padding(.vertical, -24)
+            .onAppear { if calm || Demo.still { open = 1 } else { withAnimation(.easeOut(duration: 1.9)) { open = 1 } } }
     }
 }

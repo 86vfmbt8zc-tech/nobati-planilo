@@ -10,19 +10,26 @@ func fullDateLine(_ d: Date) -> String {
     return ((rel == wd ? wd : rel + comma + wd) + tr(" ", " ", ", ", " ") + dayMonth(d)).firstUp
 }
 
-// MARK: قطع مشتركة
+/// 5 زملاء
+func matesText(_ n: Int) -> String {
+    guard Lang.now == .ar else { return "\(n)" }
+    return n == 1 ? "زميل" : n == 2 ? "زميلان" : loc("\(n)") + (n <= 10 ? " زملاء" : " زميلًا")
+}
 
-/// سطح واحد يجمع صفوفا مترابطة
-struct Panel<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        VStack(spacing: 0) { content }
-            .frame(maxWidth: .infinity)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+/// 8 أيام
+func daysText(_ n: Int) -> String {
+    guard Lang.now == .ar else { return "\(n)" + tr("", n == 1 ? " day" : " days", n == 1 ? " Tag" : " Tage", n == 1 ? " giorno" : " giorni") }
+    switch n {
+    case 1: return "يوم"
+    case 2: return "يومان"
+    case 3...10: return loc("\(n)") + " أيام"
+    default: return loc("\(n)") + " يومًا"
     }
 }
 
-/// شريط الأيام: يوم واحد مختار، ونقطتان تحت كل يوم (صباح، مساء)
+// MARK: شريط الأيام
+
+/// الأيام في سطر واحد، والمختار تحته نقطة حمراء كما على الحزام
 struct DayStrip: View {
     let days: [DayPlan]
     let selected: Date
@@ -31,7 +38,7 @@ struct DayStrip: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                         chip(d)
                             .id(d.date)
@@ -47,38 +54,19 @@ struct DayStrip: View {
     }
 
     private func chip(_ d: DayPlan) -> some View {
-        let on = rome.isDate(d.date, inSameDayAs: selected)
-        let today = rome.isDateInToday(d.date)
-        let wd = rome.component(.weekday, from: d.date) - 1
-        return Button { pick(d.date) } label: {
-            VStack(spacing: 5) {
-                Text(shortDayNames[wd])
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(on ? Color.white.opacity(0.9) : Color.secondary)
-                Text(loc("\(rome.component(.day, from: d.date))"))
-                    .font(.system(.title3, design: .rounded).weight(.bold))
-                    .foregroundStyle(on ? Ink.gilt : (today ? Color.accentColor : Color.primary))
-                // الصباح يسارًا والمساء يمينًا، مثل محور الوقت في بقية التطبيق
-                HStack(spacing: 4) {
-                    dot(d.has(.morning), Period.morning.color, on)
-                    dot(d.has(.evening), Period.evening.color, on)
-                }
-                .environment(\.layoutDirection, .leftToRight)
+        let on = rome.isDate(d.date, inSameDayAs: selected), wd = rome.component(.weekday, from: d.date) - 1
+        return Button { UISelectionFeedbackGenerator().selectionChanged(); pick(d.date) } label: {
+            VStack(spacing: -1) {
+                Text(shortDayNames[wd].firstUp).font(.suit(17)).foregroundStyle(on ? Ink.chalk : Ink.ash)
+                Text(loc("\(rome.component(.day, from: d.date))")).font(.suit(29, .semi)).foregroundStyle(d.isRest ? Ink.dim : on ? .white : Ink.ash)
+                Circle().fill(Ink.thread).frame(width: 6, height: 6).opacity(on ? 1 : 0).padding(.top, 2)
             }
-            .frame(width: 50, height: 78)
-            .background(on ? Hue.petrol.tone.top.color : Color(.secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(width: 50, height: 74)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(dayNames[wd] + " " + loc("\(rome.component(.day, from: d.date))") + (d.isRest ? comma + restWord : ""))
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func dot(_ filled: Bool, _ color: Color, _ on: Bool) -> some View {
-        Circle()
-            .fill(filled ? (on ? Color.white : color) : (on ? Color.white.opacity(0.3) : Color(.systemGray4)))
-            .frame(width: 6, height: 6)
     }
 }
 

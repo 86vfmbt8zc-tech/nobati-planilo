@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// أداة الشاشة الرئيسية وشاشة القفل: نوبتك الجارية أو القادمة، وأجر اليوم
+// أداة الشاشة الرئيسية وشاشة القفل. الصغيرة قميص بدلتك وعليه موعدك، والأكبر منها خزانة أيامك القادمة
 
 struct ShiftConfig: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "نوبتك القادمة" }
@@ -22,6 +22,8 @@ struct ShiftEntry: TimelineEntry {
     let content: Content
     var week: [DayPlan] = []        // الأيام التالية، للمقاس الكبير
     var lang = Lang.now
+    var suits: [DayKind: Attire] = [:]
+    func attire(_ p: DayPlan) -> Attire? { p.isRest ? nil : suits[p.kind] ?? p.kind.usual }
 }
 
 struct ShiftProvider: AppIntentTimelineProvider {
@@ -34,6 +36,8 @@ struct ShiftProvider: AppIntentTimelineProvider {
         return await timeline(for: config, in: context).entries.first ?? Self.sample
     }
 
+    /// بدلات الأيام كما اختارها الخيّاط في التطبيق
+    private static var suits: [DayKind: Attire] { Wardrobe.open(KeyBox.read(.suits)) }
     /// اللغة كما اختارها التطبيق: من سلسلة المفاتيح، وإلا فآخر لغة أرسلها إلى الجزيرة
     private static func readLang() {
         if let l = KeyBox.read(.lang).flatMap(Lang.init) ?? Lang.saved { Lang.now = l }
@@ -63,11 +67,12 @@ struct ShiftProvider: AppIntentTimelineProvider {
             while t < s.end { marks.insert(t); t = t.addingTimeInterval(900) }
             marks.insert(s.end)
         }
+        let suits = Self.suits
         let entries = marks.filter { $0 >= now }.sorted().map { t -> ShiftEntry in
             let c = Self.content(shifts, at: t)
             var from = t
             if case let .shift(s, _, _) = c { from = s.start }          // بعد إجازة طويلة: الأيام التي تلي أول نوبة
-            return ShiftEntry(date: t, content: c, week: Array(plans.filter { $0.date > from }.prefix(5)))
+            return ShiftEntry(date: t, content: c, week: Array(plans.filter { $0.date > from }.prefix(5)), suits: suits)
         }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(2 * 3600)))
     }
@@ -100,31 +105,10 @@ private var endsWord: String { tr("تنتهي نوبتك", "Shift ends", "Schich
 private func earned(_ today: [Interval], _ now: Date) -> Double {
     today.reduce(0) { $0 + max(0, min(now, $1.end).timeIntervalSince($1.start)) / 3600 } * Pay.netPerHour
 }
-
-/// اليوم والوقت والأجر فوق منظر اليوم
-private struct Main: View {
-    let shift: Interval
-    let today: [Interval]
-    let now: Date
-    var wide = false
-
-    var body: some View {
-        let working = shift.start <= now
-        let total = Pay.net(today.reduce(0) { $0 + $1.hours }), soFar = earned(today, now)
-        VStack(alignment: .leading, spacing: 0) {
-            Text(working ? endsWord : when(shift.start, now)).font(.kufi(wide ? 22 : 20)).foregroundStyle(Ink.gilt)
-            if !working { Label(shift.period.name, systemImage: shift.period.icon).font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.9)) }
-            Spacer(minLength: 0)
-            Text(ltr(clockText(working ? shift.end : shift.start))).font(.system(size: wide ? 46 : 38, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(ltr(shift.text)).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.88))
-                Spacer(minLength: 2)
-                Text(soFar > 0 ? "+" + loc("\(Int(soFar))") + euroMark : euroText(total)).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(Ink.money)
-            }
-        }
-        .lineLimit(1).minimumScaleFactor(0.6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    }
+/// ما ربحته حتى الآن، أو أجر اليوم قبل أن يبدأ
+private func money(_ today: [Interval], _ now: Date) -> String {
+    let soFar = earned(today, now)
+    return soFar > 0 ? "+" + loc("\(Int(soFar))") + euroMark : euroText(Pay.net(today.reduce(0) { $0 + $1.hours }))
 }
 
 struct ShiftWidgetView: View {
@@ -151,15 +135,15 @@ struct ShiftWidgetView: View {
         .containerBackground(for: .widget) { Ground(entry: entry, family: family) }
     }
 
-    /// منظر اليوم المعروض
+    /// قميص البدلة خلف الموعد، أو ظلمة الخزانة خلف القضيب
     struct Ground: View {
         let entry: ShiftEntry
         let family: WidgetFamily
         var body: some View {
-            if case let .shift(s, today, _) = entry.content {
-                DayScene(kind: DayKind(today, on: s.start), veil: family == .systemLarge ? 0.52 : 0.74, ink: family == .systemMedium ? 0.34 : 0.6)
+            if family == .systemSmall, case let .shift(s, today, _) = entry.content {
+                Image("Widget/" + (entry.suits[DayKind(today, on: s.start)] ?? DayKind(today, on: s.start).usual).cloth.file).resizable().scaledToFill()
             } else {
-                DayScene(kind: .rest, veil: 0.9)
+                LinearGradient(colors: [Color(hex: 0x232327), Color(hex: 0x0B0B0D)], startPoint: .top, endPoint: .bottom)
             }
         }
     }
@@ -172,83 +156,127 @@ struct ShiftWidgetView: View {
         case .accessoryCircular:
             if working {
                 ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: {
-                    Text(loc(clockText(s.end))).font(.system(size: 13, weight: .bold, design: .rounded))
+                    Text(loc(clockText(s.end))).font(.suit(17, .semi))
                 }
                 .progressViewStyle(.circular)
             } else {
-                VStack(spacing: 0) {
-                    Text(when(s.start, now)).font(.system(size: 10))
-                    Text(loc(clockText(s.start))).font(.system(size: 17, weight: .bold, design: .rounded))
+                VStack(spacing: -4) {
+                    Text(when(s.start, now)).font(.suit(13))
+                    Text(loc(clockText(s.start))).font(.suit(23, .semi))
                 }
                 .minimumScaleFactor(0.6)
             }
         case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 1) {
-                Label(working ? tr("نوبتك جارية", "On shift", "Im Dienst", "In turno") : when(s.start, now) + comma + s.period.name, systemImage: s.period.icon).font(.headline)
-                Text(ltr(s.text)).font(.system(.body, design: .rounded).weight(.semibold)).monospacedDigit()
-                Text(tr("أجر اليوم ", "Day's pay ", "Verdienst ", "Paga ") + euroText(Pay.net(today.reduce(0) { $0 + $1.hours }))).font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: -3) {
+                Text(working ? tr("نوبتك جارية", "On shift", "Im Dienst", "In turno") : when(s.start, now) + comma + s.period.name).font(.suit(20, .semi))
+                Text(ltr(s.text)).font(.suit(24, .semi))
+                Text(tr("أجر اليوم ", "Day's pay ", "Verdienst ", "Paga ") + euroText(Pay.net(today.reduce(0) { $0 + $1.hours }))).font(.suit(16)).foregroundStyle(.secondary)
             }
             .lineLimit(1).minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium:
-            HStack(spacing: 14) {
-                Main(shift: s, today: today, now: now, wide: true)
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(rows(s, then, 2), id: \.date) { line($0, now) }
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity)
+            HStack(spacing: 0) {
+                face(s, today, now).frame(width: 128)
+                Rail(days: rows(s, 3), entry: entry, wide: 62)
             }
         case .systemLarge:
             VStack(spacing: 0) {
-                Main(shift: s, today: today, now: now, wide: true).frame(height: 138)
-                    .overlay(alignment: .topTrailing) { SunPath(intervals: today, day: s.start, now: rome.isDate(now, inSameDayAs: s.start) ? now : nil, flat: paint != .fullColor).frame(width: 190, height: 84).padding(.top, 6) }
-                    .padding(.bottom, 12)
-                VStack(spacing: 0) {
-                    ForEach(Array(rows(s, then, 5).enumerated()), id: \.element.date) { _, d in
-                        Rectangle().fill(Ink.gilt.opacity(0.25)).frame(height: 0.6)
-                        line(d, now).frame(maxHeight: .infinity)
-                    }
+                HStack(alignment: .top) {
+                    face(s, today, now)
+                    Spacer(minLength: 8)
+                    Hanging2(cloth: (entry.suits[DayKind(today, on: s.start)] ?? DayKind(today, on: s.start).usual).cloth, width: 78)
                 }
+                .frame(height: 138, alignment: .top)
+                Rail(days: rows(s, 4), entry: entry, wide: 80).padding(.top, 14)
             }
-        default:
-            Main(shift: s, today: today, now: now)
+        default: small(s, today, now)
         }
     }
 
-    /// الأيام بعد يوم النوبة المعروضة
-    private func rows(_ s: Interval, _ then: Interval?, _ n: Int) -> [DayPlan] {
-        Array(entry.week.filter { $0.date > s.start && !rome.isDate($0.date, inSameDayAs: s.start) }.prefix(n))
+    /// على القميص: السطور في عرضه بين طيتي الصدر
+    private func small(_ s: Interval, _ today: [Interval], _ now: Date) -> some View {
+        let working = s.start <= now, full = paint == .fullColor
+        return VStack(spacing: 0) {
+            Text(working ? endsWord : when(s.start, now) + comma + s.period.name).font(.suit(17.5)).foregroundStyle(full ? Ink.soft : .white)
+            Text(ltr(clockText(working ? s.end : s.start))).font(.clock(50)).foregroundStyle(full ? Ink.ink : .white).frame(height: 40)
+            Text(money(today, now)).font(.suit(20, .semi)).foregroundStyle(full ? Ink.wine : .white).padding(.top, 1)
+        }
+        .lineLimit(1).minimumScaleFactor(0.55).multilineTextAlignment(.center)
+        .frame(width: 104).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .padding(.bottom, -2)
+        .accessibilityElement(children: .combine)
     }
-    private func line(_ d: DayPlan, _ now: Date) -> some View {
-        let small = family == .systemMedium
-        let name = Text(when(d.date, now)).font(.kufi(15)).foregroundStyle(Ink.gilt)
-        let times = VStack(alignment: small ? .leading : .trailing, spacing: 0) {
-            if d.isRest { Text(restWord).font(.kufi(14)).foregroundStyle(Color(hex: 0xA9DDBE)) }
-            ForEach(d.intervals.sorted { $0.start < $1.start }, id: \.self) { iv in
-                HStack(spacing: 5) {
-                    Image(systemName: iv.period.icon).font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.gilt)
-                    Text(ltr(iv.text)).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
-                }
+
+    /// الموعد على سواد الخزانة
+    private func face(_ s: Interval, _ today: [Interval], _ now: Date) -> some View {
+        let working = s.start <= now
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(working ? endsWord : when(s.start, now) + comma + s.period.name).font(.suit(19)).foregroundStyle(Ink.ash)
+            Text(ltr(clockText(working ? s.end : s.start))).font(.clock(58)).foregroundStyle(Ink.chalk).frame(height: 47)
+            Text(ltr(s.text)).font(.suit(18)).foregroundStyle(Ink.ash)
+            Text(money(today, now)).font(.suit(22, .semi)).foregroundStyle(Ink.chalk)
+            if working {
+                // يتقدم مع كل تجديد للأداة، كل ربع ساعة
+                ThreadBar(part: now.timeIntervalSince(s.start) / max(1, s.end.timeIntervalSince(s.start)), weight: 2).padding(.top, 5).padding(.trailing, 14)
             }
+            Spacer(minLength: 0)
         }
-        return Group {
-            if small { VStack(alignment: .leading, spacing: 0) { name; times }.frame(maxWidth: .infinity, alignment: .leading) }
-            else { HStack { name; Spacer(minLength: 6); times } }
-        }
-        .lineLimit(1).minimumScaleFactor(0.7)
+        .lineLimit(1).minimumScaleFactor(0.55)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// الأيام بعد يوم النوبة المعروضة
+    private func rows(_ s: Interval, _ n: Int) -> [DayPlan] {
+        Array(entry.week.filter { $0.date > s.start && !rome.isDate($0.date, inSameDayAs: s.start) }.prefix(n))
     }
 
     private func message(_ title: String, _ text: String) -> some View {
         let lock = family == .accessoryInline || family == .accessoryCircular || family == .accessoryRectangular
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: -2) {
             Spacer(minLength: 0)
-            Text(title).font(lock ? .headline : .kufi(24)).foregroundStyle(lock ? .white : Ink.gilt)
+            Text(title).font(.suit(lock ? 19 : 29, .semi)).foregroundStyle(.white)
             if family != .accessoryInline, family != .accessoryCircular {
-                Text(text).font(.footnote).foregroundStyle(.white.opacity(0.9)).minimumScaleFactor(0.8)
+                Text(text).font(.suit(lock ? 15 : 17.5)).foregroundStyle(.white.opacity(0.85)).minimumScaleFactor(0.7)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// بدلة صغيرة للأداة، والعلّاقة الفارغة راحة
+private struct Hanging2: View {
+    let cloth: Cloth?
+    let width: CGFloat
+    var body: some View {
+        Image("Tiny/" + (cloth?.file ?? "hanger")).resizable().scaledToFit().frame(width: width, height: width * 252 / 150)
+            .environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
+    }
+}
+
+/// الأيام القادمة على قضيبها
+private struct Rail: View {
+    let days: [DayPlan]
+    let entry: ShiftEntry
+    let wide: CGFloat
+    var body: some View {
+        ZStack(alignment: .top) {
+            Rectangle().fill(LinearGradient(colors: [.white, Color(hex: 0xB9BCC3), Color(hex: 0x565960), Color(hex: 0x8F9299)], startPoint: .top, endPoint: .bottom)).frame(height: wide * 0.075).padding(.top, wide * 0.13)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(days) { d in
+                    VStack(spacing: -4) {
+                        Hanging2(cloth: entry.attire(d)?.cloth, width: wide).padding(.bottom, 4)
+                        Text(when(d.date, entry.date)).font(.suit(wide * 0.235, .semi)).foregroundStyle(Ink.chalk)
+                        if d.isRest { Text(restWord).font(.suit(wide * 0.20)).foregroundStyle(Ink.ash) }
+                        // المكان في المتوسطة لسطر واحد: من أول اليوم إلى آخره
+                        if wide < 70, let a = d.shifts.first, let b = d.shifts.last { Text(ltr(clockText(a.start) + " - " + clockText(b.end))).font(.suit(wide * 0.20)).foregroundStyle(Ink.ash) }
+                        else { ForEach(d.shifts, id: \.self) { Text(ltr($0.text)).font(.suit(wide * 0.20)).foregroundStyle(Ink.ash) } }
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
     }
 }
 

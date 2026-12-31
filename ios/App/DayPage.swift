@@ -1,173 +1,165 @@
 import SwiftUI
 
-// بطاقة مفتوحة: ترتفع إلى أعلى الشاشة، وتحتها كل ما يخص ذلك اليوم.
-// السحب إلى الأسفل يرجعها، ولمس الكومة في الأسفل كذلك
+// بطاقة اليوم: ورق أبيض مقوّى كدعوات السهرة، تصعد من خلف الحزام وعليها كل ما يخص ذلك اليوم
 
 struct DayPage: View {
     let plan: DayPlan
-    let from: CGRect
-    let size: CGSize
-    let bottom: CGFloat
-    let leaving: Bool
-    let settled: Bool
-    let pile: [CardInfo]
-    let close: () -> Void
-    let open: (Page) -> Void
+    /// صفحات الحزام: تُغلق البطاقة وتفتحها
+    let away: (Page) -> Void
 
-    @EnvironmentObject private var store: Store
-    @ObservedObject private var looks = Looks.shared
-    @ObservedObject private var notes = Notes.shared
-    @State private var up = false
-    private let top: CGFloat = 6
-    private var isToday: Bool { rome.isDateInToday(plan.date) }
-
-    var body: some View {
-        let w = max(0, size.width - 32)
-        ZStack(alignment: .top) {
-            ScrollViewReader { r in
-                ScrollView {
-                    VStack(spacing: 14) {
-                        Group {
-                            if isToday { TodayCard(plan: plan, width: w) } else { DayFace(info: CardInfo(plan, guise: looks[plan.kind]), width: w, live: true) }
-                        }
-                        .shadow(color: .black.opacity(up ? 0.24 : 0), radius: up ? 16 : 6, y: up ? 9 : 0)
-                        .offset(y: up ? 0 : from.minY - top)
-                        .zIndex(2)
-                        .id("top")
-                        .accessibilityIdentifier("open-card")
-                        Details(plan: plan, open: open)
-                            .opacity(leaving ? 0 : 1)
-                            .animation(.easeOut(duration: 0.16), value: leaving)
-                    }
-                    .padding(.horizontal, 16).padding(.top, top).padding(.bottom, 130)
-                }
-                .scrollIndicators(.hidden)
-                .scrollClipDisabled()
-                .modifier(PullToClose(on: settled && !leaving, close: close))
-                .onChange(of: leaving) { _, go in
-                    guard go else { return }
-                    withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) { up = false; r.scrollTo("top", anchor: .top) }
-                }
-            }
-            if !pile.isEmpty, !leaving {
-                let base = HomeView.pileTop(size.height, bottom, 2)
-                ZStack(alignment: .top) {
-                    ForEach(Array(pile.enumerated()), id: \.element.day) { i, c in
-                        let depth = pile.count - 1 - i
-                        DayFace(info: c, width: w).shadow(color: .black.opacity(0.24), radius: 6, y: -1).padding(.vertical, 14).drawingGroup().padding(.vertical, -14)
-                            .scaleEffect(1 - CGFloat(min(depth, 2)) * 0.045, anchor: .top)
-                            .offset(y: HomeView.pileTop(size.height, bottom, depth) - base)
-                    }
-                }
-                .contentShape(Rectangle())
-                .onTapGesture(perform: close)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(tr("ارجع إلى كل البطاقات", "Back to all cards", "Zurück zu allen Karten", "Torna a tutte le schede"))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { close() }
-                .accessibilityIdentifier("pile")
-                .offset(y: base)
-                .transition(.identity)
-            }
-        }
-        .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { up = true } }
-        .accessibilityAction(.escape) { close() }
-    }
-}
-
-// MARK: ما تحت البطاقة
-
-private struct Details: View {
-    let plan: DayPlan
-    let open: (Page) -> Void
     @EnvironmentObject private var store: Store
     @ObservedObject private var changes = Changes.shared
+    @ObservedObject private var attires = Attires.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var over: Page?
     private var isToday: Bool { rome.isDateInToday(plan.date) }
 
     var body: some View {
-        VStack(spacing: 14) {
-            if isToday, let c = changes.on(plan.date).last { changed(c) }
-            if !plan.isRest { LinePanel(plan: plan).modifier(Cascade(turn: 0)) }
-            facts.modifier(Cascade(turn: 1))
-            if !store.crew(plan.date).isEmpty { MatesPanel(plan: plan) { open(.team(plan.date)) }.modifier(Cascade(turn: 2)) }
-            AirPanel(plan: plan).modifier(Cascade(turn: 3))
-            NotePanel(day: plan.date).modifier(Cascade(turn: 4))
-            if !isToday, let c = changes.on(plan.date).last { changed(c).modifier(Cascade(turn: 4)) }
+        ScrollView {
             VStack(spacing: 0) {
-                row("square.and.arrow.up", tr("شارك هذا اليوم", "Share this day", "Diesen Tag teilen", "Condividi questo giorno")) { Poster.share(day: plan) }
-                if !isToday {
-                    Divider().padding(.leading, 66)
-                    row("paintbrush", tr("شكل البطاقة", "Card style", "Kartenstil", "Stile della scheda")) { open(.looks(plan.kind)) }.accessibilityIdentifier("card-look")
+                head
+                if let c = changes.on(plan.date).last { changed(c) }
+                if !plan.isRest { LineList(plan: plan).modifier(Cascade(turn: 0)); rule }
+                facts.modifier(Cascade(turn: 1)); rule
+                if !store.crew(plan.date).isEmpty { Mates(plan: plan) { away(.team(plan.date)) }.modifier(Cascade(turn: 2)); rule }
+                AirList(plan: plan).modifier(Cascade(turn: 3))
+                NoteLine(day: plan.date).modifier(Cascade(turn: 4)); rule
+                VStack(spacing: 0) {
+                    if !plan.isRest {
+                        row(Commute.shared.chosen.icon, tr("الطريق إلى العمل", "Way to work", "Arbeitsweg", "Strada per il lavoro")) { over = .road }.accessibilityIdentifier("card-road")
+                        SeamLine(inset: 52, light: true)
+                    }
+                    row("square.and.arrow.up", tr("شارك هذا اليوم", "Share this day", "Diesen Tag teilen", "Condividi questo giorno")) { Poster.share(day: plan) }
+                    if !plan.isRest {
+                        SeamLine(inset: 52, light: true)
+                        row("scissors", tr("بدلة هذا اليوم", "This day's suit", "Anzug für diesen Tag", "L'abito di questo giorno")) { over = .tailor(plan.kind) }.accessibilityIdentifier("card-look")
+                    }
+                }
+                .modifier(Cascade(turn: 5))
+            }
+            .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 40)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .foregroundStyle(Ink.ink)
+        .background { Paper() }
+        .presentationBackground { Paper() }
+        .presentationCornerRadius(22)
+        .presentationDragIndicator(.visible)
+        .environment(\.colorScheme, .light)
+        .sheet(item: $over) { p in
+            Group {
+                switch p {
+                case .road: RoadPage()
+                case .tailor(let k): TailorPage(kind: k)
+                default: EmptyView()
                 }
             }
-            .panel().modifier(Cascade(turn: 5))
+            .modifier(Tongue()).environment(\.colorScheme, .dark)
         }
+    }
+
+    private var rule: some View { Rectangle().fill(Ink.ink.opacity(0.85)).frame(height: 0.8).padding(.vertical, 18).accessibilityHidden(true) }
+
+    private var head: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: -5) {
+                Text(relativeDayName(plan.date).firstUp).font(.suit(44, .semi, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.6)
+                Text((relativeDayName(plan.date) == dayNames[rome.component(.weekday, from: plan.date) - 1] ? "" : dayNames[rome.component(.weekday, from: plan.date) - 1].firstUp + tr(" ", " ", ", ", " ")) + dayMonth(plan.date)).font(.suit(22)).foregroundStyle(Ink.soft)
+            }
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Hanging(attire: attires.of(plan), width: 74).frame(height: 104, alignment: .top).clipped()
+            DoneButtonLight { dismiss() }
+        }
+        .padding(.top, 8).padding(.bottom, 14)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func row(_ icon: String, _ title: String, _ go: @escaping () -> Void) -> some View {
         Button { tap(); go() } label: {
-            HStack(spacing: 13) {
-                Badge(icon: icon)
-                Text(title).foregroundStyle(.primary)
+            HStack(spacing: 14) {
+                Badge(icon: icon, light: true)
+                Text(title).font(.suit(22))
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Ink.past)
             }
-            .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
+            .padding(.vertical, 8).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
     private func changed(_ c: Change) -> some View {
-        HStack(alignment: .top, spacing: 13) {
-            Badge(icon: "arrow.triangle.2.circlepath")
-            VStack(alignment: .leading, spacing: 3) {
-                Text(tr("الفندق غيّر هذا اليوم", "The hotel changed this day", "Das Hotel hat diesen Tag geändert", "L'hotel ha cambiato questo giorno")).font(.headline)
-                Text(ChangeLine.text(c)).font(.subheadline).foregroundStyle(.secondary)
-                Text(relativeDayName(c.seen).firstUp + comma + dayMonth(c.seen) + comma + ltr(clockText(c.seen))).font(.footnote).foregroundStyle(.tertiary)
+        HStack(alignment: .top, spacing: 12) {
+            Seam(vertical: true).stroke(Ink.thread, style: Seam.stitch(2.2)).frame(width: 4)
+            VStack(alignment: .leading, spacing: -1) {
+                Text(tr("الفندق غيّر هذا اليوم", "The hotel changed this day", "Das Hotel hat diesen Tag geändert", "L'hotel ha cambiato questo giorno")).font(.suit(23, .semi)).foregroundStyle(Ink.wine)
+                Text(ChangeLine.text(c)).font(.suit(20))
+                Text(relativeDayName(c.seen).firstUp + comma + dayMonth(c.seen) + comma + ltr(clockText(c.seen))).font(.suit(17)).foregroundStyle(Ink.soft)
             }
             Spacer(minLength: 0)
         }
-        .padding(14).panel()
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 18)
         .accessibilityElement(children: .combine)
     }
 
     // الأرقام: ساعات اليوم، والأجر، وزيادة العطلة إن كانت
     @ViewBuilder private var facts: some View {
         if plan.isRest {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(tr("يوم لك", "A day for you", "Ein Tag für dich", "Una giornata per te")).font(.headline)
-                Text(tr("لا نوبات في الجدول.", "Nothing on the schedule.", "Keine Schicht im Plan.", "Nessun turno in orario.") + (next.map { " " + $0 } ?? "")).font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(plan.unknown ? tr("لا جدول لهذا اليوم", "No schedule for this day", "Kein Plan für diesen Tag", "Nessun orario per questo giorno") : tr("يوم لك", "A day for you", "Ein Tag für dich", "Una giornata per te")).font(.suit(28, .semi))
+                Text((plan.unknown ? "" : tr("لا نوبات في الجدول. ", "Nothing on the schedule. ", "Keine Schicht im Plan. ", "Nessun turno in orario. ")) + (next ?? "")).font(.suit(21)).foregroundStyle(Ink.soft)
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading).panel()
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            let extra = isHoliday(plan.date) ? store.slips.last { $0.holiday != nil }?.holiday?.rate : nil
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    FactTile(title: tr("ساعات العمل", "Working hours", "Arbeitsstunden", "Ore di lavoro"), value: hoursLabel(plan.hours))
-                    FactTile(title: tr("الأجر بعد الضرائب", "Pay after tax", "Verdienst netto", "Paga netta"), value: euroText(store.earn(plan.hours)), tint: Ink.cash)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 0) {
+                    fact(tr("ساعات العمل", "Working hours", "Arbeitsstunden", "Ore di lavoro"), hoursLabel(plan.hours))
+                    Rectangle().fill(Ink.line).frame(width: 1, height: 52).padding(.horizontal, 16)
+                    fact(tr("الأجر بعد الضرائب", "Pay after tax", "Verdienst netto", "Paga netta"), euroText(store.earn(plan.hours)))
                 }
-                if let extra {
-                    GridRow {
-                        FactTile(title: tr("زيادة العطلة قبل الضرائب", "Holiday bonus before tax", "Feiertagszuschlag brutto", "Maggiorazione festiva lorda"), value: approx(euroText(Int((min(plan.hours, Payslip.contractDay) * extra).rounded())))).gridCellColumns(2)
-                    }
+                if isHoliday(plan.date), let rate = store.slips.last(where: { $0.holiday != nil })?.holiday?.rate {
+                    fact(tr("زيادة العطلة قبل الضرائب", "Holiday bonus before tax", "Feiertagszuschlag brutto", "Maggiorazione festiva lorda"), approx(euroText(Int((min(plan.hours, Payslip.contractDay) * rate).rounded()))))
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+    private func fact(_ t: String, _ v: String) -> some View {
+        VStack(alignment: .leading, spacing: -4) { Text(t).font(.suit(18)).foregroundStyle(Ink.soft); Text(v).font(.suit(32, .semi)) }
+            .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
     private var next: String? {
         store.days.flatMap(\.intervals).filter { $0.start > plan.date }.min { $0.start < $1.start }.map {
-            tr("ترجع إلى العمل ", "Back at work ", "Weiter geht es ", "Torni al lavoro ") + relativeDayName($0.start) + " " + ltr(clockText($0.start)) + tr(".", ".", ".", ".")
+            tr("ترجع إلى العمل ", "Back at work ", "Weiter geht es ", "Torni al lavoro ") + relativeDayName($0.start) + " " + ltr(clockText($0.start)) + "."
         }
+    }
+}
+
+/// ورق مقوّى، وعليه إطار رفيع مضغوط
+struct Paper: View {
+    var body: some View {
+        LinearGradient(colors: [Color(hex: 0xFDFDFC), Color(hex: 0xF1F2F4)], startPoint: .top, endPoint: .bottom)
+            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.black.opacity(0.13), lineWidth: 0.8).padding(9).ignoresSafeArea(edges: .bottom) }
+            .ignoresSafeArea()
+    }
+}
+
+struct DoneButtonLight: View {
+    let go: () -> Void
+    var body: some View {
+        Button(action: go) { Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Ink.ink).frame(width: 36, height: 36).background(.black.opacity(0.07), in: Circle()).contentShape(Circle()) }
+            .buttonStyle(Squeeze(by: 0.9)).accessibilityLabel(tr("إغلاق", "Close", "Schließen", "Chiudi")).accessibilityIdentifier("done")
     }
 }
 
 // MARK: خط اليوم
 
-/// محطات اليوم على خط واحد. ما مضى يمتلئ ذهبًا، والتالي يعدّ
-struct LinePanel: View {
+/// محطات اليوم على خيط واحد. ما مضى مخيط بالأحمر وعليه زره، والتالي يعدّ
+struct LineList: View {
     let plan: DayPlan
     @EnvironmentObject private var store: Store
+    @ObservedObject private var attires = Attires.shared
     @State private var stops: [Station] = []
     @State private var quiet = false
 
@@ -175,18 +167,15 @@ struct LinePanel: View {
         TimelineView(.periodic(from: .now, by: 30)) { t in
             let now = Demo.hour == nil ? t.date : Demo.now
             VStack(alignment: .leading, spacing: 0) {
-                Text(tr("خط يومك", "Your day", "Dein Tag", "La tua giornata")).font(.headline).padding(.bottom, 8)
                 if stops.isEmpty {
-                    ForEach(plan.intervals, id: \.self) { iv in
-                        HStack { Text(iv.period.name); Spacer(); Text(ltr(iv.text)).monospacedDigit() }.frame(minHeight: 44)
+                    ForEach(plan.shifts, id: \.self) { iv in
+                        HStack { Text(iv.period.name); Spacer(); Text(ltr(iv.text)) }.font(.suit(22)).frame(minHeight: 48)
                     }
                     .redacted(reason: .placeholder)
                 }
                 ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in row(s, i, now) }
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .panel()
         }
         .task(id: store.updated + dayKey(plan.date)) {
             quiet = Quiet.on(plan.date)
@@ -197,42 +186,43 @@ struct LinePanel: View {
     private func row(_ s: Station, _ i: Int, _ now: Date) -> some View {
         let past = s.at <= now
         let next = stops.first { $0.at > now }?.id == s.id && rome.isDateInToday(plan.date)
-        let bar = Color(.systemGray4), gold = Color(hex: 0xC9A95A)
         // كم مضى من الطريق إلى المحطة التالية
         let part: CGFloat = {
             guard i + 1 < stops.count, now > s.at else { return 0 }
             return CGFloat(min(1, now.timeIntervalSince(s.at) / max(1, stops[i + 1].at.timeIntervalSince(s.at))))
         }()
-        return HStack(alignment: .top, spacing: 13) {
-            VStack(spacing: 0) {
+        return HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 3) {
                 ZStack {
-                    Circle().fill(past ? gold : Color(.tertiarySystemFill)).frame(width: 34, height: 34)
-                    if next { Circle().strokeBorder(gold, lineWidth: 2).frame(width: 34, height: 34); Pulse(color: gold) }
-                    Image(systemName: past && s.kind != .pause ? "checkmark" : s.icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(past ? .white : next ? gold : .secondary)
+                    if past, s.kind != .pause { Stud(cloth: attires.of(plan)?.cloth ?? .black, size: 24) }
+                    else {
+                        Circle().strokeBorder(next ? Ink.thread : Ink.past.opacity(0.7), style: StrokeStyle(lineWidth: next ? 1.8 : 1.2, dash: next ? [] : [3, 2.6])).frame(width: 26, height: 26)
+                        Image(systemName: s.icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(next ? Ink.thread : Ink.soft)
+                    }
                 }
-                .frame(width: 34, height: 34)
+                .frame(width: 28, height: 28)
                 if i + 1 < stops.count {
                     GeometryReader { g in
                         ZStack(alignment: .top) {
-                            Capsule().fill(bar)
-                            Capsule().fill(gold).frame(height: g.size.height * part)
+                            Seam(vertical: true).stroke(Ink.line, style: Seam.stitch(1.8))
+                            Seam(vertical: true).stroke(Ink.thread, style: Seam.stitch(1.8)).mask(alignment: .top) { Rectangle().frame(height: g.size.height * part) }
                         }
                     }
-                    .frame(width: 3).frame(minHeight: 14).padding(.vertical, 2)
+                    .frame(width: 6).frame(minHeight: 14)
                 }
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(s.title).font(s.kind == .start || s.kind == .end ? .body.weight(.semibold) : .body).foregroundStyle(past && !next ? .secondary : .primary)
-                if next { Text(tr("بعد \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "tra \(spanText(s.at.timeIntervalSince(now)))")).font(.footnote.weight(.semibold)).foregroundStyle(gold) }
-                else if let n = s.note { Text(n).font(.footnote).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: -3) {
+                Text(s.title).font(.suit(22, s.kind == .start || s.kind == .end ? .semi : .medium)).foregroundStyle(past && !next ? Ink.past : Ink.ink)
+                if next { Text(tr("بعد \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "tra \(spanText(s.at.timeIntervalSince(now)))")).font(.suit(19, .semi)).foregroundStyle(Ink.thread) }
+                else if let n = s.note { Text(n).font(.suit(18)).foregroundStyle(Ink.soft) }
                 if s.kind == .wake, s.at > now { hush }
             }
-            .padding(.top, 6).padding(.bottom, 12)
+            .padding(.top, 0).padding(.bottom, 15)
             Spacer(minLength: 6)
             if s.kind != .pause {
-                Text(ltr(clockText(s.at))).font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(s.kind == .wake && quiet ? .tertiary : past && !next ? .secondary : .primary)
-                    .strikethrough(s.kind == .wake && quiet).padding(.top, 5)
+                Text(ltr(clockText(s.at))).font(.suit(27, .semi))
+                    .foregroundStyle(s.kind == .wake && quiet || past && !next ? Ink.past : Ink.ink)
+                    .strikethrough(s.kind == .wake && quiet)
             }
         }
         .accessibilityElement(children: .combine)
@@ -246,27 +236,19 @@ struct LinePanel: View {
             Quiet.set(plan.date, quiet)
             finish { await Store.shared.schedule() }
         } label: {
-            Label(quiet ? tr("لن يرنّ هذا اليوم", "Won't ring this day", "Klingelt an dem Tag nicht", "Quel giorno non suona") : tr("أسكته هذا اليوم فقط", "Mute it this day only", "Nur an dem Tag stumm", "Silenzia solo quel giorno"), systemImage: quiet ? "bell.slash.fill" : "bell.fill").font(.footnote.weight(.medium))
+            Label { Text(quiet ? tr("لن يرنّ هذا اليوم", "Won't ring this day", "Klingelt an dem Tag nicht", "Quel giorno non suona") : tr("أسكته هذا اليوم فقط", "Mute it this day only", "Nur an dem Tag stumm", "Silenzia solo quel giorno")).font(.suit(18)) }
+                icon: { Image(systemName: quiet ? "bell.slash.fill" : "bell.fill").font(.system(size: 12, weight: .semibold)) }
+                .foregroundStyle(quiet ? Ink.card : Ink.ink).padding(.horizontal, 12).frame(minHeight: 34)
+                .background(quiet ? AnyShapeStyle(Ink.ink) : AnyShapeStyle(.black.opacity(0.07)), in: Capsule()).contentShape(Capsule())
         }
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).padding(.top, 5)
+        .buttonStyle(Squeeze()).padding(.top, 8)
         .accessibilityIdentifier("hush")
-    }
-}
-
-/// دائرة تتسع وتذوب حول المحطة التالية
-private struct Pulse: View {
-    let color: Color
-    @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var on = false
-    var body: some View {
-        Circle().stroke(color, lineWidth: 2).frame(width: 34, height: 34).scaleEffect(on ? 1.55 : 1).opacity(on ? 0 : 0.7)
-            .onAppear { guard !calm, !Demo.still else { return }; withAnimation(.easeOut(duration: 1.7).repeatForever(autoreverses: false)) { on = true } }
     }
 }
 
 // MARK: من معك
 
-private struct MatesPanel: View {
+private struct Mates: View {
     let plan: DayPlan
     let open: () -> Void
     @EnvironmentObject private var store: Store
@@ -275,60 +257,60 @@ private struct MatesPanel: View {
         Button { tap(); open() } label: {
             VStack(alignment: .leading, spacing: 11) {
                 HStack {
-                    Text(plan.isRest ? tr("في العمل ذلك اليوم", "Working that day", "An dem Tag im Dienst", "Al lavoro quel giorno") : tr("يعملون معك", "Working with you", "Arbeiten mit dir", "Lavorano con te")).font(.headline)
+                    Text(plan.isRest ? tr("في العمل ذلك اليوم", "Working that day", "An dem Tag im Dienst", "Al lavoro quel giorno") : tr("يعملون معك", "Working with you", "Arbeiten mit dir", "Lavorano con te")).font(.suit(25, .semi))
                     Spacer()
-                    Text(loc("\(list.count)")).font(.system(.headline, design: .rounded)).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    Text(loc("\(list.count)")).font(.suit(25, .semi))
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Ink.past)
                 }
                 if list.isEmpty {
-                    Text(tr("لا أحد في وقتك", "Nobody during your hours", "Niemand in deiner Zeit", "Nessuno nel tuo orario")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(tr("لا أحد في وقتك", "Nobody during your hours", "Niemand in deiner Zeit", "Nessuno nel tuo orario")).font(.suit(20)).foregroundStyle(Ink.soft)
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 14) {
+                        HStack(spacing: 9) {
                             ForEach(list) { m in
-                                VStack(spacing: 5) {
-                                    Ringed(name: m.name, part: plan.hours > 0 ? m.shared(plan.intervals) / plan.hours : 1)
-                                    Text(m.name).font(.footnote.weight(.medium)).lineLimit(1)
-                                    if !plan.isRest { Text(hoursLabel(m.shared(plan.intervals))).font(.caption2).foregroundStyle(.secondary) }
+                                VStack(spacing: 1) {
+                                    NameTag(name: m.name, size: 19)
+                                    if !plan.isRest { Text(hoursLabel(m.shared(plan.intervals))).font(.suit(17)).foregroundStyle(Ink.soft) }
                                 }
-                                .frame(minWidth: 54)
                             }
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 2)      // حافة الحلقة لا تُقص
+                        .padding(.horizontal, 24).padding(.vertical, 3)
                     }
-                    .padding(.horizontal, -16)
+                    .padding(.horizontal, -24)
                 }
             }
-            .foregroundStyle(.primary).padding(16).panel().contentShape(Rectangle())
+            .contentShape(Rectangle())
         }
-        .buttonStyle(Squeeze(by: 0.985))
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("mates")
     }
 }
 
-/// أول حرف من الاسم، وحوله قوس بقدر ما تعملان معًا
-struct Ringed: View {
+/// شارة الاسم التي يعلّقها موظفو الفندق: معدن مصقول والاسم محفور
+struct NameTag: View {
     let name: String
-    let part: Double
-    var side: CGFloat = 50
-    @State private var on = false
+    var size: CGFloat = 19
+    var me = false
     var body: some View {
-        ZStack {
-            Circle().stroke(Color(.systemGray5), lineWidth: 3.5)
-            Circle().trim(from: 0, to: on ? min(1, part) : 0).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round)).rotationEffect(.degrees(-90))
-            Text(String(name.prefix(1))).font(.system(size: side * 0.40, weight: .semibold, design: .rounded)).foregroundStyle(Color.accentColor)
-        }
-        .frame(width: side, height: side)
-        .onAppear { withAnimation(.spring(duration: 0.8, bounce: 0.1).delay(0.25)) { on = true } }
-        .accessibilityHidden(true)
+        Text(name).font(.suit(size, .semi)).foregroundStyle(me ? .white : Color(hex: 0x1B1C20)).lineLimit(1).minimumScaleFactor(0.6)
+            .shadow(color: me ? .clear : .white.opacity(0.7), radius: 0, y: 0.8)
+            .padding(.horizontal, size * 0.55).padding(.vertical, size * 0.10)
+            .frame(minWidth: size * 2.9)
+            .background {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(me ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x3A3B41), Color(hex: 0x0C0C0E)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                             : AnyShapeStyle(LinearGradient(stops: [.init(color: Color(hex: 0xFAFAFB), location: 0), .init(color: Color(hex: 0xC4C7CE), location: 0.45), .init(color: Color(hex: 0xE4E6EA), location: 0.62), .init(color: Color(hex: 0xA5A8B1), location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(me ? 0.5 : 1), .black.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8) }
+                    .shadow(color: .black.opacity(0.35), radius: 2, y: 1.5)
+            }
     }
 }
 
 // MARK: الجو
 
-/// الجو في كل ساعة من يومك، وساعات العمل بخط تحتها
-private struct AirPanel: View {
+/// الجو في كل ساعة من يومك، وساعات العمل مخيطة تحتها
+private struct AirList: View {
     let plan: DayPlan
     private var hours: [(h: Int, air: Air)] {
         let day = rome.startOfDay(for: plan.date)
@@ -337,53 +319,57 @@ private struct AirPanel: View {
     var body: some View {
         let l = hours
         if l.count > 3, let lo = l.map(\.air.degrees).min(), let hi = l.map(\.air.degrees).max() {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(tr("الجو في العمل", "Weather at work", "Wetter bei der Arbeit", "Meteo al lavoro")).font(.headline)
+                    Text(tr("الجو في العمل", "Weather at work", "Wetter bei der Arbeit", "Meteo al lavoro")).font(.suit(25, .semi))
                     Spacer()
-                    Text(tr("من ", "", "", "da ") + ltr("\(lo)°") + tr(" إلى ", " to ", " bis ", " a ") + ltr("\(hi)°")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(tr("من ", "", "", "da ") + ltr("\(lo)°") + tr(" إلى ", " to ", " bis ", " a ") + ltr("\(hi)°")).font(.suit(20)).foregroundStyle(Ink.soft)
                 }
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(l, id: \.h) { x in
                         let on = plan.intervals.contains { dayHour($0.start, in: plan.date) <= Double(x.h) + 1 && dayHour($0.end, in: plan.date) >= Double(x.h) }
-                        VStack(spacing: 6) {
-                            Text(loc("\(x.h % 12 == 0 ? 12 : x.h % 12)")).font(.caption).foregroundStyle(.secondary)
-                            Image(systemName: x.air.icon).symbolRenderingMode(.hierarchical).font(.system(size: 17)).foregroundStyle(Color.accentColor).frame(height: 22)
-                            Text(x.air.heat).font(.system(.footnote, design: .rounded).weight(.semibold)).monospacedDigit()
-                            Capsule().fill(on ? Color(hex: 0xC9A95A) : .clear).frame(height: 3).padding(.horizontal, 5)
+                        VStack(spacing: 3) {
+                            Text(loc("\(x.h % 12 == 0 ? 12 : x.h % 12)")).font(.suit(17)).foregroundStyle(Ink.soft)
+                            Image(systemName: x.air.icon).symbolRenderingMode(.hierarchical).font(.system(size: 16)).frame(height: 22)
+                            Text(x.air.heat).font(.suit(19, .semi))
+                            Seam().stroke(on ? Ink.thread : .clear, style: Seam.stitch(2)).frame(height: 3)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
-                .environment(\.layoutDirection, .leftToRight)       // من الصباح إلى الليل، كالقوس فوقها
+                .environment(\.layoutDirection, .leftToRight)       // من الصباح إلى الليل
                 if !plan.isRest {
-                    HStack(spacing: 6) { Capsule().fill(Color(hex: 0xC9A95A)).frame(width: 16, height: 3); Text(tr("ساعات عملك", "Your working hours", "Deine Arbeitszeit", "Le tue ore di lavoro")).font(.caption).foregroundStyle(.secondary) }
+                    HStack(spacing: 7) { Seam().stroke(Ink.thread, style: Seam.stitch(2)).frame(width: 24, height: 3); Text(tr("ساعات عملك", "Your working hours", "Deine Arbeitszeit", "Le tue ore di lavoro")).font(.suit(17)).foregroundStyle(Ink.soft) }
                 }
             }
-            .padding(16).panel()
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityElement(children: .combine)
+            Rectangle().fill(Ink.ink.opacity(0.85)).frame(height: 0.8).padding(.vertical, 18).accessibilityHidden(true)
         }
     }
 }
 
 // MARK: ملاحظتك
 
-private struct NotePanel: View {
+private struct NoteLine: View {
     let day: Date
     @ObservedObject private var notes = Notes.shared
     @Environment(\.scenePhase) private var phase
     @State private var text = ""
     @FocusState private var typing: Bool
     var body: some View {
-        HStack(alignment: .top, spacing: 13) {
-            Badge(icon: "note.text")
-            TextField(tr("اكتب ملاحظة لهذا اليوم", "Write a note for this day", "Notiz für diesen Tag", "Scrivi una nota per questo giorno"), text: $text, axis: .vertical)
-                .lineLimit(1...5).focused($typing).submitLabel(.done).padding(.vertical, 9)
-                .onChange(of: text) { _, t in if t.contains("\n") { text = t.replacingOccurrences(of: "\n", with: ""); typing = false } }
-                .accessibilityIdentifier("note")
-            if typing { Button { typing = false } label: { Image(systemName: "checkmark.circle.fill").font(.title2) }.padding(.top, 6) }
+        HStack(alignment: .top, spacing: 14) {
+            Badge(icon: "pencil.line", light: true)
+            VStack(spacing: 2) {
+                TextField("", text: $text, prompt: Text(tr("اكتب ملاحظة لهذا اليوم", "Write a note for this day", "Notiz für diesen Tag", "Scrivi una nota per questo giorno")).foregroundStyle(Ink.past), axis: .vertical)
+                    .font(.suit(22)).tint(Ink.thread)
+                    .lineLimit(1...5).focused($typing).submitLabel(.done).padding(.top, 5)
+                    .onChange(of: text) { _, t in if t.contains("\n") { text = t.replacingOccurrences(of: "\n", with: ""); typing = false } }
+                    .accessibilityLabel(tr("ملاحظة", "Note", "Notiz", "Nota")).accessibilityIdentifier("note")
+                SeamLine(light: true)
+            }
+            if typing { Button { typing = false } label: { Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Ink.ink) }.padding(.top, 5) }
         }
-        .padding(.horizontal, 14).padding(.vertical, 9).panel()
         .contentShape(Rectangle())
         .onTapGesture { typing = true }
         .onAppear { text = notes[day] }

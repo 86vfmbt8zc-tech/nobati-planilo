@@ -1,7 +1,6 @@
 import SwiftUI
 
-// الإعدادات: رأس من القماش وعليه الشعار، وشريط تطبيقات أمين يتحرك، ثم أربعة أبواب.
-// كل قسم يجيب على سؤال واحد، وتحته سطر يشرح ما يفعله
+// الإعدادات: داخل السترة، حيث تُخاط علامتها. أربعة أبواب، وكل قسم يجيب على سؤال واحد، وتحته سطر يشرح ما يفعله
 
 struct Portal: View {
     enum Part: String, CaseIterable { case alerts, places, looks, about
@@ -17,14 +16,19 @@ struct Portal: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("lang") private var lang = Lang.ar.rawValue
     @State private var part = Part.first
-    @Namespace private var line
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    head
-                    Ribbon()
+                    VStack(spacing: -6) {
+                        Text(appName).font(.suit(46, .semi, relativeTo: .largeTitle)).foregroundStyle(Ink.chalk)
+                        Text(tr("نوبات العمل والراتب", "Shifts and pay", "Schichten und Gehalt", "Turni e stipendio")).font(.suit(20)).foregroundStyle(Ink.ash)
+                    }
+                    .padding(.horizontal, 44).padding(.top, 10).padding(.bottom, 18).label(8)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .accessibilityElement(children: .combine)
+                    .padding(.top, 10).padding(.bottom, 16)
                     tabs
                     Group {
                         switch part {
@@ -34,36 +38,18 @@ struct Portal: View {
                         case .about: AboutPart()
                         }
                     }
-                    .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 40)
+                    .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 40)
                     .id(part).transition(.opacity)
                 }
                 .id(lang)           // تغيّرت اللغة: يُرسم كل شيء من جديد، والتبويب يبقى نفسه
             }
-            .background(Color(.systemGroupedBackground))
-            .headless()
+            .scrollIndicators(.hidden)
+            .background { Lining() }
             .navigationTitle(tr("الإعدادات", "Settings", "Einstellungen", "Impostazioni")).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-                ToolbarItem(placement: .topBarTrailing) { DoneButton { dismiss() } }
-            }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { DoneButton { dismiss() } } }
         }
-    }
-
-    private var head: some View {
-        VStack(spacing: 0) {
-            LiveCrest(side: 124)
-            Text(appName).font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
-            Text(tr("نوبات العمل والراتب", "Shifts and pay", "Schichten und Gehalt", "Turni e stipendio")).font(.subheadline).foregroundStyle(.white.opacity(0.92))
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .frame(maxWidth: .infinity).padding(.top, -38).padding(.bottom, 18)
-        .background {
-            Color.clear.overlay { Image("Cloth").resizable().scaledToFill() }
-                .overlay { LinearGradient(colors: [.clear, .black.opacity(0.22)], startPoint: .center, endPoint: .bottom) }
-                .clipped().padding(.top, -640)
-        }
-        .overlay(alignment: .bottom) { Rectangle().fill(Ink.gilt).frame(height: 2) }
-        .accessibilityElement(children: .combine)
+        .presentationBackground { Lining() }
+        .presentationCornerRadius(30)
     }
 
     private var tabs: some View {
@@ -71,16 +57,17 @@ struct Portal: View {
             ForEach(Part.allCases, id: \.self) { p in
                 let on = p == part
                 Button { tap(); withAnimation(.snappy(duration: 0.28)) { part = p } } label: {
-                    Text(p.name).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.65)
-                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 46)
-                        .overlay(alignment: .bottom) { if on { Capsule().fill(Color.accentColor).frame(height: 3).padding(.horizontal, 12).matchedGeometryEffect(id: "line", in: line) } }
-                        .contentShape(Rectangle())
+                    VStack(spacing: 0) {
+                        Text(p.name).font(.suit(22, on ? .semi : .medium)).foregroundStyle(on ? Ink.chalk : Ink.ash).lineLimit(1).minimumScaleFactor(0.6)
+                        Circle().fill(Ink.thread).frame(width: 6, height: 6).opacity(on ? 1 : 0)
+                    }
+                    .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("part-" + p.rawValue).accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(.horizontal, 8)
-        .background(alignment: .bottom) { Divider() }
+        .background(alignment: .bottom) { SeamLine() }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
@@ -90,67 +77,6 @@ private extension Portal.Part {
         if let p = UserDefaults.standard.string(forKey: "part").flatMap(Portal.Part.init) { return p }
         #endif
         return .alerts
-    }
-}
-
-// MARK: الشريط المتحرك
-
-/// بطاقة في الشريط. كلها من صنع أمين، ولا شعار هنا لجهة حقيقية
-private struct House: Identifiable {
-    let id: String, name: String, line: String, top: Color, low: Color
-    static var all: [House] { [
-        House(id: "HouseMinistry", name: tr("وزارة البرمجة والتعريب", "Ministry of Code and Arabization", "Ministerium für Code und Arabisierung", "Ministero del Codice e dell'Arabizzazione"), line: tr("برامج تتكلم العربية", "Software that speaks Arabic", "Software, die Arabisch spricht", "Programmi che parlano arabo"), top: Color(hex: 0x12684C), low: Color(hex: 0x07382A)),
-        House(id: "HouseHolding", name: tr("الظاهري هولدينغز", "Dhahri Holdings", "Dhahri Holdings", "Dhahri Holdings"), line: tr("سيارات، عقارات، أصول رقمية", "Cars, property, digital assets", "Autos, Immobilien, digitale Werte", "Auto, immobili, beni digitali"), top: Color(hex: 0x1F359A), low: Color(hex: 0x0F1A62)),
-        House(id: "HouseKhazna", name: tr("خزنة", "Khazna", "Khazna", "Khazna"), line: tr("وثائقك خلف وجهك", "Your documents, behind your face", "Deine Dokumente hinter deinem Gesicht", "I tuoi documenti, dietro il tuo volto"), top: Color(hex: 0x7E1218), low: Color(hex: 0x40040A)),
-        House(id: "HouseAlpha", name: tr("ألفا", "Alpha", "Alpha", "Alpha"), line: tr("تطبيقات صُنعت باليد", "Apps made by hand", "Von Hand gemachte Apps", "App fatte a mano"), top: Color(hex: 0x3A3F4A), low: Color(hex: 0x15171C)),
-        House(id: "HouseHisn", name: tr("حصن", "Hisn", "Hisn", "Hisn"), line: tr("الحاسوب من هاتفك", "Your computer, from your phone", "Dein Computer vom Handy aus", "Il computer dal telefono"), top: Color(hex: 0x604026), low: Color(hex: 0x2C1C10))
-    ] }
-}
-
-/// البطاقات تمر من اليسار إلى اليمين بلا توقف. لا يُعاد رسمها، يتغيّر مكانها فقط
-private struct Ribbon: View {
-    @Environment(\.accessibilityReduceMotion) private var calm
-    @Environment(\.scenePhase) private var phase
-    @State private var began = Date()
-    private static let wide: CGFloat = 268, gap: CGFloat = 10, speed = 30.0
-
-    var body: some View {
-        Color(.secondarySystemGroupedBackground).frame(height: 112)
-            .overlay(alignment: .leading) {
-                TimelineView(.animation(paused: calm || Demo.still || phase != .active)) { t in Lane().equatable().offset(x: place(t.date)) }
-            }
-            .environment(\.layoutDirection, .leftToRight)
-            .clipped().allowsHitTesting(false)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(House.all.map(\.name).joined(separator: comma))
-    }
-    private func place(_ d: Date) -> CGFloat {
-        let lap = Double(Self.wide + Self.gap) * Double(House.all.count)
-        return CGFloat(20 - 2 * lap + (max(0, d.timeIntervalSince(began)) * Self.speed).truncatingRemainder(dividingBy: lap))
-    }
-
-    private struct Lane: View, Equatable {
-        nonisolated static func == (a: Lane, b: Lane) -> Bool { true }
-        var body: some View {
-            HStack(spacing: Ribbon.gap) { ForEach(0..<3, id: \.self) { _ in ForEach(House.all) { card($0) } } }.fixedSize()
-        }
-        private func card(_ h: House) -> some View {
-            HStack(spacing: 11) {
-                Image(h.id).resizable().frame(width: 62, height: 62)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(h.name).font(Lang.now == .ar ? .headline : .subheadline.weight(.semibold)).lineLimit(Lang.now == .ar ? 1 : 2)
-                    Text(h.line).font(.footnote).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
-                }
-                .minimumScaleFactor(0.62)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.white).padding(.horizontal, 12)
-            .frame(width: Ribbon.wide, height: 86)
-            .background(LinearGradient(colors: [h.top, h.low], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ink.gilt.opacity(0.4), lineWidth: 1) }
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .environment(\.layoutDirection, Lang.now.rtl ? .rightToLeft : .leftToRight)
-        }
     }
 }
 
@@ -165,12 +91,12 @@ private struct Block<Rows: View>: View {
         VStack(alignment: .leading, spacing: 9) {
             Heading(title)
             VStack(spacing: 0) { rows }.panel()
-            if let foot { Text(foot).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 6) }
+            if let foot { Text(foot).font(.suit(18)).foregroundStyle(Ink.ash).padding(.horizontal, 6) }
         }
         .padding(.bottom, 24)
     }
 }
-private struct Split: View { var body: some View { Divider().padding(.leading, 67) } }
+private struct Split: View { var body: some View { SeamLine(inset: 65) } }
 
 private struct Row<Tail: View>: View {
     let icon: String, title: String
@@ -179,9 +105,9 @@ private struct Row<Tail: View>: View {
     var body: some View {
         HStack(spacing: 13) {
             Badge(icon: icon)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: -2) {
+                Text(title).font(.suit(22)).foregroundStyle(Ink.chalk)
+                if let note { Text(note).font(.suit(18)).foregroundStyle(Ink.ash) }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
@@ -194,11 +120,11 @@ private struct Switch: View {
     let icon: String, title: String
     @Binding var on: Bool
     var body: some View {
-        Toggle(isOn: $on) { HStack(spacing: 13) { Badge(icon: icon); Text(title).multilineTextAlignment(.leading) } }
-            .tint(.accentColor).padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 60)
+        Toggle(isOn: $on) { HStack(spacing: 13) { Badge(icon: icon); Text(title).font(.suit(22)).foregroundStyle(Ink.chalk).multilineTextAlignment(.leading) } }
+            .toggleStyle(Buttoned()).padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 60)
     }
 }
-/// خيارات قليلة متجاورة، والمختار بلون القماش
+/// خيارات قليلة متجاورة، والمختار قطعة من القميص
 private struct Choice<T: Hashable>: View {
     let icon: String, title: String
     let list: [(T, String)]
@@ -206,28 +132,28 @@ private struct Choice<T: Hashable>: View {
     @Namespace private var chip
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 13) { Badge(icon: icon); Text(title) }
+            HStack(spacing: 13) { Badge(icon: icon); Text(title).font(.suit(22)).foregroundStyle(Ink.chalk) }
             HStack(spacing: 6) {
                 ForEach(Array(list.enumerated()), id: \.offset) { _, x in
                     let on = x.0 == pick
                     Button { guard !on else { return }; UISelectionFeedbackGenerator().selectionChanged(); withAnimation(.snappy(duration: 0.26)) { pick = x.0 } } label: {
-                        Text(x.1).font(.subheadline.weight(on ? .semibold : .regular)).foregroundStyle(on ? Ink.gilt : .primary).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(x.1).font(.suit(20.5, on ? .semi : .medium)).foregroundStyle(on ? Ink.ink : Ink.ash).lineLimit(1).minimumScaleFactor(0.65)
                             .frame(maxWidth: .infinity).frame(height: 38)
-                            .background { if on { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Hue.petrol.tone.top.color).matchedGeometryEffect(id: "chip", in: chip) } }
+                            .background { if on { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(LinearGradient(colors: [.white, Color(hex: 0xDADCE1)], startPoint: .top, endPoint: .bottom)).matchedGeometryEffect(id: "chip", in: chip) } }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            .padding(4).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .padding(4).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
     }
 }
-private struct Go: View { var body: some View { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) } }
+private struct Go: View { var body: some View { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Ink.dim) } }
 private struct Tick: View {
     let on: Bool
-    var body: some View { Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").font(.title3).foregroundStyle(on ? Color.green : Color.secondary) }
+    var body: some View { Group { if on { Stud(size: 22) } else { Image(systemName: "plus.circle").font(.title3).foregroundStyle(Ink.ash) } } }
 }
 
 // MARK: التنبيهات
@@ -253,9 +179,9 @@ private struct AlertsPart: View {
                     Split()
                     HStack(spacing: 12) {
                         round("minus", store.wakeMinutes > 30) { store.wakeMinutes -= 5 }
-                        VStack(spacing: 0) {
-                            Text(minutesText(store.wakeMinutes)).font(.system(.title2, design: .rounded).weight(.bold)).contentTransition(.numericText(value: Double(store.wakeMinutes)))
-                            Text(tr("قبل النوبة", "before the shift", "vor der Schicht", "prima del turno")).font(.footnote).foregroundStyle(.secondary)
+                        VStack(spacing: -5) {
+                            Text(minutesText(store.wakeMinutes)).font(.suit(31, .semi)).foregroundStyle(Ink.chalk).contentTransition(.numericText(value: Double(store.wakeMinutes)))
+                            Text(tr("قبل النوبة", "before the shift", "vor der Schicht", "prima del turno")).font(.suit(18)).foregroundStyle(Ink.ash)
                         }
                         .frame(maxWidth: .infinity)
                         round("plus", store.wakeMinutes < 150) { store.wakeMinutes += 5 }
@@ -317,7 +243,7 @@ private struct AlertsPart: View {
 
     private func round(_ icon: String, _ can: Bool, _ go: @escaping () -> Void) -> some View {
         Button { tap(); withAnimation(.snappy(duration: 0.2)) { go() } } label: {
-            Image(systemName: icon).font(.system(size: 17, weight: .bold)).foregroundStyle(can ? Ink.gilt : .secondary).frame(width: 48, height: 48).background(can ? Hue.petrol.tone.top.color : Color(.tertiarySystemFill), in: Circle())
+            Cuff(icon: icon, side: 48).opacity(can ? 1 : 0.4)
         }
         .buttonStyle(Squeeze(by: 0.9)).disabled(!can)
         .accessibilityLabel(icon == "plus" ? tr("أبكر بخمس دقائق", "Five minutes earlier", "Fünf Minuten früher", "Cinque minuti prima") : tr("أبعد بخمس دقائق", "Five minutes later", "Fünf Minuten später", "Cinque minuti dopo"))
@@ -363,8 +289,9 @@ private struct PlacesPart: View {
             Block(title: tr("الفريق", "Team", "Team", "Team"), foot: tr("المفتاح يفتح نوباتك وجدول زملائك.", "The key opens your shifts and your colleagues' schedule.", "Der Schlüssel öffnet deine Schichten und den Plan deiner Kollegen.", "La chiave apre i tuoi turni e l'orario dei colleghi.")) {
                 HStack(spacing: 13) {
                     Badge(icon: "key.fill")
-                    Text(tr("مفتاح الفريق", "Team key", "Team-Schlüssel", "Chiave del team"))
+                    Text(tr("مفتاح الفريق", "Team key", "Team-Schlüssel", "Chiave del team")).font(.suit(22)).foregroundStyle(Ink.chalk)
                     SecureField(tr("الصق المفتاح", "Paste the key", "Schlüssel einfügen", "Incolla la chiave"), text: $store.teamKey)
+                        .font(.suit(20)).foregroundStyle(Ink.chalk).tint(Ink.thread)
                         .multilineTextAlignment(.trailing).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onSubmit { Task { await store.refresh() } }
                 }
@@ -403,35 +330,26 @@ private struct PlacesPart: View {
 
 private struct LooksPart: View {
     @State private var calendar = PhoneCalendar.on
-    @State private var icon = UIApplication.shared.alternateIconName
     @State private var lang = Lang.now
 
     var body: some View {
         VStack(spacing: 0) {
             Block(title: tr("اللغة", "Language", "Sprache", "Lingua")) {
                 ForEach(Array(Lang.allCases.enumerated()), id: \.element) { i, l in
-                    if i > 0 { Divider().padding(.leading, 16) }
+                    if i > 0 { SeamLine() }
                     Button { guard l != Lang.now else { return }; tap(); lang = l; Language.choose(l) } label: {
                         HStack {
-                            Text(Language.name(l)).fontWeight(l == lang ? .semibold : .regular)
+                            Text(Language.name(l)).font(.suit(22, l == lang ? .semi : .medium)).foregroundStyle(l == lang ? Ink.chalk : Ink.ash)
                             Spacer()
-                            if l == lang { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor) }
+                            if l == lang { Stud(size: 20) }
                         }
                         .padding(.horizontal, 16).frame(minHeight: 50).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("lang-" + l.rawValue).accessibilityAddTraits(l == lang ? .isSelected : [])
                 }
             }
-            Block(title: tr("الأيقونة", "App icon", "App-Symbol", "Icona")) {
-                HStack(spacing: 22) {
-                    face("IconGold", nil, tr("الشعار الذهبي", "Gold emblem", "Goldenes Emblem", "Emblema dorato"))
-                    face("IconTuxedo", "Tuxedo", tr("بدلة الفندق", "Hotel tuxedo", "Hotel-Smoking", "Smoking dell'hotel"))
-                    Spacer(minLength: 0)
-                }
-                .padding(18)
-            }
-            Block(title: tr("البطاقات والأداة", "Cards and widget", "Karten und Widget", "Schede e widget"), foot: tr("تُكتب النوبات في روزنامة خاصة اسمها ميقات.", "Shifts go into their own calendar, called ميقات.", "Die Schichten stehen in einem eigenen Kalender namens ميقات.", "I turni vanno in un calendario a parte, chiamato ميقات.")) {
-                NavigationLink { LooksBody(kind: .whole).background(Color(.systemGroupedBackground)).navigationTitle(LooksPage.title).navigationBarTitleDisplayMode(.inline) } label: { Row(icon: "paintbrush.fill", title: tr("شكل البطاقات", "Card style", "Kartenstil", "Stile delle schede")) { Go() } }.buttonStyle(.plain)
+            Block(title: tr("البدلات والأداة", "Suits and widget", "Anzüge und Widget", "Abiti e widget"), foot: tr("تُكتب النوبات في روزنامة خاصة اسمها ميقات.", "Shifts go into their own calendar, called ميقات.", "Die Schichten stehen in einem eigenen Kalender namens ميقات.", "I turni vanno in un calendario a parte, chiamato ميقات.")) {
+                NavigationLink { TailorBody(kind: .whole).background { Lining() }.navigationTitle(TailorPage.title).navigationBarTitleDisplayMode(.inline) } label: { Row(icon: "scissors", title: TailorPage.title, note: tr("بدلة كل يوم ووردتها", "Each day's suit and flower", "Anzug und Blume für jeden Tag", "L'abito e il fiore di ogni giorno")) { Go() } }.buttonStyle(.plain)
                 Split()
                 NavigationLink { WidgetGuide() } label: { Row(icon: "square.grid.2x2.fill", title: tr("أداة الشاشة الرئيسية", "Home Screen widget", "Widget für den Home-Bildschirm", "Widget per la schermata Home")) { Go() } }.buttonStyle(.plain)
                 Split()
@@ -443,21 +361,6 @@ private struct LooksPart: View {
         }
     }
 
-    private func face(_ image: String, _ name: String?, _ title: String) -> some View {
-        let on = icon == name
-        return Button {
-            guard !on else { return }
-            tap()
-            UIApplication.shared.setAlternateIconName(name) { e in Task { @MainActor in if e == nil { withAnimation(.snappy) { icon = name } } else { haptic(.error) } } }
-        } label: {
-            VStack(spacing: 8) {
-                Image(image).resizable().frame(width: 74, height: 74).clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                    .overlay { if on { RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(Color(hex: 0xC9A95A), lineWidth: 2.5).padding(-5) } }
-                Text(title).font(.footnote.weight(on ? .semibold : .regular)).foregroundStyle(on ? .primary : .secondary)
-            }
-        }
-        .buttonStyle(Squeeze(by: 0.94)).accessibilityLabel(title).accessibilityAddTraits(on ? .isSelected : [])
-    }
 }
 
 /// كيف تُضاف الأداة، مرسومة خطوة خطوة
@@ -466,30 +369,30 @@ private struct WidgetGuide: View {
         ScrollView {
             VStack(spacing: 14) {
                 step(1, tr("اضغط مطوّلًا على مكان فارغ في الشاشة الرئيسية", "Touch and hold an empty spot on the Home Screen", "Halte eine leere Stelle auf dem Home-Bildschirm gedrückt", "Tieni premuto un punto vuoto della schermata Home")) { phone { ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.22)) } } finger: { true } }
-                step(2, tr("المس «تعديل» في الأعلى، ثم «إضافة أداة»", "Tap Edit at the top, then Add Widget", "Tippe oben auf „Bearbeiten“, dann auf „Widget hinzufügen“", "Tocca Modifica in alto, poi Aggiungi widget")) { phone { Capsule().fill(Ink.gilt).frame(height: 12).gridCellColumns(3); ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.22)) } } finger: { false } }
-                step(3, tr("ابحث عن ميقات واختر المقاس", "Search for Miqat and pick a size", "Suche nach Miqat und wähle eine Größe", "Cerca Miqat e scegli la dimensione")) { Image("IconGold").resizable().frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                step(2, tr("المس «تعديل» في الأعلى، ثم «إضافة أداة»", "Tap Edit at the top, then Add Widget", "Tippe oben auf „Bearbeiten“, dann auf „Widget hinzufügen“", "Tocca Modifica in alto, poi Aggiungi widget")) { phone { Capsule().fill(Ink.card).frame(height: 12).gridCellColumns(3); ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.22)) } } finger: { false } }
+                step(3, tr("ابحث عن ميقات واختر المقاس", "Search for Miqat and pick a size", "Suche nach Miqat und wähle eine Größe", "Cerca Miqat e scegli la dimensione")) { Image("IconTuxedo").resizable().frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
             }
             .padding(16)
         }
-        .background(Color(.systemGroupedBackground))
+        .background { Lining() }
         .navigationTitle(tr("أداة الشاشة", "Widget", "Widget", "Widget")).navigationBarTitleDisplayMode(.inline)
     }
     private func step(_ n: Int, _ t: String, @ViewBuilder _ art: () -> some View) -> some View {
         HStack(spacing: 16) {
             art().frame(width: 84, height: 108)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(loc("\(n)")).font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(Color.accentColor)
-                Text(t).font(.body)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(loc("\(n)")).font(.suit(34, .semi)).foregroundStyle(Ink.rose)
+                Text(t).font(.suit(21)).foregroundStyle(Ink.chalk)
             }
             Spacer(minLength: 0)
         }
         .padding(16).panel().accessibilityElement(children: .combine)
     }
     private func phone(@ViewBuilder _ cells: () -> some View, finger: () -> Bool) -> some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Hue.petrol.tone.top.color)
+        RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(hex: 0x2B2C31))
             .overlay { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) { cells().frame(minHeight: 16) }.padding(9) }
-            .overlay(alignment: .bottom) { if finger() { Image(systemName: "hand.tap.fill").font(.system(size: 26)).foregroundStyle(Ink.gilt).padding(.bottom, 12) } }
-            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Ink.gilt.opacity(0.7), lineWidth: 1.4) }
+            .overlay(alignment: .bottom) { if finger() { Image(systemName: "hand.tap.fill").font(.system(size: 26)).foregroundStyle(Ink.rose).padding(.bottom, 12) } }
+            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.4), lineWidth: 1.4) }
             .frame(width: 66)
     }
 }
@@ -505,10 +408,10 @@ private struct AboutPart: View {
         VStack(spacing: 0) {
             NavigationLink { MakerPage() } label: {
                 HStack(spacing: 14) {
-                    Image("Amine").resizable().scaledToFill().frame(width: 52, height: 52, alignment: .top).background(Hue.petrol.tone.top.color).clipShape(Circle()).overlay { Circle().strokeBorder(Ink.gilt.opacity(0.8), lineWidth: 1.2) }.accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(tr("هذا التطبيق من المطوّر أمين", "Made by Amine", "Entwickelt von Amine", "Creato da Amine")).font(.body.weight(.medium))
-                        Text(tr("مهندس برمجيات", "Software engineer", "Softwareentwickler", "Ingegnere del software")).font(.subheadline).foregroundStyle(.secondary)
+                    Image("Amine").resizable().scaledToFill().frame(width: 52, height: 52, alignment: .top).background(Color(hex: 0x2B2C31)).clipShape(Circle()).overlay { Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1.2) }.accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: -3) {
+                        Text(tr("هذا التطبيق من المطوّر أمين", "Made by Amine", "Entwickelt von Amine", "Creato da Amine")).font(.suit(23, .semi)).foregroundStyle(Ink.chalk)
+                        Text(tr("مهندس برمجيات", "Software engineer", "Softwareentwickler", "Ingegnere del software")).font(.suit(19)).foregroundStyle(Ink.ash)
                     }
                     Spacer(minLength: 8)
                     Go()
@@ -522,7 +425,7 @@ private struct AboutPart: View {
                     "Der Plan aktualisiert sich mehrmals am Tag von selbst und jedes Mal, wenn du die App öffnest.",
                     "L'orario si aggiorna da solo più volte al giorno, e ogni volta che apri l'app.")) {
                 if let at = store.updatedAt {
-                    Row(icon: "arrow.clockwise", title: tr("آخر تحديث للجدول", "Schedule updated", "Plan aktualisiert", "Orario aggiornato")) { Text(relativeDayName(at).firstUp + comma + ltr(clockText(at))).foregroundStyle(.secondary) }
+                    Row(icon: "arrow.clockwise", title: tr("آخر تحديث للجدول", "Schedule updated", "Plan aktualisiert", "Orario aggiornato")) { Text(relativeDayName(at).firstUp + comma + ltr(clockText(at))).font(.suit(20)).foregroundStyle(Ink.ash) }
                     Split()
                 }
                 NavigationLink { ChangesPage() } label: {
@@ -534,7 +437,7 @@ private struct AboutPart: View {
                 Text(appName + " " + ltr(info("CFBundleShortVersionString")))
                 Text(tr("الجو من أوبن ميتيو", "Weather from Open-Meteo", "Wetter von Open-Meteo", "Meteo da Open-Meteo"))
             }
-            .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            .font(.suit(18)).foregroundStyle(Ink.ash).frame(maxWidth: .infinity)
         }
     }
 }
@@ -544,19 +447,19 @@ struct ChangesPage: View {
     var body: some View {
         ScrollView {
             if changes.all.isEmpty {
-                ContentUnavailableView(tr("لا تغييرات بعد", "No changes yet", "Noch keine Änderungen", "Ancora nessuna modifica"), systemImage: "arrow.triangle.2.circlepath", description: Text(tr("حين يبدّل الفندق نوبة منشورة، تجدها هنا بوقتها القديم والجديد.", "When the hotel changes a published shift, you'll find the old and new times here.", "Ändert das Hotel eine veröffentlichte Schicht, findest du hier die alte und neue Zeit.", "Quando l'hotel cambia un turno pubblicato, qui trovi l'orario vecchio e quello nuovo."))).padding(.top, 80)
+                Empty(title: tr("لا تغييرات بعد", "No changes yet", "Noch keine Änderungen", "Ancora nessuna modifica"), line: tr("حين يبدّل الفندق نوبة منشورة، تجدها هنا بوقتها القديم والجديد.", "When the hotel changes a published shift, you'll find the old and new times here.", "Ändert das Hotel eine veröffentlichte Schicht, findest du hier die alte und neue Zeit.", "Quando l'hotel cambia un turno pubblicato, qui trovi l'orario vecchio e quello nuovo.")).padding(.top, 60)
             }
             VStack(spacing: 12) {
                 ForEach(changes.all.sorted { $0.seen > $1.seen }) { c in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(dayNames[rome.component(.weekday, from: c.day) - 1].firstUp + " " + dayMonth(c.day)).font(.headline)
+                            Text(dayNames[rome.component(.weekday, from: c.day) - 1].firstUp + " " + dayMonth(c.day)).font(.suit(24, .semi)).foregroundStyle(Ink.chalk)
                             Spacer()
-                            Text(relativeDayName(c.seen).firstUp + comma + ltr(clockText(c.seen))).font(.footnote).foregroundStyle(.secondary)
+                            Text(relativeDayName(c.seen).firstUp + comma + ltr(clockText(c.seen))).font(.suit(18)).foregroundStyle(Ink.ash)
                         }
                         HStack(alignment: .top, spacing: 10) {
                             times(c.old, old: true)
-                            Image(systemName: "arrow.forward").font(.subheadline.weight(.bold)).foregroundStyle(Color(hex: 0xC9A95A)).padding(.top, 8)
+                            Image(systemName: "arrow.forward").font(.subheadline.weight(.bold)).foregroundStyle(Ink.thread).padding(.top, 10)
                             times(c.new, old: false)
                         }
                     }
@@ -565,17 +468,17 @@ struct ChangesPage: View {
             }
             .padding(16)
         }
-        .background(Color(.systemGroupedBackground))
+        .background { Lining() }
         .navigationTitle(tr("سجل التغييرات", "Change log", "Änderungsprotokoll", "Registro delle modifiche")).navigationBarTitleDisplayMode(.inline)
     }
     private func times(_ l: [String], old: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             if l.isEmpty { Text(restWord) }
-            ForEach(l, id: \.self) { Text(ltr($0)).monospacedDigit() }
+            ForEach(l, id: \.self) { Text(ltr($0)) }
         }
-        .font(.system(.body, design: .rounded).weight(.semibold)).strikethrough(old).foregroundStyle(old ? .secondary : .primary)
+        .font(.suit(22, .semi)).strikethrough(old).foregroundStyle(old ? Ink.ash : Ink.ink)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 8)
-        .background(old ? Color(.tertiarySystemFill) : Color.accentColor.opacity(0.13), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .background(old ? Color.white.opacity(0.07) : Ink.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 
@@ -591,31 +494,31 @@ private struct MakerPage: View {
         ScrollView {
             VStack(spacing: 24) {
                 ZStack(alignment: .bottom) {
-                    Image("Cloth").resizable().scaledToFill()
-                    Rays(middle: UnitPoint(x: 0.5, y: 0.36), color: Ink.gilt.opacity(0.13))
+                    Lining()
+                    RadialGradient(colors: [.white.opacity(0.22), .clear], center: UnitPoint(x: 0.5, y: 0.34), startRadius: 10, endRadius: 210)
                     Image("Amine").resizable().scaledToFit().padding(.top, 34)
-                    LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: Hue.petrol.tone.body.color.opacity(0.92), location: 0.86)], startPoint: .top, endPoint: .bottom)
-                    VStack(spacing: 3) {
-                        Text(tr("أمين الظاهري", "Amine Dhahri", "Amine Dhahri", "Amine Dhahri")).font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
-                        Text(tr("مهندس برمجيات", "Software engineer", "Softwareentwickler", "Ingegnere del software")).font(.headline).foregroundStyle(.white)
+                    LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: Ink.coal.opacity(0.92), location: 0.86)], startPoint: .top, endPoint: .bottom)
+                    VStack(spacing: -5) {
+                        Text(tr("أمين الظاهري", "Amine Dhahri", "Amine Dhahri", "Amine Dhahri")).font(.suit(41, .semi, relativeTo: .title)).foregroundStyle(.white)
+                        Text(tr("مهندس برمجيات", "Software engineer", "Softwareentwickler", "Ingegnere del software")).font(.suit(22)).foregroundStyle(Ink.ash)
                     }
-                    .padding(.bottom, 22)
+                    .padding(.bottom, 20)
                 }
-                .frame(width: 300, height: 390).clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ink.gilt.opacity(0.6), lineWidth: 1.2) }
-                .shadow(color: .black.opacity(0.28), radius: 16, y: 9)
+                .frame(width: 300, height: 390).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.28), lineWidth: 1) }
+                .shadow(color: .black.opacity(0.4), radius: 16, y: 9)
                 .accessibilityElement(children: .combine)
                 VStack(spacing: 0) {
                     ForEach(Array(ways.enumerated()), id: \.offset) { i, w in
                         if i > 0 { Split() }
-                        Button { tap(); if let u = URL(string: w.link) { openURL(u) } } label: { Row(icon: w.icon, title: w.name) { Image(systemName: "arrow.up.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) } }.buttonStyle(.plain)
+                        Button { tap(); if let u = URL(string: w.link) { openURL(u) } } label: { Row(icon: w.icon, title: w.name) { Image(systemName: "arrow.up.forward").font(.footnote.weight(.semibold)).foregroundStyle(Ink.dim) } }.buttonStyle(.plain)
                     }
                 }
                 .panel()
             }
             .padding(20)
         }
-        .background(Color(.systemGroupedBackground))
+        .background { Lining() }
         .navigationTitle(tr("المطوّر", "Developer", "Entwickler", "Sviluppatore")).navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-// الطريق إلى العمل: الخريطة من مكانك إلى الفندق، والكاميرا تطير فوقه.
+// الطريق إلى العمل: خيط أحمر يُخاط على الخريطة من مكانك إلى الفندق، والكاميرا تطير فوقه.
 // اختر الوسيلة فيتبدّل الطريق، وبها تُحسب التنبيهات
 
 struct RoadPage: View {
@@ -21,11 +21,11 @@ struct RoadPage: View {
             ZStack(alignment: .bottom) {
                 Map(position: $camera) {
                     if let points = drawn, points.count > 1 {
-                        MapPolyline(coordinates: points).stroke(Color(hex: 0x0C4555), style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
-                        MapPolyline(coordinates: points).stroke(Ink.gilt, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        MapPolyline(coordinates: points).stroke(.white, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                        MapPolyline(coordinates: points).stroke(Ink.thread, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round, dash: [11, 8]))
                     }
-                    if let start { Annotation(tr("أنت", "You", "Du", "Tu"), coordinate: start) { pin("figure.walk", Hue.navy.tone.top.color) } }
-                    if let end { Annotation(tr("العمل", "Work", "Arbeit", "Lavoro"), coordinate: end) { pin("building.2.fill", Hue.petrol.tone.top.color) } }
+                    if let start { Annotation(tr("أنت", "You", "Du", "Tu"), coordinate: start) { pin("figure.walk") } }
+                    if let end { Annotation(tr("العمل", "Work", "Arbeit", "Lavoro"), coordinate: end) { pin("building.2.fill") } }
                 }
                 .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
                 .mapControlVisibility(.hidden)
@@ -43,22 +43,22 @@ struct RoadPage: View {
         let all = line.points
         return Array(all.prefix(max(2, Int(Double(all.count) * shown))))
     }
-    private func pin(_ icon: String, _ c: Color) -> some View {
-        Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.gilt).frame(width: 40, height: 40).background(c, in: Circle()).overlay { Circle().strokeBorder(Ink.gilt, lineWidth: 1.6) }.shadow(color: .black.opacity(0.35), radius: 5, y: 3)
+    private func pin(_ icon: String) -> some View {
+        Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background { Satin(shape: Circle()) }.overlay { Circle().strokeBorder(.white, lineWidth: 2) }
     }
 
     // MARK: اللوح
 
     private var board: some View {
-        let r = commute.routes, far = commute.chosen != .walk, tone = Hue.petrol.tone
+        let r = commute.routes, far = commute.chosen != .walk
         return VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(head).font(.title2.bold()).contentTransition(.numericText())
-                    if let t = commute.next, !commute.onTheWay, t.leave > Date() { Text(tr("اخرج \(ltr(clockText(t.leave))) لتصل \(ltr(clockText(t.arrive)))", "Leave at \(ltr(clockText(t.leave))) to arrive \(ltr(clockText(t.arrive)))", "Um \(ltr(clockText(t.leave))) los, dann bist du \(ltr(clockText(t.arrive))) da", "Esci alle \(ltr(clockText(t.leave))) per arrivare alle \(ltr(clockText(t.arrive)))")).font(.subheadline).foregroundStyle(Ink.gilt) }
+                VStack(alignment: .leading, spacing: -4) {
+                    Text(head).font(.suit(30, .semi)).contentTransition(.numericText())
+                    if let t = commute.next, !commute.onTheWay, t.leave > Date() { Text(tr("اخرج \(ltr(clockText(t.leave))) لتصل \(ltr(clockText(t.arrive)))", "Leave at \(ltr(clockText(t.leave))) to arrive \(ltr(clockText(t.arrive)))", "Um \(ltr(clockText(t.leave))) los, dann bist du \(ltr(clockText(t.arrive))) da", "Esci alle \(ltr(clockText(t.leave))) per arrivare alle \(ltr(clockText(t.arrive)))")).font(.suit(20)).foregroundStyle(Ink.ash) }
                 }
                 Spacer()
-                if let r { Text(distanceText(r.meters)).font(.system(.headline, design: .rounded)).foregroundStyle(.white.opacity(0.85)) }
+                if let r { Text(distanceText(r.meters)).font(.suit(23, .semi)).foregroundStyle(Ink.ash) }
             }
             if let r {
                 HStack(spacing: 8) {
@@ -71,28 +71,28 @@ struct RoadPage: View {
                         } label: {
                             VStack(spacing: 3) {
                                 Image(systemName: x.by.icon).font(.system(size: 17, weight: .semibold)).frame(height: 22)
-                                Text(x.seconds.map { $0 > 86400 ? tr("أكثر من يوم", "Over a day", "Über 1 Tag", "Oltre 1 giorno") : minutesText(max(1, Int(($0 / 60).rounded(.up)))) } ?? tr("لا يوجد", "None", "Keine", "Nessuno")).font(.system(.subheadline, design: .rounded).weight(.bold))
-                                Text(x.by.how).font(.caption).opacity(0.85)
+                                Text(x.seconds.map { $0 > 86400 ? tr("أكثر من يوم", "Over a day", "Über 1 Tag", "Oltre 1 giorno") : minutesText(max(1, Int(($0 / 60).rounded(.up)))) } ?? tr("لا يوجد", "None", "Keine", "Nessuno")).font(.suit(21, .semi))
+                                Text(x.by.how).font(.suit(16.5)).opacity(0.8)
                             }
                             .lineLimit(1).minimumScaleFactor(0.65)
-                            .foregroundStyle(on ? Color(hex: 0x0A2A34) : .white.opacity(can ? 1 : 0.5))
+                            .foregroundStyle(on ? Ink.ink : .white.opacity(can ? 1 : 0.45))
                             .frame(maxWidth: .infinity).padding(.vertical, 9).padding(.horizontal, 4)
-                            .background(on ? AnyShapeStyle(Ink.gilt) : AnyShapeStyle(.white.opacity(0.12)), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .background(on ? AnyShapeStyle(Ink.card) : AnyShapeStyle(.white.opacity(0.10)), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                         }
                         .buttonStyle(Squeeze(by: 0.95)).disabled(!can)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                if far { Text(tr("التنبيهات تُحسب بالوسيلة التي تختارها.", "Alerts use the option you choose.", "Erinnerungen richten sich nach deiner Wahl.", "Gli avvisi usano il mezzo che scegli.")).font(.footnote).foregroundStyle(.white.opacity(0.75)) }
+                if far { Text(tr("التنبيهات تُحسب بالوسيلة التي تختارها.", "Alerts use the option you choose.", "Erinnerungen richten sich nach deiner Wahl.", "Gli avvisi usano il mezzo che scegli.")).font(.suit(18)).foregroundStyle(Ink.ash) }
             }
             Button { tap(); fly() } label: {
-                Label(tr("طِر فوق الطريق", "Fly over the route", "Über den Weg fliegen", "Sorvola la strada"), systemImage: "airplane").font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 46).background(.white.opacity(0.13), in: Capsule())
+                Pill(text: tr("طِر فوق الطريق", "Fly over the route", "Über den Weg fliegen", "Sorvola la strada"), icon: "airplane")
             }
             .buttonStyle(Squeeze()).disabled(line == nil).opacity(line == nil ? 0.5 : 1).accessibilityIdentifier("fly")
         }
-        .foregroundStyle(.white).padding(17)
-        .slab(tone.top.color, tone.body.mix(tone.top, 0.4).color, radius: 28)
-        .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+        .foregroundStyle(.white).padding(18)
+        .background { Color(hex: 0x141417).overlay { Picture("lining").scaledToFill() }.clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.16), lineWidth: 0.8) } }
+        .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
     private var head: String {

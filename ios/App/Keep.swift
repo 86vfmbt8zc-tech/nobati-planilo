@@ -1,6 +1,6 @@
 import SwiftUI
 
-// ما يحفظه التطبيق عنك في الهاتف وحده: شكل البطاقات، وملاحظاتك، وما بدّله الفندق في جدولك
+// ما يحفظه التطبيق عنك في الهاتف وحده: بدلات أيامك، وملاحظاتك، وما بدّله الفندق في جدولك
 
 /// مفتاح اليوم: 2026-12-31
 func dayKey(_ d: Date) -> String {
@@ -15,44 +15,28 @@ private enum Shelf {
     static func write(_ v: some Encodable, _ key: String) { UserDefaults.standard.set(try? JSONEncoder().encode(v), forKey: key) }
 }
 
-// MARK: شكل البطاقات
+// MARK: البدلات
 
-enum Look: Int, CaseIterable, Codable, Identifiable {
-    case scene, ticket, board, dial, punch
-    var id: Int { rawValue }
-    var name: String {
-        switch self {
-        case .scene: return tr("المنظر", "Scene", "Landschaft", "Paesaggio")
-        case .ticket: return tr("التذكرة", "Ticket", "Ticket", "Biglietto")
-        case .board: return tr("اللوحة", "Board", "Anzeigetafel", "Tabellone")
-        case .dial: return tr("الساعة", "Watch", "Uhr", "Orologio")
-        case .punch: return tr("بطاقة الدوام", "Time card", "Stempelkarte", "Cartellino")
-        }
-    }
-    /// اللوحة والورقة لهما لونهما
-    var tinted: Bool { self == .scene || self == .ticket || self == .dial }
-}
-
-struct Guise: Codable, Hashable {
-    var look = Look.scene
-    var hue: Hue?           // فارغ: لون نوع اليوم
-}
-
-/// لكل نوع من الأيام شكله وحده، فتغيير بطاقة الصباح لا يمس بطاقة المساء
+/// لكل نوع من الأيام بدلته، فتغيير بدلة الصباح لا يمس بدلة المساء
 @MainActor
-final class Looks: ObservableObject {
-    static let shared = Looks()
-    @Published private var all: [String: Guise] = Shelf.read("looks", [String: Guise].self) ?? [:]
-    subscript(_ k: DayKind) -> Guise {
-        get {
-            #if DEBUG
-            if let n = UserDefaults.standard.string(forKey: "look").flatMap(Int.init), let l = Look(rawValue: n) { return Guise(look: l) }
-            #endif
-            return all[k.rawValue] ?? Guise()
-        }
-        set { all[k.rawValue] = newValue; Shelf.write(all, "looks") }
+final class Attires: ObservableObject {
+    static let shared = Attires()
+    private static let key = "suits"
+    @Published private var all = Wardrobe.open(UserDefaults.standard.string(forKey: key))
+
+    subscript(_ k: DayKind) -> Attire {
+        get { all[k] ?? k.usual }
+        set { all[k] = newValue; save() }
     }
-    func same(as g: Guise) { for k in DayKind.allCases { all[k.rawValue] = Guise(look: g.look, hue: g.hue) }; Shelf.write(all, "looks") }
+    func same(as a: Attire) { for k in DayKind.worn { all[k] = a }; save() }
+    /// يوم الراحة علّاقته فارغة
+    func of(_ p: DayPlan) -> Attire? { p.isRest ? nil : self[p.kind] }
+    /// الأداة عملية أخرى: تقرأ البدلات من سلسلة المفاتيح
+    func share() { KeyBox.save(Wardrobe.pack(all), .suits) }
+    private func save() {
+        UserDefaults.standard.set(Wardrobe.pack(all), forKey: Self.key)
+        share()
+    }
 }
 
 // MARK: الملاحظات

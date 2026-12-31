@@ -1,6 +1,6 @@
 import SwiftUI
 
-// صور للمشاركة: يوم، وأسبوع، وحصاد شهر. لا مبلغ فيها ولا أسماء زملاء
+// صور للمشاركة: خزانة أسبوعك، وبدلة يومك، وبطاقة حصاد شهرك. لا مبلغ فيها ولا أسماء زملاء
 
 @MainActor
 enum Poster {
@@ -27,108 +27,89 @@ enum Poster {
     }
 }
 
-/// إطار ذهبي مزدوج كغلاف كتاب
-private struct Frame: View {
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ink.gilt.opacity(0.9), lineWidth: 1.4).padding(12)
-            RoundedRectangle(cornerRadius: 16.5, style: .continuous).strokeBorder(Ink.gilt.opacity(0.5), lineWidth: 0.6).padding(15.5)
-        }
-    }
-}
-private struct Signature: View {
-    var body: some View {
-        HStack(spacing: 6) {
-            Image("CrestBare").resizable().frame(width: 26, height: 26)
-            Text(appName).font(.kufi(15)).foregroundStyle(Ink.gilt)
-        }
-    }
-}
-
+/// أسبوعك على القضيب
 struct WeekPoster: View {
     let days: [DayPlan]
     var body: some View {
-        ZStack {
-            Image("Cloth").resizable().scaledToFill().frame(width: 360, height: 450).clipped()
-            Rays(middle: UnitPoint(x: 0.5, y: 0.10), color: Ink.gilt.opacity(0.10))
-            Frame()
-            VStack(spacing: 0) {
-                Image("Crest").resizable().frame(width: 84, height: 84)
-                Text(tr("جدول عملي", "My work schedule", "Mein Dienstplan", "I miei turni")).font(.kufi(25)).foregroundStyle(Ink.gilt)
-                if let a = days.first?.date, let b = days.last?.date {
-                    Text(dayMonth(a) + tr(" إلى ", " to ", " bis ", " – ") + dayMonth(b)).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.88))
-                }
-                VStack(spacing: 0) {
-                    ForEach(Array(days.enumerated()), id: \.offset) { i, d in
-                        if i > 0 { Rectangle().fill(Ink.gilt.opacity(0.22)).frame(height: 0.6) }
-                        HStack(spacing: 8) {
-                            Text(dayNames[rome.component(.weekday, from: d.date) - 1].firstUp).font(.kufi(16)).foregroundStyle(Ink.gilt)
-                            Text(loc("\(rome.component(.day, from: d.date))")).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7))
-                            Spacer(minLength: 4)
-                            if d.isRest {
-                                Text(restWord).font(.kufi(15)).foregroundStyle(Color(hex: 0xA9DDBE))
-                            } else {
-                                HStack(spacing: 12) {
-                                    ForEach(d.intervals.sorted { $0.start < $1.start }, id: \.self) { iv in
-                                        HStack(spacing: 4) {
-                                            Image(systemName: iv.period.icon).font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.gilt)
-                                            Text(ltr(iv.text)).font(.system(size: 13.5, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
-                                        }
-                                    }
-                                }
-                                .fixedSize()
-                            }
-                        }
-                        .frame(height: 33)
-                    }
-                }
-                .padding(.top, 9)
-                Spacer(minLength: 0)
+        let rails = [Array(days.prefix(4)), Array(days.dropFirst(4).prefix(3))].filter { !$0.isEmpty }
+        VStack(spacing: 0) {
+            VStack(spacing: -4) {
+                Text(tr("جدول عملي", "My work schedule", "Mein Dienstplan", "I miei turni")).font(.suit(31, .semi)).foregroundStyle(Ink.chalk)
+                if let a = days.first?.date, let b = days.last?.date { Text(dayMonth(a) + tr(" إلى ", " to ", " bis ", " – ") + dayMonth(b)).font(.suit(18)).foregroundStyle(Ink.ash) }
             }
-            .padding(.horizontal, 32).padding(.top, 24)
+            .padding(.top, 15).padding(.bottom, 9)
+            ForEach(Array(rails.enumerated()), id: \.offset) { _, l in
+                ZStack(alignment: .top) {
+                    LinearGradient(colors: [.white.opacity(0.11), .white.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 110).padding(.top, 6)
+                    Rectangle().fill(LinearGradient(colors: [.white, Color(hex: 0xB9BCC3), Color(hex: 0x565960), Color(hex: 0x8F9299)], startPoint: .top, endPoint: .bottom)).frame(height: 6).padding(.top, 10)
+                    HStack(alignment: .top, spacing: 0) { ForEach(l) { hung($0) } }
+                }
+                .frame(height: 189, alignment: .top)
+            }
+            Spacer(minLength: 0)
         }
+        .frame(width: 360, height: 450)
+        .background(LinearGradient(colors: [Color(hex: 0x1E1E22), Color(hex: 0x0B0B0D)], startPoint: .top, endPoint: .bottom))
+        .dynamicTypeSize(.large)
+    }
+    private func hung(_ p: DayPlan) -> some View {
+        VStack(spacing: -4) {
+            Hanging(attire: Attires.shared.of(p), width: 78).padding(.bottom, 6)
+            Text(dayNames[rome.component(.weekday, from: p.date) - 1].firstUp).font(.suit(18, .semi)).foregroundStyle(Ink.chalk)
+            if p.isRest { Text(restWord).font(.suit(15)).foregroundStyle(Ink.ash) }
+            ForEach(p.shifts, id: \.self) { Text(ltr($0.text)).font(.suit(15)).foregroundStyle(Ink.ash) }
+        }
+        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 86)
     }
 }
 
+/// بدلة يوم واحد، وموعده على القميص
 struct DayPoster: View {
     let plan: DayPlan
     var body: some View {
+        let k = 360.0 / 393, rest = plan.isRest, tall = 780.0
         ZStack(alignment: .top) {
-            DayScene(kind: plan.kind, veil: 0.86)
-            if !plan.isRest { SunPath(intervals: plan.intervals, day: plan.date, labels: true, weight: 6).frame(height: 180).padding(.horizontal, 26).padding(.top, 130) }
-            Frame()
-            VStack(alignment: .leading, spacing: 0) {
-                Text(dayNames[rome.component(.weekday, from: plan.date) - 1].firstUp).font(.kufi(42)).foregroundStyle(Ink.gilt)
-                Text(dayMonth(plan.date)).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.92))
-                Spacer()
-                if plan.isRest { Text(restWord).font(.kufi(44)).foregroundStyle(.white) }
-                ForEach(plan.intervals.sorted { $0.start < $1.start }, id: \.self) { iv in
-                    HStack {
-                        Label(iv.period.name, systemImage: iv.period.icon).font(.system(size: 16, weight: .medium)).foregroundStyle(Ink.gilt)
-                        Spacer()
-                        Text(ltr(iv.text)).font(.system(size: 25, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
+            Shirt().frame(width: 360, height: tall)
+            Jacket(cloth: Attires.shared.of(plan)?.cloth ?? .black).frame(width: 360, height: tall)
+            if let f = Attires.shared.of(plan)?.flower, f != .none { Rose(open: 1, flower: f, size: 76 * k).position(x: 180 + 157 * k, y: tall * 0.302 + 5) }
+            Bow(t: rest ? 0 : 1, width: 360, island: 24)
+            VStack(spacing: 0) {
+                Text(dayNames[rome.component(.weekday, from: plan.date) - 1].firstUp).font(.suit(rest ? 27 : 34, .semi)).foregroundStyle(Ink.ink).frame(maxWidth: 150)
+                Text(dayMonth(plan.date)).font(.suit(20)).foregroundStyle(Ink.soft)
+                if rest { Text(restWord).font(.suit(62, .semi)).foregroundStyle(Ink.ink).padding(.top, -4) }
+                ForEach(plan.shifts, id: \.self) { iv in
+                    VStack(spacing: -7) {
+                        Text(iv.period.name).font(.suit(20)).foregroundStyle(Ink.wine)
+                        Text(ltr(iv.text)).font(.suit(35, .semi)).foregroundStyle(Ink.ink)
                     }
+                    .padding(.top, 11)
                 }
-                Signature().padding(.top, 10)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(34)
+            .lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+            .frame(width: 196).padding(.top, rest ? 236 : 112)
         }
+        .frame(width: 360, height: 450, alignment: .top)
+        .clipped()
+        .environment(\.layoutDirection, .leftToRight)
+        .overlay(alignment: .bottom) { Text(appName).font(.suit(17)).foregroundStyle(Ink.past).padding(.bottom, 9) }
+        .dynamicTypeSize(.large)
     }
 }
 
+/// حصاد الشهر على بطاقة دعوة
 struct HarvestPoster: View {
     let harvest: Harvest
     var body: some View {
         GeometryReader { g in
-            let u = g.size.width / 300
+            let u = g.size.width / 300, name = monthNames[rome.component(.month, from: harvest.date) - 1]
             ZStack(alignment: .top) {
-                DayScene(art: "whole", tone: Hue.petrol.tone, veil: 0.99, ink: 0.5)
-                Frame()
+                LinearGradient(colors: [.white, Color(hex: 0xEDEEF1)], startPoint: .top, endPoint: .bottom)
+                Rectangle().strokeBorder(Ink.ink.opacity(0.85), lineWidth: 1 * u).padding(11 * u)
+                Rectangle().strokeBorder(Ink.ink.opacity(0.4), lineWidth: 0.5 * u).padding(14 * u)
                 VStack(spacing: 0) {
-                    Image("Crest").resizable().frame(width: 84 * u, height: 84 * u)
-                    Text(tr("حصاد \(monthNames[rome.component(.month, from: harvest.date) - 1])", "\(monthNames[rome.component(.month, from: harvest.date) - 1]) recap", "Rückblick \(monthNames[rome.component(.month, from: harvest.date) - 1])", "Riepilogo di \(monthNames[rome.component(.month, from: harvest.date) - 1])")).font(.kufi(25 * u)).foregroundStyle(Ink.gilt).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(loc("\(rome.component(.year, from: harvest.date))")).font(.system(size: 13 * u, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                    Stud(size: 20 * u).padding(.bottom, 5 * u)
+                    Text(tr("حصاد \(name)", "\(name) recap", "Rückblick \(name)", "Riepilogo di \(name)")).font(.suit(33 * u, .semi)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(loc("\(rome.component(.year, from: harvest.date))")).font(.suit(18 * u)).foregroundStyle(Ink.soft)
                     Spacer(minLength: 0)
                     HStack(alignment: .top, spacing: 0) {
                         stat(loc("\(harvest.worked)"), tr("يوم عمل", "days worked", "Arbeitstage", "giorni"), u)
@@ -139,26 +120,26 @@ struct HarvestPoster: View {
                     }
                     Spacer(minLength: 0)
                     if !harvest.slip.daily.isEmpty {
-                    HStack(alignment: .bottom, spacing: 2.6 * u) {
-                        let top = max(1, harvest.slip.daily.max() ?? 1)
-                        ForEach(Array(harvest.slip.daily.enumerated()), id: \.offset) { _, h in Capsule().fill(h > 0 ? Ink.gilt : .white.opacity(0.25)).frame(height: max(3, 52 * u * CGFloat(h / top))) }
+                        HStack(alignment: .bottom, spacing: 2.8 * u) {
+                            let top = max(1, harvest.slip.daily.max() ?? 1), best = harvest.slip.daily.firstIndex(of: harvest.slip.daily.max() ?? 0)
+                            ForEach(Array(harvest.slip.daily.enumerated()), id: \.offset) { i, h in Capsule().fill(i == best ? Ink.thread : h > 0 ? Ink.ink : Color(hex: 0xC3C6CD)).frame(height: max(3, 58 * u * CGFloat(h / top))) }
+                        }
+                        .frame(height: 60 * u, alignment: .bottom)
                     }
-                    .frame(height: 54 * u, alignment: .bottom)
-                    }
-                    if let l = harvest.longest { Text(tr("أطول يوم ", "Longest day ", "Längster Tag ", "Giornata più lunga ") + dayMonth(l.day) + comma + hoursLabel(l.hours)).font(.system(size: 12 * u, weight: .medium)).foregroundStyle(.white.opacity(0.88)).padding(.top, 9 * u) }
+                    if let l = harvest.longest { Text(tr("أطول يوم ", "Longest day ", "Längster Tag ", "Giornata più lunga ") + dayMonth(l.day) + comma + hoursLabel(l.hours)).font(.suit(16.5 * u)).foregroundStyle(Ink.soft).padding(.top, 8 * u) }
                 }
-                .padding(.horizontal, 32 * u).padding(.top, 25 * u).padding(.bottom, 30 * u)
+                .padding(.horizontal, 30 * u).padding(.top, 27 * u).padding(.bottom, 25 * u)
             }
             .frame(width: g.size.width, height: g.size.height)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Ink.ink)
         .dynamicTypeSize(.large)
         .accessibilityElement(children: .combine)
     }
     private func stat(_ v: String, _ t: String, _ u: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            Text(v).font(.system(size: 33 * u, weight: .bold, design: .rounded)).foregroundStyle(Ink.pale)
-            Text(t).font(.system(size: 12.5 * u, weight: .medium)).foregroundStyle(.white.opacity(0.88))
+        VStack(spacing: -7 * u) {
+            Text(v).font(.suit(50 * u, .semi))
+            Text(t).font(.suit(17 * u)).foregroundStyle(Ink.soft)
         }
         .lineLimit(1).fixedSize()
     }

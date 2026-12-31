@@ -27,11 +27,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate --spec project-ui.yml
-      - name: Layered icon
-        run: |
-          # أداة المشروع قد لا تعرف نوع ملف الأيقونة ذات الطبقات
-          sed -i '' -E '/AppIcon\.icon/s/lastKnownFileType = [^;]+;/lastKnownFileType = folder.iconcomposer.icon;/' Miqat.xcodeproj/project.pbxproj
-          grep -n "AppIcon.icon" Miqat.xcodeproj/project.pbxproj
       - name: Boot simulator
         run: |
           ls /Applications | grep -i xcode; xcrun simctl list runtimes

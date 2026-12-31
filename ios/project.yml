@@ -19,10 +19,11 @@ targets:
     platform: iOS
     sources:
       - path: App
-      - path: Shared
-      - path: AppIcon.icon            # أيقونة بطبقات، يضيئها النظام ويلوّنها
-        type: file
+        excludes: [Art]
+      - path: App/Art                 # صور البدلة، تُقرأ من مجلدها
+        type: folder
         buildPhase: resources
+      - path: Shared
     scheme: {}
     info:
       path: App/Info.plist
@@ -41,8 +42,8 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: يحسب التطبيق وقت انطلاقك من مكانك الحالي حتى وهو مغلق، ويتابعك في الطريق إلى العمل، ويحدّث أرباحك في الجزيرة أثناء النوبة.
         UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [com.dh4hr1.miqat.refresh]
-        UIAppFonts: [KhaznaKufi.ttf]
-        UILaunchScreen: { UIColorName: Launch, UIImageName: Crest }
+        UIAppFonts: [MiqatMarkazi-Regular.ttf, MiqatMarkazi-Medium.ttf, MiqatMarkazi-SemiBold.ttf, MiqatMarkazi-Bold.ttf, MiqatMarkazi-Clock.ttf]
+        UILaunchScreen: { UIColorName: Launch }
         CFBundleURLTypes:
           - CFBundleURLName: com.dh4hr1.miqat
             CFBundleURLSchemes: [miqat]
@@ -77,7 +78,7 @@ targets:
         CFBundleLocalizations: [ar, en, de, it]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UIAppFonts: [KhaznaKufi.ttf]
+        UIAppFonts: [MiqatMarkazi-Regular.ttf, MiqatMarkazi-Medium.ttf, MiqatMarkazi-SemiBold.ttf, MiqatMarkazi-Bold.ttf, MiqatMarkazi-Clock.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

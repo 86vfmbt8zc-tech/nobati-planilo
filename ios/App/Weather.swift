@@ -44,15 +44,6 @@ struct Air: Hashable {
         default: return .none
         }
     }
-    /// كم من النجوم يظهر خلف الغيوم
-    var clear: Double {
-        switch code {
-        case 0, 1: return 1
-        case 2: return 0.7
-        case 3: return 0.3
-        default: return 0.12
-        }
-    }
     var icon: String {
         switch code {
         case 0, 1: return night ? "moon.stars.fill" : "sun.max.fill"
@@ -127,7 +118,7 @@ enum Weather {
         guard let h = cached?.hourly, let i = h.time.lastIndex(where: { $0 <= date.timeIntervalSince1970 }),
               date.timeIntervalSince1970 - h.time[i] < 3600, i < h.weather_code.count, i < h.temperature_2m.count,
               let code = h.weather_code[i], let t = h.temperature_2m[i] else { return nil }
-        return Air(code: code, degrees: Int(t.rounded()), night: Orb.isNight(date))
+        return Air(code: code, degrees: Int(t.rounded()), night: Daylight.isNight(date))
     }
 
     #if DEBUG

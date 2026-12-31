@@ -1,10 +1,12 @@
 import SwiftUI
 
 // MARK: الفريق
-// كل زميل خط واحد على محور الوقت. الملوّن هو الوقت الذي تعملان فيه معًا، والرمادي وقته وحده
+// كل زميل شارة باسمه وشريط ساتان على محور الوقت. الفضي هو الوقت الذي تعملان فيه معًا، والداكن وقته وحده
 
 struct TeamPage: View {
     var day: Date?
+    let size: CGSize
+    let top: CGFloat
     @EnvironmentObject var store: Store
     @State private var picked: Date?
 
@@ -17,27 +19,30 @@ struct TeamPage: View {
     }
 
     var body: some View {
-        let entries = self.entries, want = picked ?? day
-        let current = entries.first { e in want.map { rome.isDate(e.date, inSameDayAs: $0) } ?? false } ?? entries.first
-        Leaf(title: tr("الفريق", "Team", "Team", "Team")) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if store.teamState == "nokey" || store.teamState == "badkey" {
-                        TeamKeyCard(bad: store.teamState == "badkey").padding(.horizontal, 16)
-                    } else if let cur = current {
-                        DayStrip(days: entries.map { plan(for: $0.date) }, selected: cur.date) { d in withAnimation(.snappy(duration: 0.3)) { picked = d } }
-                        TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                            TeamBoard(day: cur.day, date: cur.date, mine: plan(for: cur.date), now: Demo.hour == nil ? ctx.date : Demo.now)
-                        }
-                        .padding(.horizontal, 16)
-                    } else {
-                        ContentUnavailableView(tr("لا توجد بيانات للفريق بعد", "No team data yet", "Noch keine Teamdaten", "Ancora nessun dato del team"), systemImage: "person.3")
-                            .padding(.top, 60)
+        let entries = self.entries
+        let current = entries.first { e in picked.map { rome.isDate(e.date, inSameDayAs: $0) } ?? false } ?? entries.first
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(tr("الفريق", "The team", "Das Team", "Il team")).font(.suit(39, .semi, relativeTo: .largeTitle)).foregroundStyle(Ink.chalk).padding(.horizontal, 20).accessibilityAddTraits(.isHeader)
+                if store.teamState == "nokey" || store.teamState == "badkey" {
+                    TeamKeyCard(bad: store.teamState == "badkey").padding(.horizontal, 16)
+                } else if let cur = current {
+                    DayStrip(days: entries.map { plan(for: $0.date) }, selected: cur.date) { d in withAnimation(.snappy(duration: 0.3)) { picked = d } }
+                    TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                        TeamBoard(day: cur.day, date: cur.date, mine: plan(for: cur.date), now: Demo.hour == nil ? ctx.date : Demo.now)
                     }
+                    .padding(.horizontal, 16)
+                } else {
+                    Empty(title: tr("لا توجد بيانات للفريق بعد", "No team data yet", "Noch keine Teamdaten", "Ancora nessun dato del team")).padding(.top, 40)
                 }
-                .padding(.top, 10).padding(.bottom, 28)
             }
+            .padding(.top, top + 14).padding(.bottom, Sash.tall(size.height) + 26)
         }
+        .scrollIndicators(.hidden)
+        .refreshable { await store.refresh() }
+        .frame(width: size.width, height: size.height)
+        .background { Lining() }
+        .onChange(of: day, initial: true) { _, d in if let d { picked = d } }
     }
 
     private func plan(for date: Date) -> DayPlan {
@@ -65,12 +70,11 @@ struct TeamBoard: View {
     private struct Row: Identifiable {
         let id: Int
         let name: String
-        var short = ""
         let me: Bool
         let bars: [TeamBar]
     }
 
-    private static let nameWidth: CGFloat = 82
+    private static let nameWidth: CGFloat = 84
 
     private static func hour(_ s: String) -> Double? {
         let p = s.split(separator: ":")
@@ -99,7 +103,7 @@ struct TeamBoard: View {
     private var others: [Row] {
         day.people.enumerated()
             .filter { !($0.element.mine ?? false) }
-            .map { Row(id: $0.offset + 1, name: teamLabel($0.element.name), short: arabicName($0.element.name.split(separator: " ").first.map(String.init) ?? ""), me: false, bars: Self.bars($0.element.times)) }
+            .map { Row(id: $0.offset + 1, name: teamLabel($0.element.name), me: false, bars: Self.bars($0.element.times)) }
             .filter { !$0.bars.isEmpty }
             .sorted { ($0.bars[0].start, $0.bars[0].end) < ($1.bars[0].start, $1.bars[0].end) }
     }
@@ -114,13 +118,18 @@ struct TeamBoard: View {
         let rows = (me.isEmpty ? [] : [Row(id: 0, name: tr("أنت", "You", "Du", "Tu"), me: true, bars: me)]) + others
 
         VStack(alignment: .leading, spacing: 12) {
-            TeamHead(date: date, line: summary(me, others), names: others.filter { o in me.isEmpty || o.bars.contains { b in me.contains { b.overlap($0) > 0 } } }.map(\.short), kind: DayKind(mine.intervals, on: date))
+            VStack(alignment: .leading, spacing: -3) {
+                Text(relativeDayName(date).firstUp).font(.suit(30, .semi)).foregroundStyle(Ink.chalk)
+                Text(summary(me, others)).font(.suit(21)).foregroundStyle(Ink.ash).lineLimit(2).minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 6).id(date).transition(.opacity)
+            .accessibilityElement(children: .combine)
             if rows.isEmpty {
                 Text(tr("لا أحد في الجدول هذا اليوم", "Nobody is scheduled this day", "An diesem Tag ist niemand eingeteilt", "Nessuno in orario questo giorno"))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
+                    .font(.suit(21)).foregroundStyle(Ink.ash)
+                    .padding(.horizontal, 6)
             } else {
-                Panel {
+                Group {
                     VStack(spacing: 0) {
                         HStack(spacing: 8) {
                             Color.clear.frame(width: Self.nameWidth, height: 1)
@@ -128,12 +137,7 @@ struct TeamBoard: View {
                         }
                         ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
                             HStack(spacing: 8) {
-                                Text(row.name)
-                                    .font(row.me ? .subheadline.weight(.bold) : .subheadline)
-                                    .foregroundStyle(row.me ? Color.accentColor : Color.primary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
-                                    .frame(width: Self.nameWidth, alignment: .leading)
+                                NameTag(name: row.name, size: 17, me: row.me).frame(width: Self.nameWidth, alignment: .leading)
                                 TeamTrack(bars: row.bars, shared: row.me ? [] : me, me: row.me, lo: lo, hi: hi, nowHour: nowHour)
                                     .frame(height: 42)
                                     .modifier(Unroll(turn: i, day: date))
@@ -143,23 +147,25 @@ struct TeamBoard: View {
                         }
                     }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 12)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+                    .panel()
                 }
                 if !me.isEmpty {
                     HStack(spacing: 16) {
-                        legend(.accentColor, tr("وقت مشترك معك", "Together with you", "Gemeinsam mit dir", "Insieme a te"))
+                        legend(TeamTrack.shared, tr("وقت مشترك معك", "Together with you", "Gemeinsam mit dir", "Insieme a te"))
                         legend(TeamTrack.idle, tr("وقت آخر", "Other time", "Andere Zeit", "Altro orario"))
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 6)
                 }
             }
         }
     }
 
-    private func legend(_ color: Color, _ text: String) -> some View {
-        HStack(spacing: 6) {
-            Capsule().fill(color).frame(width: 18, height: 8)
-            Text(text).font(.footnote).foregroundStyle(.secondary)
+    private func legend(_ satin: [Color], _ text: String) -> some View {
+        HStack(spacing: 7) {
+            Ribbon().fill(LinearGradient(colors: satin, startPoint: .top, endPoint: .bottom)).frame(width: 26, height: 11)
+            Text(text).font(.suit(18)).foregroundStyle(Ink.ash)
         }
     }
 
@@ -199,14 +205,14 @@ private struct TeamAxis: View {
                 let n = Int(h) % 12 == 0 ? 12 : Int(h) % 12
                 let mark = h == 6 ? tr(" ص", " am", "", "") : h == 18 ? tr(" م", " pm", "", "") : ""
                 let label = Text((Lang.now.rtl ? "\u{2067}" : "\u{2066}") + loc("\(n)") + mark + "\u{2069}")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundColor(Color(.secondaryLabel))
+                    .font(.suit(16))
+                    .foregroundColor(Ink.ash)
                 ctx.draw(label, at: CGPoint(x: trackX(h, lo, hi, size.width), y: size.height / 2))
                 h += 3
             }
             if let nowHour, nowHour >= lo, nowHour <= hi {
                 let x = trackX(nowHour, lo, hi, size.width)
-                ctx.fill(Path(ellipseIn: CGRect(x: x - 3, y: size.height - 6, width: 6, height: 6)), with: .color(Color(.label)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 3.5, y: size.height - 7, width: 7, height: 7)), with: .color(Ink.thread))
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -214,9 +220,28 @@ private struct TeamAxis: View {
     }
 }
 
+/// شريط ساتان مقصوص الطرفين
+private struct Ribbon: Shape {
+    var bite: CGFloat = 3.6
+    func path(in r: CGRect) -> Path {
+        let b = min(bite, r.width / 4)
+        return Path { p in
+            p.move(to: CGPoint(x: r.minX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX - b, y: r.midY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.minX + b, y: r.midY))
+            p.closeSubpath()
+        }
+    }
+}
+
 /// خط شخص واحد: الشريط فوق، ووقته مكتوب تحته
 private struct TeamTrack: View {
-    static let idle = Color(.systemGray2)
+    static let mine = [Color.white, Color(hex: 0xCFD2D9)]
+    static let shared = [Color(hex: 0xE2E4E9), Color(hex: 0x8F929B)]
+    static let idle = [Color(hex: 0x5B5D66), Color(hex: 0x33343A)]
 
     let bars: [TeamBar]
     let shared: [TeamBar]   // نوباتي، لتلوين الوقت المشترك
@@ -230,21 +255,25 @@ private struct TeamTrack: View {
             var h = (lo / 3).rounded(.up) * 3
             while h <= hi {
                 let x = trackX(h, lo, hi, size.width)
-                ctx.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(Color(.separator).opacity(0.5)))
+                ctx.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(.white.opacity(0.07)))
                 h += 3
             }
             if let nowHour, nowHour >= lo, nowHour <= hi {
                 let x = trackX(nowHour, lo, hi, size.width)
-                ctx.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(Color(.label).opacity(0.55)))
+                var line = Path()
+                line.move(to: CGPoint(x: x, y: 0))
+                line.addLine(to: CGPoint(x: x, y: size.height))
+                ctx.stroke(line, with: .color(Ink.thread), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [4, 3.4]))
             }
 
-            let top: CGFloat = 8, height: CGFloat = 12
+            let top: CGFloat = 6, height: CGFloat = 14
+            func satin(_ c: [Color]) -> GraphicsContext.Shading { .linearGradient(Gradient(colors: c), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: top + height)) }
             var lastLabelEnd = -CGFloat.infinity
             for bar in bars {
                 let x1 = trackX(bar.start, lo, hi, size.width), x2 = trackX(bar.end, lo, hi, size.width)
                 let rect = CGRect(x: x1, y: top, width: max(6, x2 - x1), height: height)
-                let shape = Path(roundedRect: rect, cornerRadius: height / 2)
-                ctx.fill(shape, with: .color(me ? Color.accentColor : Self.idle))
+                let shape = Ribbon().path(in: rect)
+                ctx.fill(shape, with: satin(me ? Self.mine : Self.idle))
                 if !me {
                     var clipped = ctx
                     clipped.clip(to: shape)
@@ -252,19 +281,19 @@ private struct TeamTrack: View {
                         let s = max(bar.start, mine.start), e = min(bar.end, mine.end)
                         guard e > s else { continue }
                         let a = trackX(s, lo, hi, size.width), b = trackX(e, lo, hi, size.width)
-                        clipped.fill(Path(CGRect(x: a, y: top, width: b - a, height: height)), with: .color(.accentColor))
+                        clipped.fill(Path(CGRect(x: a, y: top, width: b - a, height: height)), with: satin(Self.shared))
                     }
                 }
 
                 let label = ctx.resolve(
                     Text(ltr(bar.label))
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundColor(Color(.secondaryLabel))
+                        .font(.suit(16))
+                        .foregroundColor(Ink.ash)
                 )
                 let w = label.measure(in: size).width
                 var cx = min(max(rect.midX, w / 2), size.width - w / 2)
                 if cx - w / 2 < lastLabelEnd + 6 { cx = lastLabelEnd + 6 + w / 2 }
-                ctx.draw(label, at: CGPoint(x: cx, y: top + height + 12))
+                ctx.draw(label, at: CGPoint(x: cx, y: top + height + 11))
                 lastLabelEnd = cx + w / 2
             }
         }
@@ -279,70 +308,52 @@ struct TeamKeyCard: View {
     @State private var text = ""
     let bad: Bool
     let title: String
+    let saved: (() -> Void)?
 
-    init(bad: Bool, title: String = tr("أدخل مفتاح الفريق لعرض زملائك", "Enter the team key to see your colleagues", "Team-Schlüssel eingeben, um deine Kollegen zu sehen", "Inserisci la chiave del team per vedere i colleghi")) {
+    init(bad: Bool, title: String = tr("أدخل مفتاح الفريق لعرض زملائك", "Enter the team key to see your colleagues", "Team-Schlüssel eingeben, um deine Kollegen zu sehen", "Inserisci la chiave del team per vedere i colleghi"), saved: (() -> Void)? = nil) {
         self.bad = bad
         self.title = title
+        self.saved = saved
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(bad ? tr("المفتاح غير صحيح، حاول مرة أخرى", "Wrong key, try again", "Falscher Schlüssel, versuch es nochmal", "Chiave errata, riprova") : title, systemImage: "key.fill")
-                .font(.headline)
-            TextField(tr("الصق المفتاح هنا", "Paste the key here", "Schlüssel hier einfügen", "Incolla qui la chiave"), text: $text)
+        VStack(alignment: .leading, spacing: 14) {
+            Label { Text(bad ? tr("المفتاح غير صحيح، حاول مرة أخرى", "Wrong key, try again", "Falscher Schlüssel, versuch es nochmal", "Chiave errata, riprova") : title).font(.suit(23, .semi)) } icon: { Image(systemName: "key.fill").foregroundStyle(Ink.thread) }
+                .foregroundStyle(Ink.chalk)
+            TextField("", text: $text, prompt: Text(tr("الصق المفتاح هنا", "Paste the key here", "Schlüssel hier einfügen", "Incolla qui la chiave")).foregroundStyle(Ink.dim))
+                .font(.suit(21)).foregroundStyle(Ink.chalk).tint(Ink.thread)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .padding(12)
-                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 15).frame(height: 50)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             Button {
+                tap()
                 store.teamKey = text
                 Task { await store.refresh() }
-            } label: {
-                Text(tr("حفظ", "Save", "Speichern", "Salva")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
+                saved?()
+            } label: { Pill(text: tr("حفظ", "Save", "Speichern", "Salva")) }
+            .buttonStyle(Squeeze())
             .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+            .opacity(text.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .panel()
     }
 }
 
-/// رأس الصفحة: تاريخ اليوم على منظره، ومن معك فيه
-private struct TeamHead: View {
-    let date: Date
-    let line: String
-    let names: [String]
-    let kind: DayKind
+/// المفتاح وحده، حين يطلبه التطبيق من الصفحة الأولى
+struct KeyPage: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            DayScene(kind: kind, veil: 0.99, lift: -0.19)
-            VStack(alignment: .leading, spacing: 9) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(relativeDayName(date).firstUp).font(.kufi(27, relativeTo: .title2)).foregroundStyle(Ink.gilt)
-                    Text(line).font(.subheadline.weight(.medium)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 0)
-                HStack(spacing: -10) {
-                    ForEach(Array(names.prefix(7).enumerated()), id: \.offset) { i, n in
-                        Text(String(n.prefix(1))).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Color(hex: 0x0A2A34))
-                            .frame(width: 38, height: 38).background(i % 2 == 0 ? Ink.gilt : Ink.pale, in: Circle())
-                            .overlay { Circle().strokeBorder(kind.heaven.0.body.color, lineWidth: 2) }.zIndex(Double(9 - i))
-                    }
-                }
-            }
-            .padding(16)
-        }
-        .frame(height: 176)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .id(date).transition(.opacity)
-        .accessibilityElement(children: .combine)
+        TeamKeyCard(bad: store.shiftsState == "badkey", title: tr("أدخل مفتاح الفريق لعرض نوباتك", "Enter the team key to see your shifts", "Team-Schlüssel eingeben, um deine Schichten zu sehen", "Inserisci la chiave del team per vedere i tuoi turni")) { dismiss() }
+            .padding(16).frame(maxHeight: .infinity, alignment: .top).padding(.top, 14)
+            .presentationDetents([.height(270)]).presentationDragIndicator(.visible).presentationCornerRadius(30).presentationBackground { Lining() }
     }
 }
 
-/// خطوط الزملاء تنفرد من بداية اليوم إلى نهايته، واحدًا خلف واحد
+/// شرائط الزملاء تنفرد من بداية اليوم إلى نهايته، واحدًا خلف واحد
 private struct Unroll: ViewModifier {
     let turn: Int
     let day: Date
