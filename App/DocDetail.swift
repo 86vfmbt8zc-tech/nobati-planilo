@@ -88,7 +88,6 @@ struct DocDetail: View {
                     if pageThere { inner }
                     front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
-                    .modifier(OldGilt(live: !isOpen))
                     .modifier(Gleam(run: gleam))
                     .shadow(color: .black.opacity(isOpen ? plain ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
@@ -838,13 +837,5 @@ private struct PageShade: ViewModifier, Animatable {
                 }
             }
             .scaleEffect(1 - 0.03 * k, anchor: .top)
-    }
-}
-
-/// مؤقت، للتجربة فقط
-private struct OldGilt: ViewModifier {
-    let live: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if ProcessInfo.processInfo.arguments.contains("-oldgilt") { content.modifier(Gilded(on: live)) } else { content }
     }
 }
