@@ -125,10 +125,15 @@ enum Weather {
     /// أسبوع شتوي للتصوير: ثلج اليوم، ثم صحو، ثم غيوم ومطر
     static func loadSample() {
         let start = rome.startOfDay(for: Date()).timeIntervalSince1970, only = UserDefaults.standard.string(forKey: "sky").flatMap(Int.init)
-        let hours = (0..<168).map { start + Double($0) * 3600 }
         let codes = [73, 1, 2, 3, 61, 0, 71]
-        cached = Reply(hourly: .init(time: hours, temperature_2m: (0..<168).map { -3 + 5 * sin((Double($0 % 24) - 8) / 24 * 2 * .pi) + Double($0 / 24 % 3) },
-                                     weather_code: (0..<168).map { only ?? codes[$0 / 24] }, snow_depth: nil))
+        var hours: [Double] = [], heat: [Double] = [], sky: [Int] = []
+        for i in 0..<168 {
+            let day = i / 24, hour = Double(i % 24)
+            hours.append(start + Double(i) * 3600)
+            heat.append(-3.0 + 5.0 * sin((hour - 8.0) / 24.0 * 2.0 * Double.pi) + Double(day % 3))
+            sky.append(only ?? codes[day])
+        }
+        cached = Reply(hourly: .init(time: hours, temperature_2m: heat, weather_code: sky, snow_depth: nil))
         fetched = Date()
     }
     static func load(sample code: Int, degrees: Double) {
