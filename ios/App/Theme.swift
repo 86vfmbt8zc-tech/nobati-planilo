@@ -55,7 +55,7 @@ struct Rise: ViewModifier {
         content
             .offset(y: up || calm ? 0 : from + CGFloat(min(turn, 8)) * 9)
             .opacity(up ? 1 : 0.011)        // ليس صفرًا: تُرسم خلف الباب وهو مغلق، فتصعد لحظة ينفتح
-            .animation(.spring(duration: 0.55, bounce: 0.16).delay(Double(min(turn, 8)) * 0.034), value: up)
+            .animation(.spring(duration: 0.55, bounce: 0.16).delay(0.2 + Double(min(turn, 8)) * 0.034), value: up)      // حين يكون الباب قد انفرج
     }
 }
 

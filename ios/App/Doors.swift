@@ -21,7 +21,7 @@ enum Doors {
 
     static func skip() { opened = true }
 
-    /// يستدعي done حين يبدأ الباب ينفتح، فتصعد البطاقات من خلفه
+    /// يستدعي done قبل أن ينفتح الباب بلحظة، فتصعد البطاقات من خلفه
     static func open(_ done: @escaping () -> Void) {
         guard !opened else { return done() }
         opened = true
@@ -136,19 +136,25 @@ private final class Leaves: UIViewController {
         UIView.animate(withDuration: 0.3 * pace) { self.words.forEach { $0.alpha = 1 } }
         let wait = spin + 0.10 * pace, far = view.bounds.width / 2 + 30
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
-            tap(.rigid)
-            seams.forEach { $0.isHidden = false }
-            let light = UIViewPropertyAnimator(duration: 0.18 * pace, curve: .easeOut) { self.seams.forEach { $0.transform = .identity } }
-            let part = UIViewPropertyAnimator(duration: 0.70 * pace, controlPoint1: CGPoint(x: 0.58, y: 0), controlPoint2: CGPoint(x: 0.18, y: 1)) {
-                self.left.transform = CGAffineTransform(translationX: -far, y: 0)
-                self.right.transform = CGAffineTransform(translationX: far, y: 0)
-            }
-            part.addCompletion { _ in end() }
-            light.startAnimation()
-            part.startAnimation(afterDelay: 0.12 * pace)
-            UIView.animate(withDuration: 0.16 * pace, delay: 0.14 * pace) { self.shades.forEach { $0.alpha = 1 } }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24 * pace) { tap(.soft); start() }
+            // الصفحة أولًا، ثم الباب. لو احتاج رسمها لحظة يبقى الباب مغلقًا، ولا ينفتح على فراغ
+            start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in part(far, pace, end) }
         }
+    }
+
+    private func part(_ far: CGFloat, _ pace: Double, _ end: @escaping () -> Void) {
+        seams.forEach { $0.isHidden = false }
+        let light = UIViewPropertyAnimator(duration: 0.18 * pace, curve: .easeOut) { self.seams.forEach { $0.transform = .identity } }
+        let open = UIViewPropertyAnimator(duration: 0.70 * pace, controlPoint1: CGPoint(x: 0.58, y: 0), controlPoint2: CGPoint(x: 0.18, y: 1)) {
+            self.left.transform = CGAffineTransform(translationX: -far, y: 0)
+            self.right.transform = CGAffineTransform(translationX: far, y: 0)
+        }
+        open.addCompletion { _ in end() }
+        light.startAnimation()
+        open.startAnimation(afterDelay: 0.12 * pace)
+        UIView.animate(withDuration: 0.16 * pace, delay: 0.14 * pace) { self.shades.forEach { $0.alpha = 1 } }
+        tap(.rigid)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24 * pace) { tap(.soft) }
     }
 
     private func sweep(_ v: UIView, _ a: Double, _ b: Double, _ time: Double) {
