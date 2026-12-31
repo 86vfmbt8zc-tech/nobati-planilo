@@ -116,7 +116,7 @@ struct TodayPage: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(days.enumerated()), id: \.element.date) { i, p in
-                    ShirtPage(plan: p, size: size, cloth: attires.of(p)?.cloth ?? .black, dressed: dressed, live: active) { open(.day(p.date)) }
+                    ShirtPage(plan: p, size: size, cloth: attires.of(p)?.cloth ?? .black, dressed: dressed, live: active, taken: notice == nil ? 46 : 72) { open(.day(p.date)) }
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("shirt")).minX } action: { fold.report(i, $0, size.width) }
                         .onDisappear { fold.gone(i) }
                         .accessibilityIdentifier(i == 0 ? "today" : "shirt-\(i)")
@@ -252,6 +252,8 @@ private struct ShirtPage: View {
     let cloth: Cloth
     let dressed: Bool
     let live: Bool
+    /// ما تغطيه البطاقة المدسوسة في الحزام
+    let taken: CGFloat
     let open: () -> Void
 
     @EnvironmentObject private var store: Store
@@ -324,7 +326,7 @@ private struct ShirtPage: View {
             Text(line(now)).font(.suit(19 * k)).foregroundStyle(Ink.soft).frame(maxWidth: 146 * k)
             if let t = w.title { Text(t).font(.suit(24 * k)).frame(maxWidth: 164 * k).padding(.top, -1 * k) }
             Text(w.big).font(w.word ? .suit(82 * k, .semi) : .clock(104 * k)).contentTransition(.numericText(countsDown: true))
-                .frame(maxWidth: 188 * k).frame(height: (w.word ? 78 : 87) * k)
+                .frame(maxWidth: 190 * k).tight((w.word ? 78 : 87) * k)
                 .environment(\.layoutDirection, w.word ? (Lang.now.rtl ? .rightToLeft : .leftToRight) : .leftToRight)
             if let r = w.red { Text(r).font(.suit(21 * k, .semi)).foregroundStyle(Ink.wine).frame(maxWidth: 208 * k) }
             if let f = w.foot { Text(f).font(.suit(18 * k)).foregroundStyle(Ink.soft).frame(maxWidth: 210 * k) }
@@ -375,7 +377,7 @@ private struct ShirtPage: View {
     private func placket(_ now: Date) -> some View {
         let l = stops.isEmpty ? bare : stops
         // من أول الشريط حتى البطاقة المدسوسة في الحزام
-        let room = size.height - Sash.tall(size.height) - 46 - size.height * 0.365
+        let room = size.height - Sash.tall(size.height) - taken - size.height * 0.365
         let gap = min(size.height * 0.074, room / CGFloat(max(1, l.count)))
         let side = 77 * k, reach = isToday ? sewn(l, gap, now) : 0
         return ZStack(alignment: .top) {

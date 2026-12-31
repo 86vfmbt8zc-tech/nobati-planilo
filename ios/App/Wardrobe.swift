@@ -33,6 +33,7 @@ struct WardrobePage: View {
         .refreshable { await store.refresh() }
         .frame(width: size.width, height: size.height)
         .background { LinearGradient(colors: [Color(hex: 0x1A1A1E), Color(hex: 0x0B0B0D)], startPoint: .top, endPoint: .bottom) }
+        .overlay(alignment: .top) { Veil(height: top) }
         .onChange(of: active, initial: true) { _, on in if on { sway += 1 } }
     }
 
@@ -86,7 +87,7 @@ struct WardrobePage: View {
             .frame(width: step * 3 + wide)
         }
         .frame(width: size.width)
-        .padding(.bottom, 20 * k)
+        .padding(.bottom, 4 * k)
     }
 }
 
@@ -128,7 +129,7 @@ private struct Piece: View {
                     if isHoliday(plan.date), !plan.isRest { Text(tr("عطلة", "Holiday", "Feiertag", "Festivo")).font(.suit(16)).foregroundStyle(Ink.rose) }
                 }
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(width: width * 0.83, height: 74, alignment: .top).padding(.top, 5)
+                .frame(width: width * 0.83, height: 90, alignment: .top).padding(.top, 5)
             }
             .contentShape(Rectangle())
         }

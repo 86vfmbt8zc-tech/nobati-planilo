@@ -330,6 +330,15 @@ struct Sash: View {
     }
 }
 
+/// ما يمر تحت الساعة والبطارية يذوب، فلا يختلط بهما
+struct Veil: View {
+    let height: CGFloat
+    var body: some View {
+        LinearGradient(stops: [.init(color: Color(hex: 0x121215), location: 0.62), .init(color: Color(hex: 0x121215).opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+            .frame(height: height + 16).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 // MARK: صفحات البطانة
 
 extension View {

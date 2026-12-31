@@ -42,6 +42,11 @@ extension Font {
     static func clock(_ size: CGFloat) -> Font { .custom("MiqatMarkazi-Clock", fixedSize: size) }
 }
 
+extension View {
+    /// الخط حوله فراغ كثير في الأرقام الكبيرة: يُرسم بقياسه، ويحجز هذا الارتفاع فقط
+    func tight(_ height: CGFloat) -> some View { fixedSize(horizontal: false, vertical: true).frame(height: height) }
+}
+
 // MARK: الصباح والمساء
 
 enum Period {

@@ -272,7 +272,7 @@ private struct Big: View {
     @State private var shown = 0.0
     var body: some View {
         VStack(alignment: centered ? .center : .leading, spacing: 0) {
-            Rolling(value: shown, digits: digits).font(.clock(size)).lineLimit(1).minimumScaleFactor(0.5).frame(height: size * 0.80)
+            Rolling(value: shown, digits: digits).font(.clock(size)).lineLimit(1).minimumScaleFactor(0.5).tight(size * 0.80)
             Text(unit).font(.suit(size > 80 ? 30 : 23, .semi)).foregroundStyle(Ink.ash)
         }
         .onAppear { if calm || Demo.still { shown = value } else { withAnimation(.easeOut(duration: 1.25).delay(wait)) { shown = value } } }

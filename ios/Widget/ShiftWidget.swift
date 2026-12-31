@@ -198,7 +198,7 @@ struct ShiftWidgetView: View {
         let working = s.start <= now, full = paint == .fullColor
         return VStack(spacing: 0) {
             Text(working ? endsWord : when(s.start, now) + comma + s.period.name).font(.suit(17.5)).foregroundStyle(full ? Ink.soft : .white)
-            Text(ltr(clockText(working ? s.end : s.start))).font(.clock(50)).foregroundStyle(full ? Ink.ink : .white).frame(height: 40)
+            Text(ltr(clockText(working ? s.end : s.start))).font(.clock(50)).foregroundStyle(full ? Ink.ink : .white).tight(40)
             Text(money(today, now)).font(.suit(20, .semi)).foregroundStyle(full ? Ink.wine : .white).padding(.top, 1)
         }
         .lineLimit(1).minimumScaleFactor(0.55).multilineTextAlignment(.center)
@@ -212,7 +212,7 @@ struct ShiftWidgetView: View {
         let working = s.start <= now
         return VStack(alignment: .leading, spacing: 0) {
             Text(working ? endsWord : when(s.start, now) + comma + s.period.name).font(.suit(19)).foregroundStyle(Ink.ash)
-            Text(ltr(clockText(working ? s.end : s.start))).font(.clock(58)).foregroundStyle(Ink.chalk).frame(height: 47)
+            Text(ltr(clockText(working ? s.end : s.start))).font(.clock(58)).foregroundStyle(Ink.chalk).tight(47)
             Text(ltr(s.text)).font(.suit(18)).foregroundStyle(Ink.ash)
             Text(money(today, now)).font(.suit(22, .semi)).foregroundStyle(Ink.chalk)
             if working {

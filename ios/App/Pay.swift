@@ -37,6 +37,7 @@ struct PayPage: View {
         .refreshable { await store.refresh() }
         .frame(width: size.width, height: size.height)
         .background { Lining() }
+        .overlay(alignment: .top) { Veil(height: top) }
         .onAppear { if picked == nil { picked = slips.last?.month } }
     }
 
@@ -92,7 +93,7 @@ private struct PayHead: View {
                 Text(loc("\(Int(s.net.rounded()))")).font(.clock(88)).contentTransition(.numericText(value: s.net))
                 Text(euroMark).font(.suit(30, .semi))
             }
-            .foregroundStyle(Ink.chalk).lineLimit(1).minimumScaleFactor(0.6).frame(height: 78)
+            .foregroundStyle(Ink.chalk).lineLimit(1).minimumScaleFactor(0.6).tight(78)
             Text(tr("الصافي في حسابك", "Net, paid to you", "Netto auf dein Konto", "Netto sul tuo conto")).font(.suit(20)).foregroundStyle(Ink.ash)
             Grow(t: calm || Demo.still ? 9 : t, step: 0.07) { part in
                 HStack(alignment: .bottom, spacing: 10) {

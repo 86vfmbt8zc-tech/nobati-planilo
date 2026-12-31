@@ -42,6 +42,7 @@ struct TeamPage: View {
         .refreshable { await store.refresh() }
         .frame(width: size.width, height: size.height)
         .background { Lining() }
+        .overlay(alignment: .top) { Veil(height: top) }
         .onChange(of: day, initial: true) { _, d in if let d { picked = d } }
     }
 
