@@ -957,7 +957,7 @@ final class WalletUITests: XCTestCase {
 
     /// الجواز المفتوح دفتر: فوق صفحته ظهر الغلاف «نسخة رقمية»، لا فراغ
     func test9Leaf() {
-        for (n, more) in [("264-leaf", ["-guard"]), ("265-leaf-light", [])] {
+        for (n, more) in [("266-leaf-old", ["-guard", "-oldgilt"]), ("264-leaf", ["-guard"]), ("265-leaf-light", [])] {
             open(contentsOf: ["-few"] + more + (more.isEmpty ? [] : ["-dark"]))
             let pass = app.buttons["card-passport"].firstMatch
             XCTAssertTrue(pass.waitForExistence(timeout: 40))
@@ -967,6 +967,7 @@ final class WalletUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["grabber"].waitForExistence(timeout: 15))
             sleep(3)
             shot(n)
+            NSLog("LIVE leaf \(n) \(paper())"); if n == "266-leaf-old" { continue }
             XCTAssertGreaterThan(paper(), 0.4, "ظهر الغلاف غير ظاهر")
         }
     }
