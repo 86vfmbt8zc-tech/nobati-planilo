@@ -1,7 +1,7 @@
 import SwiftUI
 
 // MARK: الفريق
-// كل زميل خط واحد على محور الوقت. الأخضر هو الوقت الذي تعملان فيه معًا.
+// كل زميل خط واحد على محور الوقت. الملوّن هو الوقت الذي تعملان فيه معًا، والرمادي وقته وحده
 
 struct TeamPage: View {
     var day: Date?
@@ -316,19 +316,20 @@ private struct TeamHead: View {
     let names: [String]
     let kind: DayKind
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            DayScene(kind: kind, veil: 0.92)
+        ZStack(alignment: .topLeading) {
+            DayScene(kind: kind, veil: 0.99)
             VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(relativeDayName(date).firstUp).font(.kufi(27, relativeTo: .title2)).foregroundStyle(Ink.gilt)
+                    Text(line).font(.subheadline.weight(.medium)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
                 HStack(spacing: -10) {
                     ForEach(Array(names.prefix(7).enumerated()), id: \.offset) { i, n in
                         Text(String(n.prefix(1))).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Color(hex: 0x0A2A34))
                             .frame(width: 38, height: 38).background(i % 2 == 0 ? Ink.gilt : Ink.pale, in: Circle())
                             .overlay { Circle().strokeBorder(kind.heaven.0.body.color, lineWidth: 2) }.zIndex(Double(9 - i))
                     }
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(relativeDayName(date).firstUp).font(.kufi(27, relativeTo: .title2)).foregroundStyle(Ink.gilt)
-                    Text(line).font(.subheadline.weight(.medium)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
                 }
             }
             .padding(16)

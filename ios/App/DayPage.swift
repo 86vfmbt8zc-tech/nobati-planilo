@@ -30,7 +30,7 @@ struct DayPage: View {
                         Group {
                             if isToday { TodayCard(plan: plan, width: w) } else { DayFace(info: CardInfo(plan, guise: looks[plan.kind]), width: w, live: true) }
                         }
-                        .shadow(color: .black.opacity(up ? 0.24 : 0.16), radius: up ? 16 : 6, y: up ? 9 : 0)
+                        .shadow(color: .black.opacity(up ? 0.24 : 0), radius: up ? 16 : 6, y: up ? 9 : 0)
                         .offset(y: up ? 0 : from.minY - top)
                         .zIndex(2)
                         .id("top")
@@ -54,7 +54,7 @@ struct DayPage: View {
                 ZStack(alignment: .top) {
                     ForEach(Array(pile.enumerated()), id: \.element.day) { i, c in
                         let depth = pile.count - 1 - i
-                        DayFace(info: c, width: w).shadow(color: .black.opacity(0.24), radius: 6, y: -1).padding(14).drawingGroup().padding(-14)
+                        DayFace(info: c, width: w).shadow(color: .black.opacity(0.24), radius: 6, y: -1).padding(.vertical, 14).drawingGroup().padding(.vertical, -14)
                             .scaleEffect(1 - CGFloat(min(depth, 2)) * 0.045, anchor: .top)
                             .offset(y: HomeView.pileTop(size.height, bottom, depth) - base)
                     }
@@ -144,7 +144,7 @@ private struct Details: View {
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
                 GridRow {
                     FactTile(title: tr("ساعات العمل", "Working hours", "Arbeitsstunden", "Ore di lavoro"), value: hoursLabel(plan.hours))
-                    FactTile(title: tr("الأجر بعد الضرائب", "Pay after tax", "Verdienst netto", "Paga netta"), value: euroText(store.earn(plan.hours)), tint: .green)
+                    FactTile(title: tr("الأجر بعد الضرائب", "Pay after tax", "Verdienst netto", "Paga netta"), value: euroText(store.earn(plan.hours)), tint: Ink.cash)
                 }
                 if let extra {
                     GridRow {
@@ -225,7 +225,7 @@ struct LinePanel: View {
                 Text(s.title).font(s.kind == .start || s.kind == .end ? .body.weight(.semibold) : .body).foregroundStyle(past && !next ? .secondary : .primary)
                 if next { Text(tr("بعد \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "tra \(spanText(s.at.timeIntervalSince(now)))")).font(.footnote.weight(.semibold)).foregroundStyle(gold) }
                 else if let n = s.note { Text(n).font(.footnote).foregroundStyle(.secondary) }
-                if s.kind == .wake, s.at > Date() { hush }
+                if s.kind == .wake, s.at > now { hush }
             }
             .padding(.top, 6).padding(.bottom, 12)
             Spacer(minLength: 6)
@@ -294,7 +294,7 @@ private struct MatesPanel: View {
                                 .frame(minWidth: 54)
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 16).padding(.vertical, 2)      // حافة الحلقة لا تُقص
                     }
                     .padding(.horizontal, -16)
                 }
@@ -355,7 +355,7 @@ private struct AirPanel: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
-                .environment(\.layoutDirection, .leftToRight)
+                .environment(\.layoutDirection, .leftToRight)       // من الصباح إلى الليل، كالقوس فوقها
                 if !plan.isRest {
                     HStack(spacing: 6) { Capsule().fill(Color(hex: 0xC9A95A)).frame(width: 16, height: 3); Text(tr("ساعات عملك", "Your working hours", "Deine Arbeitszeit", "Le tue ore di lavoro")).font(.caption).foregroundStyle(.secondary) }
                 }

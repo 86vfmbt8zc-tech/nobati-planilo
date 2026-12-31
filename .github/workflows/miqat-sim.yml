@@ -75,6 +75,7 @@ jobs:
           sleep 4
           APPDATA=$(xcrun simctl get_app_container "$UDID" com.dh4hr1.miqat data)
           cp "$APPDATA/Documents/away.log" /tmp/isl-away.log 2>/dev/null || true
+          cp "$APPDATA"/Documents/isl-*.png /tmp/ 2>/dev/null || true
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/Miqat*.ips 2>/dev/null | head -3); do head -c 9000 "$f"; echo; done > /tmp/isl-crash.log
           ls -la /tmp/miqat-sim.mp4
           grep -E "MISSING|error:" /tmp/sim-xcode.log | head -20

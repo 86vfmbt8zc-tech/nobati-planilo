@@ -43,7 +43,7 @@ struct HarvestPage: View {
     @State private var held = false
 
     private enum Part: CaseIterable { case cover, days, hours, week, money, year, end }
-    private let long = 5.6
+    private let long = 4.5
 
     var body: some View {
         if let s = store.slips.first(where: { $0.month == month }) ?? store.slips.last, let h = Harvest(s, store.slips) {
@@ -197,6 +197,7 @@ struct HarvestPage: View {
                     }
                     Spacer()
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .end:
             VStack(spacing: 18) {
@@ -288,18 +289,18 @@ private struct DotMonth: View {
 
 private struct HourBars: View {
     let daily: [Double]
-    @State private var on = false
+    @State private var t = 0.0
     var body: some View {
-        let top = max(1, daily.max() ?? 1), best = daily.firstIndex(of: daily.max() ?? 0)
-        HStack(alignment: .bottom, spacing: 3) {
-            ForEach(Array(daily.enumerated()), id: \.offset) { i, h in
-                Capsule().fill(i == best ? Ink.gilt : .white.opacity(h > 0 ? 0.55 : 0.18)).frame(height: on ? max(4, 126 * CGFloat(h / top)) : 4)
-                    .animation(.spring(duration: 0.55, bounce: 0.2).delay(0.35 + Double(i) * 0.02), value: on)
+        let top = max(1, daily.max() ?? 1), best = daily.firstIndex(of: daily.max() ?? 0), long = Wave.whole(daily.count)
+        Grow(t: t) { part in
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(Array(daily.enumerated()), id: \.offset) { i, h in
+                    Capsule().fill(i == best ? Ink.gilt : .white.opacity(h > 0 ? 0.55 : 0.18)).frame(height: max(4, 126 * CGFloat(h / top) * part(i)))
+                }
             }
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(maxHeight: .infinity, alignment: .bottom)
-        .environment(\.layoutDirection, Lang.now.rtl ? .rightToLeft : .leftToRight)
-        .onAppear { on = true }
+        .onAppear { withAnimation(.linear(duration: long).delay(0.35)) { t = long } }
         .accessibilityHidden(true)
     }
 }
@@ -307,23 +308,24 @@ private struct HourBars: View {
 private struct WeekBars: View {
     let hours: [Double]
     let best: Int
-    @State private var on = false
+    @State private var t = 0.0
     var body: some View {
-        let top = max(1, hours.max() ?? 1)
-        HStack(alignment: .bottom, spacing: 10) {
-            ForEach(0..<7, id: \.self) { i in
-                VStack(spacing: 7) {
-                    Text(hoursText(hours[i])).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(i == best ? Ink.gilt : .white.opacity(0.8)).opacity(on ? 1 : 0)
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(i == best ? AnyShapeStyle(LinearGradient(colors: [Ink.pale, Ink.gilt], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.24)))
-                        .frame(height: on ? max(6, 136 * CGFloat(hours[i] / top)) : 6)
-                    Text(shortDayNames[(i + 1) % 7]).font(.system(size: 12, weight: i == best ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.6)
+        let top = max(1, hours.max() ?? 1), long = Wave.whole(7, 0.07)
+        Grow(t: t, step: 0.07) { part in
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(0..<7, id: \.self) { i in
+                    VStack(spacing: 7) {
+                        Text(hoursText(hours[i])).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(i == best ? Ink.gilt : .white.opacity(0.8)).opacity(part(i))
+                        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(i == best ? AnyShapeStyle(LinearGradient(colors: [Ink.pale, Ink.gilt], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.24)))
+                            .frame(height: max(6, 136 * CGFloat(hours[i] / top) * part(i)))
+                        Text(shortDayNames[(i + 1) % 7]).font(.system(size: 12, weight: i == best ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .animation(.spring(duration: 0.6, bounce: 0.24).delay(0.3 + Double(i) * 0.06), value: on)
             }
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(maxHeight: .infinity, alignment: .bottom)
-        .onAppear { on = true }
+        .onAppear { withAnimation(.linear(duration: long).delay(0.3)) { t = long } }
         .accessibilityHidden(true)
     }
 }

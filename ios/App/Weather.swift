@@ -44,6 +44,15 @@ struct Air: Hashable {
         default: return .none
         }
     }
+    /// كم من النجوم يظهر خلف الغيوم
+    var clear: Double {
+        switch code {
+        case 0, 1: return 1
+        case 2: return 0.7
+        case 3: return 0.3
+        default: return 0.12
+        }
+    }
     var icon: String {
         switch code {
         case 0, 1: return night ? "moon.stars.fill" : "sun.max.fill"

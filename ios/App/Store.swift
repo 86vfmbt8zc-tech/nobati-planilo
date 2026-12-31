@@ -27,12 +27,13 @@ final class Store: ObservableObject {
     static let refreshID = "com.dh4hr1.miqat.refresh"
     static let secretsPage = "https://github.com/86vfmbt8zc-tech/nobati-planilo/settings/secrets/actions"
 
-    @Published var days: [DayPlan] = []
+    @Published var days: [DayPlan] = [] { didSet { crews = [:] } }
     @Published var updated: String = ""
     @Published var loading = false
     @Published var status = ""
     @Published var alert: String? = nil
-    @Published var team: [TeamDay] = []
+    @Published var team: [TeamDay] = [] { didSet { crews = [:] } }
+    var crews: [String: [Mate]] = [:]     // من يعمل كل يوم، محسوبًا مرة واحدة
     @Published var teamState = ""      // "" جاهز، "nokey" ما فما مفتاح، "badkey" مفتاح غلط، "empty" ما فما بيانات
     @Published var shiftsState = ""    // "" جاهز، "nokey" ما فما مفتاح، "badkey" مفتاح غلط
     @AppStorage("teamKey") var teamKey: String = ""

@@ -158,6 +158,13 @@ struct Mate: Identifiable {
 extension Store {
     /// كل من في جدول ذلك اليوم غيرك، والأكثر وقتًا معك أولًا
     func crew(_ day: Date) -> [Mate] {
+        let key = Lang.now.rawValue + dayKey(day)
+        if let known = crews[key] { return known }
+        let list = count(day)
+        crews[key] = list
+        return list
+    }
+    private func count(_ day: Date) -> [Mate] {
         guard let t = team.first(where: { parseDay($0.date).map { rome.isDate($0, inSameDayAs: day) } ?? false }) else { return [] }
         let mine = days.first { rome.isDate($0.date, inSameDayAs: day) }?.intervals ?? []
         let list = t.people.enumerated().compactMap { i, p -> Mate? in

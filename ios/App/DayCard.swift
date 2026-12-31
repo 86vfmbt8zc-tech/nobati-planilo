@@ -131,7 +131,7 @@ struct DayFace: View, Equatable {
             ZStack {
                 Dashes().stroke(Ink.gilt.opacity(0.75), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [0.5, 5])).frame(height: 2)
                 HStack { Circle().strokeBorder(Ink.gilt, lineWidth: 1.8).frame(width: 7, height: 7); Spacer(); Circle().fill(Ink.gilt).frame(width: 7, height: 7) }
-                Canvas { c, s in Orb.draw(c, at: CGPoint(x: s.width / 2, y: s.height / 2), night: iv.period == .evening, r: alone ? 9 : 7) }.frame(width: 60, height: 60).frame(height: 24)
+                Canvas { c, s in Orb.draw(c, at: CGPoint(x: s.width / 2, y: s.height / 2), night: iv.period == .evening, r: alone ? 9 : 7, in: s) }.frame(width: 60, height: 60).frame(height: 24)
             }
             time(iv.end)
         }

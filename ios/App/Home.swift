@@ -86,6 +86,10 @@ struct HomeView: View {
                         .id(s.token)
                         .transition(.identity)
                 }
+                // ما يمر تحت الساعة والبطارية يذوب، فلا يختلط بهما
+                LinearGradient(stops: [.init(color: Color(.systemGroupedBackground), location: 0.35), .init(color: Color(.systemGroupedBackground).opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: geo.safeAreaInsets.top + 5).offset(y: -geo.safeAreaInsets.top)
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
             .coordinateSpace(name: "home")
         }
@@ -207,7 +211,10 @@ struct HomeView: View {
         .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 11)
     }
     private var restLine: String? {
-        store.nextRest.map { tr("راحتك ", "Off ", "Frei ", "Riposo ") + relativeDayName($0.date) }
+        store.nextRest.map { d in
+            let day = relativeDayName(d.date)
+            return tr("راحتك \(day)", "Off \(day)", "\(day.firstUp) frei", "Riposo \(day)")
+        }
     }
 
     private var foot: some View {
@@ -346,6 +353,11 @@ struct HomeView: View {
         case "settings": page = .settings
         case "harvest": page = .harvest(store.slips.last?.month ?? "")
         case "today": show(today.date, place.hero)
+        case "posters":
+            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            var l: [UIImage?] = [Poster.image(WeekPoster(days: store.coming(7))), coming.dropFirst().first.map { Poster.image(DayPoster(plan: $0)) } ?? nil, store.nextRest.map { Poster.image(DayPoster(plan: $0)) } ?? nil]
+            if let s = store.slips.last, let h = Harvest(s, store.slips) { l.append(Poster.image(HarvestPoster(harvest: h))) }
+            for (i, im) in l.enumerated() { try? im?.pngData()?.write(to: dir.appendingPathComponent("isl-poster-\(i).png")) }
         default: if let i = Int(n), coming.indices.contains(i) { jump(coming[i].date) }
         }
     }
@@ -360,9 +372,10 @@ private struct DayButton: View {
     var body: some View {
         Button(action: action) { Shaded(face: DayFace(info: info, width: width)).equatable() }.buttonStyle(Press())
     }
+    /// ظلها على ما خلفها فقط، لا على جانبي الكومة
     private struct Shaded: View, Equatable {
         let face: DayFace
-        var body: some View { face.shadow(color: .black.opacity(0.24), radius: 6, y: -1).padding(14).drawingGroup().padding(-14) }
+        var body: some View { face.shadow(color: .black.opacity(0.24), radius: 6, y: -1).padding(.vertical, 14).drawingGroup().padding(.vertical, -14) }
     }
     private struct Press: ButtonStyle {
         func makeBody(configuration c: Configuration) -> some View {

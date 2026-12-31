@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // شكل ميقات في التطبيق والأداة معًا: قماش وذهب، ولكل نوع من الأيام لونه ومنظره.
 // الأخضر للمال وحده، والأحمر للتأخير والعطل
@@ -8,6 +9,8 @@ enum Ink {
     static let pale = Color(hex: 0xF8EBC8)
     /// المال فوق الألوان الغامقة
     static let money = Color(hex: 0x8FE0AE)
+    /// المال على خلفية الشاشة، فاتحة كانت أو داكنة
+    static let cash = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.56, green: 0.88, blue: 0.68, alpha: 1) : UIColor(red: 0.07, green: 0.46, blue: 0.29, alpha: 1) })
 }
 
 extension Color {
@@ -48,7 +51,7 @@ enum Hue: Int, CaseIterable, Codable, Identifiable {
     var tone: Tone {
         switch self {
         case .petrol: return Tone(0x0C4555, 0x5AA3A6, 0x052731)
-        case .navy: return Tone(0x0A1240, 0x34529C, 0x050920)
+        case .navy: return Tone(0x0A1A46, 0x34589C, 0x040E22)
         case .green: return Tone(0x0A4735, 0x58A586, 0x03241B)
         case .wine: return Tone(0x5A060C, 0xA9474D, 0x280204)
         case .graphite: return Tone(0x1A1D23, 0x66707B, 0x090A0D)
@@ -149,20 +152,24 @@ struct DayScene: View {
     var ink = 0.92
     /// كم من النجوم يظهر في الجهة اليمنى، حيث الليل
     var stars = 0.0
+    /// كم ترتفع الجبال عن أسفل المنظر، حين يغطي الكلام أسفله
+    var lift: CGFloat = 0
 
-    init(kind: DayKind, hue: Hue? = nil, veil: CGFloat = 0.66) {
+    init(kind: DayKind, hue: Hue? = nil, veil: CGFloat = 0.66, ink: Double = 0.92) {
+        self.ink = ink
         art = kind.art
         left = hue?.tone ?? kind.heaven.0
         right = hue?.tone ?? kind.heaven.1
         self.veil = veil
         stars = hue == nil ? kind.night : 0
     }
-    init(art: String, tone: Tone, veil: CGFloat = 0.66, ink: Double = 0.92) {
+    init(art: String, tone: Tone, veil: CGFloat = 0.66, ink: Double = 0.92, lift: CGFloat = 0) {
         self.art = art
         left = tone
         right = tone
         self.veil = veil
         self.ink = ink
+        self.lift = lift
     }
 
     var body: some View {
@@ -180,11 +187,12 @@ struct DayScene: View {
                         .mask(LinearGradient(stops: [.init(color: .black, location: 0.42), .init(color: .black.opacity(0.35), location: 0.86)], startPoint: .top, endPoint: .bottom))
                 }
                 .frame(width: w, height: tall)
+                .offset(y: -h * lift)
                 LinearGradient(stops: [.init(color: .clear, location: max(0, veil - 0.24)), .init(color: right.body.color.opacity(0.86), location: veil), .init(color: right.body.color.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             .frame(width: w, height: h)
         }
-        .environment(\.layoutDirection, .leftToRight)      // الصباح يسارًا والليل يمينًا، في كل اللغات
+        .environment(\.layoutDirection, .leftToRight)      // الصباح يسارًا والليل يمينًا، مثل الأوقات المكتوبة
         .accessibilityHidden(true)
     }
 }
@@ -231,9 +239,14 @@ struct SunPath: View {
             ry = size.height - 6 - roof
         }
         func frac(_ h: Double) -> Double { min(1, max(0, (h - lo) / (hi - lo))) }
-        func at(_ f: Double, _ out: CGFloat = 0) -> CGPoint {
+        func at(_ f: Double) -> CGPoint {
             let a = Double.pi * (1 + f)
-            return CGPoint(x: c.x + (rx + out) * CGFloat(cos(a)), y: c.y + (ry + out) * CGFloat(sin(a)))
+            return CGPoint(x: c.x + rx * CGFloat(cos(a)), y: c.y + ry * CGFloat(sin(a)))
+        }
+        /// خارج القوس عند هذه النقطة
+        func out(_ f: Double) -> CGPoint {
+            let a = Double.pi * (1 + f), x = CGFloat(cos(a)) * ry, y = CGFloat(sin(a)) * rx, n = max(0.001, hypot(x, y))
+            return CGPoint(x: x / n, y: y / n)
         }
         func path(_ a: Double, _ b: Double) -> Path {
             Path { p in
@@ -248,7 +261,7 @@ struct SunPath: View {
 
     var body: some View {
         Canvas { ctx, size in
-            let m = Map(intervals, day, size, labels ? 26 : 18, labels ? 24 : 14)
+            let m = Map(intervals, day, size, labels ? 46 : 18, labels ? 24 : 14)
             ctx.stroke(m.path(0, 1), with: .color(Ink.gilt.opacity(0.62)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, dash: [0.4, 5.4]))
             for iv in intervals {
                 let a = m.frac(dayHour(iv.start, in: day)), b = m.frac(dayHour(iv.end, in: day))
@@ -265,20 +278,20 @@ struct SunPath: View {
                 if labels {
                     for (f, d) in [(a, iv.start), (b, iv.end)] {
                         let text = ctx.resolve(Text(ltr(clockText(d))).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit().foregroundColor(.white))
-                        let box = text.measure(in: size)
-                        var q = m.at(f, 15)
-                        q.x = min(size.width - box.width / 2 - 2, max(box.width / 2 + 2, q.x + (f < 0.5 ? -box.width * 0.22 : box.width * 0.22)))
-                        ctx.draw(text, at: q)
+                        // خارج القوس بقدر قياس الوقت نفسه، فلا يقع على الخط أينما كان
+                        let box = text.measure(in: size), p = m.at(f), n = m.out(f)
+                        let q = CGPoint(x: p.x + n.x * (box.width / 2 + 9), y: p.y + n.y * (box.height / 2 + 7))
+                        ctx.draw(text, at: CGPoint(x: min(size.width - box.width / 2 - 2, max(box.width / 2 + 2, q.x)), y: q.y))
                     }
                 }
             }
             if let now {
                 let f = (dayHour(now, in: day) - m.lo) / (m.hi - m.lo)
-                if f >= 0, f <= 1 { Orb.draw(ctx, at: m.at(f), night: Orb.isNight(now), r: 9.5) }
+                if f >= 0, f <= 1 { Orb.draw(ctx, at: m.at(f), night: Orb.isNight(now), r: 9.5, in: size) }
             } else {
                 for iv in intervals {
                     let f = (m.frac(dayHour(iv.start, in: day)) + m.frac(dayHour(iv.end, in: day))) / 2
-                    Orb.draw(ctx, at: m.at(f), night: iv.period == .evening, r: 8)
+                    Orb.draw(ctx, at: m.at(f), night: iv.period == .evening, r: 8, in: size)
                 }
             }
         }
@@ -304,10 +317,13 @@ enum Orb {
         return h < s.rise || h > s.set
     }
 
-    static func draw(_ ctx: GraphicsContext, at p: CGPoint, night: Bool, r: CGFloat) {
-        let halo = r * 3.1
-        ctx.fill(Path(ellipseIn: CGRect(x: p.x - halo, y: p.y - halo, width: halo * 2, height: halo * 2)),
-                 with: .radialGradient(Gradient(colors: [Ink.pale.opacity(night ? 0.34 : 0.55), Ink.pale.opacity(0)]), center: p, startRadius: r * 0.7, endRadius: halo))
+    static func draw(_ ctx: GraphicsContext, at p: CGPoint, night: Bool, r: CGFloat, in size: CGSize) {
+        // الهالة لا تُقص عند الحافة: تصغر كلما اقتربت من الأفق
+        let halo = min(r * 3.1, p.x, size.width - p.x, p.y, size.height - p.y)
+        if halo > r * 1.2 {
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - halo, y: p.y - halo, width: halo * 2, height: halo * 2)),
+                     with: .radialGradient(Gradient(colors: [Ink.pale.opacity(night ? 0.34 : 0.55), Ink.pale.opacity(0)]), center: p, startRadius: r * 0.7, endRadius: halo))
+        }
         let disc = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
         if night {
             let bite = Path(ellipseIn: CGRect(x: p.x - r * 0.42, y: p.y - r * 1.22, width: r * 1.76, height: r * 1.76))

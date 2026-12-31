@@ -532,7 +532,7 @@ private struct AboutPart: View {
             }
             VStack(spacing: 3) {
                 Text(appName + " " + ltr(info("CFBundleShortVersionString")))
-                Text(tr("الجو من", "Weather from", "Wetter von", "Meteo da") + " Open-Meteo")
+                Text(tr("الجو من أوبن ميتيو", "Weather from Open-Meteo", "Wetter von Open-Meteo", "Meteo da Open-Meteo"))
             }
             .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }

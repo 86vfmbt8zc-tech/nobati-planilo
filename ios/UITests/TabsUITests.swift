@@ -62,10 +62,11 @@ final class TabsUITests: XCTestCase {
 			if e.waitForExistence(timeout: 4) { e.tap() } else { print("MISSING slip") }
 			self.shot("p-pay-2", wait: 1.6); self.drag(a, 0.8, 0.35); self.shot("p-pay-3")
 		}
-		page("harvest") { a in for i in 1...6 { a.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap(); self.shot("p-harvest-\(i)", wait: 2.4) } }
+		page("harvest") { a in for i in 1...6 { a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); self.shot("p-harvest-\(i)", wait: 2.4) } }
 		page("looks") { a in for l in 1...4 { self.press(a, "look-\(l)"); self.shot("p-look-\(l)", wait: 1.8) } }
 		page("settings") { a in for p in ["places", "looks", "about"] { self.press(a, "part-" + p); self.shot("p-set-" + p); self.drag(a, 0.8, 0.3); self.shot("p-set-" + p + "-low") } }
 		page("road", then: { a in self.press(a, "fly"); self.shot("p-road-2", wait: 4) })
+		page("posters")
 		page("month", mode: "light")
 		page("pay", mode: "light")
 		page("settings", mode: "light") { a in self.drag(a, 0.8, 0.2); self.shot("p-set-low-light") }
@@ -90,7 +91,7 @@ final class TabsUITests: XCTestCase {
 			for p in ["team", "month", "pay", "looks", "settings", "harvest"] {
 				app = start(["-dark", "-lang", l, "-open", p, "-at", "9.6"])
 				shot("l-" + l + "-" + p, wait: 7)
-				if p == "harvest" { for i in 1...3 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap(); shot("l-" + l + "-harvest-\(i)", wait: 2.2) } }
+				if p == "harvest" { for i in 1...3 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); shot("l-" + l + "-harvest-\(i)", wait: 2.2) } }
 				if p == "settings" { press(app, "part-places"); shot("l-" + l + "-places") }
 				app.terminate()
 			}

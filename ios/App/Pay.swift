@@ -21,7 +21,7 @@ struct PayPage: View {
                             GridRow {
                                 if let b = last.balance {
                                     FactTile(title: balanceTitle, value: b == 0 ? tr("متعادل", "Even", "Ausgeglichen", "In pari") : ltr(euros(b)) + hoursUnit,
-                                             note: b == 0 ? nil : b < 0 ? tr("ساعات عليك للفندق", "Hours you owe the hotel", "Stunden, die du schuldest", "Ore che devi all'hotel") : tr("ساعات لك عند الفندق", "Hours the hotel owes you", "Stunden, die dir zustehen", "Ore che l'hotel ti deve"), tint: b < 0 ? .red : .green)
+                                             note: b == 0 ? nil : b < 0 ? tr("ساعات عليك للفندق", "Hours you owe the hotel", "Stunden, die du schuldest", "Ore che devi all'hotel") : tr("ساعات لك عند الفندق", "Hours the hotel owes you", "Stunden, die dir zustehen", "Ore che l'hotel ti deve"), tint: b < 0 ? .red : Ink.cash)
                                 }
                                 FactTile(title: tr("إجازات باقية", "Leave remaining", "Resturlaub", "Ferie residue"), value: daysText(Int((last.leaveHours / Payslip.contractDay).rounded(.down))), note: hoursLabel(last.leaveHours))
                             }
@@ -71,7 +71,7 @@ private struct PayHead: View {
     let slips: [Payslip]
     @Binding var picked: String?
     @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var up = false
+    @State private var t = 0.0
 
     var body: some View {
         let list = Array(slips.suffix(8)), s = slips.first { $0.month == picked } ?? slips[slips.count - 1]
@@ -85,6 +85,7 @@ private struct PayHead: View {
                     .foregroundStyle(.white).contentTransition(.numericText(value: s.net))
                 Text(tr("الصافي في حسابك", "Net, paid to you", "Netto auf dein Konto", "Netto sul tuo conto")).font(.subheadline).foregroundStyle(.white.opacity(0.88))
             }
+            Grow(t: calm ? 9 : t, step: 0.07) { part in
             HStack(alignment: .bottom, spacing: 9) {
                 ForEach(Array(list.enumerated()), id: \.element.month) { i, p in
                     let on = p.month == s.month, h = max(10, 92 * CGFloat((p.net - low) / max(1, top - low)))
@@ -93,8 +94,7 @@ private struct PayHead: View {
                             Spacer(minLength: 0)
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(on ? AnyShapeStyle(LinearGradient(colors: [Ink.pale, Ink.gilt], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.22)))
-                                .frame(height: up || calm ? h : 6)
-                                .animation(.spring(duration: 0.6, bounce: 0.22).delay(0.10 + Double(i) * 0.05), value: up)
+                                .frame(height: max(6, h * part(i)))
                             Text(monthName(p.date)).font(.system(size: 11, weight: on ? .bold : .medium)).foregroundStyle(on ? Ink.gilt : .white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.6)
                         }
                         .frame(maxWidth: 54).contentShape(Rectangle())
@@ -103,6 +103,7 @@ private struct PayHead: View {
                     .accessibilityLabel(monthName(p.date) + comma + euroText(Int(p.net.rounded())))
                     if list.count < 5 { Spacer(minLength: 0) }
                 }
+            }
             }
             .frame(height: 118)
             if same.count > 1 {
@@ -124,7 +125,7 @@ private struct PayHead: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .onAppear { up = true }
+        .onAppear { let long = Wave.whole(list.count, 0.07); withAnimation(.linear(duration: long).delay(0.15)) { t = long } }
     }
     private func daysOf(_ n: Int) -> String {
         switch Lang.now {
@@ -176,13 +177,14 @@ private struct Envelope: View {
     private let shut: CGFloat = 126
     private let deep: CGFloat = 92                 // ما يبقى من الورقة داخل الظرف
     private let skin = Hue.graphite.tone.mix(Hue.navy.tone, 0.45)
+    private static let skinShape = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 3, style: .continuous)
 
     var body: some View {
         let lid = shut * 0.62, turn = open ? 180.0 : 0
         VStack(spacing: 0) {
             Color.clear.frame(height: open ? max(0, paper - deep + 6) : 0)
             ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(skin.body.color)
+                Self.skinShape.fill(skin.body.color)
                 flap(lid, seal: false).modifier(Hinge(angle: turn, front: false))
             }
             .frame(height: shut, alignment: .top)
@@ -191,7 +193,7 @@ private struct Envelope: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paper = $0 }
                     .padding(.horizontal, 12)
                     .offset(y: open ? deep - shut : paper - shut + 12)
-                    .mask(alignment: .bottom) { Rectangle().frame(height: 1400) }      // لا يخرج شيء من أسفل الظرف
+                    .mask(alignment: .bottom) { Rectangle().frame(height: 1400).padding(.bottom, 4) }      // لا يخرج شيء من أسفل الظرف
                     .allowsHitTesting(open)
             }
             .overlay(alignment: .top) {
@@ -210,7 +212,7 @@ private struct Envelope: View {
                         .padding(.horizontal, 17).padding(.bottom, 13).frame(maxHeight: .infinity, alignment: .bottom)
                     }
                     .frame(height: shut)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .clipShape(Self.skinShape)
                     flap(lid, seal: true).shadow(color: .black.opacity(0.35), radius: 4, y: 3).modifier(Hinge(angle: turn, front: true))
                 }
             }
@@ -279,14 +281,16 @@ private struct SlipPaper: View {
             if let h = slip.holiday { row(tr("زيادة العطل قبل الضرائب", "Holiday bonus before tax", "Feiertagszuschlag brutto", "Maggiorazione festiva lorda"), euroText(Int(h.amount.rounded()))) }
             if !slip.daily.isEmpty {
                 Text(tr("ساعاتك يومًا بيوم", "Your hours, day by day", "Deine Stunden Tag für Tag", "Le tue ore giorno per giorno")).font(.caption.weight(.medium)).foregroundStyle(ink.opacity(0.7)).padding(.top, 11).padding(.bottom, 5)
-                HStack(alignment: .bottom, spacing: 2.5) {
-                    let top = max(1, slip.daily.max() ?? 1)
-                    ForEach(Array(slip.daily.enumerated()), id: \.offset) { i, h in
-                        Capsule().fill(h > 0 ? Color(hex: 0x1D5E73) : Color(hex: 0xC9BC9A)).frame(height: on ? max(3, 40 * CGFloat(h / top)) : 3)
-                            .animation(.spring(duration: 0.5, bounce: 0.2).delay(0.25 + Double(i) * 0.012), value: on)
+                let top = max(1, slip.daily.max() ?? 1), long = Wave.whole(slip.daily.count)
+                Grow(t: on ? long : 0) { part in
+                    HStack(alignment: .bottom, spacing: 2.5) {
+                        ForEach(Array(slip.daily.enumerated()), id: \.offset) { i, h in
+                            Capsule().fill(h > 0 ? Color(hex: 0x1D5E73) : Color(hex: 0xC9BC9A)).frame(height: max(3, 40 * CGFloat(h / top) * part(i)))
+                        }
                     }
+                    .frame(height: 42, alignment: .bottom)
                 }
-                .frame(height: 42, alignment: .bottom)
+                .animation(on ? .linear(duration: long).delay(0.3) : .easeOut(duration: 0.2), value: on)
             }
             Button { tap(); recap() } label: {
                 Label(tr("شاهد حصاد الشهر", "See the month recap", "Monatsrückblick ansehen", "Guarda il riepilogo"), systemImage: "sparkles").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 40)

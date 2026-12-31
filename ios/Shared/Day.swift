@@ -160,13 +160,14 @@ func minutesText(_ m: Int) -> String {
     }
 }
 
-func parseDay(_ s: String) -> Date? {
+private let dayReader: DateFormatter = {
     let f = DateFormatter()
     f.dateFormat = "yyyy-MM-dd"
     f.locale = Locale(identifier: "en_US_POSIX")
     f.timeZone = rome.timeZone
-    return f.date(from: s)
-}
+    return f
+}()
+func parseDay(_ s: String) -> Date? { dayReader.date(from: s) }
 
 var todayWord: String { tr("اليوم", "today", "heute", "oggi") }
 var tomorrowWord: String { tr("غدًا", "tomorrow", "morgen", "domani") }

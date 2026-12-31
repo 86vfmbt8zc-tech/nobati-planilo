@@ -8,7 +8,7 @@ enum LiveSky {
     /// لون السماء الآن، وكم فيها من الليل
     static func at(_ d: Date) -> (tone: Tone, night: Double) {
         let h = dayHour(d, in: d), s = Orb.sun(d)
-        let night = Tone(0x070B2C, 0x24386F, 0x04071B), dawn = Tone(0x163E5E, 0xCDBB8E, 0x07202D), day = Tone(0x0F566B, 0x86BDB8, 0x06303B), dusk = Tone(0x15294F, 0xC6B48F, 0x081628)
+        let night = Tone(0x07112F, 0x26436F, 0x040B1D), dawn = Tone(0x163E5E, 0xCDBB8E, 0x07202D), day = Tone(0x0F566B, 0x86BDB8, 0x06303B), dusk = Tone(0x15294F, 0xC6B48F, 0x081628)
         let keys: [(at: Double, tone: Tone, night: Double)] = [(s.rise - 1.2, night, 1), (s.rise, dawn, 0.25), (s.rise + 1.2, day, 0), (s.set - 1.2, day, 0), (s.set, dusk, 0.2), (s.set + 1.2, night, 1)]
         guard h > keys[0].at, h < keys[5].at else { return (night, 1) }
         for i in 0..<5 where h < keys[i + 1].at {
@@ -49,9 +49,13 @@ struct TodayCard: View {
     private func card(_ now: Date) -> some View {
         let sky = LiveSky.at(now), air = Weather.air(at: now), k = width / 361
         return ZStack(alignment: .top) {
-            DayScene(art: plan.kind.art, tone: sky.tone, veil: 0.66)
-            if sky.night > 0.05 { Twinkle().opacity(sky.night).frame(height: 130 * k) }
-            if let f = air?.falling, f != .none { Falling(kind: f).allowsHitTesting(false) }
+            DayScene(art: plan.kind.art, tone: sky.tone, veil: 0.74, lift: 0.13)
+            if sky.night > 0.05 { Twinkle().opacity(sky.night * (air?.clear ?? 1)).frame(height: 130 * k) }
+            // يخفت قبل أن يصل إلى الكلام في الأسفل
+            if let f = air?.falling, f != .none {
+                Falling(kind: f).allowsHitTesting(false)
+                    .mask(LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0.12), .init(color: .black, location: 0.32), .init(color: .black, location: 0.5), .init(color: .black.opacity(0.16), location: 0.66)], startPoint: .top, endPoint: .bottom))
+            }
             SunPath(intervals: plan.intervals, day: plan.date, now: now, weight: 5).frame(height: 128 * k).padding(.horizontal, 4).padding(.top, 62 * k)
             VStack(spacing: 0) {
                 HStack(alignment: .top) {
@@ -179,6 +183,7 @@ struct TodayCard: View {
                 .accessibilityElement(children: .combine)
             }
         }
+        .environment(\.layoutDirection, .leftToRight)       // كل نوبة تحت قطعتها من القوس
     }
 }
 
@@ -225,7 +230,7 @@ struct Falling: UIViewRepresentable {
                 let c = CAEmitterCell()
                 c.contents = Self.drop(snow).cgImage
                 c.contentsScale = 3
-                c.birthRate = Float(snow ? 5 / size : 26)
+                c.birthRate = Float(snow ? 3.4 / size : 24)
                 c.lifetime = Float(snow ? 14 : 2.2)
                 c.velocity = CGFloat(snow ? 34 * size + 14 : 330 * size + 130)
                 c.velocityRange = snow ? 9 : 40

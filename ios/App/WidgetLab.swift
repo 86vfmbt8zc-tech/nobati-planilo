@@ -36,7 +36,7 @@ struct WidgetLab: View {
         return ShiftWidgetView(entry: e, shown: f)
             .padding(home ? 16 : 6)
             .frame(width: w, height: h)
-            .background { if home { ShiftWidgetView.Ground(entry: e, tall: f == .systemLarge) } else { Color.black } }
+            .background { if home { ShiftWidgetView.Ground(entry: e, family: f) } else { Color.black } }
             .environment(\.colorScheme, home ? .light : .dark)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }

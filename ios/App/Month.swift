@@ -49,9 +49,9 @@ struct MonthPage: View {
     private var head: some View {
         let n = rome.component(.month, from: month)
         let work = max(dates.compactMap(plan).filter { !$0.isRest }.count, slip.map { Int($0.days) } ?? 0)
-        return ZStack(alignment: .bottom) {
-            DayScene(art: n <= 3 || n == 12 ? "dawn" : n <= 6 ? "whole" : n <= 9 ? "lake" : "dusk", tone: (n <= 3 || n == 12 ? Hue.navy : n <= 6 ? .green : n <= 9 ? .petrol : .graphite).tone, veil: 0.88)
-            HStack(alignment: .bottom) {
+        return ZStack(alignment: .top) {
+            DayScene(art: n <= 3 || n == 12 ? "dawn" : n <= 6 ? "whole" : n <= 9 ? "lake" : "dusk", tone: (n <= 3 || n == 12 ? Hue.navy : n <= 6 ? .green : n <= 9 ? .petrol : .graphite).tone, veil: 0.99)
+            HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(monthNames[n - 1].firstUp).font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)
                     Text(loc("\(rome.component(.year, from: month))") + (work > 0 ? comma + tr("أيام العمل \(loc("\(work)"))", "\(work) working days", "\(work) Arbeitstage", "\(work) giorni di lavoro") : "")).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.92))
@@ -65,7 +65,7 @@ struct MonthPage: View {
             }
             .padding(16)
         }
-        .frame(height: 150)
+        .frame(height: 172)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }

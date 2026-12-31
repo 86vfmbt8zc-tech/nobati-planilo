@@ -67,6 +67,29 @@ struct Cascade: ViewModifier {
     }
 }
 
+/// أعمدة تنمو واحدًا خلف واحد. الوقت كله رقم واحد، فلا يقفز عمود فوق قياسه
+struct Grow<V: View>: View, Animatable {
+    var t: Double
+    var step = 0.02
+    let view: (@escaping (Int) -> CGFloat) -> V
+    var animatableData: Double {
+        get { t }
+        set { t = newValue }
+    }
+    var body: some View {
+        let now = t, step = step
+        view { i in
+            let x = min(1, max(0, (now - Double(i) * step) / Wave.each))
+            return CGFloat(1 - pow(1 - x, 3))
+        }
+    }
+}
+enum Wave {
+    static let each = 0.55          // ما يأخذه العمود الواحد
+    /// كم يلزم حتى يكتمل آخر عمود
+    static func whole(_ n: Int, _ step: Double = 0.02) -> Double { each + Double(max(0, n - 1)) * step }
+}
+
 /// كم سُحبت القائمة إلى الأسفل بعد أولها
 struct Stretch: ViewModifier {
     @Binding var value: CGFloat

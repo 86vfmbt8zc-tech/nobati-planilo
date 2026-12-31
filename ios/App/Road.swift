@@ -27,7 +27,7 @@ struct RoadPage: View {
                     if let start { Annotation(tr("أنت", "You", "Du", "Tu"), coordinate: start) { pin("figure.walk", Hue.navy.tone.top.color) } }
                     if let end { Annotation(tr("العمل", "Work", "Arbeit", "Lavoro"), coordinate: end) { pin("building.2.fill", Hue.petrol.tone.top.color) } }
                 }
-                .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+                .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
                 .mapControlVisibility(.hidden)
                 .ignoresSafeArea(edges: .bottom)
                 board.padding(14)

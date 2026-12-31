@@ -144,16 +144,16 @@ struct ShiftWidgetView: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .environment(\.layoutDirection, entry.lang.rtl ? .rightToLeft : .leftToRight)
-        .containerBackground(for: .widget) { Ground(entry: entry, tall: family == .systemLarge) }
+        .containerBackground(for: .widget) { Ground(entry: entry, family: family) }
     }
 
     /// منظر اليوم المعروض
     struct Ground: View {
         let entry: ShiftEntry
-        var tall = false
+        let family: WidgetFamily
         var body: some View {
             if case let .shift(s, today, _) = entry.content {
-                DayScene(kind: DayKind(today, on: s.start), veil: tall ? 0.52 : 0.74)
+                DayScene(kind: DayKind(today, on: s.start), veil: family == .systemLarge ? 0.52 : 0.74, ink: family == .systemMedium ? 0.34 : 0.6)
             } else {
                 DayScene(kind: .rest, veil: 0.9)
             }
