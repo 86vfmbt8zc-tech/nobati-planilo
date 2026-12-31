@@ -721,7 +721,7 @@ private struct Swinging<V: View>: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var swung = false
     var body: some View {
-        view.rotationEffect(.degrees(swung || calm ? 0 : 9 * Double(mirror)), anchor: UnitPoint(x: 0.5, y: 0.01))
+        view.rotationEffect(.degrees(swung || calm ? 0 : 5 * Double(mirror)), anchor: UnitPoint(x: 0.5, y: 0.01))
             .task {
                 guard !swung else { return }
                 try? await Task.sleep(for: .seconds(0.3))
