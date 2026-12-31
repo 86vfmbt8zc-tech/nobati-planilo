@@ -74,7 +74,7 @@ struct DocDetail: View {
     /// تنتظر يدك: السحب يفتحها بعد النجاح، أو يعيد البصمة إن لم تنجح
     private var waiting: Bool { step == .shut || step == .ready }
     /// أين تبدأ البطاقة التي أمامها، من أعلى هذه. في الكومة أسفل الشاشة، أو في مكانها من القائمة
-    private var cut: CGFloat { clear ? pile + (isOpen ? 160 : 0) - bar - (isOpen && leaf ? pageHeight : 0) : gap + (lift > 0 && !back ? lift + Finger.gap : 0) }
+    private var cut: CGFloat { clear ? pile + (isOpen ? 160 : 0) - bar - fall - (isOpen && leaf ? pageHeight : 0) : gap + (lift > 0 && !back ? lift + Finger.gap : 0) }
     /// وجها البطاقة يلمعان، ومن غيرها الصفحة الأولى
     private func shines(_ i: Int) -> Bool { i == 0 || (doc.kind.shape == .card && i < 2) }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
