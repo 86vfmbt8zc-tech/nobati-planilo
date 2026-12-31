@@ -165,7 +165,7 @@ struct SharePage: View {
             .bottomButton {
                 if party != nil {
                     Button { Task { await go() } } label: { Label(sealed ? L("شفّرها وشارك") : L("شارك"), systemImage: sealed ? "lock.fill" : "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-                        .glassyMain().disabled(busy || sheets.isEmpty).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("share-go")
+                        .glassyMain().disabled(busy || sheets.isEmpty || (looking && !hides.isEmpty)).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("share-go")
                 }
             }
             .overlay { if busy { ProgressView().controlSize(.large).padding(26).glassPlate() } }
@@ -329,7 +329,7 @@ struct SharePage: View {
         raw = d
         sheets = await Task.detached(priority: .userInitiated) { Paper.sheets(d) }.value
         let n = doc.number
-        for (i, s) in sheets.prefix(12).enumerated() {
+        for (i, s) in sheets.enumerated() {
             let l = await Task.detached(priority: .userInitiated) { Secret.find(s.image, number: n) }.value
             guard !Task.isCancelled else { return }
             withAnimation(.smooth(duration: 0.4)) { found[i] = l }

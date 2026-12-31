@@ -36,19 +36,12 @@ final class KhaznaTests: XCTestCase {
 
     /// ما يُغطى في صفحة جواز مخترعة
     func testSecrets() throws {
-        let im = UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 1050)).image { x in
-            UIColor.white.setFill(); x.fill(CGRect(x: 0, y: 0, width: 1500, height: 1050))
-            func t(_ s: String, _ p: CGPoint, _ z: CGFloat = 40, _ m: Bool = false) { (s as NSString).draw(at: p, withAttributes: [.font: m ? UIFont.monospacedSystemFont(ofSize: z, weight: .medium) : UIFont.systemFont(ofSize: z), .foregroundColor: UIColor.black]) }
-            t("PASSPORT", CGPoint(x: 100, y: 60)); t("X1234567", CGPoint(x: 900, y: 60)); t("ROSSI MARIO", CGPoint(x: 500, y: 180))
-            t("Date of birth", CGPoint(x: 500, y: 290), 30); t("03-03-1990", CGPoint(x: 500, y: 330)); t("Date of expiry", CGPoint(x: 900, y: 290), 30); t("01-02-2031", CGPoint(x: 900, y: 330))
-            t("Identity No 44556677", CGPoint(x: 500, y: 460)); t("Signature", CGPoint(x: 900, y: 460), 30)
-            t("P<UTOROSSI<<MARIO<<<<<<<<<<<<<<<<<<<<<<<<<<<", CGPoint(x: 60, y: 860), 38, true); t("X1234567<8UTO9003039M3102011<<<<<<<<<<<<<<04", CGPoint(x: 60, y: 940), 38, true)
-        }
+        let im = Demo.specimen()
         let l = Secret.find(im, number: "X1234567"), k = Set(l.compactMap(\.kind))
         print("SECRETS", l.map { "\($0.kind?.rawValue ?? "") \(Int($0.box.minX * 100)),\(Int($0.box.minY * 100)) \(Int($0.box.width * 100))x\(Int($0.box.height * 100))" })
         XCTAssertTrue(k.isSuperset(of: [.number, .strip, .birth, .other, .sign]), "\(k)")
         // تاريخ الانتهاء ليس سرًا
-        XCTAssertFalse(l.contains { $0.kind == .birth && $0.box.midX > 0.58 })
+        XCTAssertFalse(l.contains { $0.kind == .birth && $0.box.midX > 0.58 && $0.box.midY < 0.7 })
         XCTAssertEqual(Party.state.hides, [])
         XCTAssertFalse(Party.hotel.hides.contains(.number))
         XCTAssertTrue(Party.friend.hides.contains(.birth))

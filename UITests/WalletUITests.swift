@@ -824,7 +824,7 @@ final class WalletUITests: XCTestCase {
     /// شهادة الخبرة وغلاف البرمجة، والشاشة الكاملة، والمشاركة: لمن، وما يُغطى، والمشفّرة
     func test9Sealed() {
         func any(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
-        open("-career", "-moving", "-dark")
+        open("-career", "-code", "-moving", "-dark")
         XCTAssertTrue(app.buttons["card-certificate"].firstMatch.waitForExistence(timeout: 40))
         sleep(2)
         shot("220-code-cover")
@@ -854,7 +854,7 @@ final class WalletUITests: XCTestCase {
         sleep(3)
         XCTAssertFalse(any("hand-exit").exists)
         // المشاركة
-        open("-home", "-dark")
+        open("-home", "-secrets", "-dark")
         XCTAssertTrue(app.buttons["card-passport"].firstMatch.waitForExistence(timeout: 40))
         sleep(2)
         app.buttons["card-passport"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
@@ -865,8 +865,16 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("224-share-who")
         any("party-hotel").tap()
-        sleep(6)
+        // المشاركة مقفلة حتى نعرف ما يجب تغطيته
+        for _ in 0..<40 where !any("share-go").isEnabled { sleep(1) }
+        XCTAssertTrue(any("share-go").isEnabled)
+        sleep(1)
         shot("225-share-hotel")
+        any("party-friend").tap()
+        sleep(1)
+        shot("225-share-friend")
+        any("party-hotel").tap()
+        sleep(1)
         app.swipeUp(velocity: .slow)
         sleep(1)
         app.segmentedControls.buttons["مشفّرة"].firstMatch.tap()

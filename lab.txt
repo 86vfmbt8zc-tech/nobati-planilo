@@ -1,2 +1,3 @@
-KhaznaTests/KhaznaTests/testSealed
+KhaznaTests/KhaznaTests/testSecrets
 KhaznaUITests/WalletUITests/test9Sealed
+KhaznaUITests/WalletUITests/test9Guard

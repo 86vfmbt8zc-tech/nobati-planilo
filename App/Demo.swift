@@ -128,7 +128,7 @@ enum Demo {
             let f = [Fact(name: Breed.school, value: "معهد المثال الدولي"), Fact(name: Career.branch, value: "المدينة"), Fact(name: "البداية", value: "", day: day(-480)), Fact(name: Career.issued, value: "", day: day(-90)), Fact(name: Career.now, value: "1"),
                      Fact(name: Career.place, value: "المدينة، البلد"), Fact(name: Career.signer, value: "مدير المثال"), Fact(name: Career.duties, value: "مدرس تقنية المعلومات والحاسوب • مسؤول إداري هندسة الشبكات • مبرمج تطبيقات تعليمية • مدرس لشهادة صيانة الحاسوب • مدرب معتمد لرخصة الحاسوب"),
                      Fact(name: Career.phone, value: "+390000000"), Fact(name: Career.mail, value: "info@example.com"), Fact(name: Career.site, value: "www.example.com")]
-            v.put(Doc(kind: .certificate, title: "شهادة خبرة", holder: who, sensitive: false, facts: f, dated: day(-90), groomed: 99), pdf: Paper.pdf([page("شهادة خبرة", CGSize(width: 1000, height: 1414))]), cover: nil)
+            if !args.contains("-code") { v.put(Doc(kind: .certificate, title: "شهادة خبرة", holder: who, sensitive: false, facts: f, dated: day(-90), groomed: 99), pdf: Paper.pdf([page("شهادة خبرة", CGSize(width: 1000, height: 1414))]), cover: nil) }
             var d = Doc(kind: .certificate, title: "هندسة البرمجيات", holder: who, sensitive: false, facts: f, dated: day(-90), groomed: 99)
             d.guise = Guise.code.rawValue
             v.put(d, pdf: Paper.pdf([page("شهادة خبرة", CGSize(width: 1000, height: 1414))]), cover: nil)
@@ -142,7 +142,7 @@ enum Demo {
             v.put(Doc(kind: .insurance, title: "البطاقة الصحية", holder: her, number: "IT0000001", expiry: day(500), groomed: 99), pdf: Paper.pdf([page("البطاقة الصحية", small)]), cover: nil)
             v.put(Doc(kind: .identity, holder: her, number: "A0000001", country: "تونس", expiry: day(1200)), pdf: Paper.pdf([page("بطاقة هوية", small)]), cover: nil)
             v.put(Doc(kind: .residence, holder: me, number: "I00000000", country: "إيطاليا", expiry: day(400)), pdf: Paper.pdf([page("بطاقة إقامة", small)]), cover: nil)
-            v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(900)), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
+            v.put(Doc(kind: .passport, holder: me, number: args.contains("-secrets") ? "X1234567" : "X000000", country: "تونس", expiry: day(900)), pdf: Paper.pdf([args.contains("-secrets") ? specimen() : page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
             return
         }
         if args.contains("-papers") {
@@ -284,6 +284,26 @@ enum Demo {
         }
     }
 
+    /// صفحة جواز مخترعة فيها كل ما قد يُغطى. الاسم والأرقام ليست لأحد
+    static func specimen() -> UIImage {
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 1050), format: f).image { x in
+            UIColor(red: 0.95, green: 0.93, blue: 0.87, alpha: 1).setFill()
+            x.fill(CGRect(x: 0, y: 0, width: 1500, height: 1050))
+            let ink = UIColor(red: 0.10, green: 0.13, blue: 0.22, alpha: 1)
+            func t(_ s: String, _ px: CGFloat, _ py: CGFloat, _ z: CGFloat = 40, _ m: Bool = false) {
+                (s as NSString).draw(at: CGPoint(x: px, y: py), withAttributes: [.font: m ? UIFont.monospacedSystemFont(ofSize: z, weight: .medium) : UIFont.systemFont(ofSize: z), .foregroundColor: ink])
+            }
+            ink.withAlphaComponent(0.16).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 80, y: 180, width: 350, height: 450), cornerRadius: 16).fill()
+            t("SPECIMEN PASSPORT", 80, 60); t("X1234567", 1000, 60)
+            t("Name", 500, 170, 30); t("ROSSI MARIO", 500, 210)
+            t("Date of birth", 500, 320, 30); t("03-03-1990", 500, 360); t("Date of expiry", 900, 320, 30); t("01-02-2031", 900, 360)
+            t("Identity No 44556677", 500, 490); t("Signature", 1000, 490, 30)
+            t("P<UTOROSSI<<MARIO<<<<<<<<<<<<<<<<<<<<<<<<<<<", 60, 860, 38, true); t("X1234567<8UTO9003039M3102011<<<<<<<<<<<<<<04", 60, 940, 38, true)
+        }
+    }
     private static func page(_ t: String, _ s: CGSize) -> UIImage {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1

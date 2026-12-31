@@ -164,7 +164,7 @@ struct CareerPanel: View {
     /// من يسألك عنها يتأكد بنفسه. وسطر جاهز لسيرتك
     private var proof: some View {
         VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
                 if let p = doc.fact(Career.phone)?.value, let u = URL(string: "tel:" + p) { pill(L("اتصال"), "phone.fill") { openURL(u) } }
                 if let m = doc.fact(Career.mail)?.value, let u = URL(string: "mailto:" + m) { pill(L("بريد"), "envelope.fill") { openURL(u) } }
                 if let s = doc.fact(Career.site)?.value, let u = URL(string: "https://" + s) { pill(L("الموقع"), "globe") { openURL(u) } }

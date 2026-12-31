@@ -808,7 +808,7 @@ struct GuiseFace: View {
         }
         .frame(width: 136, height: 128, alignment: .leading)
         .environment(\.layoutDirection, .rightToLeft)
-        .position(x: x(361 - 90), y: 116)
+        .position(x: x(90), y: 116)
         .environment(\.layoutDirection, .leftToRight)
     }
     /// صفحتها في نافذة الغلاف. حين تُفتح تكبر منها إلى مكانها
