@@ -191,13 +191,13 @@ struct TodayPage: View {
         }
         // الجدول يصل بعد لحظة أول مرة
         for _ in 0..<12 where store.days.isEmpty && store.shiftsState.isEmpty { try? await Task.sleep(for: .seconds(0.05)) }
-        let tie = store.days.contains { rome.isDateInToday($0.date) && !$0.isRest }
-        if tie { await Knots.shared.load() }
         // فُتح في الخلفية: ينتظر حتى تراه
         while UIApplication.shared.applicationState != .active {
-            try? await Task.sleep(for: .seconds(0.1))
+            try? await Task.sleep(for: .seconds(0.05))
             if Task.isCancelled { return }
         }
+        let tie = store.days.contains { rome.isDateInToday($0.date) && !$0.isRest }
+        if tie { await Knots.shared.load() }
         let pace = Demo.pace
         withAnimation(.easeOut(duration: 0.62 * pace)) { lit = true }
         withAnimation(.timingCurve(0.40, 0, 0.18, 1, duration: 1.15 * pace).delay(0.10 * pace)) { knot = 1 }
@@ -241,6 +241,11 @@ private struct Neck: View {
     var body: some View {
         let t = fold.between(dress.count) { dress[$0].tied }
         Bow(t: t * knot, width: width, island: island)
+            // الياقة البيضاء تصعد خلف الساعة والبطارية: ظل من فوق يبقيهما ظاهرتين
+            .overlay(alignment: .top) {
+                LinearGradient(stops: [.init(color: Ink.coal.opacity(0.94), location: 0), .init(color: Ink.coal.opacity(0.80), location: 0.45), .init(color: Ink.coal.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(width: width, height: island + 62).opacity(knot == 1 ? 1 - t : 0).allowsHitTesting(false)
+            }
             .task(id: t > 0.004 && t < 0.996) { if t > 0.004, t < 0.996 { await knots.load() } else if knot == 1 { knots.rest() } }
     }
 }
@@ -344,7 +349,7 @@ private struct ShirtPage: View {
             Text(line(now)).font(.suit(19 * k)).foregroundStyle(Ink.soft).frame(maxWidth: 146 * k)
             if let t = w.title { Text(t).font(.suit(24 * k)).frame(maxWidth: 164 * k).padding(.top, -1 * k) }
             Text(w.big).font(w.word ? .suit(82 * k, .semi) : .clock(104 * k)).contentTransition(.numericText(countsDown: true))
-                .frame(maxWidth: 190 * k).tight((w.word ? 78 : 87) * k)
+                .frame(maxWidth: (w.word ? 190 : 170) * k).tight((w.word ? 78 : 87) * k)
                 .environment(\.layoutDirection, w.word ? (Lang.now.rtl ? .rightToLeft : .leftToRight) : .leftToRight)
             if let r = w.red { Text(r).font(.suit(21 * k, .semi)).foregroundStyle(Ink.wine).frame(maxWidth: 208 * k) }
             if let f = w.foot { Text(f).font(.suit(18 * k)).foregroundStyle(Ink.soft).frame(maxWidth: 210 * k) }

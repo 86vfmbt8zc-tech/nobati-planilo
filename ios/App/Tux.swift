@@ -42,6 +42,7 @@ final class Gallery: ObservableObject {
         guard base.isEmpty else { return }
         base = ["shirt", "sash", "untied", "tied", "jacket-" + (a?.cloth ?? .black).file]
         Art.warm(base)
+        if a != nil, !Demo.still { Task { await Knots.shared.load() } }      // البابيون يُعقد بعد لحظة
     }
     /// ما قد تذهب إليه بعدها: سترات أيامك القادمة والبطانة. تُفك بعيدًا عن الشاشة
     func ahead(_ cloths: Set<Cloth>) async {
@@ -168,7 +169,7 @@ struct Bow: View, Animatable {
         ZStack(alignment: .topLeading) {
             if t > 0.998 { still("tied") } else if t < 0.002 { still("untied") }
             else if let (a, b, f) = Knots.shared.at(t) { shot(a); shot(b).opacity(f) }
-            else { still("untied").opacity(1 - t); still("tied").opacity(t) }
+            else { still(t > 0.5 ? "tied" : "untied") }          // اللقطات في الطريق
         }
         .frame(width: 400 * k, height: 424 * k, alignment: .topLeading)
         .offset(y: island - 33.5 * k)          // في الصورة منتصف الجزيرة على بعد ٣٣٫٥ من أعلاها
@@ -481,6 +482,9 @@ struct DoneButton: View {
         Button(action: go) { Text(tr("تم", "Done", "Fertig", "Fatto")).font(.suit(21, .semi)).foregroundStyle(Ink.chalk) }.accessibilityIdentifier("done")
     }
 }
+
+/// والبيانات في الطريق، أول مرة
+var waitWord: String { tr("لحظة", "One moment", "Einen Moment", "Un attimo") }
 
 /// لا شيء هنا بعد
 struct Empty: View {

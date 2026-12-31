@@ -51,7 +51,7 @@ struct HarvestPage: View {
         if let s = store.slips.first(where: { $0.month == month }) ?? store.slips.last, let h = Harvest(s, store.slips) {
             story(h).task { if month == store.slips.last?.month { seen = month } }
         } else {
-            Empty(title: tr("لا حصاد بعد", "No recap yet", "Noch kein Rückblick", "Ancora nessun riepilogo"), line: tr("يظهر مع أول كشف راتب.", "It appears with your first payslip.", "Er erscheint mit der ersten Abrechnung.", "Appare con la prima busta paga.")).presentationBackground { Lining() }
+            if store.loading { Empty(title: waitWord).presentationBackground { Lining() } } else { Empty(title: tr("لا حصاد بعد", "No recap yet", "Noch kein Rückblick", "Ancora nessun riepilogo"), line: tr("يظهر مع أول كشف راتب.", "It appears with your first payslip.", "Er erscheint mit der ersten Abrechnung.", "Appare con la prima busta paga.")).presentationBackground { Lining() } }
         }
     }
 
@@ -162,7 +162,9 @@ struct HarvestPage: View {
                     Text(tr("هذا ما فعلته في \(loc("\(h.count)")) يومًا", "What you did in \(h.count) days", "Das hast du in \(h.count) Tagen geschafft", "Cosa hai fatto in \(h.count) giorni")).font(.suit(22, .semi)).foregroundStyle(Ink.wine).lineLimit(3).modifier(Late(0.45))
                 }
                 .multilineTextAlignment(.center)
-                .frame(width: g.size.width * 0.56).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.10)
+                .frame(width: g.size.width * 0.56).frame(maxWidth: .infinity)
+                // آخر سطر فوق طيّات القميص، سطرًا كان الكلام أو سطرين
+                .frame(height: max(150, (g.size.height + 104) * 0.36 - 86), alignment: .bottom)
             }
         case .days:
             VStack(alignment: .leading, spacing: 0) {

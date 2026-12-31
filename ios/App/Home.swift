@@ -167,10 +167,10 @@ struct HomeView: View {
         guard !calm, !Demo.still else { return turn(.today) }
         grow = Grown(attire: Attires.shared.of(p), from: from, date: p.date)
         Task {
-            try? await Task.sleep(for: .seconds(0.30 * Demo.pace))
-            tab = .today
-            try? await Task.sleep(for: .seconds(0.22 * Demo.pace))
-            grow = nil
+            try? await Task.sleep(for: .seconds(0.25 * Demo.pace))
+            tab = .today                    // القميص الكبير يُرسم تحتها
+            try? await Task.sleep(for: .seconds(0.06 * Demo.pace))
+            withAnimation(.easeOut(duration: 0.22 * Demo.pace)) { grow = nil }
         }
     }
 
@@ -259,13 +259,12 @@ private struct Growing: View {
             Hanging(attire: piece.attire, width: f.width, big: true)
                 .scaleEffect(on ? big : 1, anchor: at)
                 .offset(x: on ? size.width / 2 - f.width * 0.5 : f.minX, y: on ? size.height * 0.46 - f.width * 1.68 * at.y : f.minY)
-                .opacity(on ? 0 : 1).animation(.easeIn(duration: 0.16).delay(0.17).speed(1 / Demo.pace), value: on)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .environment(\.layoutDirection, .leftToRight)
         .clipped().allowsHitTesting(false).accessibilityHidden(true)
         .onAppear { withAnimation(.timingCurve(0.5, 0, 0.3, 1, duration: 0.34).speed(1 / Demo.pace)) { on = true } }
-        .transition(.opacity.animation(.easeOut(duration: 0.24)))
+        .transition(.opacity)
     }
 }
 

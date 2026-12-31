@@ -41,7 +41,7 @@ struct WeekPoster: View {
             ForEach(Array(rails.enumerated()), id: \.offset) { _, l in
                 ZStack(alignment: .top) {
                     LinearGradient(colors: [.white.opacity(0.11), .white.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 110).padding(.top, 6)
-                    Rectangle().fill(LinearGradient(colors: [.white, Color(hex: 0xB9BCC3), Color(hex: 0x565960), Color(hex: 0x8F9299)], startPoint: .top, endPoint: .bottom)).frame(height: 6).padding(.top, 10)
+                    Rod().frame(height: 6).padding(.top, 10)
                     HStack(alignment: .top, spacing: 0) { ForEach(l) { hung($0) } }
                 }
                 .frame(height: 189, alignment: .top)
@@ -74,9 +74,14 @@ struct DayPoster: View {
             if let f = Attires.shared.of(plan)?.flower, f != .none { Rose(open: 1, flower: f, size: 76 * k).position(x: 180 + 157 * k, y: tall * 0.302 + 5) }
             Bow(t: rest ? 0 : 1, width: 360, island: 24)
             VStack(spacing: 0) {
-                Text(dayNames[rome.component(.weekday, from: plan.date) - 1].firstUp).font(.suit(rest ? 27 : 34, .semi)).foregroundStyle(Ink.ink).frame(maxWidth: 150)
-                Text(dayMonth(plan.date)).font(.suit(20)).foregroundStyle(Ink.soft)
-                if rest { Text(restWord).font(.suit(62, .semi)).foregroundStyle(Ink.ink).padding(.top, -4) }
+                let name = dayNames[rome.component(.weekday, from: plan.date) - 1].firstUp
+                if rest {
+                    Text(name + " " + dayMonth(plan.date)).font(.suit(23)).foregroundStyle(Ink.soft)
+                    Text(restWord).font(.suit(66, .semi)).foregroundStyle(Ink.ink).padding(.top, 2)
+                } else {
+                    Text(name).font(.suit(34, .semi)).foregroundStyle(Ink.ink).frame(maxWidth: 150)
+                    Text(dayMonth(plan.date)).font(.suit(20)).foregroundStyle(Ink.soft)
+                }
                 ForEach(plan.shifts, id: \.self) { iv in
                     VStack(spacing: -7) {
                         Text(iv.period.name).font(.suit(20)).foregroundStyle(Ink.wine)
@@ -86,7 +91,7 @@ struct DayPoster: View {
                 }
             }
             .lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.center)
-            .frame(width: 196).padding(.top, rest ? 236 : 112)
+            .frame(width: 196).padding(.top, rest ? 232 : 112)
         }
         .frame(width: 360, height: 450, alignment: .top)
         .clipped()

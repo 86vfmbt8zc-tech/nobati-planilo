@@ -34,7 +34,7 @@ struct TeamPage: View {
                     }
                     .padding(.horizontal, 16)
                 } else {
-                    Empty(title: tr("لا توجد بيانات للفريق بعد", "No team data yet", "Noch keine Teamdaten", "Ancora nessun dato del team")).padding(.top, 40)
+                    Empty(title: store.loading ? waitWord : tr("لا توجد بيانات للفريق بعد", "No team data yet", "Noch keine Teamdaten", "Ancora nessun dato del team")).padding(.top, 40)
                 }
             }
             .padding(.top, top + 14).padding(.bottom, Sash.tall(size.height) + 26)

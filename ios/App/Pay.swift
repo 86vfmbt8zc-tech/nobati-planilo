@@ -28,7 +28,7 @@ struct PayPage: View {
                     .padding(.horizontal, 16).padding(.top, 22)
                     pocket(slips.reversed()).padding(.top, 30)
                 } else {
-                    Empty(title: tr("لا كشوف راتب بعد", "No payslips yet", "Noch keine Abrechnungen", "Ancora nessuna busta paga")).padding(.top, 90)
+                    Empty(title: store.loading ? waitWord : tr("لا كشوف راتب بعد", "No payslips yet", "Noch keine Abrechnungen", "Ancora nessuna busta paga")).padding(.top, 90)
                 }
             }
             .padding(.top, top + 14)
