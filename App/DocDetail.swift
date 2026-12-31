@@ -9,6 +9,7 @@ struct DocDetail: View {
     let doc: Doc
     let from: CGRect            // مكان البطاقة في القائمة، منه تطلع وإليه ترجع
     let size: CGSize
+    var lift: CGFloat = 0       // كم كانت مرتفعة تحت إصبعك لحظة فتحتها
     var gap: CGFloat = 4000     // كم يظهر منها في القائمة فوق البطاقة التي أمامها
     var pile: CGFloat = 4000    // أين تنتظر البطاقة التي أمامها وهي في الكومة أسفل الشاشة
     var start = 0               // من البحث: الصفحة التي فيها الكلمة، من واحد
@@ -34,6 +35,7 @@ struct DocDetail: View {
     @State private var zoomed = false
     @State private var boarding = false
     @State private var up = false
+    @State private var back = false         // راجعة إلى مكانها، ولا إصبع يرفعها هناك
     @State private var clear = false        // خرجت من خلف البطاقات التي أمامها
     @State private var angle = 0.0
     @State private var pull: CGFloat = 0
@@ -72,7 +74,7 @@ struct DocDetail: View {
     /// تنتظر يدك: السحب يفتحها بعد النجاح، أو يعيد البصمة إن لم تنجح
     private var waiting: Bool { step == .shut || step == .ready }
     /// أين تبدأ البطاقة التي أمامها، من أعلى هذه. في الكومة أسفل الشاشة، أو في مكانها من القائمة
-    private var cut: CGFloat { clear ? pile + (isOpen ? 160 : 0) - bar - (isOpen && leaf ? pageHeight : 0) : gap }
+    private var cut: CGFloat { clear ? pile + (isOpen ? 160 : 0) - bar - (isOpen && leaf ? pageHeight : 0) : gap + (lift > 0 && !back ? lift + Finger.gap : 0) }
     /// وجها البطاقة يلمعان، ومن غيرها الصفحة الأولى
     private func shines(_ i: Int) -> Bool { i == 0 || (doc.kind.shape == .card && i < 2) }
     /// دفتر مفتوح: ظهر الغلاف فوق وصفحة البيانات تحت
@@ -100,7 +102,7 @@ struct DocDetail: View {
                 }
                 .mask { Covered(cut: cut, rest: true).fill(style: FillStyle(eoFill: true)) }
                 .scaleEffect(1 - min(fall, 500) / 5000)
-                .offset(y: up ? fall : from.minY - bar)
+                .offset(y: up ? fall : from.minY - bar - (back ? 0 : lift))
                 below.opacity(1 - Double(min(fall, 130)) / 130)
             }
             .frame(maxWidth: .infinity)
@@ -197,6 +199,7 @@ struct DocDetail: View {
         settled = false
         shown = false
         zoomed = false
+        back = true
         withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) {
             up = false
             clear = false
@@ -765,7 +768,7 @@ private struct FactTile: View {
 }
 
 /// ما تغطيه البطاقة الأمامية من هذه، أو ما يبقى ظاهرًا منها
-private struct Covered: Shape {
+struct Covered: Shape {
     var cut: CGFloat
     var rest = false
     var animatableData: CGFloat {

@@ -9,7 +9,7 @@ struct WalletView: View {
     @ObservedObject private var hand = HandOver.shared
     @Environment(\.scenePhase) private var phase
 
-    private struct Shown: Equatable { var id: UUID; var from: CGRect; var page = 0; var word = ""; var token = UUID() }
+    private struct Shown: Equatable { var id: UUID; var from: CGRect; var lift: CGFloat = 0; var page = 0; var word = ""; var token = UUID() }
     private enum Sheet: Identifiable {
         case add(DocKind?), edit(Doc), file(URL), settings, restore, copy, search, bundle, trip(UUID), mail, link(URL), lost(UUID)
         var id: String {
@@ -72,7 +72,7 @@ struct WalletView: View {
                 }
                 if let s = shown, let d = vault.docs.first(where: { $0.id == s.id }) {
                     let front = ahead(d, geo.size, geo.safeAreaInsets.bottom)
-                    DocDetail(doc: d, from: s.from, size: geo.size, gap: front.gap, pile: front.pile, start: s.page, word: s.word, opened: $opened,
+                    DocDetail(doc: d, from: s.from, size: geo.size, lift: s.lift, gap: front.gap, pile: front.pile, start: s.page, word: s.word, opened: $opened,
                               close: hide, edit: { sheet = .edit(d) })
                         .id(s.token)
                         .transition(.identity)
@@ -188,7 +188,7 @@ struct WalletView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: tall + slot(all.count - 1, all, 0), alignment: .top)
                 .background {
-                    CardGrip(can: { shown == nil && who == nil && finger.lifted == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop, down: down, slid: slid, up: { finger.release() })
+                    CardGrip(can: { shown == nil && who == nil && finger.lifted == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop, aim: { p in finger.aim(hit(p.y, all).map { all[$0].id }) }, down: down, slid: slid, up: { finger.release() })
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("wallet")) } action: { deck.rect = $0 }
                 .padding(.horizontal, 16)
@@ -211,12 +211,17 @@ struct WalletView: View {
         let pile = size.height + bottom - 72 - level * 11 + (opened ? 160 : 0) - deck.rect.minY
         let out = shown?.id == d.id
         let y = piled && !out ? pile : slot(i, all, stretch)
-        return CardButton(doc: d) { if !finger.strayed { show(d) } }
+        return CardButton(doc: d) {
+            let aim = finger.aimed()
+            if !finger.strayed { show(aim.flatMap { a in all.first { $0.id == a } } ?? d) }
+        }
             .modifier(Feel(id: d.id, i: i, finger: finger))
             .scaleEffect(piled && !out ? 1 - level * 0.045 : 1, anchor: .top)
             .offset(y: y)
             .modifier(Rise(up: risen, turn: i + 1))
-            .opacity(out || finger.lifted == d.id || (piled && depth > 2) ? 0 : 1)
+            // تنزل كلها كومة واحدة صلبة، ولا يختفي ما خلف الثلاث الأولى إلا بعد أن يصل خلفها
+            .animation(piled ? .linear(duration: 0.04).delay(0.36 * Demo.pace) : nil) { $0.opacity(piled && depth > 2 ? 0 : 1) }
+            .opacity(out || finger.lifted == d.id ? 0 : 1)
             .zIndex(Double(i))
             .accessibilityAction(named: L("انقلها إلى الأعلى")) { move(d, by: -1) }
             .accessibilityAction(named: L("انقلها إلى الأسفل")) { move(d, by: 1) }
@@ -352,7 +357,7 @@ struct WalletView: View {
         guard shown == nil, finger.lifted == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
         let all = ordered
-        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0) - finger.up(d.id)), page: page, word: word)
+        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), lift: finger.up(d.id), page: page, word: word)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }
@@ -475,6 +480,7 @@ private struct CardButton: View {
         let hour: Int                       // «باقي ١٣ يومًا» يتبدّل مع الوقت ولو لم تتبدّل الوثيقة
         var body: some View {
             face.shadow(color: .black.opacity(0.16), radius: 6, y: -1).padding(14).drawingGroup().padding(-14)
+                .contentShape(Rectangle())      // هامش الظل ليس مكان لمس: كان يغطي آخر البطاقة التي خلفها
         }
     }
     private struct Press: ButtonStyle {
@@ -491,6 +497,7 @@ private struct CardGrip: UIViewRepresentable {
     let began: (CGPoint) -> Void
     let moved: (CGPoint) -> Void
     let ended: () -> Void
+    let aim: (CGPoint) -> Void
     let down: (CGPoint) -> Void
     let slid: (CGPoint) -> Void
     let up: () -> Void
@@ -518,6 +525,7 @@ private struct CardGrip: UIViewRepresentable {
 
     /// يرى الإصبع من لحظة نزوله ولا يطلب شيئًا لنفسه، فتبقى اللمسة والضغطة والتمرير كما هي
     final class Watcher: UIGestureRecognizer {
+        var aimed: ((CGPoint) -> Void)?
         var began: ((CGPoint) -> Void)?
         var moved: ((CGPoint) -> Void)?
         var ended: (() -> Void)?
@@ -530,6 +538,7 @@ private struct CardGrip: UIViewRepresentable {
             guard numberOfTouches <= 1, let t = touches.first, let deck else { return }
             let p = t.location(in: deck)
             start = p
+            aimed?(p)
             // لحظة قصيرة: إن كان تمريرًا فلا شيء يتحرك تحته
             wait = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(45))
@@ -579,6 +588,7 @@ private struct CardGrip: UIViewRepresentable {
             let g = Watcher(target: nil, action: nil)
             g.cancelsTouchesInView = false
             g.delaysTouchesEnded = false
+            g.aimed = { [weak self] in self?.grip.aim($0) }
             g.began = { [weak self] in self?.grip.down($0) }
             g.moved = { [weak self] in self?.grip.slid($0) }
             g.ended = { [weak self] in self?.grip.up() }

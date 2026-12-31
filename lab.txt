@@ -1,1 +1,2 @@
-KhaznaUITests/WalletUITests/test9Leaf
+KhaznaUITests/WalletUITests/test9Aim
+KhaznaUITests/WalletUITests/test9Touch

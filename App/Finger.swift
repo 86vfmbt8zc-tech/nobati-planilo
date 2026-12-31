@@ -22,9 +22,11 @@ import SwiftUI
     /// كم تخرج البطاقة من جيبها حين تلمسها
     static let rise: CGFloat = 15
     /// وكم تفسح لها التي أمامها
-    private static let gap: CGFloat = 11
+    static let gap: CGFloat = 11
     /// لعبت بها بإصبعك يمينًا ويسارًا، فرفعه ليس لمسة تفتحها
     @ObservationIgnored private(set) var strayed = false
+    /// البطاقة التي نزل عليها إصبعك: هي التي تنفتح، لا جارتها ولو تحركتا تحته
+    @ObservationIgnored private var target: (id: UUID, time: Date)?
     @ObservationIgnored private var start = CGPoint.zero
     @ObservationIgnored private var notch: CGFloat = 0
     @ObservationIgnored private var drop: CGFloat = 0
@@ -41,6 +43,14 @@ import SwiftUI
 
     // MARK: اللمس
 
+    /// لحظة نزول الإصبع، قبل أي حركة
+    func aim(_ d: UUID?) { target = d.map { ($0, Date()) } }
+    /// ما أردته باللمسة. فارغ: ليست لمسة إصبع، فالزر نفسه يعرف
+    func aimed() -> UUID? {
+        defer { target = nil }
+        guard let target, Date().timeIntervalSince(target.time) < 3 else { return nil }
+        return target.id
+    }
     /// at: مكان الإصبع داخل البطاقة، من زاويتها
     func press(_ d: Doc, _ i: Int, at p: CGPoint, size: CGSize) {
         guard lifted == nil else { return }
@@ -142,18 +152,17 @@ import SwiftUI
         guard lifted != nil, !landing else { return }
         calmDown?.cancel()
         deep.prepare()
-        withAnimation(.spring(duration: 0.44, bounce: 0.24), completionCriteria: .logicallyComplete) {
+        // تنزل في مكانها تمامًا، ثم تأخذ البطاقة الحقيقية مكانها، وعندها فقط تهتز الكومة. قبلها يظهر ما خلفها
+        withAnimation(.timingCurve(0.25, 0.1, 0.15, 1, duration: 0.30), completionCriteria: .logicallyComplete) {
             landing = true
             sway = .zero
         } completion: { [weak self] in
-            self?.lifted = nil
-            self?.landing = false
-            done()
-        }
-        Task {
-            try? await Task.sleep(for: .milliseconds(170))
+            guard let self else { return }
+            lifted = nil
+            landing = false
             deep.impactOccurred(intensity: 1)
             ring(i, 12)
+            done()
         }
     }
     /// موجة تمشي في الكومة من هذه البطاقة إلى جاراتها
@@ -176,7 +185,8 @@ struct Feel: ViewModifier {
             .modifier(Rippled(id: id, finger: finger))
             .rotation3DEffect(.degrees(lean.width * 7), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
             .rotation3DEffect(.degrees(lean.height * -5), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
-            .scaleEffect(mine ? 1.012 : 1)
+            // الجانب القريب منك يكبر مع الميل، فنصغّرها بقدره: لا يخرج حرفها من جانب البطاقات التي أمامها
+            .scaleEffect(1 - abs(lean.width) * 0.024 - abs(lean.height) * 0.014)
             .offset(y: finger.part(i))
             .keyframeAnimator(initialValue: CGFloat(0), trigger: w.n) { c, v in c.offset(y: v) } keyframes: { _ in
                 LinearKeyframe(0, duration: 0.001 + far * 0.036)
@@ -228,10 +238,14 @@ struct Lifted<Face: View>: View {
         let y = finger.landing ? home : finger.top + finger.move.height + (out ? -10 : 0)
         let x = finger.landing ? 0 : finger.move.width * 0.55
         let seen = up ? size.height : finger.landing ? slit : finger.bare
-        // ما يظهر منها ينكشف بلا ارتداد، والارتداد لحركتها هي
-        let whole = seen >= size.height - 1
+        // تنكشف من فوق جاراتها بحافة ناعمة تنزل إلى آخرها، وتعود كما خرجت حتى تستقر خلفها
         face
-            .mask(alignment: .top) { RoundedRectangle(cornerRadius: whole ? 0 : CardFace.corner, style: .continuous).padding(.top, -40).padding(.horizontal, -20).frame(height: seen + (whole ? 24 : 0)) }
+            .mask(alignment: .top) {
+                ZStack(alignment: .top) {
+                    Covered(cut: seen >= size.height - 1 ? size.height + 60 : seen, rest: true).fill(style: FillStyle(eoFill: true))
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: up ? 70 : 0).offset(y: seen)
+                }
+            }
             .background(alignment: .top) {
                 RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).fill(.black).padding(1).frame(height: seen)
                     .shadow(color: .black.opacity(up ? 0.46 : 0), radius: up ? 24 : 4, y: up ? 18 : 2)

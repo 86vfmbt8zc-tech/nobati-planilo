@@ -987,6 +987,29 @@ final class WalletUITests: XCTestCase {
         return Double(hit) / Double(all)
     }
 
+    /// ما تلمسه هو ما ينفتح: آخر ما يظهر من الجواز، فوق البطاقة التي أمامه بقليل. وترجع البطاقة إلى مكانها بالضبط
+    func test9Aim() {
+        for (n, up) in [("270", 5.0), ("272", 40.0)] {
+            open("-moving", "-dark")
+            let pass = app.buttons["card-passport"].firstMatch, next = app.buttons["card-residence"].firstMatch
+            XCTAssertTrue(pass.waitForExistence(timeout: 40))
+            sleep(3)
+            let was = pass.frame, edge = next.frame.minY
+            shot(n + "-aim-before")
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: was.midX, dy: edge - up)).tap()
+            let m = app.descendants(matching: .any)["open-mark"].firstMatch
+            XCTAssertTrue(m.waitForExistence(timeout: 10))
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'الجواز'"), object: m)
+            XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 20), .completed, "انفتحت جارتها: \(m.label)")
+            sleep(1)
+            pullDown()
+            sleep(2)
+            XCTAssertFalse(detail)
+            XCTAssertEqual(pass.frame.minY, was.minY, accuracy: 0.6)
+            shot(n + "-aim-after")
+        }
+    }
+
     /// اللمس على الكومة: تلعب بها بإصبعك فلا تنفتح، وترفعها وتنقلها، ولمسة قصيرة تفتحها
     func test9Touch() {
         open("-moving", "-dark")
