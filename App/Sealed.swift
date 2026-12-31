@@ -14,10 +14,10 @@ enum Sealed {
     enum Failure: Error { case notOurs, wrongCode, over }
 
     private static let magic = Data("KHZS1".utf8)
-    /// اثنا عشر رقمًا: لا يُخمَّن، ويُكتب على أي لوحة مفاتيح
-    static func fresh() -> String { String((0..<12).map { _ in Character(String(Int.random(in: 0...9))) }) }
+    /// ستة عشر رقمًا: لا يُخمَّن، ويُكتب على أي لوحة مفاتيح
+    static func fresh() -> String { String((0..<16).map { _ in Character(String(Int.random(in: 0...9))) }) }
     static func show(_ c: String) -> String { digits(stride(from: 0, to: c.count, by: 4).map { String(c.dropFirst($0).prefix(4)) }.joined(separator: " ")) }
-    static func clean(_ s: String) -> String { String(s.compactMap { $0.wholeNumberValue.flatMap { (0...9).contains($0) ? Character(String($0)) : nil } }.prefix(12)) }
+    static func clean(_ s: String) -> String { String(s.compactMap { $0.wholeNumberValue.flatMap { (0...9).contains($0) ? Character(String($0)) : nil } }.prefix(16)) }
 
     static func make(_ pdf: Data, name: String, life: Life, code: String = fresh(), now: Date = Date()) throws -> Made {
         let e = PropertyListEncoder(), salt = Data((0..<16).map { _ in UInt8.random(in: 0...255) }), until = now.addingTimeInterval(Double(life.rawValue))
@@ -76,11 +76,20 @@ struct SealedOpen: View {
                 Image(systemName: "envelope.badge.shield.half.filled.fill").font(.system(size: 54)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.accentColor).padding(.top, 34)
                 Text(L("وصلتك وثيقة مشفّرة")).font(.title2.weight(.bold))
                 Text(L("اكتب الرمز الذي أعطاك إياه صاحبها. تراها هنا فقط، ولا تُحفظ في هاتفك.")).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                TextField(L("الرمز"), text: $code, prompt: Text(Sealed.show("000000000000")))
-                    .keyboardType(.numberPad).font(.system(size: 27, weight: .bold, design: .rounded)).monospacedDigit().multilineTextAlignment(.center).environment(\.layoutDirection, .leftToRight)
-                    .padding(.vertical, 14).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .focused($typing).accessibilityIdentifier("sealed-field")
-                    .onChange(of: code) { _, v in let s = Sealed.show(Sealed.clean(v)); if s != v { code = s }; note = nil; if Sealed.clean(v).count == 12, !busy { Task { await open() } } }
+                // ما يُكتب يبقى كما كُتب، ونعرضه نحن أربعة أربعة. تغييره أثناء الكتابة يُسقط أرقامًا
+                TextField("", text: $code)
+                    .keyboardType(.numberPad).font(.system(size: 25)).foregroundStyle(.clear).tint(.clear).multilineTextAlignment(.center)
+                    .focused($typing).accessibilityLabel(L("الرمز")).accessibilityIdentifier("sealed-field")
+                    .padding(.vertical, 16).frame(maxWidth: .infinity)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay {
+                        let c = Sealed.clean(code), rest = String(repeating: "0", count: 16 - c.count)
+                        let all = Sealed.show(c + rest), n = c.count + max(0, (c.count - 1) / 4)
+                        (Text(all.prefix(n)) + Text(all.dropFirst(n)).foregroundColor(.secondary.opacity(0.35)))
+                            .font(.system(size: 25, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 12)
+                            .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                    .onChange(of: code) { _, v in if !v.isEmpty { note = nil }; if Sealed.clean(v).count == 16, !busy { Task { await open() } } }
                 if let note { Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
                 if busy { ProgressView() }
                 Spacer()

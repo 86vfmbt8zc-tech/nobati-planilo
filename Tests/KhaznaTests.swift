@@ -7,10 +7,10 @@ final class KhaznaTests: XCTestCase {
     /// المشفّرة: لا تُفتح إلا برمزها، وقبل أن تنتهي
     func testSealed() throws {
         let pdf = Data("صفحة".utf8), m = try Sealed.make(pdf, name: "ورقة", life: .hour)
-        XCTAssertEqual(m.code.count, 12)
+        XCTAssertEqual(m.code.count, 16)
         XCTAssertNil(m.file.range(of: pdf))
         XCTAssertEqual(try Sealed.open(m.file, code: Sealed.show(m.code)).pdf, pdf)
-        XCTAssertThrowsError(try Sealed.open(m.file, code: String(m.code.reversed()) == m.code ? "000000000000" : String(m.code.reversed())))
+        XCTAssertThrowsError(try Sealed.open(m.file, code: String(m.code.reversed()) == m.code ? "0000000000000000" : String(m.code.reversed())))
         XCTAssertThrowsError(try Sealed.open(m.file, code: m.code, now: Date().addingTimeInterval(3700)))
         XCTAssertThrowsError(try Sealed.open(Data(repeating: 1, count: 200), code: m.code))
     }

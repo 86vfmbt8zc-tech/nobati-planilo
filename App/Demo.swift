@@ -121,7 +121,7 @@ enum Demo {
         if args.contains("-sealed") {
             // ملف مشفّر وصل من هاتف آخر، رمزه معروف في التجربة
             let u = FileManager.default.temporaryDirectory.appendingPathComponent("نسخة." + Sealed.ext)
-            if let m = try? Sealed.make(Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), name: "جواز سفر", life: .day, code: "123412341234"), (try? m.file.write(to: u)) != nil { Router.shared.target = .file(u) }
+            if let m = try? Sealed.make(Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), name: "جواز سفر", life: .day, code: "1234123412341234"), (try? m.file.write(to: u)) != nil { Router.shared.target = .file(u) }
         }
         if args.contains("-career") {
             let who = "سليم المثال"
