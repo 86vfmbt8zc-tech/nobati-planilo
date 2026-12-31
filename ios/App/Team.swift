@@ -1,9 +1,10 @@
 import SwiftUI
 
 // MARK: الفريق
-// كل زميل خط واحد على محور الوقت. الأخضر هو الوقت الذي تعملان فيه معًا.
+// كل زميل خط واحد على محور الوقت. الملوّن هو الوقت الذي تعملان فيه معًا، والرمادي وقته وحده
 
-struct TeamView: View {
+struct TeamPage: View {
+    var day: Date?
     @EnvironmentObject var store: Store
     @State private var picked: Date?
 
@@ -16,22 +17,17 @@ struct TeamView: View {
     }
 
     var body: some View {
-        let entries = self.entries
-        let current = entries.first { e in picked.map { rome.isDate(e.date, inSameDayAs: $0) } ?? false } ?? entries.first
-        NavigationStack {
+        let entries = self.entries, want = picked ?? day
+        let current = entries.first { e in want.map { rome.isDate(e.date, inSameDayAs: $0) } ?? false } ?? entries.first
+        Leaf(title: tr("الفريق", "Team", "Team", "Team")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if store.teamState == "nokey" || store.teamState == "badkey" {
-                        TeamKeyCard(bad: store.teamState == "badkey")
-                            .padding(.horizontal, 16)
+                        TeamKeyCard(bad: store.teamState == "badkey").padding(.horizontal, 16)
                     } else if let cur = current {
-                        Text(fullDateLine(cur.date))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 20)
-                        DayStrip(days: entries.map { plan(for: $0.date) }, selected: cur.date) { picked = $0 }
+                        DayStrip(days: entries.map { plan(for: $0.date) }, selected: cur.date) { d in withAnimation(.snappy(duration: 0.3)) { picked = d } }
                         TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                            TeamBoard(day: cur.day, date: cur.date, mine: plan(for: cur.date), now: ctx.date)
+                            TeamBoard(day: cur.day, date: cur.date, mine: plan(for: cur.date), now: Demo.hour == nil ? ctx.date : Demo.now)
                         }
                         .padding(.horizontal, 16)
                     } else {
@@ -39,10 +35,8 @@ struct TeamView: View {
                             .padding(.top, 60)
                     }
                 }
-                .padding(.bottom, 28)
+                .padding(.top, 10).padding(.bottom, 28)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(tr("الفريق", "Team", "Team", "Team"))
         }
     }
 
@@ -71,6 +65,7 @@ struct TeamBoard: View {
     private struct Row: Identifiable {
         let id: Int
         let name: String
+        var short = ""
         let me: Bool
         let bars: [TeamBar]
     }
@@ -104,7 +99,7 @@ struct TeamBoard: View {
     private var others: [Row] {
         day.people.enumerated()
             .filter { !($0.element.mine ?? false) }
-            .map { Row(id: $0.offset + 1, name: teamLabel($0.element.name), me: false, bars: Self.bars($0.element.times)) }
+            .map { Row(id: $0.offset + 1, name: teamLabel($0.element.name), short: arabicName($0.element.name.split(separator: " ").first.map(String.init) ?? ""), me: false, bars: Self.bars($0.element.times)) }
             .filter { !$0.bars.isEmpty }
             .sorted { ($0.bars[0].start, $0.bars[0].end) < ($1.bars[0].start, $1.bars[0].end) }
     }
@@ -119,9 +114,7 @@ struct TeamBoard: View {
         let rows = (me.isEmpty ? [] : [Row(id: 0, name: tr("أنت", "You", "Du", "Tu"), me: true, bars: me)]) + others
 
         VStack(alignment: .leading, spacing: 12) {
-            Text(summary(me, others))
-                .font(.headline)
-                .padding(.horizontal, 4)
+            TeamHead(date: date, line: summary(me, others), names: others.filter { o in me.isEmpty || o.bars.contains { b in me.contains { b.overlap($0) > 0 } } }.map(\.short), kind: DayKind(mine.intervals, on: date))
             if rows.isEmpty {
                 Text(tr("لا أحد في الجدول هذا اليوم", "Nobody is scheduled this day", "An diesem Tag ist niemand eingeteilt", "Nessuno in orario questo giorno"))
                     .foregroundStyle(.secondary)
@@ -133,16 +126,17 @@ struct TeamBoard: View {
                             Color.clear.frame(width: Self.nameWidth, height: 1)
                             TeamAxis(lo: lo, hi: hi, nowHour: nowHour).frame(height: 24)
                         }
-                        ForEach(rows) { row in
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
                             HStack(spacing: 8) {
                                 Text(row.name)
                                     .font(row.me ? .subheadline.weight(.bold) : .subheadline)
-                                    .foregroundStyle(row.me ? Color.green : Color.primary)
+                                    .foregroundStyle(row.me ? Color.accentColor : Color.primary)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
                                     .frame(width: Self.nameWidth, alignment: .leading)
                                 TeamTrack(bars: row.bars, shared: row.me ? [] : me, me: row.me, lo: lo, hi: hi, nowHour: nowHour)
                                     .frame(height: 42)
+                                    .modifier(Unroll(turn: i, day: date))
                             }
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(row.name + comma + row.bars.map { $0.label }.joined(separator: andWord))
@@ -153,7 +147,7 @@ struct TeamBoard: View {
                 }
                 if !me.isEmpty {
                     HStack(spacing: 16) {
-                        legend(.green, tr("وقت مشترك معك", "Together with you", "Gemeinsam mit dir", "Insieme a te"))
+                        legend(.accentColor, tr("وقت مشترك معك", "Together with you", "Gemeinsam mit dir", "Insieme a te"))
                         legend(TeamTrack.idle, tr("وقت آخر", "Other time", "Andere Zeit", "Altro orario"))
                     }
                     .padding(.horizontal, 4)
@@ -250,7 +244,7 @@ private struct TeamTrack: View {
                 let x1 = trackX(bar.start, lo, hi, size.width), x2 = trackX(bar.end, lo, hi, size.width)
                 let rect = CGRect(x: x1, y: top, width: max(6, x2 - x1), height: height)
                 let shape = Path(roundedRect: rect, cornerRadius: height / 2)
-                ctx.fill(shape, with: .color(me ? Color.green : Self.idle))
+                ctx.fill(shape, with: .color(me ? Color.accentColor : Self.idle))
                 if !me {
                     var clipped = ctx
                     clipped.clip(to: shape)
@@ -258,7 +252,7 @@ private struct TeamTrack: View {
                         let s = max(bar.start, mine.start), e = min(bar.end, mine.end)
                         guard e > s else { continue }
                         let a = trackX(s, lo, hi, size.width), b = trackX(e, lo, hi, size.width)
-                        clipped.fill(Path(CGRect(x: a, y: top, width: b - a, height: height)), with: .color(.green))
+                        clipped.fill(Path(CGRect(x: a, y: top, width: b - a, height: height)), with: .color(.accentColor))
                     }
                 }
 
@@ -307,11 +301,59 @@ struct TeamKeyCard: View {
                 Text(tr("حفظ", "Save", "Speichern", "Salva")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.green)
             .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
+}
+
+/// رأس الصفحة: تاريخ اليوم على منظره، ومن معك فيه
+private struct TeamHead: View {
+    let date: Date
+    let line: String
+    let names: [String]
+    let kind: DayKind
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            DayScene(kind: kind, veil: 0.99, lift: -0.19)
+            VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(relativeDayName(date).firstUp).font(.kufi(27, relativeTo: .title2)).foregroundStyle(Ink.gilt)
+                    Text(line).font(.subheadline.weight(.medium)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: -10) {
+                    ForEach(Array(names.prefix(7).enumerated()), id: \.offset) { i, n in
+                        Text(String(n.prefix(1))).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Color(hex: 0x0A2A34))
+                            .frame(width: 38, height: 38).background(i % 2 == 0 ? Ink.gilt : Ink.pale, in: Circle())
+                            .overlay { Circle().strokeBorder(kind.heaven.0.body.color, lineWidth: 2) }.zIndex(Double(9 - i))
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .frame(height: 176)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .id(date).transition(.opacity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// خطوط الزملاء تنفرد من بداية اليوم إلى نهايته، واحدًا خلف واحد
+private struct Unroll: ViewModifier {
+    let turn: Int
+    let day: Date
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var on = false
+    func body(content: Content) -> some View {
+        content
+            .mask(alignment: .leading) { Rectangle().scaleEffect(x: on || calm || Demo.still ? 1 : 0, anchor: .leading) }
+            .environment(\.layoutDirection, .leftToRight)
+            .onAppear { roll() }
+            .onChange(of: day) { _, _ in on = false; roll() }
+    }
+    private func roll() { withAnimation(.spring(duration: 0.55, bounce: 0.04).delay(0.12 + Double(min(turn, 10)) * 0.035)) { on = true } }
 }

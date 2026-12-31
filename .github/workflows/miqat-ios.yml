@@ -26,10 +26,22 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      - name: Newest Xcode 26 or later
+        working-directory: .
+        run: |
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          [ -n "$X" ] && sudo xcode-select -s "$X"
+          xcodebuild -version
+          xcodebuild -version | grep -qE "Xcode (2[6-9]|[3-9][0-9])"
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
+      - name: Layered icon
+        run: |
+          # أداة المشروع قد لا تعرف نوع ملف الأيقونة ذات الطبقات
+          sed -i '' -E '/AppIcon\.icon/s/lastKnownFileType = [^;]+;/lastKnownFileType = folder.iconcomposer.icon;/' Miqat.xcodeproj/project.pbxproj
+          grep -n "AppIcon.icon" Miqat.xcodeproj/project.pbxproj
       - name: Build app (no signing)
         run: |
           set -o pipefail
@@ -53,6 +65,7 @@ jobs:
           name: Miqat-ipa-${{ matrix.runner }}
           path: ios/Miqat.ipa
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

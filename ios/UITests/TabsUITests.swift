@@ -1,87 +1,163 @@
 import XCTest
 
 final class TabsUITests: XCTestCase {
-	private func run(lab: Bool) {
+	private func shot(_ name: String, wait: Double = 1.2) {
+		usleep(UInt32(wait * 1_000_000))
+		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-" + name + ".png"))
+	}
+	private func start(_ args: [String]) -> XCUIApplication {
 		let app = XCUIApplication()
-		app.launchArguments += lab ? ["-liquidLab"] : ["-liquid"]
-		addUIInterruptionMonitor(withDescription: "perm") { alert in
-			for t in ["Allow", "Allow While Using App", "OK", "Don’t Allow", "Don't Allow"] {
-				let b = alert.buttons[t]
-				if b.exists { b.tap(); return true }
-			}
-			return false
-		}
+		app.launchArguments = ["-shots"] + args
 		app.launch()
-		let bar = app.tabBars.firstMatch
-		XCTAssertTrue(bar.waitForExistence(timeout: 20))
-		for _ in 0..<3 { sleep(2); app.tap() }
-		sleep(3)
-		func tap(_ n: String) {
-			let b = bar.buttons[n]
-			if b.exists { b.tap() } else { print("MISSING", n) }
-		}
-		for n in ["الفريق", "الإعدادات", "اليوم", "الإعدادات", "الفريق", "اليوم"] {
-			tap(n)
-			sleep(3)
-		}
-		// نفس التبويب مرة ثانية (ما لازمش يصير شي)، وبعدها تبديل سريع ورا بعضو
-		tap("اليوم")
-		sleep(2)
-		tap("الفريق")
-		tap("الإعدادات")
-		sleep(4)
-		app.terminate()
+		return app
+	}
+	private func drag(_ app: XCUIApplication, _ from: CGFloat, _ to: CGFloat, x: CGFloat = 0.5) {
+		app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: from)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: to)))
+	}
+	private func press(_ app: XCUIApplication, _ id: String) {
+		let b = app.descendants(matching: .any).matching(identifier: id).firstMatch
+		if b.waitForExistence(timeout: 6) { b.tap() } else { print("MISSING", id) }
 	}
 
-	func test1Legacy() throws { run(lab: false) }
-	func test2Lab() throws { run(lab: true) }
-
-	// صور التصميم: الصفحات الثلاث في الوضع الداكن، وصفحتان في الفاتح
-	func test5Design() throws {
+	// الصفحة الأولى، وفتح بطاقة ثم إرجاعها بالسحب
+	func testHome() throws {
 		for mode in ["dark", "light"] {
-			let app = XCUIApplication()
-			app.launchArguments = ["-shots", "-" + mode]
-			app.launch()
-			let bar = app.tabBars.firstMatch
-			XCTAssertTrue(bar.waitForExistence(timeout: 30))
-			sleep(7)
-			func shot(_ name: String) {
-				sleep(2)
-				try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-" + mode + "-" + name + ".png"))
-			}
-			func scroll(_ from: CGFloat, _ to: CGFloat) {
-				let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
-				let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to))
-				a.press(forDuration: 0.05, thenDragTo: b)
-			}
-			shot("1-today")
-			scroll(0.75, 0.3)
-			shot("2-today-more")
-			scroll(0.3, 0.8)
-			scroll(0.3, 0.8)
-			let chip = app.buttons["day-2"]
-			if chip.waitForExistence(timeout: 3) { chip.tap() } else { print("MISSING day-2") }
-			shot("3-other-day")
-			bar.buttons["الشهر"].tap()
-			shot("8-month")
-			scroll(0.75, 0.25)
-			shot("9-month-more")
-			bar.buttons["الفريق"].tap()
-			shot("4-team")
-			if mode == "dark" {
-				scroll(0.75, 0.3)
-				shot("5-team-more")
-				bar.buttons["الإعدادات"].tap()
-				shot("6-settings")
-				scroll(0.75, 0.25)
-				shot("7-settings-more")
-			}
+			var app = start(["-" + mode, "-at", mode == "dark" ? "19.2" : "9.6"])
+			XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today").firstMatch.waitForExistence(timeout: 40))
+			shot(mode + "-1-home", wait: 5)
+			press(app, "today")
+			shot(mode + "-2-today", wait: 2.5)
+			drag(app, 0.8, 0.25)
+			shot(mode + "-3-today-low")
+			drag(app, 0.3, 0.9)
+			drag(app, 0.3, 0.9)
+			shot(mode + "-4-back", wait: 2)
+			press(app, "week")
+			shot(mode + "-4-week", wait: 1.5)
+			press(app, "week")
+			drag(app, 0.8, 0.2)
+			shot(mode + "-5-deck")
+			press(app, "card-2")
+			shot(mode + "-6-card", wait: 2.5)
+			drag(app, 0.8, 0.25)
+			shot(mode + "-7-card-low")
+			press(app, "pile")
+			shot(mode + "-8-closed", wait: 2)
 			app.terminate()
-			app.launchArguments = ["-widgetLab", "-" + mode]
-			app.launch()
-			shot("widgets")
+			app = start(["-" + mode, "-at", mode == "dark" ? "23.4" : "16.3", "-sky", mode == "dark" ? "0" : "61"])
+			shot(mode + "-9-other-hour", wait: 6)
 			app.terminate()
 		}
+	}
+
+	// كل صفحة وحدها
+	func testPages() throws {
+		func page(_ n: String, _ args: [String] = [], mode: String = "dark", then: ((XCUIApplication) -> Void)? = nil) {
+			let app = start(["-" + mode, "-open", n.components(separatedBy: "_")[0], "-at", "9.6"] + args)
+			shot("p-" + n + "-" + mode, wait: 8)
+			then?(app)
+			app.terminate()
+		}
+		page("team")
+		page("month") { a in self.press(a, "last-month"); self.shot("p-month-2"); self.drag(a, 0.8, 0.2); self.shot("p-month-3") }
+		page("pay") { a in
+			let e = a.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'slip-'")).firstMatch
+			if e.waitForExistence(timeout: 4) { e.tap() } else { print("MISSING slip") }
+			self.shot("p-pay-2", wait: 1.6); self.drag(a, 0.8, 0.35); self.shot("p-pay-3")
+		}
+		page("harvest") { a in for i in 1...6 { a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); self.shot("p-harvest-\(i)", wait: 2.4) } }
+		page("looks") { a in for l in 1...4 { self.press(a, "look-\(l)"); self.shot("p-look-\(l)", wait: 1.8) } }
+		page("settings") { a in for p in ["places", "looks", "about"] { self.press(a, "part-" + p); self.shot("p-set-" + p); self.drag(a, 0.8, 0.3); self.shot("p-set-" + p + "-low") } }
+		page("road", then: { a in self.press(a, "fly"); self.shot("p-road-2", wait: 4) })
+		page("posters")
+		page("month", mode: "light")
+		page("pay", mode: "light")
+		page("settings", mode: "light") { a in self.drag(a, 0.8, 0.2); self.shot("p-set-low-light") }
+		page("team", mode: "light")
+		let lab = start(["-dark", "-widgetLab"])
+		shot("p-widgets", wait: 5)
+		drag(lab, 0.8, 0.2)
+		shot("p-widgets-2")
+		lab.terminate()
+	}
+
+	// اللغات الثلاث الأخرى: لا نص عربي ولا كلام مقصوص
+	func testTongues() throws {
+		for l in ["de", "it", "en"] {
+			var app = start(["-dark", "-lang", l, "-at", "9.6"])
+			shot("l-" + l + "-1", wait: 6)
+			press(app, "today")
+			shot("l-" + l + "-2", wait: 2.5)
+			drag(app, 0.8, 0.25)
+			shot("l-" + l + "-3")
+			app.terminate()
+			for p in ["team", "month", "pay", "looks", "settings", "harvest"] {
+				app = start(["-dark", "-lang", l, "-open", p, "-at", "9.6"])
+				shot("l-" + l + "-" + p, wait: 7)
+				if p == "harvest" { for i in 1...3 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); shot("l-" + l + "-harvest-\(i)", wait: 2.2) } }
+				if p == "settings" { press(app, "part-places"); shot("l-" + l + "-places") }
+				app.terminate()
+			}
+		}
+	}
+
+	// الباب والبطاقات بحركة أبطأ ثلاث مرات ونصفًا. نسرّع الفيديو بعدها، فتظهر كما هي على الهاتف
+	func testSlow() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["-shots", "-moving", "-slow", "-dark"]
+		app.launch()
+		sleep(14)
+		press(app, "today")
+		sleep(8)
+		press(app, "pile")
+		sleep(6)
+		drag(app, 0.8, 0.3)
+		sleep(3)
+		press(app, "card-1")
+		sleep(8)
+		press(app, "pile")
+		sleep(6)
+		print("SLOW end")
+	}
+
+	// فيديو الحركة: الباب، والبطاقات، والظرف، والحصاد
+	func testFilm() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["-shots", "-moving", "-dark"]
+		app.launch()
+		sleep(6)
+		press(app, "week")
+		sleep(2)
+		press(app, "week")
+		sleep(1)
+		press(app, "today")
+		sleep(3)
+		drag(app, 0.3, 0.85)
+		sleep(2)
+		drag(app, 0.8, 0.3)
+		sleep(1)
+		press(app, "card-3")
+		sleep(4)
+		press(app, "pile")
+		sleep(2)
+		drag(app, 0.25, 0.9)
+		sleep(1)
+		press(app, "door-month")
+		sleep(3)
+		press(app, "last-month")
+		sleep(2)
+		press(app, "done")
+		sleep(2)
+		press(app, "door-pay")
+		sleep(3)
+		let e = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'slip-'")).firstMatch
+		if e.waitForExistence(timeout: 4) { e.tap() }
+		sleep(4)
+		press(app, "done")
+		sleep(2)
+		press(app, "harvest-bar")
+		sleep(34)
+		print("FILM end")
 	}
 
 	// الجزيرة بعد نهاية النوبة، فوق تطبيق داكن: لا شيء مقصوص ولا خط حولها
@@ -154,76 +230,6 @@ final class TabsUITests: XCTestCase {
 		shot("wake-3-later")
 	}
 
-	// كل صفحة بكل لغة، ثم تبديل اللغة من الإعدادات والتطبيق مفتوح، ثم الجزيرة
-	func testLanguages() throws {
-		func shot(_ name: String) {
-			sleep(2)
-			try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-lang-" + name + ".png"))
-		}
-		func scroll(_ app: XCUIApplication, _ from: CGFloat, _ to: CGFloat) {
-			app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
-				.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
-		}
-		for l in ["de", "en", "it"] {
-			let app = XCUIApplication()
-			app.launchArguments = ["-shots", l == "en" ? "-light" : "-dark", "-lang", l]
-			app.launch()
-			let bar = app.tabBars.firstMatch
-			XCTAssertTrue(bar.waitForExistence(timeout: 30))
-			sleep(6)
-			func tab(_ i: Int) { bar.buttons.element(boundBy: i).tap() }
-			print("TABS", l, bar.buttons.allElementsBoundByIndex.map { $0.label })
-			shot(l + "-1-today")
-			scroll(app, 0.75, 0.3)
-			shot(l + "-2-today-more")
-			tab(1)
-			shot(l + "-3-month")
-			scroll(app, 0.75, 0.2)
-			shot(l + "-4-month-more")
-			tab(2)
-			shot(l + "-5-team")
-			tab(3)
-			shot(l + "-6-settings")
-			scroll(app, 0.8, 0.2)
-			shot(l + "-7-settings-more")
-			scroll(app, 0.8, 0.2)
-			shot(l + "-8-settings-end")
-			app.terminate()
-			app.launchArguments = ["-widgetLab", "-dark", "-lang", l]
-			app.launch()
-			shot(l + "-9-widgets")
-			app.terminate()
-		}
-		let app = XCUIApplication()
-		app.launchArguments = ["-shots", "-dark"]
-		app.launch()
-		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
-		sleep(4)
-		shot("switch-0-arabic")
-		app.tabBars.firstMatch.buttons["الإعدادات"].tap()
-		shot("switch-1-settings")
-		app.descendants(matching: .any).matching(identifier: "language").firstMatch.tap()
-		shot("switch-2-menu")
-		app.buttons["الألمانية"].firstMatch.tap()
-		sleep(2)
-		shot("switch-3-german")
-		XCTAssertTrue(app.tabBars.firstMatch.buttons["Einstellungen"].exists)
-		app.tabBars.firstMatch.buttons["Heute"].tap()
-		shot("switch-4-today")
-		app.terminate()
-		app.launch()
-		sleep(5)
-		shot("switch-5-relaunched")
-		XCTAssertTrue(app.tabBars.firstMatch.buttons["Heute"].exists)
-		app.tabBars.firstMatch.buttons["Einstellungen"].tap()
-		app.descendants(matching: .any).matching(identifier: "language").firstMatch.tap()
-		app.buttons["العربية"].firstMatch.tap()
-		sleep(2)
-		shot("switch-6-back-to-arabic")
-		XCTAssertTrue(app.tabBars.firstMatch.buttons["الإعدادات"].exists)
-		app.terminate()
-	}
-
 	// الجزيرة بكل لغة: بعد النوبة وأثناءها، ثم تنبيه حقيقي من زر التجربة
 	func testLanguageIsland() throws {
 		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -276,40 +282,6 @@ final class TabsUITests: XCTestCase {
 			board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
 			sleep(2)
 		}
-	}
-
-	// بعيد عن البيت: وقت الانطلاق من المكان الحالي (سجل away.log وصورتان)
-	func test6Away() throws {
-		let app = XCUIApplication()
-		app.launchArguments = ["-awayDemo", "-dark"]
-		app.launch()
-		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
-		let row = app.staticTexts["انطلق من موقعك الحالي"]
-		let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "انطلق من موقعك الحالي")).firstMatch.waitForExistence(timeout: 20)
-		print("AWAYROW \(found) \(row.exists)")
-		sleep(110)
-		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-away-1-today.png"))
-		let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-		low.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
-		sleep(2)
-		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-away-3-routes.png"))
-		app.tabBars.firstMatch.buttons["الإعدادات"].tap()
-		sleep(2)
-		let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-		a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
-		sleep(2)
-		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-away-2-settings.png"))
-	}
-
-	// تبديل سريع ورا بعضو (التطبيق يبدّل وحدو)، ونشوفو السجل
-	func test4Rapid() throws {
-		let app = XCUIApplication()
-		app.launchArguments += ["-liquid", "-liquidRapid"]
-		app.launch()
-		XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
-		sleep(14)
-		try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/isl-rapid.png"))
-		app.terminate()
 	}
 
 	// الجزيرة: طريق، ثم تبدأ النوبة والتطبيق في الخلفية، ثم يتجدّد المبلغ

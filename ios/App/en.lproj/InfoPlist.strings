@@ -3,3 +3,6 @@
 "NSCalendarsFullAccessUsageDescription" = "The app writes your shifts to its own calendar, called ميقات, and never changes your other events.";
 "NSLocationWhenInUseUsageDescription" = "The app needs your location to work out when to set off for work.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "The app works out when to set off from where you are, even while closed, follows you on the way to work, and updates your earnings in the Dynamic Island during a shift.";
+"الفريق" = "Team";
+"الشهر" = "Month";
+"الراتب" = "Pay";

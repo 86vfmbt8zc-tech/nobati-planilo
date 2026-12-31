@@ -12,12 +12,14 @@ struct WidgetLab: View {
 
     var body: some View {
         let one = iv("07:40", "12:10"), two = iv("18:15", "22:15"), next = iv("07:40", "12:10", 1)
-        let before = ShiftEntry(date: DayPlan.time("05:00", on: day)!, content: .shift(one, today: [one, two], then: two))
-        let during = ShiftEntry(date: DayPlan.time("20:00", on: day)!, content: .shift(two, today: [one, two], then: next))
+        let week = ShiftProvider.sample.week
+        let before = ShiftEntry(date: DayPlan.time("05:00", on: day)!, content: .shift(one, today: [one, two], then: two), week: week)
+        let during = ShiftEntry(date: DayPlan.time("20:00", on: day)!, content: .shift(two, today: [one, two], then: next), week: week)
         ScrollView {
             VStack(spacing: 16) {
                 HStack(spacing: 16) { box(before, .systemSmall, 158, 158); box(during, .systemSmall, 158, 158) }
                 box(during, .systemMedium, 338, 158)
+                box(before, .systemLarge, 338, 354)
                 HStack(spacing: 16) { box(before, .accessoryRectangular, 172, 76); box(before, .accessoryCircular, 76, 76) }
                 HStack(spacing: 16) {
                     box(ShiftEntry(date: Date(), content: .needsKey), .systemSmall, 158, 158)
@@ -30,10 +32,13 @@ struct WidgetLab: View {
     }
 
     private func box(_ e: ShiftEntry, _ f: WidgetFamily, _ w: CGFloat, _ h: CGFloat) -> some View {
-        ShiftWidgetView(entry: e, shown: f)
-            .padding(f == .systemSmall || f == .systemMedium ? 16 : 6)
+        let home = f == .systemSmall || f == .systemMedium || f == .systemLarge
+        return ShiftWidgetView(entry: e, shown: f)
+            .padding(home ? 16 : 6)
             .frame(width: w, height: h)
-            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background { if home { ShiftWidgetView.Ground(entry: e, family: f) } else { Color.black } }
+            .environment(\.colorScheme, home ? .light : .dark)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 #else
