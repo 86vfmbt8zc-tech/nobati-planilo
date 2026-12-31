@@ -90,7 +90,7 @@ struct DayFace: View, Equatable {
         ZStack(alignment: .top) {
             DayScene(kind: info.kind, hue: info.guise.hue, veil: info.shifts.isEmpty ? 0.96 : 0.80)
             if !info.shifts.isEmpty {
-                SunPath(intervals: info.shifts, day: info.day, labels: true).frame(height: 104 * k).padding(.horizontal, 6 * k).padding(.top, 66 * k)
+                SunPath(intervals: info.shifts, day: info.day, labels: true).frame(height: 109 * k).padding(.horizontal, 6 * k).padding(.top, 66 * k)
             }
             VStack(spacing: 0) {
                 CardStrip(info: info)

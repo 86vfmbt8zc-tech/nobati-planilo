@@ -50,7 +50,7 @@ struct MonthPage: View {
         let n = rome.component(.month, from: month)
         let work = max(dates.compactMap(plan).filter { !$0.isRest }.count, slip.map { Int($0.days) } ?? 0)
         return ZStack(alignment: .top) {
-            DayScene(art: n <= 3 || n == 12 ? "dawn" : n <= 6 ? "whole" : n <= 9 ? "lake" : "dusk", tone: (n <= 3 || n == 12 ? Hue.navy : n <= 6 ? .green : n <= 9 ? .petrol : .graphite).tone, veil: 0.99)
+            DayScene(art: n <= 3 || n == 12 ? "dawn" : n <= 6 ? "whole" : n <= 9 ? "lake" : "dusk", tone: (n <= 3 || n == 12 ? Hue.navy : n <= 6 ? .green : n <= 9 ? .petrol : .graphite).tone, veil: 0.99, lift: -0.17)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(monthNames[n - 1].firstUp).font(.kufi(32, relativeTo: .title)).foregroundStyle(Ink.gilt)

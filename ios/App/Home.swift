@@ -164,8 +164,12 @@ struct HomeView: View {
                     .padding(.horizontal, 16).padding(.top, 14)
                     .opacity(piled ? 0 : 1).modifier(Rise(up: risen, turn: 2))
 
+                WeekCard()
+                    .padding(.horizontal, 16).padding(.top, 10)
+                    .opacity(piled ? 0 : 1).modifier(Rise(up: risen, turn: 3))
+
                 if !near.isEmpty {
-                    title(tr("أيامك القادمة", "Coming days", "Kommende Tage", "Prossimi giorni"), restLine).opacity(piled ? 0 : 1).modifier(Rise(up: risen, turn: 3))
+                    title(tr("أيامك القادمة", "Coming days", "Kommende Tage", "Prossimi giorni"), restLine).opacity(piled ? 0 : 1).modifier(Rise(up: risen, turn: 4))
                     deck(near, w, size, bottom, total: all.count, base: 0) { place.first = $0 } at: { place.first }
                 }
                 if !later.isEmpty {
@@ -289,7 +293,7 @@ struct HomeView: View {
                 DayButton(info: CardInfo(p, guise: looks[p.kind]), width: w) { show(p.date, at().offsetBy(dx: 0, dy: slot(i))) }
                     .scaleEffect(piled && !out ? 1 - CGFloat(min(depth, 2)) * 0.045 : 1, anchor: .top)
                     .offset(y: piled && !out ? Self.pileTop(size.height, bottom, depth) - at().minY : slot(i))
-                    .modifier(Rise(up: risen, turn: i + 4))
+                    .modifier(Rise(up: risen, turn: i + 5))
                     .opacity(out || (piled && depth > 2) ? 0 : 1)
                     .zIndex(Double(i))
                     .accessibilityIdentifier("card-\(base + i)")

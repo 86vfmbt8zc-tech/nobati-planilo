@@ -111,6 +111,7 @@ struct DayPoster: View {
                 }
                 Signature().padding(.top, 10)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(34)
         }
     }
@@ -129,9 +130,11 @@ struct HarvestPoster: View {
                     Text(tr("حصاد \(monthNames[rome.component(.month, from: harvest.date) - 1])", "\(monthNames[rome.component(.month, from: harvest.date) - 1]) recap", "Rückblick \(monthNames[rome.component(.month, from: harvest.date) - 1])", "Riepilogo di \(monthNames[rome.component(.month, from: harvest.date) - 1])")).font(.kufi(25 * u)).foregroundStyle(Ink.gilt).lineLimit(1).minimumScaleFactor(0.6)
                     Text(loc("\(rome.component(.year, from: harvest.date))")).font(.system(size: 13 * u, weight: .medium)).foregroundStyle(.white.opacity(0.85))
                     Spacer(minLength: 0)
-                    HStack(alignment: .top, spacing: 8 * u) {
+                    HStack(alignment: .top, spacing: 0) {
                         stat(loc("\(harvest.worked)"), tr("يوم عمل", "days worked", "Arbeitstage", "giorni"), u)
+                        Spacer(minLength: 4)
                         stat(hoursText(harvest.slip.hours), tr("ساعة", "hours", "Stunden", "ore"), u)
+                        Spacer(minLength: 4)
                         stat(loc("\(harvest.rest)"), tr("يوم راحة", "days off", "freie Tage", "di riposo"), u)
                     }
                     Spacer(minLength: 0)
@@ -154,9 +157,9 @@ struct HarvestPoster: View {
     }
     private func stat(_ v: String, _ t: String, _ u: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Text(v).font(.system(size: 34 * u, weight: .bold, design: .rounded)).foregroundStyle(Ink.pale)
+            Text(v).font(.system(size: 33 * u, weight: .bold, design: .rounded)).foregroundStyle(Ink.pale)
             Text(t).font(.system(size: 12.5 * u, weight: .medium)).foregroundStyle(.white.opacity(0.88))
         }
-        .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+        .lineLimit(1).fixedSize()
     }
 }

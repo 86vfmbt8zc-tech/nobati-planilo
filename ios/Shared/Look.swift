@@ -152,11 +152,12 @@ struct DayScene: View {
     var ink = 0.92
     /// كم من النجوم يظهر في الجهة اليمنى، حيث الليل
     var stars = 0.0
-    /// كم ترتفع الجبال عن أسفل المنظر، حين يغطي الكلام أسفله
+    /// كم ترتفع الجبال عن أسفل المنظر حين يغطي الكلام أسفله، أو تنزل (بالسالب) حين يكون الكلام في السماء
     var lift: CGFloat = 0
 
-    init(kind: DayKind, hue: Hue? = nil, veil: CGFloat = 0.66, ink: Double = 0.92) {
+    init(kind: DayKind, hue: Hue? = nil, veil: CGFloat = 0.66, ink: Double = 0.92, lift: CGFloat = 0) {
         self.ink = ink
+        self.lift = lift
         art = kind.art
         left = hue?.tone ?? kind.heaven.0
         right = hue?.tone ?? kind.heaven.1
@@ -188,6 +189,9 @@ struct DayScene: View {
                 }
                 .frame(width: w, height: tall)
                 .offset(y: -h * lift)
+                .background(alignment: .bottom) {
+                    if lift > 0 { LinearGradient(colors: [left.body.color, right.body.color], startPoint: .leading, endPoint: .trailing).frame(width: w, height: h * lift + 2) }
+                }
                 LinearGradient(stops: [.init(color: .clear, location: max(0, veil - 0.24)), .init(color: right.body.color.opacity(0.86), location: veil), .init(color: right.body.color.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             .frame(width: w, height: h)
@@ -235,9 +239,9 @@ struct SunPath: View {
             let starts = l.map { dayHour($0.start, in: day) }, ends = l.map { dayHour($0.end, in: day) }
             lo = min(5, (starts.min() ?? 6) - 0.7)
             hi = max(22.3, (ends.max() ?? 21) + 0.7)
-            c = CGPoint(x: size.width / 2, y: size.height - 6)
+            c = CGPoint(x: size.width / 2, y: size.height - 11)        // القمر عند الأفق يظهر كاملًا
             rx = size.width / 2 - edge
-            ry = size.height - 6 - roof
+            ry = size.height - 11 - roof
         }
         func frac(_ h: Double) -> Double { min(1, max(0, (h - lo) / (hi - lo))) }
         func at(_ f: Double) -> CGPoint {

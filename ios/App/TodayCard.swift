@@ -56,7 +56,7 @@ struct TodayCard: View {
                 Falling(kind: f).allowsHitTesting(false)
                     .mask(LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0.12), .init(color: .black, location: 0.32), .init(color: .black, location: 0.5), .init(color: .black.opacity(0.16), location: 0.66)], startPoint: .top, endPoint: .bottom))
             }
-            SunPath(intervals: plan.intervals, day: plan.date, now: now, weight: 5).frame(height: 128 * k).padding(.horizontal, 4).padding(.top, 62 * k)
+            SunPath(intervals: plan.intervals, day: plan.date, now: now, weight: 5).frame(height: 133 * k).padding(.horizontal, 4).padding(.top, 62 * k)
             VStack(spacing: 0) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: Lang.now.rtl ? -2 : 1) {

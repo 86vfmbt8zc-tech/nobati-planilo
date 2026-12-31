@@ -317,7 +317,7 @@ private struct TeamHead: View {
     let kind: DayKind
     var body: some View {
         ZStack(alignment: .topLeading) {
-            DayScene(kind: kind, veil: 0.99)
+            DayScene(kind: kind, veil: 0.99, lift: -0.19)
             VStack(alignment: .leading, spacing: 9) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(relativeDayName(date).firstUp).font(.kufi(27, relativeTo: .title2)).foregroundStyle(Ink.gilt)
