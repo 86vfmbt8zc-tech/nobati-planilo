@@ -29,6 +29,7 @@ final class Store: ObservableObject {
 
     @Published var days: [DayPlan] = [] { didSet { crews = [:] } }
     @Published var updated: String = ""
+    @Published var hushed = 0                 // يزيد كلما أسكتّ منبّه يوم أو أرجعته
     @Published var loading = false
     @Published var status = ""
     @Published var alert: String? = nil

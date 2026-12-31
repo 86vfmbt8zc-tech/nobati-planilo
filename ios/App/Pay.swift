@@ -52,7 +52,6 @@ struct PayPage: View {
                 } recap: { open(.harvest(s.month)) }
                     .padding(.horizontal, 26 + CGFloat(i % 2) * 7)
                     .zIndex(Double(i))
-                    .accessibilityIdentifier("slip-" + s.month)
             }
             Picture("pocket").frame(width: size.width, height: size.width * 330 / 400)
                 .overlay {
@@ -65,6 +64,7 @@ struct PayPage: View {
                     .padding(.horizontal, 22).padding(.vertical, 15).frame(maxWidth: 270).label(8).offset(y: 6)
                 }
                 .padding(.top, -30)
+                .allowsHitTesting(false)          // طرفه فوق آخر ورقة، واللمسة لها
                 .zIndex(100)
         }
         .padding(.bottom, Sash.tall(size.height) - 40)
@@ -174,21 +174,21 @@ private struct SlipPaper: View {
                 .padding(.horizontal, 18).frame(height: Self.head).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("slip-" + slip.month)
             .accessibilityValue(open ? tr("مفتوح", "Open", "Offen", "Aperta") : tr("مطوي", "Folded", "Gefaltet", "Piegata"))
             .accessibilityLabel(tr("كشف راتب ", "Payslip ", "Abrechnung ", "Busta paga ") + monthName(slip.date) + comma + euroText(Int(slip.net.rounded())))
             details.padding(.horizontal, 18).padding(.bottom, 44)
+                .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
-                .opacity(open ? 1 : 0).accessibilityHidden(!open)
+                .frame(height: open ? full : 0, alignment: .top)
+                .opacity(open ? 1 : 0).allowsHitTesting(open).accessibilityHidden(!open)
         }
-        .fixedSize(horizontal: false, vertical: true)
         .background(alignment: .top) {
             UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5, style: .continuous).fill(LinearGradient(colors: [.white, Color(hex: 0xE7E9EC)], startPoint: .top, endPoint: .bottom))
                 .overlay(alignment: .top) { Rectangle().fill(.black.opacity(0.07)).frame(height: 1).padding(.top, Self.head - 1) }
                 .shadow(color: .black.opacity(0.42), radius: 7, y: -2)
+                .padding(.bottom, -64)            // تكمل الورقة نزولًا خلف التي بعدها، وفي الجيب
         }
-        .frame(height: open ? Self.head + full : Self.head, alignment: .top)
-        // ما دون الرأس يختفي في الجيب، ولا يخرج من أسفله
-        .mask(alignment: .top) { Rectangle().frame(height: (open ? Self.head + full : Self.head) + 64).padding(.horizontal, -14).padding(.top, -14) }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 

@@ -49,6 +49,7 @@ struct HomeView: View {
     @State private var seen: Set<Tab> = [.today]
     @State private var day: Date?            // اليوم الظاهر على القميص
     @State private var teamDay: Date?
+    @State private var asked = 0             // يزيد مع كل طلب ليوم بعينه من الفريق، ولو كان اليوم نفسه
     @State private var page: Page?
     @State private var nights = 0            // كم مرّ من منتصف ليل والتطبيق مفتوح
     @State private var grow: Grown?
@@ -57,7 +58,6 @@ struct HomeView: View {
     struct Grown: Equatable { var attire: Attire?; var from: CGRect; var date: Date }
 
     init() {
-        Store.shared.ensureDays()
         Gallery.shared.first(Attires.shared.of(Store.shared.days.first { rome.isDateInToday($0.date) } ?? DayPlan(raw: RemoteDay(date: "-", off: false, times: nil), date: Date(), intervals: [])))
     }
 
@@ -80,7 +80,7 @@ struct HomeView: View {
                             .modifier(Shown(on: tab == .days, drop: 24, calm: calm))
                     }
                     if seen.contains(.team) {
-                        TeamPage(day: teamDay, size: size, top: geo.safeAreaInsets.top).modifier(Shown(on: tab == .team, drop: 24, calm: calm))
+                        TeamPage(day: teamDay, asked: asked, size: size, top: geo.safeAreaInsets.top).modifier(Shown(on: tab == .team, drop: 24, calm: calm))
                     }
                     if seen.contains(.pay) {
                         PayPage(size: size, top: geo.safeAreaInsets.top) { go($0) }.modifier(Shown(on: tab == .pay, drop: 24, calm: calm))
@@ -150,7 +150,7 @@ struct HomeView: View {
     /// صفحات الحزام تتبدّل في مكانها، والبقية تصعد. وإذا كانت صفحة مفتوحة تنزل أولًا
     private func go(_ p: Page) {
         switch p {
-        case .team(let d): page = nil; teamDay = d ?? teamDay; turn(.team)
+        case .team(let d): page = nil; if let d { teamDay = d; asked += 1 }; turn(.team)
         case .pay: page = nil; turn(.pay)
         default:
             guard page != nil else { page = p; return }

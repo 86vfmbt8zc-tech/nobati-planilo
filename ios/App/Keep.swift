@@ -71,6 +71,7 @@ enum Quiet {
         var l = days.filter { $0 >= today && $0 != dayKey(d) }
         if on { l.append(dayKey(d)) }
         UserDefaults.standard.set(l, forKey: "quietDays")
+        Store.shared.hushed += 1
     }
     private static var days: [String] { UserDefaults.standard.stringArray(forKey: "quietDays") ?? [] }
 }

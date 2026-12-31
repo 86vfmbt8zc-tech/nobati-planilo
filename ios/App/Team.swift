@@ -4,7 +4,8 @@ import SwiftUI
 // كل زميل شارة باسمه وشريط ساتان على محور الوقت. الفضي هو الوقت الذي تعملان فيه معًا، والداكن وقته وحده
 
 struct TeamPage: View {
-    var day: Date?
+    let day: Date?
+    let asked: Int
     let size: CGSize
     let top: CGFloat
     @EnvironmentObject var store: Store
@@ -43,7 +44,7 @@ struct TeamPage: View {
         .frame(width: size.width, height: size.height)
         .background { Lining() }
         .overlay(alignment: .top) { Veil(height: top) }
-        .onChange(of: day, initial: true) { _, d in if let d { picked = d } }
+        .onChange(of: asked, initial: true) { _, _ in if let day { picked = day } }
     }
 
     private func plan(for date: Date) -> DayPlan {

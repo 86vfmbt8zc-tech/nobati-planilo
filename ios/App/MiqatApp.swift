@@ -11,6 +11,7 @@ struct MiqatApp: App {
 
     init() {
         Language.start()
+        Store.shared.ensureDays()          // آخر جدول محفوظ، قبل أول رسم
         // لازم يكون حاضر من أول لحظة: النظام يفتح التطبيق في الخلفية وقت تخرج من البيت أو تدخل للشغل
         Task { @MainActor in _ = Commute.shared }
         // تحديث تلقائي يومي في الخلفية بعد ما يخلّص البوت

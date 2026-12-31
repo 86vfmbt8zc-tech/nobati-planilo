@@ -38,9 +38,10 @@ struct HarvestPage: View {
     @AppStorage("harvestSeen") private var seen = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.accessibilityVoiceOverEnabled) private var spoken
     @State private var at = 0
     @State private var fill = 0.0            // كم مضى من الصفحة
-    @State private var held = false
+    @GestureState private var held = false   // يرجع وحده إذا قُطعت اللمسة
     @State private var ready = 0             // آخر منظر رُسم تحت الحالي
 
     private enum Part: CaseIterable { case cover, days, hours, week, money, year, end }
@@ -72,7 +73,7 @@ struct HarvestPage: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { step(1, list.count) }
             }
             .padding(.top, 70).padding(.bottom, part == .end ? 130 : 0)
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.22).sequenced(before: DragGesture(minimumDistance: 0)).onChanged { v in if case .second = v { held = true } }.onEnded { _ in held = false })
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.22).sequenced(before: DragGesture(minimumDistance: 0)).updating($held) { v, on, _ in if case .second(true, _) = v { on = true } })
             .accessibilityHidden(true)
             .zIndex(2)
             VStack(spacing: 14) {
@@ -109,10 +110,11 @@ struct HarvestPage: View {
             if !Task.isCancelled { ready = i + 1 }
         }
         .accessibilityAction(named: tr("التالي", "Next", "Weiter", "Avanti")) { step(1, list.count) }
+        .accessibilityAction(named: tr("السابق", "Previous", "Zurück", "Indietro")) { step(-1, list.count) }
     }
 
     private func run(_ n: Int) async {
-        guard !held, !Demo.still else { return }
+        guard !held, !spoken, !Demo.still else { return }
         let slice = 0.05
         while fill < 1 {
             try? await Task.sleep(for: .seconds(slice))
@@ -317,7 +319,7 @@ private struct Dressing: View {
             await Knots.shared.load()
             withAnimation(.timingCurve(0.40, 0, 0.18, 1, duration: 1.25 * Demo.pace).delay(0.2)) { t = 1 }
             try? await Task.sleep(for: .seconds(1.4 * Demo.pace))
-            await Knots.shared.rest()
+            Knots.shared.rest()
         }
         .accessibilityHidden(true)
     }

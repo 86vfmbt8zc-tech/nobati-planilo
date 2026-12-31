@@ -34,13 +34,23 @@ enum Art {
 final class Gallery: ObservableObject {
     static let shared = Gallery()
     @Published private(set) var open = true
-    private var ready = false
+    private var base: [String] = []
+    private var next: [String] = []
 
-    /// ما تحتاجه أول شاشة
+    /// ما تحتاجه أول شاشة، قبل أن تُرسم
     func first(_ a: Attire?) {
-        guard !ready else { return }
-        ready = true
-        Art.warm(["shirt", "sash", "untied", "tied", "jacket-" + (a?.cloth ?? .black).file])
+        guard base.isEmpty else { return }
+        base = ["shirt", "sash", "untied", "tied", "jacket-" + (a?.cloth ?? .black).file]
+        Art.warm(base)
+    }
+    /// ما قد تذهب إليه بعدها: سترات أيامك القادمة والبطانة. تُفك بعيدًا عن الشاشة
+    func ahead(_ cloths: Set<Cloth>) async {
+        next = cloths.map { "jacket-" + $0.file } + ["lining"]
+        await stock()
+    }
+    private func stock() async {
+        let l = next
+        await Task.detached(priority: .utility) { Art.warm(l) }.value
     }
     /// بعد أن يلتقط النظام صورة الشاشة لقائمة التطبيقات
     func close() async {
@@ -48,8 +58,14 @@ final class Gallery: ObservableObject {
         guard UIApplication.shared.applicationState == .background else { return }
         open = false
         Art.drop()
+        Knots.shared.drop()
     }
-    func wake() { if !open { open = true } }
+    func wake() {
+        guard !open else { return }
+        Art.warm(base)
+        open = true
+        Task { await stock() }
+    }
 }
 
 struct Picture: View {
@@ -84,9 +100,10 @@ struct Lining: View {
 @MainActor
 final class Knots: ObservableObject {
     static let shared = Knots()
-    struct Frame { let image: UIImage, box: CGRect }
+    struct Frame: @unchecked Sendable { let image: UIImage, box: CGRect }
     @Published private(set) var ready = false
     private var frames: [Frame] = []
+    private var work: Task<[Frame], Never>?      // لا تُفك مرتين في وقت واحد
     private var asked = 0
     private static let boxes: [CGRect] = {
         guard let u = Bundle.main.url(forResource: "tie", withExtension: "json", subdirectory: "Art"), let d = try? Data(contentsOf: u),
@@ -98,25 +115,34 @@ final class Knots: ObservableObject {
         asked += 1
         guard frames.isEmpty else { return }
         let boxes = Self.boxes
-        let list = await Task.detached(priority: .userInitiated) { () -> [UIImage?] in
+        let job = work ?? Task.detached(priority: .userInitiated) { () -> [Frame] in
             var out = [UIImage?](repeating: nil, count: boxes.count)
             out.withUnsafeMutableBufferPointer { b in
                 nonisolated(unsafe) let b = b
                 DispatchQueue.concurrentPerform(iterations: b.count) { b[$0] = Art.fresh(String(format: "knot-%02d", $0)) }
             }
-            return out
-        }.value
-        guard frames.isEmpty, !list.contains(where: { $0 == nil }) else { return }
-        frames = zip(list, boxes).compactMap { i, r in i.map { Frame(image: $0, box: r) } }
-        ready = true
+            // لقطة ناقصة تفسد الحركة كلها: إما الكل أو لا شيء
+            return out.contains { $0 == nil } ? [] : zip(out, boxes).compactMap { i, r in i.map { Frame(image: $0, box: r) } }
+        }
+        work = job
+        let list = await job.value
+        guard work == job else { return }            // وصلت مع طلب آخر، أو تُركت قبل أن تصل
+        work = nil
+        frames = list
+        ready = !list.isEmpty
     }
-    /// تُترك بعد أن تهدأ الحركة بلحظة، إلا إذا طُلبت من جديد
-    func rest() async {
+    /// تُترك بعد أن تهدأ الحركة بلحظة، إلا إذا طُلبت من جديد. وتُترك ولو أُغلقت الصفحة التي طلبتها
+    func rest() {
         let mine = asked
-        do { try await Task.sleep(for: .seconds(3)) } catch { return }       // طُلبت من جديد
-        guard mine == asked else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if mine == asked { drop() }
+        }
+    }
+    func drop() {
+        work = nil
         frames = []
-        ready = false
+        if ready { ready = false }
     }
     /// اللقطتان حول هذه اللحظة، وكم تظهر الثانية
     func at(_ t: Double) -> (Frame, Frame, Double)? {

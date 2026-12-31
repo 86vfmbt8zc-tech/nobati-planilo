@@ -30,18 +30,31 @@ extension DayPlan {
 @MainActor
 final class Fold: ObservableObject {
     @Published private(set) var p = 0.0
-    private var seen: [Int: CGFloat] = [:]
+    private var order: [Date] = []
+    private var seen: [Date: CGFloat] = [:]
+    private var width: CGFloat = 1
 
-    func report(_ i: Int, _ x: CGFloat, _ w: CGFloat) {
+    /// منتصف الليل يزيل أمس فيتقدم كل يوم مكانًا، والصفحة نفسها لم تتحرك
+    func lay(_ days: [Date]) {
+        guard days != order else { return }
+        order = days
+        settle()
+    }
+    func report(_ d: Date, _ x: CGFloat, _ w: CGFloat) {
         guard w > 0 else { return }
-        seen[i] = x
+        width = w
+        seen[d] = x
+        settle()
+    }
+    func gone(_ d: Date) { seen[d] = nil }
+    private func settle() {
         // الأقرب إلى الوسط، وجاره الظاهر معه. بلا حساب للاتجاه، فيصح في اللغتين
-        guard let near = seen.min(by: { abs($0.value) < abs($1.value) }), abs(near.value) < w else { return }
-        let other = seen.filter { $0.key != near.key && abs($0.value) < w - 0.5 }.min { abs($0.value) < abs($1.value) }
-        let f = Double(abs(near.value) / w), q = Double(near.key) + (other.map { $0.key > near.key ? f : -f } ?? 0)
+        let l = order.enumerated().compactMap { i, d in seen[d].map { (i: i, x: abs($0)) } }.sorted { $0.x < $1.x }
+        guard let near = l.first, near.x < width else { return }
+        let other = l.dropFirst().first { $0.x < width - 0.5 }
+        let f = Double(near.x / width), q = Double(near.i) + (other.map { $0.i > near.i ? f : -f } ?? 0)
         if abs(q - p) > 0.0004 { p = q }
     }
-    func gone(_ i: Int) { seen[i] = nil }
     /// قيمة بين اليومين الظاهرين
     func between(_ n: Int, _ v: (Int) -> Double) -> Double {
         guard n > 0 else { return 0 }
@@ -108,6 +121,8 @@ struct TodayPage: View {
             }
         }
         .task(id: "\(phase)\(dayKey(Date()))\(store.updated)") { sky = Weather.air(at: Demo.now) }
+        .task(id: Set(dress.map(\.cloth))) { await Gallery.shared.ahead(Set(dress.map(\.cloth))) }
+        .onChange(of: days.map(\.date), initial: true) { _, l in fold.lay(l) }
     }
 
     // MARK: القميص يومًا بعد يوم
@@ -117,8 +132,8 @@ struct TodayPage: View {
             LazyHStack(spacing: 0) {
                 ForEach(Array(days.enumerated()), id: \.element.date) { i, p in
                     ShirtPage(plan: p, size: size, cloth: attires.of(p)?.cloth ?? .black, dressed: dressed, live: active, taken: notice == nil ? 46 : 72) { open(.day(p.date)) }
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("shirt")).minX } action: { fold.report(i, $0, size.width) }
-                        .onDisappear { fold.gone(i) }
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("shirt")).minX } action: { fold.report(p.date, $0, size.width) }
+                        .onDisappear { fold.gone(p.date) }
                         .accessibilityIdentifier(i == 0 ? "today" : "shirt-\(i)")
                 }
             }
@@ -179,7 +194,10 @@ struct TodayPage: View {
         let tie = store.days.contains { rome.isDateInToday($0.date) && !$0.isRest }
         if tie { await Knots.shared.load() }
         // فُتح في الخلفية: ينتظر حتى تراه
-        while UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .seconds(0.1)) }
+        while UIApplication.shared.applicationState != .active {
+            try? await Task.sleep(for: .seconds(0.1))
+            if Task.isCancelled { return }
+        }
         let pace = Demo.pace
         withAnimation(.easeOut(duration: 0.62 * pace)) { lit = true }
         withAnimation(.timingCurve(0.40, 0, 0.18, 1, duration: 1.15 * pace).delay(0.10 * pace)) { knot = 1 }
@@ -188,7 +206,7 @@ struct TodayPage: View {
         try? await Task.sleep(for: .seconds(0.38 * pace))
         if tie { tap(.rigid) }
         try? await Task.sleep(for: .seconds(0.6 * pace))
-        await Knots.shared.rest()
+        Knots.shared.rest()
     }
 }
 
@@ -223,7 +241,7 @@ private struct Neck: View {
     var body: some View {
         let t = fold.between(dress.count) { dress[$0].tied }
         Bow(t: t * knot, width: width, island: island)
-            .task(id: t > 0.004 && t < 0.996) { if t > 0.004, t < 0.996 { await knots.load() } else if knot == 1 { await knots.rest() } }
+            .task(id: t > 0.004 && t < 0.996) { if t > 0.004, t < 0.996 { await knots.load() } else if knot == 1 { knots.rest() } }
     }
 }
 
@@ -282,7 +300,7 @@ private struct ShirtPage: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .contain)
         .accessibilityAction { open() }
-        .task(id: "\(store.updated)\(commute.next?.leave.timeIntervalSince1970 ?? 0)\(Lang.now)\(store.wakeOn)\(store.wakeMinutes)") { await count() }
+        .task(id: "\(store.updated)\(commute.next?.leave.timeIntervalSince1970 ?? 0)\(Lang.now)\(store.wakeOn)\(store.wakeMinutes)\(store.hushed)") { await count() }
     }
 
     private func count() async {
