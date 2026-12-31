@@ -250,3 +250,14 @@ static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * 
     c = mix(c, clamp(lit, 0.0, 1.0), gold * power);
     return half4(half3(c) * color.a, color.a);
 }
+
+/// موجة من مكان الإصبع: تحرّك ما تحتها قليلًا، وتضيء قمتها
+[[ stitchable ]] half4 splash(float2 pos, SwiftUI::Layer layer, float2 at, float t) {
+    float2 d = pos - at;
+    float r = length(d), late = t - r / 760.0;
+    if (late <= 0.0) return layer.sample(pos);
+    float fade = exp(-r / 330.0) * exp(-late * 6.2), wave = sin(late * 25.0) * fade;
+    half4 c = layer.sample(pos + (r > 0.5 ? d / r : float2(0.0)) * wave * 11.0);
+    c.rgb = clamp(c.rgb + half3(half(wave * 0.16)) * c.a, half3(0.0h), half3(c.a));
+    return c;
+}

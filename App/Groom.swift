@@ -3,7 +3,7 @@ import UIKit
 /// يلبس الوثيقة ثوبها وحده: اسم قصير، ورمز، ولون صفحتها، ومن صاحبها. كله داخل الهاتف، ومرة واحدة لكل وثيقة
 enum Groom {
     /// زِدها حين تتحسّن، فتُراجع الوثائق من جديد
-    static let version = 4
+    static let version = 5
     static let kinds: Set<DocKind> = [.other, .certificate, .contract, .insurance, .car, .hotel]
 
     struct Found { var facts: [Fact] = []; var title: String?; var unit: String?; var sign: String?; var number: String?; var dated: Date?; var hue: [Double]?; var holder: String? }
@@ -202,7 +202,13 @@ extension Doc {
         if dated == nil { dated = f.dated }
         if hue == nil { hue = f.hue }
         if facts?.isEmpty != false, !f.facts.isEmpty { facts = f.facts }
-        if career, let d = fact(Career.issued)?.day { dated = d }
+        // شهادة خبرة قُرئت من قبل ناقصة: نضيف ما فاتنا، وما كتبته أنت يبقى. وتاريخها يوم صدورها، لا يوم ميلادك
+        if f.facts.contains(where: { $0.name == Career.duties || $0.name == Career.issued }) {
+            let have = Set((facts ?? []).map(\.name))
+            facts = (facts ?? []) + f.facts.filter { !have.contains($0.name) }
+            if let d = fact(Career.issued)?.day { dated = d }
+            else if let d = dated, let a = fact("البداية")?.day, d < a { dated = nil }
+        }
         if holder.isEmpty, let h = f.holder { holder = h }
         if number.isEmpty, let n = f.number { number = n }
         if (line ?? "").isEmpty {

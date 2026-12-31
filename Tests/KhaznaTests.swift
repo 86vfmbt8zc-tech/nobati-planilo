@@ -4,6 +4,19 @@ import XCTest
 
 @MainActor
 final class KhaznaTests: XCTestCase {
+    /// شهادة قُرئت من قبل ناقصة وبتاريخ خاطئ: تكمل، وتاريخها يوم صدورها
+    func testCareerMends() {
+        let l = ["معهـد المثال الدولي (فرع المدينة)", "شهادة خبرة", "نشهد أن السيد سليم المثال المولود في مدينة كذا", "10 فبراير 1990", "قد عمل لدينا وما يزال على الوقت الحالي", "بدءأ من التاريخ 5 سبتمبر 2024 وقد مارس عمله في الأمور التالية:", "• مدرس تكنولوجيا المعلومات والحاسوب:", "الأربعاء، 30 سبتمبر 2025   المدير العام"]
+        let c = Calendar(identifier: .gregorian)
+        var d = Doc(kind: .certificate, title: "شهادة خبرة", sensitive: false, facts: [Fact(name: Breed.school, value: "اسم كتبته أنا")], dated: c.date(from: DateComponents(year: 1990, month: 2, day: 10)))
+        let f = Groom.look(d, l, nil, me: "")
+        d.groom(f, nil)
+        XCTAssertEqual(d.dated.map { c.component(.year, from: $0) }, 2025)
+        XCTAssertEqual(d.fact(Breed.school)?.value, "اسم كتبته أنا")
+        XCTAssertNotNil(d.fact(Career.duties))
+        XCTAssertTrue(d.career)
+    }
+
     /// شكل تذكرة الطائرة لا يختلط بشكل القطار، ولكل غلاف صوته وصورته
     func testAirAndFoley() {
         var d = Doc(kind: .ticket, sensitive: false, flights: [Flight(from: "FCO", to: "IST", number: "KZ 204")])

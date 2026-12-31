@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
 struct WalletView: View {
     @EnvironmentObject private var vault: Vault
@@ -39,13 +40,13 @@ struct WalletView: View {
     }
 
     /// بطاقة مرفوعة بالإصبع: من أين بدأت، وأين الإصبع الآن
-    private struct Grab: Equatable { var id: UUID; var top: CGFloat; var start: CGFloat; var y: CGFloat }
     private final class Place { var rect = CGRect.zero; var dropped = Date.distantPast }
 
     @State private var deck = Place()       // مكان أول بطاقة في الشاشة. لا يعيد الرسم عند كل حركة تمرير
-    @State private var grab: Grab?
+    @State private var finger = Finger()    // ما تحت إصبعك وما في يدك
     @State private var who: String?         // وثائق شخص واحد. فارغ: الكل
     @State private var draft: [UUID]?       // الترتيب أثناء السحب
+    @State private var held: UIImage?       // غلاف البطاقة التي في يدك
     @State private var head: CGFloat = 0    // ارتفاع ما فوق البطاقات
     @State private var room = CGSize.zero   // قياس الشاشة
     private var tall: CGFloat { max(0, room.width - 32) / CardFace.ratio }
@@ -180,10 +181,14 @@ struct WalletView: View {
                     ForEach(Array(all.enumerated()), id: \.element.id) { i, d in
                         cell(d, i, all, size, bottom)
                     }
+                    if let g = finger.lifted, let i = all.firstIndex(where: { $0.id == g }) {
+                        Lifted(finger: finger, size: CGSize(width: size.width - 32, height: tall), home: slot(i, all, stretch), slit: bare(i, all)) { CardButton.Shaded(face: CardFace(doc: all[i], cover: held, twin: vault.twin(all[i])), hour: 0) }
+                            .id(g).zIndex(1000).transition(.identity)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: tall + slot(all.count - 1, all, 0), alignment: .top)
                 .background {
-                    CardGrip(can: { shown == nil && who == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop)
+                    CardGrip(can: { shown == nil && who == nil && finger.lifted == nil && at($0.y, all) != nil }, began: lift, moved: drag, ended: drop, down: down, slid: slid, up: { finger.release() })
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("wallet")) } action: { deck.rect = $0 }
                 .padding(.horizontal, 16)
@@ -205,14 +210,14 @@ struct WalletView: View {
         let level = CGFloat(min(depth, 2))
         let pile = size.height + bottom - 72 - level * 11 + (opened ? 160 : 0) - deck.rect.minY
         let out = shown?.id == d.id
-        let mine = grab.flatMap { $0.id == d.id ? $0 : nil }
-        let y = mine.map { $0.top + $0.y - $0.start } ?? (piled && !out ? pile : slot(i, all, stretch))
-        return CardButton(doc: d, raised: mine != nil) { show(d) }
-            .scaleEffect(mine != nil ? 1.035 : piled && !out ? 1 - level * 0.045 : 1, anchor: mine != nil ? .center : .top)
+        let y = piled && !out ? pile : slot(i, all, stretch)
+        return CardButton(doc: d) { if !finger.strayed { show(d) } }
+            .modifier(Feel(id: d.id, i: i, finger: finger))
+            .scaleEffect(piled && !out ? 1 - level * 0.045 : 1, anchor: .top)
             .offset(y: y)
             .modifier(Rise(up: risen, turn: i + 1))
-            .opacity(out || (piled && depth > 2) ? 0 : 1)
-            .zIndex(mine != nil ? 1000 : Double(i))
+            .opacity(out || finger.lifted == d.id || (piled && depth > 2) ? 0 : 1)
+            .zIndex(Double(i))
             .accessibilityAction(named: L("انقلها إلى الأعلى")) { move(d, by: -1) }
             .accessibilityAction(named: L("انقلها إلى الأسفل")) { move(d, by: 1) }
     }
@@ -237,36 +242,51 @@ struct WalletView: View {
     // MARK: الترتيب بالإصبع، كما في محفظة أبل
 
     /// رقم البطاقة الظاهرة على هذا الارتفاع من الكومة
+    private func hit(_ y: CGFloat, _ all: [Doc]) -> Int? {
+        guard y >= 0, let i = all.indices.last(where: { slot($0, all, stretch) <= y }), y < slot(i, all, stretch) + tall else { return nil }
+        return i
+    }
     private func at(_ y: CGFloat, _ all: [Doc]) -> Int? {
-        guard let i = all.indices.last(where: { slot($0, all, stretch) <= y }), y < slot(i, all, stretch) + tall else { return nil }
         // بطاقة وحدها في كومتها لا مكان آخر لها
-        return group(i, all).count > 1 ? i : nil
+        hit(y, all).flatMap { group($0, all).count > 1 ? $0 : nil }
     }
     private func group(_ i: Int, _ all: [Doc]) -> Range<Int> { let k = split(all); return i < k ? 0..<k : k..<all.count }
-    private func lift(_ y: CGFloat) {
+    /// كم يظهر منها تحت التي أمامها
+    private func bare(_ i: Int, _ all: [Doc]) -> CGFloat { i + 1 < all.count ? min(tall, slot(i + 1, all, stretch) - slot(i, all, stretch)) : tall }
+
+    /// الإصبع نزل على بطاقة، قبل أن نعرف: لمسة هي أم ضغطة أم تمرير
+    private func down(_ p: CGPoint) {
         let all = ordered
-        guard let i = at(y, all) else { return }
-        tap(.medium)
-        draft = all.map(\.id)
-        withAnimation(.spring(duration: 0.28, bounce: 0.25)) { grab = Grab(id: all[i].id, top: slot(i, all, stretch), start: y, y: y) }
+        guard shown == nil, finger.lifted == nil, let i = hit(p.y, all) else { return }
+        finger.press(all[i], i, at: CGPoint(x: p.x, y: p.y - slot(i, all, stretch)), size: CGSize(width: room.width - 32, height: tall))
     }
-    private func drag(_ y: CGFloat) {
-        guard var g = grab, var l = draft, let i = l.firstIndex(of: g.id) else { return }
-        g.y = y
-        grab = g
+    private func slid(_ p: CGPoint) {
+        guard let i = finger.index else { return }
+        finger.slide(CGPoint(x: p.x, y: p.y - slot(i, ordered, stretch)), size: CGSize(width: room.width - 32, height: tall))
+    }
+    private func lift(_ p: CGPoint) {
+        let all = ordered
+        guard let i = at(p.y, all) else { return }
+        held = vault.cover(all[i])
+        draft = all.map(\.id)
+        finger.raise(all[i].id, i, top: slot(i, all, stretch), bare: bare(i, all), at: p)
+    }
+    private func drag(_ p: CGPoint) {
+        guard let g = finger.lifted, !finger.landing, var l = draft, let i = l.firstIndex(of: g) else { return }
+        finger.carry(p)
         // كل بطاقة تتحرك داخل كومتها
-        let all = ordered, top = g.top + g.y - g.start
+        let all = ordered, top = finger.top + finger.move.height
         guard let to = group(i, all).min(by: { abs(slot($0, all, 0) - top) < abs(slot($1, all, 0) - top) }), to != i else { return }
         l.remove(at: i)
-        l.insert(g.id, at: to)
-        UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(.spring(duration: 0.32, bounce: 0.12)) { draft = l }
+        l.insert(g, at: to)
+        finger.tick()
+        withAnimation(.spring(duration: 0.38, bounce: 0.40)) { draft = l }
     }
     private func drop() {
-        guard let l = draft else { return }
+        guard let l = draft, let g = finger.lifted, !finger.landing else { return }
         deck.dropped = Date()
         if l != settled.map(\.id) { vault.arrange(l) }
-        withAnimation(.spring(duration: 0.36, bounce: 0.14)) { grab = nil; draft = nil }
+        finger.land(l.firstIndex(of: g) ?? 0) { draft = nil; held = nil; deck.dropped = Date() }
     }
     private func move(_ d: Doc, by n: Int) {
         var l = ordered.map(\.id)
@@ -329,10 +349,10 @@ struct WalletView: View {
 
     private func show(_ d: Doc, page: Int = 0, word: String = "") {
         // رفع الإصبع بعد الضغطة الطويلة ليس لمسة
-        guard shown == nil, grab == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
+        guard shown == nil, finger.lifted == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
         let all = ordered
-        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), page: page, word: word)
+        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0) - finger.up(d.id)), page: page, word: word)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }
@@ -441,20 +461,16 @@ struct NoticeBar: View {
 private struct CardButton: View {
     @EnvironmentObject private var vault: Vault
     let doc: Doc
-    var raised = false                      // في يدك: ظلها أبعد
     let action: () -> Void
     @State private var cover: UIImage?
     var body: some View {
         Button(action: action) { Shaded(face: CardFace(doc: doc, cover: cover, twin: vault.twin(doc)), hour: Int(Date().timeIntervalSince1970 / 600)).equatable() }
-            .background {
-                if raised { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous).fill(.black).shadow(color: .black.opacity(0.42), radius: 20, y: 12).transition(.opacity) }
-            }
             .buttonStyle(Press())
             .accessibilityIdentifier("card-" + doc.kind.rawValue)
             .task(id: doc) { cover = vault.cover(doc) }
     }
     /// البطاقة وظلها صورة واحدة. النظام يحرّكها عند التمرير ولا يعيد حساب الظل في كل صورة
-    private struct Shaded: View, Equatable {
+    struct Shaded: View, Equatable {
         let face: CardFace
         let hour: Int                       // «باقي ١٣ يومًا» يتبدّل مع الوقت ولو لم تتبدّل الوثيقة
         var body: some View {
@@ -463,9 +479,7 @@ private struct CardButton: View {
     }
     private struct Press: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .offset(y: configuration.isPressed ? -5 : 0)
-                .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+            configuration.label          // الحركة كلها من الإصبع نفسه: انظر Feel
         }
     }
 }
@@ -474,9 +488,12 @@ private struct CardButton: View {
 /// كل ارتفاع محسوب من أعلى الكومة
 private struct CardGrip: UIViewRepresentable {
     let can: (CGPoint) -> Bool
-    let began: (CGFloat) -> Void
-    let moved: (CGFloat) -> Void
+    let began: (CGPoint) -> Void
+    let moved: (CGPoint) -> Void
     let ended: () -> Void
+    let down: (CGPoint) -> Void
+    let slid: (CGPoint) -> Void
+    let up: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> Probe {
@@ -486,7 +503,10 @@ private struct CardGrip: UIViewRepresentable {
         return v
     }
     func updateUIView(_ v: Probe, context: Context) { context.coordinator.grip = self }
-    static func dismantleUIView(_ v: Probe, coordinator: Coordinator) { coordinator.press.view?.removeGestureRecognizer(coordinator.press) }
+    static func dismantleUIView(_ v: Probe, coordinator: Coordinator) {
+        coordinator.press.view?.removeGestureRecognizer(coordinator.press)
+        coordinator.touch.view?.removeGestureRecognizer(coordinator.touch)
+    }
 
     final class Probe: UIView {
         var found: ((Probe) -> Void)?
@@ -496,33 +516,94 @@ private struct CardGrip: UIViewRepresentable {
         }
     }
 
+    /// يرى الإصبع من لحظة نزوله ولا يطلب شيئًا لنفسه، فتبقى اللمسة والضغطة والتمرير كما هي
+    final class Watcher: UIGestureRecognizer {
+        var began: ((CGPoint) -> Void)?
+        var moved: ((CGPoint) -> Void)?
+        var ended: (() -> Void)?
+        weak var deck: UIView?
+        private var wait: Task<Void, Never>?
+        private var start = CGPoint.zero
+        private var on = false
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard numberOfTouches <= 1, let t = touches.first, let deck else { return }
+            let p = t.location(in: deck)
+            start = p
+            // لحظة قصيرة: إن كان تمريرًا فلا شيء يتحرك تحته
+            wait = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(45))
+                if !Task.isCancelled { self?.fire(p) }
+            }
+        }
+        private func fire(_ p: CGPoint) {
+            wait = nil
+            on = true
+            began?(p)
+        }
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let t = touches.first, let deck else { return }
+            let p = t.location(in: deck)
+            if on { moved?(p) } else if abs(p.y - start.y) > 5 { wait?.cancel(); wait = nil }
+        }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            // لمسة أسرع من الانتظار: تُرى أيضًا
+            if let w = wait { w.cancel(); fire(start) }
+            finish()
+            state = .failed
+        }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(); state = .failed }
+        override func reset() { super.reset(); finish() }
+        private func finish() {
+            wait?.cancel()
+            wait = nil
+            guard on else { return }
+            on = false
+            ended?()
+        }
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer }
+    }
+
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var grip: CardGrip
         private weak var deck: UIView?
         lazy var press: UILongPressGestureRecognizer = {
             let g = UILongPressGestureRecognizer(target: self, action: #selector(run))
             g.minimumPressDuration = 0.32
+            g.allowableMovement = 14            // تلعب بها بإصبعك قليلًا وتبقى الضغطة ضغطة
             g.delegate = self
+            return g
+        }()
+        lazy var touch: Watcher = {
+            let g = Watcher(target: nil, action: nil)
+            g.cancelsTouchesInView = false
+            g.delaysTouchesEnded = false
+            g.began = { [weak self] in self?.grip.down($0) }
+            g.moved = { [weak self] in self?.grip.slid($0) }
+            g.ended = { [weak self] in self?.grip.up() }
             return g
         }()
         init(_ g: CardGrip) { grip = g }
 
         func attach(_ v: Probe) {
             deck = v
+            touch.deck = v
             var s = v.superview
             while let x = s, !(x is UIScrollView) { s = x.superview }
             guard let s, press.view !== s else { return }
             s.addGestureRecognizer(press)
+            s.addGestureRecognizer(touch)
         }
         /// زر البطاقة يبدأ مع اللمسة، فلا ننتظره. أما التمرير فيتوقف ما دامت البطاقة في يدك
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { !(o is UIPanGestureRecognizer) }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { deck.map { grip.can(g.location(in: $0)) } ?? false }
         @objc private func run(_ g: UILongPressGestureRecognizer) {
             guard let deck else { return }
-            let y = g.location(in: deck).y
+            let p = g.location(in: deck)
             switch g.state {
-            case .began: grip.began(y)
-            case .changed: grip.moved(y)
+            case .began: grip.began(p)
+            case .changed: grip.moved(p)
             case .ended, .cancelled, .failed: grip.ended()
             default: break
             }

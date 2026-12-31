@@ -955,6 +955,39 @@ final class WalletUITests: XCTestCase {
         shot("217-viewer")
     }
 
+    /// اللمس على الكومة: تلعب بها بإصبعك فلا تنفتح، وترفعها وتنقلها، ولمسة قصيرة تفتحها
+    func test9Touch() {
+        open("-moving", "-dark")
+        let ids = app.buttons["card-residence"].firstMatch
+        XCTAssertTrue(ids.waitForExistence(timeout: 40))
+        sleep(2)
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        let all = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'"))
+        func at(_ e: XCUIElement, _ x: Double, _ y: Double = 0.10) -> XCUICoordinate { e.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        shot("260-touch-before")
+        // يمينًا ويسارًا على البطاقة نفسها
+        at(ids, 0.25).press(forDuration: 0.06, thenDragTo: at(ids, 0.85), withVelocity: .slow, thenHoldForDuration: 0.05)
+        sleep(2)
+        XCTAssertFalse(app.descendants(matching: .any)["page"].firstMatch.exists)
+        shot("261-touch-played")
+        // ضغطة ثم رفع بلا نقل
+        at(ids, 0.5).press(forDuration: 1.6)
+        sleep(2)
+        // ضغطة ثم نقل إلى أسفل
+        let y = ids.frame.minY
+        at(ids, 0.5).press(forDuration: 0.9, thenDragTo: at(ids, 0.62, 0.85), withVelocity: .slow, thenHoldForDuration: 0.9)
+        sleep(2)
+        shot("262-touch-moved")
+        XCTAssertGreaterThan(ids.frame.minY, y + 40)
+        XCTAssertGreaterThan(all.count, 3)
+        // ولمسة قصيرة تفتح
+        at(ids, 0.5).tap()
+        sleep(3)
+        shot("263-touch-open")
+        XCTAssertFalse(app.buttons["settings"].firstMatch.isHittable && ids.isHittable)
+    }
+
     /// أشكال تذكرة الطائرة الستة: على البطاقة، ومفتوحة، ثم الاختيار بينها
     func test9Air() {
         for n in 1...6 {
