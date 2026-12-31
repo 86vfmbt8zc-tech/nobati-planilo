@@ -36,7 +36,7 @@ struct Backup: Codable {
         }
     }
 
-    private static func derive(_ password: String, salt: Data) -> Data {
+    static func derive(_ password: String, salt: Data) -> Data {
         var out = [UInt8](repeating: 0, count: 32)
         let pw = Array(password.precomposedStringWithCanonicalMapping.utf8)
         _ = salt.withUnsafeBytes { s in

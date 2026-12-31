@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// وضع التسليم: وثيقة واحدة تملأ الشاشة، وكل ما في خزنة مقفل خلفها.
+/// وثيقة واحدة تملأ الشاشة، وكل ما في خزنة مقفل خلفها: تفتحها بلمسة لنفسك، أو تسلّم بها هاتفك.
 /// من يمسك الهاتف لا يرى غيرها، والخروج ببصمة وجهك. إن غادر التطبيق تختفي هي أيضًا
 @MainActor
 final class HandOver: ObservableObject {
@@ -15,10 +15,18 @@ final class HandOver: ObservableObject {
     private var awake: Task<Void, Never>?
     private static let slot = "handed"
 
-    /// لا يبدأ بلا رمز دخول في الهاتف، وإلا لم يستطع أحد الخروج
-    func start(_ l: [UIImage], file: URL) -> Bool {
+    private(set) var first = 0              // الصفحة التي كنت عليها
+    private(set) var veiled = false         // لا تدخل في لقطة الشاشة
+    private(set) var free = false           // وثيقة وصلتك للقراءة: تغلقها بلا بصمة
+
+    /// لا يبدأ بلا رمز دخول في الهاتف، وإلا لم يستطع أحد الخروج. guest: الهاتف في يد غيرك
+    func start(_ l: [UIImage], file: URL, at page: Int = 0, veiled: Bool, guest: Bool) -> Bool {
         guard !on, !l.isEmpty, FaceGate.ready else { return false }
         pages = l
+        first = min(max(0, page), l.count - 1)
+        self.veiled = veiled
+        Lookout.shared.guest = guest
+        Task { await Lookout.shared.start(ask: true) }
         show()
         shine(true)
         // صفحات أدق، فمن يقرأ الرقم يكبّرها
@@ -28,6 +36,18 @@ final class HandOver: ObservableObject {
         }
         return true
     }
+    /// وصلتك مشفّرة: تراها هنا ولا تُحفظ
+    func receive(_ l: [UIImage]) {
+        guard !on, !l.isEmpty else { return }
+        pages = l
+        first = 0
+        veiled = Shield.works && (!Demo.on || Demo.guarded)
+        free = true
+        Lookout.shared.guest = false
+        Task { await Lookout.shared.start(ask: true) }
+        show()
+        shine(true)
+    }
     /// أُغلق التطبيق كله وهو في يد غيرك: يفتح على القفل، لا على وثائقك
     func resume() {
         guard !on, Demo.handed || (!Demo.on && UserDefaults.standard.bool(forKey: Self.slot)) else { return }
@@ -36,6 +56,9 @@ final class HandOver: ObservableObject {
     }
     func finish() {
         shine(false)
+        Lookout.shared.guest = false
+        if free { Lookout.shared.stop() }
+        free = false
         on = false
         pages = []
         keep(false)
@@ -48,7 +71,7 @@ final class HandOver: ObservableObject {
     private func show() {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         on = true
-        keep(true)
+        keep(!free)
         let w = UIWindow(windowScene: scene)
         w.windowLevel = .alert                  // فوق كل شاشات خزنة، وتحت ستارتها
         // الصفحة المكبّرة تملأ الشاشة كلها، ونحن نحسب مكان الساعة والخط السفلي بأنفسنا
@@ -88,6 +111,7 @@ final class HandOver: ObservableObject {
 
 private struct HandView: View {
     @ObservedObject var hand: HandOver
+    @ObservedObject private var look = Lookout.shared
     let edge: UIEdgeInsets
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var page = 0
@@ -101,7 +125,12 @@ private struct HandView: View {
     var body: some View {
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
-            if hand.pages.isEmpty { shut } else { paper.ignoresSafeArea() }
+            if hand.pages.isEmpty { shut } else {
+                Group { if hand.veiled { Veil { paper }.background { ShieldNote() } } else { paper } }
+                    .modifier(Fogged(on: look.seen != nil, round: 0)).ignoresSafeArea()
+                // من يمسك هاتفك لا يستطيع أن يسمح لنفسه: يلزمه وجهك
+                if let l = look.seen { Caught(lens: l, big: true) { Task { if hand.free { look.trust() } else if await FaceGate.ask(L("للسماح برؤية الوثيقة")) == .ok { look.trust() } } }.padding(.bottom, 60).transition(.opacity) }
+            }
             VStack(spacing: 0) {
                 if hand.pages.count > 1 {
                     Text(L("%1$@ من %2$@", digits(page + 1), digits(hand.pages.count))).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, edge.top + 10)
@@ -115,6 +144,7 @@ private struct HandView: View {
         .defersSystemGestures(on: .all)
         .environment(\.layoutDirection, Lingo.flow)
         .task {
+            page = hand.first
             try? await Task.sleep(for: .seconds(5))
             withAnimation(.easeOut(duration: 0.4)) { hint = false }
         }
@@ -140,7 +170,7 @@ private struct HandView: View {
     private var controls: some View {
         VStack(spacing: 14) {
             if no { Text(L("لم نتعرّف عليك.")).foregroundStyle(.red).transition(.opacity) }
-            else if hint, !hand.pages.isEmpty { Text(L("لا يظهر غير هذه الوثيقة، والخروج ببصمة وجهك.")).foregroundStyle(.secondary).transition(.opacity) }
+            else if hint, !hand.pages.isEmpty { Text(hand.free ? L("وصلتك للقراءة فقط، ولا تُحفظ في هاتفك.") : L("لا يظهر غير هذه الوثيقة، والخروج ببصمة وجهك.")).foregroundStyle(.secondary).transition(.opacity) }
             GlassGroup(spacing: 10) {
                 HStack(spacing: 10) {
                     exit
@@ -172,6 +202,7 @@ private struct HandView: View {
 
     private func ask() {
         guard !asking else { return }
+        if hand.free { tap(.medium); hand.finish(); return }
         asking = true
         tap(.medium)
         Task {

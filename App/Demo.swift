@@ -118,6 +118,22 @@ enum Demo {
             v.put(Doc(kind: .other, title: "Specimen_Report A 2026", holder: "أمين الظاهري", number: ""), pdf: paper(form, UIColor(red: 1, green: 0.46, blue: 0.06, alpha: 1)), cover: nil)
             return
         }
+        if args.contains("-sealed") {
+            // ملف مشفّر وصل من هاتف آخر، رمزه معروف في التجربة
+            let u = FileManager.default.temporaryDirectory.appendingPathComponent("نسخة." + Sealed.ext)
+            if let m = try? Sealed.make(Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), name: "جواز سفر", life: .day, code: "123412341234"), (try? m.file.write(to: u)) != nil { Router.shared.target = .file(u) }
+        }
+        if args.contains("-career") {
+            let who = "سليم المثال"
+            let f = [Fact(name: Breed.school, value: "معهد المثال الدولي"), Fact(name: Career.branch, value: "المدينة"), Fact(name: "البداية", value: "", day: day(-480)), Fact(name: Career.issued, value: "", day: day(-90)), Fact(name: Career.now, value: "1"),
+                     Fact(name: Career.place, value: "المدينة، البلد"), Fact(name: Career.signer, value: "مدير المثال"), Fact(name: Career.duties, value: "مدرس تقنية المعلومات والحاسوب • مسؤول إداري هندسة الشبكات • مبرمج تطبيقات تعليمية • مدرس لشهادة صيانة الحاسوب • مدرب معتمد لرخصة الحاسوب"),
+                     Fact(name: Career.phone, value: "+390000000"), Fact(name: Career.mail, value: "info@example.com"), Fact(name: Career.site, value: "www.example.com")]
+            v.put(Doc(kind: .certificate, title: "شهادة خبرة", holder: who, sensitive: false, facts: f, dated: day(-90), groomed: 99), pdf: Paper.pdf([page("شهادة خبرة", CGSize(width: 1000, height: 1414))]), cover: nil)
+            var d = Doc(kind: .certificate, title: "هندسة البرمجيات", holder: who, sensitive: false, facts: f, dated: day(-90), groomed: 99)
+            d.guise = Guise.code.rawValue
+            v.put(d, pdf: Paper.pdf([page("شهادة خبرة", CGSize(width: 1000, height: 1414))]), cover: nil)
+            return
+        }
         if args.contains("-home") {
             // عائلة مخترعة: لكل واحد وثائقه
             let me = "سليم المثال", her = "ليلى النموذج", boy = "آدم المثال"

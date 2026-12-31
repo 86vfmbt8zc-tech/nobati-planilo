@@ -48,6 +48,9 @@ struct Bond: Identifiable {
                 let end = d.fact("النهاية")?.day ?? d.expiry, last = end.flatMap { Calendar.current.date(byAdding: .day, value: -n, to: $0) }
                 l.append(Bond(id: "notice", icon: "hand.raised.fill", title: L("مدة الإشعار"), value: spanText(days: n), note: last.map { L("آخر يوم للإشعار %@", dateText($0)) } ?? L("قبل ترك العمل"), act: last.map { .remind(L("آخر يوم لإشعار العمل"), $0, false) } ?? .none))
             }
+        case .experience:
+            let s = [d.fact(Breed.school)?.value, d.fact(Career.place)?.value ?? d.fact(Career.branch)?.value].compactMap { $0 }.joined(separator: " ")
+            if !s.isEmpty { l.append(Bond(id: "school", icon: "building.columns.fill", title: L("مكانه"), value: d.fact(Career.place)?.value ?? s, act: .map(s))) }
         case .receipt, .warranty:
             // الضمان القانوني في أوروبا سنتان من يوم الشراء
             let own = d.fact(Breed.covered)?.day ?? d.expiry, buy = d.fact(Breed.bought)?.day ?? d.dated

@@ -19,7 +19,7 @@ struct DocDetail: View {
 
     /// مقفلة، ثم بصمة الوجه، ثم علامة النجاح، ثم تنتظر سحبك، ثم مفتوحة
     private enum Step { case shut, asking, done, ready, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio, view, lost; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio, lost; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.drawn }
     /// القطار والطائرة في مكان واحد، تقلّب بينهما
@@ -123,12 +123,11 @@ struct DocDetail: View {
         .sheet(item: $extra) { e in
             Group { switch e {
             case .code: CodeSheet(doc: doc)
-            case .copy: ProtectedCopy(doc: doc)
+            case .copy: SharePage(doc: doc)
             case .trip: TripView(id: Trips.host(doc, vault.docs)?.doc.id ?? doc.id)
             case .wallet: if let f = doc.nextFlight { WalletGuide(doc: doc, flight: f) }
             case .renewal: Renewal(id: doc.id)
             case .bag: PackingView(id: doc.id)
-            case .view: SafeViewer(url: vault.url(doc), title: doc.name)
             case .lost: LostPassport(id: doc.id)
             case .studio: Studio(given: doc, cover: cover) { vault.wear($0, since: $1) }
             case .adjust:
@@ -141,6 +140,12 @@ struct DocDetail: View {
         .onChange(of: settled) { _, on in if on, doc.sensitive { veiled = shield && Shield.wanted; Task { await look.start(ask: true) } } else { veiled = false; look.stop() } }
         .onChange(of: shield) { _, on in veiled = settled && doc.sensitive && on && Shield.wanted }
         .onDisappear { look.stop() }
+        // رجعت من الشاشة الكاملة: ما سمحت به فيها انتهى
+        .onReceive(HandOver.shared.$on.dropFirst()) { on in
+            guard !on else { return }
+            look.stop()
+            if isOpen, doc.sensitive { Task { await look.start(ask: false) } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in if veiled { warn(L("لم تظهر الوثيقة في لقطة الشاشة")) } }
         .overlay(alignment: .top) { if let caught { Notch(text: caught).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity)) } }
         .alert(L("وضع التسليم"), isPresented: $stuck) { Button(L("حسنًا")) {} } message: { Text(L("فعّل رمز الدخول في هاتفك أولًا، فبه أو ببصمة وجهك تخرج من هذا الوضع.")) }
@@ -419,8 +424,12 @@ struct DocDetail: View {
         Image(uiImage: pages[i]).resizable().aspectRatio(contentMode: early ? .fill : .fit)
             .modifier(Shine(nation: doc.foil, on: doc.foil != nil && shines(i), rest: moving))
     }
-    /// المقفلة تكبر في شاشتنا، فلا تدخل في لقطة الشاشة. وغيرها في معاينة أبل
-    private func preview() { if doc.sensitive, shield, Shield.wanted { extra = .view } else { Native.preview(vault.url(doc), title: doc.name) } }
+    /// كل وثيقة تملأ الشاشة وحدها، والخروج ببصمة وجهك
+    private func preview() { fill(guest: false) }
+    private func fill(guest: Bool) {
+        tap()
+        if !HandOver.shared.start(pages, file: vault.url(doc), at: page, veiled: doc.sensitive && shield && Shield.wanted, guest: guest) { stuck = true }
+    }
     private func warn(_ t: String) {
         haptic(.warning)
         withAnimation(.spring(duration: 0.4, bounce: 0.2)) { caught = t }
@@ -469,6 +478,8 @@ struct DocDetail: View {
                             // تحت الصلاحية مباشرة: ما ينقصك لتجددها
                             if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { RenewalPanel(id: doc.id) { extra = .renewal }.source(of: "renewal", in: doors, round: 26).modifier(Cascade(turn: 1)) }
                             if BondsPanel.any(doc, vault.docs) { BondsPanel(doc: doc) { edit() }.modifier(Cascade(turn: 1)) }
+                            if doc.outfit == .code { CodeBanner(doc: doc).modifier(Cascade(turn: 1)) }
+                            if doc.career { CareerPanel(doc: doc).modifier(Fogged(on: look.seen != nil, round: 26, blades: false)).modifier(Cascade(turn: 1)) }
                             if doc.facts?.isEmpty == false { facts.modifier(Cascade(turn: 1)) }
                             actions.modifier(Cascade(turn: 2))
                             VStack(spacing: 18) { more }.modifier(Cascade(turn: 3))
@@ -549,11 +560,7 @@ struct DocDetail: View {
         if !isTicket, !pages.isEmpty { door(L("وضع التسليم"), "lock.iphone", L("هذه الوثيقة فقط"), "hand") { handOver() } }
     }
     /// تعطي هاتفك لموظف الاستقبال: لا يرى غير هذه الوثيقة
-    private func handOver() {
-        tap()
-        look.stop()                         // أعطيت هاتفك بيدك، فلا حراسة
-        if !HandOver.shared.start(pages, file: vault.url(doc)) { stuck = true }
-    }
+    private func handOver() { fill(guest: true) }
     private func door(_ t: String, _ icon: String, _ note: String, _ id: String, open: @escaping () -> Void) -> some View {
         Button(action: open) {
             HStack(spacing: 13) {
@@ -643,12 +650,12 @@ struct DocDetail: View {
     /// الاسم والرقم أيضًا لا يدخلان في لقطة الشاشة
     private func shut(@ViewBuilder _ c: () -> some View) -> some View {
         Group { if doc.sensitive, shield, Shield.wanted { Veil { c() } } else { c() } }
-            .modifier(Fogged(on: look.seen != nil, round: 26))      // قبل الزجاج، وإلا رفع النظام الكلام فوق الضباب
+            .modifier(Fogged(on: look.seen != nil, round: 26, blades: false))      // قبل الزجاج، وإلا رفع النظام الكلام فوق الضباب
     }
 
     /// ما قرأناه من نصها: الشركة وحدها فوق، والباقي خانتين خانتين
     @ViewBuilder private var facts: some View {
-        let l = doc.facts ?? [], firm = l.first { $0.name == Facts.company }, rest = l.filter { $0 != firm }
+        let l = (doc.facts ?? []).filter { !doc.career || !Career.hidden.contains($0.name) }, firm = l.first { $0.name == Facts.company }, rest = l.filter { $0 != firm }
         if !l.isEmpty {
             shut { VStack(spacing: 0) {
                 if let firm {
@@ -682,11 +689,7 @@ struct DocDetail: View {
             if CodeSheet.has(doc), !isTicket { action(L("رمز"), "qrcode") { extra = .code }.source(of: "code", in: doors, round: 22) }
             if photo { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } }.source(of: "adjust", in: doors, round: 22) }
             action(L("معاينة"), "eye", run: preview)
-            Menu {
-                Button(L("نسخة محمية"), systemImage: "checkmark.shield") { extra = .copy }
-                ForEach(Send.Form.allCases, id: \.self) { f in Button(Send.title(f), systemImage: Send.icon(f)) { if let d = try? Data(contentsOf: vault.url(doc)) { let n = doc.name; Task { await Send.go(d, n, f) } } } }
-            } label: { face(L("مشاركة"), "square.and.arrow.up") }
-                .glassy(.roundedRectangle(radius: 22))
+            action(L("مشاركة"), "square.and.arrow.up") { extra = .copy }.source(of: "copy", in: doors, round: 22).accessibilityIdentifier("share")
         }
         .disabled(pages.isEmpty)
     }

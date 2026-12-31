@@ -5,10 +5,11 @@ enum Guise: Int, CaseIterable, Identifiable {
     case seal, book, folder, badge, envelope, lab, page, official, photo, stub, index, wallet, airmail, ledger, brass
     case kilim, velvet, mosaic, denim, museum, news, tape, board, marble, wood
     case receipt, payroll, clinic, keytag, diploma, binder
+    case code
     var id: Int { rawValue }
     var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("الرسمية"), L("الصورة"), L("القسيمة"), L("الفهرس"), L("المحفظة"), L("البريد الجوي"), L("السجل"), L("النحاسية"),
                          L("الكليم"), L("المخمل"), L("الفسيفساء"), L("الجينز"), L("المتحف"), L("الجريدة"), L("الشريط"), L("لوحة المغادرة"), L("الرخام"), L("الصدف"),
-                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة")][rawValue] }
+                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة"), L("هندسة البرمجيات")][rawValue] }
     /// صفحتها ظاهرة في الغلاف نفسه، فتكبر منه إلى مكانها
     var grows: Bool { [.page, .folder, .photo, .wallet, .airmail, .museum, .news].contains(self) }
     /// كما تُعرض عليك: مجموعات
@@ -16,7 +17,7 @@ enum Guise: Int, CaseIterable, Identifiable {
         [(L("الأساسية"), [.seal, .official, .photo, .page, .folder, .book, .envelope, .badge, .lab]),
          (L("خامات"), [.wallet, .kilim, .velvet, .ledger, .denim, .brass, .marble, .wood, .mosaic]),
          (L("من الحياة"), [.airmail, .museum, .news, .tape, .board, .stub, .index]),
-         (L("لأوراقك"), [.receipt, .payroll, .clinic, .keytag, .diploma, .binder])]
+         (L("لأوراقك"), [.receipt, .payroll, .clinic, .keytag, .diploma, .binder, .code])]
     }
 }
 
@@ -74,6 +75,7 @@ extension Doc {
         case .keytag: return [0.52, 0.11, 0.15]
         case .diploma: return [0.87, 0.78, 0.60]
         case .binder: return [0.30, 0.31, 0.33]
+        case .code: return [0.07, 0.11, 0.38]
         }
     }
     /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
@@ -778,8 +780,36 @@ struct GuiseFace: View {
                 .environment(\.layoutDirection, .leftToRight)
         case .tape: reels
         case .news: column
+        case .code: program
         default: EmptyView()
         }
+    }
+    /// برنامج قصير بالعربية في لوح الغلاف
+    private var program: some View {
+        let gold = Color(red: 0.95, green: 0.78, blue: 0.42), sky = Color(red: 0.56, green: 0.70, blue: 1), mint = Color(red: 0.48, green: 0.86, blue: 0.74), dim = Color.white.opacity(0.55)
+        func w(_ s: String, _ c: Color) -> Text { Text(s).foregroundColor(c) }
+        let l: [(CGFloat, Text)] = [
+            (0, w("مشروع ", gold) + w("ألفا ", mint) + w("{", dim)),
+            (8, w("فكّر", sky) + w("()", dim)),
+            (8, w("كرّر حتى ", gold) + w("ينجح ", mint) + w("{", dim)),
+            (16, w("اكتب", sky) + w("(الشيفرة)", dim)),
+            (16, w("اختبر", sky) + w("()", dim)),
+            (8, w("}", dim)),
+            (8, w("أطلق", sky) + w("(للناس)", dim)),
+            (0, w("}", dim))]
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(l.enumerated()), id: \.offset) { i, r in
+                HStack(spacing: 7) {
+                    Text(Lingo.arabic ? digits(i + 1) : String(i + 1)).font(.system(size: 7.5, weight: .medium)).foregroundStyle(.white.opacity(0.32)).frame(width: 11)
+                    r.1.font(.system(size: 10, weight: .medium)).lineLimit(1).padding(.leading, r.0)
+                }
+                .frame(height: 15.6)
+            }
+        }
+        .frame(width: 136, height: 128, alignment: .leading)
+        .environment(\.layoutDirection, .rightToLeft)
+        .position(x: x(361 - 90), y: 116)
+        .environment(\.layoutDirection, .leftToRight)
     }
     /// صفحتها في نافذة الغلاف. حين تُفتح تكبر منها إلى مكانها
     private func window(_ r: CGRect, _ round: CGFloat, shine: Bool) -> some View {
@@ -1155,7 +1185,7 @@ struct Unseal<Back: View>: View, Animatable {
             case .badge, .keytag:
                 // تُرفع من شقها وهي تتأرجح
                 face.rotationEffect(.degrees(9 * sin(p * 3 * .pi) * (1 - p)), anchor: .top).offset(y: -smooth(0, 1.05, p) * h * 1.25).opacity(1 - smooth(0.60, 0.94, p))
-            case .lab, .velvet, .mosaic, .marble:
+            case .lab, .velvet, .mosaic, .marble, .code:
                 // بابان ينزلقان
                 let d = smooth(0.02, 0.95, p) * w * 0.66
                 ZStack {

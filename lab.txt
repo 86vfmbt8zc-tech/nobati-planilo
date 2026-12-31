@@ -1,2 +1,7 @@
+KhaznaTests/KhaznaTests/testSealed
+KhaznaTests/KhaznaTests/testCareer
+KhaznaTests/KhaznaTests/testSecrets
 KhaznaTests/KhaznaTests/testFolkAndTries
+KhaznaUITests/WalletUITests/test9Share
 KhaznaUITests/WalletUITests/test9Guard
+KhaznaUITests/WalletUITests/test1Hand

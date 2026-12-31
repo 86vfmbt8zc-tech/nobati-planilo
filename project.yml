@@ -55,6 +55,16 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.adobe.pdf, public.image, com.apple.pkpass, public.email-message]
+          - CFBundleTypeName: وثيقة مشفّرة
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.dh4hr1.khazna.sealed]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.dh4hr1.khazna.sealed
+            UTTypeDescription: وثيقة مشفّرة من خزنة
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [khzn]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
         UIApplicationShortcutItems:

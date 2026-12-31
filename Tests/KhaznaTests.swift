@@ -4,6 +4,56 @@ import XCTest
 
 @MainActor
 final class KhaznaTests: XCTestCase {
+    /// المشفّرة: لا تُفتح إلا برمزها، وقبل أن تنتهي
+    func testSealed() throws {
+        let pdf = Data("صفحة".utf8), m = try Sealed.make(pdf, name: "ورقة", life: .hour)
+        XCTAssertEqual(m.code.count, 12)
+        XCTAssertNil(m.file.range(of: pdf))
+        XCTAssertEqual(try Sealed.open(m.file, code: Sealed.show(m.code)).pdf, pdf)
+        XCTAssertThrowsError(try Sealed.open(m.file, code: String(m.code.reversed()) == m.code ? "000000000000" : String(m.code.reversed())))
+        XCTAssertThrowsError(try Sealed.open(m.file, code: m.code, now: Date().addingTimeInterval(3700)))
+        XCTAssertThrowsError(try Sealed.open(Data(repeating: 1, count: 200), code: m.code))
+    }
+
+    /// شهادة خبرة مخترعة كما تقرؤها الكاميرا: صفوف، والخانات بينها ثلاثة فراغات
+    func testCareer() throws {
+        let l = ["معهـد المثال الدولي (فرع المدينة)   EXAMPLE", "شهادة خبرة", "إلى من يهمه الأمر", "نشهد أن السيد سليم المثال المولود في مدينة كذا في 3 مارس 1990", "قد عمل لدينا وما يزال على الوقت الحالي",
+                 "بدءأ من التاريخ 5 سبتمبر 2024 وقد مارس عمله في الأمور التالية:", "• مدرس تكنولوجيا المعلومات والحاسوب:", "أنظمة تشغيل", "• مدرس لشهادة هندسة النظم (الشبكات) MCSE Example Certified System Engineering", "• مسؤول إداري هندسة الشبكات",
+                 "الأربعاء، 30 سبتمبر 2025   المدير العام", "المدينة - البلاد   فلان الفلاني", "email: info@example.com Tel: (+390) 21 ٢٧٦٠١٨٨ www.example.com"]
+        let f = try XCTUnwrap(Career.read(l)), c = Calendar(identifier: .gregorian)
+        func v(_ n: String) -> Fact? { f.first { $0.name == n } }
+        XCTAssertEqual(v(Breed.school)?.value, "معهد المثال الدولي")
+        XCTAssertEqual(v(Career.branch)?.value, "المدينة")
+        XCTAssertEqual(v("البداية")?.day.map { c.dateComponents([.year, .month, .day], from: $0) }, DateComponents(year: 2024, month: 9, day: 5))
+        XCTAssertEqual(v(Career.issued)?.day.map { c.dateComponents([.year, .month, .day], from: $0) }, DateComponents(year: 2025, month: 9, day: 30))
+        XCTAssertNotNil(v(Career.now))
+        XCTAssertEqual(v(Career.signer)?.value, "فلان الفلاني")
+        XCTAssertEqual(v(Career.duties)?.value, "مدرس تكنولوجيا المعلومات والحاسوب • مدرس لشهادة هندسة النظم MCSE • مسؤول إداري هندسة الشبكات")
+        XCTAssertEqual(v(Career.phone)?.value, "+390212760188")
+        XCTAssertEqual(v(Career.mail)?.value, "info@example.com")
+        XCTAssertNil(Career.read(["شهادة ميلاد", "الاسم"]))
+    }
+
+    /// ما يُغطى في صفحة جواز مخترعة
+    func testSecrets() throws {
+        let im = UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 1050)).image { x in
+            UIColor.white.setFill(); x.fill(CGRect(x: 0, y: 0, width: 1500, height: 1050))
+            func t(_ s: String, _ p: CGPoint, _ z: CGFloat = 40, _ m: Bool = false) { (s as NSString).draw(at: p, withAttributes: [.font: m ? UIFont.monospacedSystemFont(ofSize: z, weight: .medium) : UIFont.systemFont(ofSize: z), .foregroundColor: UIColor.black]) }
+            t("PASSPORT", CGPoint(x: 100, y: 60)); t("X1234567", CGPoint(x: 900, y: 60)); t("ROSSI MARIO", CGPoint(x: 500, y: 180))
+            t("Date of birth", CGPoint(x: 500, y: 290), 30); t("03-03-1990", CGPoint(x: 500, y: 330)); t("Date of expiry", CGPoint(x: 900, y: 290), 30); t("01-02-2031", CGPoint(x: 900, y: 330))
+            t("Identity No 44556677", CGPoint(x: 500, y: 460)); t("Signature", CGPoint(x: 900, y: 460), 30)
+            t("P<UTOROSSI<<MARIO<<<<<<<<<<<<<<<<<<<<<<<<<<<", CGPoint(x: 60, y: 860), 38, true); t("X1234567<8UTO9003039M3102011<<<<<<<<<<<<<<04", CGPoint(x: 60, y: 940), 38, true)
+        }
+        let l = Secret.find(im, number: "X1234567"), k = Set(l.compactMap(\.kind))
+        print("SECRETS", l.map { "\($0.kind?.rawValue ?? "") \(Int($0.box.minX * 100)),\(Int($0.box.minY * 100)) \(Int($0.box.width * 100))x\(Int($0.box.height * 100))" })
+        XCTAssertTrue(k.isSuperset(of: [.number, .strip, .birth, .other, .sign]), "\(k)")
+        // تاريخ الانتهاء ليس سرًا
+        XCTAssertFalse(l.contains { $0.kind == .birth && $0.box.midX > 0.58 })
+        XCTAssertEqual(Party.state.hides, [])
+        XCTAssertFalse(Party.hotel.hides.contains(.number))
+        XCTAssertTrue(Party.friend.hides.contains(.birth))
+    }
+
     /// ملف لكل شخص من الأسماء، ومن معه تذكرة فقط ليس من العائلة. وخمس محاولات فاشلة تقفل خمس دقائق
     @MainActor func testFolkAndTries() {
         let docs = [Doc(kind: .passport, holder: "سليم المثال"), Doc(kind: .residence, holder: "سليم بن عمر المثال"), Doc(kind: .identity, holder: "ليلى النموذج"), Doc(kind: .ticket, holder: "عمر الاختبار"), Doc(kind: .car)]

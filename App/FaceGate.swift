@@ -30,7 +30,9 @@ enum FaceGate {
 
     static func ask(_ reason: String) async -> Answer {
         if wait > 0 { return .failed(held) }
+        await Lookout.shared.rest()
         let a = await check(reason)
+        Lookout.shared.back()
         if a == .ok { misses = 0 }
         return a
     }

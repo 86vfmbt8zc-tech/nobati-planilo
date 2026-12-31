@@ -1,4 +1,3 @@
-import PDFKit
 import SwiftUI
 import UIKit
 
@@ -79,37 +78,10 @@ struct ShieldPlate: View {
     }
 }
 
-/// الوثيقة كاملة تكبّرها بإصبعيك، ولا تدخل في لقطة الشاشة
-struct SafeViewer: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var look = Lookout.shared
-    let url: URL, title: String
-
+/// وفي الشاشة الكاملة
+struct ShieldNote: View {
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(.systemBackground).ignoresSafeArea()
-                VStack(spacing: 10) { Image(systemName: "eye.slash.fill").font(.largeTitle); Text(L("محمية من لقطة الشاشة")).font(.headline) }.foregroundStyle(.secondary).accessibilityHidden(true)
-                Sheets(url: url).ignoresSafeArea(edges: .bottom).modifier(Fogged(on: look.seen != nil, round: 0))
-                if let l = look.seen { Caught(lens: l) { look.trust() }.transition(.scale(scale: 0.9).combined(with: .opacity)) }
-            }
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { dismiss() } } }
-        }
-    }
-
-    private struct Sheets: UIViewRepresentable {
-        let url: URL
-        func makeUIView(context: Context) -> Shield.Box {
-            let v = PDFView()
-            v.document = PDFDocument(url: url)
-            v.autoScales = true
-            v.displayMode = .singlePageContinuous
-            v.pageShadowsEnabled = false
-            let b = Shield.Box(v)
-            v.backgroundColor = .systemBackground
-            return b
-        }
-        func updateUIView(_ v: Shield.Box, context: Context) {}
+        VStack(spacing: 10) { Image(systemName: "eye.slash.fill").font(.largeTitle); Text(L("محمية من لقطة الشاشة")).font(.headline) }
+            .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityHidden(true)
     }
 }

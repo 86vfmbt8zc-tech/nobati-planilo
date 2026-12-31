@@ -3,7 +3,7 @@ import UIKit
 /// يلبس الوثيقة ثوبها وحده: اسم قصير، ورمز، ولون صفحتها، ومن صاحبها. كله داخل الهاتف، ومرة واحدة لكل وثيقة
 enum Groom {
     /// زِدها حين تتحسّن، فتُراجع الوثائق من جديد
-    static let version = 3
+    static let version = 4
     static let kinds: Set<DocKind> = [.other, .certificate, .contract, .insurance, .car, .hotel]
 
     struct Found { var facts: [Fact] = []; var title: String?; var unit: String?; var sign: String?; var number: String?; var dated: Date?; var hue: [Double]?; var holder: String? }
@@ -29,6 +29,7 @@ enum Groom {
         ("visura camerale|visura|registro delle imprese|registro imprese|handelsregister|kbis", "السجل التجاري"),
         ("atto costitutivo|articles of association|gesellschaftsvertrag", "عقد التأسيس"),
         ("curriculum vitae|curriculum|lebenslauf|resume", "سيرة ذاتية"),
+        ("work experience|certificate of employment|attestato di servizio|certificato di servizio|attestation de travail|arbeitszeugnis|شهاده خبره", "شهادة خبرة"),
         ("diploma|diplome|laurea", "شهادة دراسية"),
         ("lease|contratto di locazione|locazione|contrat de location|mietvertrag", "عقد إيجار"),
         ("certificazione unica|dichiarazione dei redditi|tax return|steuerbescheid|avis d impot", "وثيقة ضريبية"),
@@ -149,7 +150,7 @@ enum Groom {
     static func day(_ lines: [String]) -> Date? {
         let c = Calendar(identifier: .gregorian)
         // تاريخ الميلاد أو تأسيس الشركة ليس تاريخ الورقة
-        let not = ["birth", "born", "nascita", "nato ", "nata ", "naissance", "geboren", "geburt", "incorporation", "costituzione", "ميلاد"]
+        let not = ["birth", "born", "nascita", "nato ", "nata ", "naissance", "geboren", "geburt", "incorporation", "costituzione", "ميلاد", "مولود"]
         return lines.lazy.filter { l in !not.contains(where: Find.fold(l).contains) }.flatMap(DocReader.dates).first { $0 < Date().addingTimeInterval(86400) && c.component(.year, from: $0) > 1950 }
     }
 
@@ -183,9 +184,10 @@ enum Groom {
         var f = Found()
         if d.kind == .other || d.kind == .certificate { f.title = title(lines, d.title); f.number = number(lines) }
         f.unit = unit(lines).map { Lingo.arabic ? arabic(unit: $0) ?? $0 : $0 }
-        f.facts = Facts.find(lines, kind: d.kind)
+        let career = Career.read(lines)
+        f.facts = career ?? Facts.find(lines, kind: d.kind)
         f.sign = sign(lines)
-        f.dated = day(lines)
+        f.dated = career?.first { $0.name == Career.issued }?.day ?? day(lines)
         f.hue = page.flatMap { hue($0) }
         if d.holder.isEmpty, !me.isEmpty, People.inside(me, lines.joined(separator: " ") + " " + d.title) { f.holder = me }
         return f
@@ -199,7 +201,8 @@ extension Doc {
         if mark == nil { mark = f.sign }
         if dated == nil { dated = f.dated }
         if hue == nil { hue = f.hue }
-        if facts == nil, !f.facts.isEmpty { facts = f.facts }
+        if facts?.isEmpty != false, !f.facts.isEmpty { facts = f.facts }
+        if career, let d = fact(Career.issued)?.day { dated = d }
         if holder.isEmpty, let h = f.holder { holder = h }
         if number.isEmpty, let n = f.number { number = n }
         if (line ?? "").isEmpty {

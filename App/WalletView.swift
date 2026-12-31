@@ -544,10 +544,12 @@ private struct Stretch: ViewModifier {
 private struct Incoming: View {
     let url: URL
     @State private var given: Given?
+    @State private var sealed: Data?
     @State private var failed = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         if let given { AddView(path: [.agent(AddView.Job(given))]) }
+        else if let sealed { SealedOpen(data: sealed) }
         else if failed {
             ContentUnavailableView { Label(L("تعذّر فتح الملف"), systemImage: "doc.questionmark") } description: { Text(L("احفظه في تطبيق الملفات أولًا، ثم أضفه من هناك.")) } actions: { Button(L("حسنًا")) { dismiss() } }
         } else {
@@ -555,7 +557,7 @@ private struct Incoming: View {
                 if let (d, n) = await Native.load(url) {
                     // النظام يضع نسخة في مجلدنا، فلا نتركها بعد قراءتها
                     if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
-                    given = .file(d, n)
+                    if (n as NSString).pathExtension.lowercased() == Sealed.ext || url.pathExtension.lowercased() == Sealed.ext { sealed = d } else { given = .file(d, n) }
                 } else { failed = true }
             }
         }

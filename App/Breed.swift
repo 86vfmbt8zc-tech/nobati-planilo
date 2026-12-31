@@ -2,7 +2,7 @@ import Foundation
 
 /// نوع الورقة الأدق من «وثيقة» و«عقد» و«شهادة»: نعرفه من اسمها، فتلبس غلافه، ويُكتب عليه ما يهمك فيها، وتُربط بما يخصها
 enum Breed: String, CaseIterable, Identifiable {
-    case salary, statement, tax, receipt, warranty, health, prescription, medical, rent, work, diploma, birth, marriage, company, bundle
+    case salary, statement, tax, receipt, warranty, health, prescription, medical, rent, work, experience, diploma, birth, marriage, company, bundle
     var id: String { rawValue }
 
     static let net = "الصافي", employer = "صاحب العمل", rentPay = "الإيجار", owner = "المالك", address = "العنوان", payday = "يوم الدفع", notice = "أيام الإشعار"
@@ -21,6 +21,7 @@ enum Breed: String, CaseIterable, Identifiable {
         case .medical: return "تقرير طبي"
         case .rent: return "عقد إيجار"
         case .work: return "عقد العمل"
+        case .experience: return "شهادة خبرة"
         case .diploma: return "شهادة دراسية"
         case .birth: return "شهادة ميلاد"
         case .marriage: return "عقد زواج"
@@ -32,7 +33,7 @@ enum Breed: String, CaseIterable, Identifiable {
         switch self {
         case .health: return .insurance
         case .rent, .work, .marriage: return .contract
-        case .diploma, .birth, .company: return .certificate
+        case .experience, .diploma, .birth, .company: return .certificate
         default: return .other
         }
     }
@@ -48,6 +49,7 @@ enum Breed: String, CaseIterable, Identifiable {
         case .medical: return "stethoscope"
         case .rent: return "key.fill"
         case .work: return "briefcase.fill"
+        case .experience: return "medal.fill"
         case .diploma: return "graduationcap.fill"
         case .birth: return "figure.and.child.holdinghands"
         case .marriage: return "heart.fill"
@@ -62,7 +64,7 @@ enum Breed: String, CaseIterable, Identifiable {
         case .health, .prescription, .medical: return .clinic
         case .rent: return .keytag
         case .work: return .envelope
-        case .diploma: return .diploma
+        case .experience, .diploma: return .diploma
         case .birth: return .ledger
         case .marriage: return .velvet
         case .company: return .brass
@@ -77,6 +79,7 @@ enum Breed: String, CaseIterable, Identifiable {
         case .prescription, .medical: return [Self.doctor]
         case .rent: return [Self.owner, Self.rentPay]
         case .work: return [Self.employer, Facts.role]
+        case .experience: return [Self.school]
         case .diploma: return [Self.school, Self.field]
         default: return []
         }
@@ -91,18 +94,19 @@ enum Breed: String, CaseIterable, Identifiable {
         case .prescription, .medical: return [doctor]
         case .rent: return [address, rentPay, payday, owner, "النهاية"]
         case .work: return [employer, Facts.role, address, notice, "البداية", "النهاية"]
+        case .experience: return [school, Career.branch, "البداية", "النهاية", Career.issued, Career.duties, Career.phone, Career.mail]
         case .diploma: return [school, field]
         case .company: return [Facts.company, "رقم تسجيل الشركة", "الرقم الضريبي"]
         default: return []
         }
     }
     /// قيمتها تاريخ
-    static let days: Set<String> = [bought, covered, check, "البداية", "النهاية", "آخر أجل للدفع", "تأسست في"]
+    static let days: Set<String> = [bought, covered, check, "البداية", "النهاية", "آخر أجل للدفع", "تأسست في", Career.issued]
 
     private static let words: [(Breed, [String])] = [
         (.salary, ["راتب", "رواتب", "أجر"]), (.statement, ["كشف حساب", "كشف الحساب"]), (.tax, ["ضريب", "ضرائب"]), (.warranty, ["ضمان"]),
         (.receipt, ["فاتورة", "وصل"]), (.health, ["بطاقة صحية", "البطاقة الصحية"]), (.prescription, ["وصفة"]), (.medical, ["طبي", "تحليل", "تحاليل"]),
-        (.rent, ["إيجار", "ايجار", "كراء"]), (.work, ["عقد العمل", "عقد عمل"]), (.marriage, ["زواج", "قران"]), (.birth, ["ميلاد", "ولادة"]),
+        (.rent, ["إيجار", "ايجار", "كراء"]), (.work, ["عقد العمل", "عقد عمل"]), (.experience, ["خبرة", "شهادة عمل"]), (.marriage, ["زواج", "قران"]), (.birth, ["ميلاد", "ولادة"]),
         (.diploma, ["دراس", "تخرج", "دبلوم", "ديبلوم", "دورة"]), (.company, ["تجاري", "تأسيس"]), (.bundle, ["ملف"])
     ]
     static func of(_ d: Doc) -> Breed? {
