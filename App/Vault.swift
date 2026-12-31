@@ -158,6 +158,7 @@ final class Vault: ObservableObject {
             if let t = await Task.detached(priority: .utility, operation: { (try? Data(contentsOf: u)).flatMap(Paper.quick) }).value { text[d.id] = t }
         }
         while let d = docs.first(where: { text[$0.id] == nil }) {
+            while hush { try? await Task.sleep(for: .seconds(0.4)) }
             let u = url(d)
             let t = await Task.detached(priority: .utility) { (try? Data(contentsOf: u)).map(Paper.searchable) }.value
             guard docs.contains(where: { $0.id == d.id }) else { continue }
@@ -269,6 +270,8 @@ final class Vault: ObservableObject {
         save()
     }
 
+    /// صفحة المشاركة تبحث الآن: لا نقرأ شيئًا آخر معها
+    var hush = false
     private var grooming = false
     private var combed: Set<UUID> = []
     /// اسم قصير ورمز ولون لكل وثيقة عادية، من نصها وصورتها
@@ -279,6 +282,7 @@ final class Vault: ObservableObject {
         grooming = true
         defer { grooming = false }
         while let d = docs.first(where: { Groom.kinds.contains($0.kind) && ($0.groomed ?? 0) < Groom.version && text[$0.id] != nil && !combed.contains($0.id) }) {
+            while hush { try? await Task.sleep(for: .seconds(0.4)) }
             combed.insert(d.id)
             let u = url(d), l = (text[d.id] ?? []).flatMap { $0.components(separatedBy: "\n") }.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }, me = People.me(docs)
             var f = await Task.detached(priority: .utility) { Groom.look(d, l, Paper.images(u, limit: 1, side: 2000).first, me: me) }.value

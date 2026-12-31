@@ -65,7 +65,7 @@ jobs:
           kill $SMP
           tar czf /tmp/kz-samples.txt -C /tmp samples
           sleep 2; kill -INT $REC; sleep 4
-          grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 60
+          grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed|^LIVE|^SECRETS" /tmp/kz-test.log | tail -n 60
           xcrun simctl spawn "$UDID" log show --style compact --last 25m --predicate '(process CONTAINS "KhaznaWidget") OR ((process == "chronod" OR process == "liveactivitiesd" OR process == "SpringBoard" OR process == "runningboardd") AND eventMessage CONTAINS[c] "khazna" AND (eventMessage CONTAINS[c] "error" OR eventMessage CONTAINS[c] "fail" OR eventMessage CONTAINS[c] "activity" OR eventMessage CONTAINS[c] "terminat"))' 2>/dev/null | cut -c1-420 | awk '!seen[substr($0,25,180)]++' | tail -n 900 > /tmp/kz-widget.txt || true
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/*hazna*.ips 2>/dev/null | head -4); do echo "== $f" >> /tmp/kz-crash.txt; head -c 9000 "$f" >> /tmp/kz-crash.txt; done
           exit $CODE
@@ -74,5 +74,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (grep -E "error:" /tmp/kz-build.log | sort -u | head -60; echo ----; tail -n 25 /tmp/kz-build.log | cut -c1-300; echo ----; grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed" /tmp/kz-test.log | tail -n 80; echo ----; grep -E "error: -\[" /tmp/kz-test.log) > /tmp/kz-log.txt || true
+          (grep -E "error:" /tmp/kz-build.log | sort -u | head -60; echo ----; tail -n 25 /tmp/kz-build.log | cut -c1-300; echo ----; grep -E "swift:[0-9]+:|Test Case.*(passed|failed)|Executed|^LIVE|^SECRETS" /tmp/kz-test.log | tail -n 80; echo ----; grep -E "error: -\[" /tmp/kz-test.log) > /tmp/kz-log.txt || true
           for i in 1 2 3; do gh release create "khazna-lab-${{ github.run_number }}" $(ls /tmp/kz-*.png /tmp/kz-*.txt /tmp/kz.mp4 2>/dev/null) --title "khazna-lab-${{ github.run_number }}" --notes "تجربة" --prerelease --target khazna-lab && break; sleep 15; done

@@ -332,6 +332,8 @@ struct SharePage: View {
         raw = d
         sheets = await Task.detached(priority: .userInitiated) { Paper.sheets(d) }.value
         let n = doc.number
+        vault.hush = true
+        defer { vault.hush = false }
         let slow = Task { try? await Task.sleep(for: .seconds(20)); if !Task.isCancelled { withAnimation { late = true } } }
         defer { slow.cancel() }
         for (i, s) in sheets.enumerated() {

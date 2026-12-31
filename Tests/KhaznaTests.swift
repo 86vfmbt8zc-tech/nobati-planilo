@@ -34,6 +34,14 @@ final class KhaznaTests: XCTestCase {
         XCTAssertNil(Career.read(["شهادة ميلاد", "الاسم"]))
     }
 
+    /// كما تفعل صفحة المشاركة: من الملف، وفي الخلفية
+    func testSecretsLive() async throws {
+        let t = Date(), s = Paper.sheets(Paper.pdf([Demo.specimen()]))
+        let l = await Task.detached(priority: .userInitiated) { Secret.find(s[0].image, number: "X1234567") }.value
+        print("LIVE", Date().timeIntervalSince(t), l.count)
+        XCTAssertTrue(Set(l.compactMap(\.kind)).isSuperset(of: [.number, .strip, .birth]))
+    }
+
     /// ما يُغطى في صفحة جواز مخترعة
     func testSecrets() throws {
         let im = Demo.specimen()

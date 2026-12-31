@@ -137,13 +137,16 @@ enum Demo {
         if args.contains("-home") {
             // عائلة مخترعة: لكل واحد وثائقه
             let me = "سليم المثال", her = "ليلى النموذج", boy = "آدم المثال"
-            let read: Int? = args.contains("-secrets") ? 99 : nil      // لا نقرأها في الخلفية ونحن نقيس
             let small = CGSize(width: 1200, height: 757), tall = CGSize(width: 1000, height: 1414)
+            if args.contains("-secrets") {
+                v.put(Doc(kind: .passport, holder: me, number: "X1234567", country: "تونس", expiry: day(900), groomed: 99), pdf: Paper.pdf([specimen()]), cover: nil)
+                return
+            }
             v.put(Doc(kind: .certificate, title: "شهادة الميلاد", holder: boy, sensitive: false, groomed: 99), pdf: Paper.pdf([page("شهادة ميلاد", tall)]), cover: nil)
             v.put(Doc(kind: .insurance, title: "البطاقة الصحية", holder: her, number: "IT0000001", expiry: day(500), groomed: 99), pdf: Paper.pdf([page("البطاقة الصحية", small)]), cover: nil)
-            v.put(Doc(kind: .identity, holder: her, number: "A0000001", country: "تونس", expiry: day(1200), groomed: read), pdf: Paper.pdf([page("بطاقة هوية", small)]), cover: nil)
-            v.put(Doc(kind: .residence, holder: me, number: "I00000000", country: "إيطاليا", expiry: day(400), groomed: read), pdf: Paper.pdf([page("بطاقة إقامة", small)]), cover: nil)
-            v.put(Doc(kind: .passport, holder: me, number: args.contains("-secrets") ? "X1234567" : "X000000", country: "تونس", expiry: day(900), groomed: read), pdf: Paper.pdf([args.contains("-secrets") ? specimen() : page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
+            v.put(Doc(kind: .identity, holder: her, number: "A0000001", country: "تونس", expiry: day(1200)), pdf: Paper.pdf([page("بطاقة هوية", small)]), cover: nil)
+            v.put(Doc(kind: .residence, holder: me, number: "I00000000", country: "إيطاليا", expiry: day(400)), pdf: Paper.pdf([page("بطاقة إقامة", small)]), cover: nil)
+            v.put(Doc(kind: .passport, holder: me, number: "X000000", country: "تونس", expiry: day(900)), pdf: Paper.pdf([page("جواز سفر", CGSize(width: 1250, height: 880))]), cover: nil)
             return
         }
         if args.contains("-papers") {
