@@ -36,7 +36,7 @@ extension Doc {
 // MARK: كلمة في مكانها
 
 /// x أول الكلمة أو آخرها، وy السطر الذي تقف عليه
-private struct Ink: View {
+private struct Glyph: View {
     let s: String
     let x: CGFloat
     let y: CGFloat
@@ -74,8 +74,8 @@ private struct Cells: View {
     var body: some View {
         ForEach(Array(l.prefix(4).enumerated()), id: \.offset) { i, c in
             let x = from - CGFloat(i % 2) * step, t = y + CGFloat(i / 2) * row
-            Ink(s: c.0, x: x, y: t, size: 11.5, color: dim, k: k, room: step - 6)
-            Ink(s: c.1, x: x, y: t + 21, size: size, color: ink, k: k, weight: .semibold, room: step - 6)
+            Glyph(s: c.0, x: x, y: t, size: 11.5, color: dim, k: k, room: step - 6)
+            Glyph(s: c.1, x: x, y: t + 21, size: size, color: ink, k: k, weight: .semibold, room: step - 6)
         }
     }
 }
@@ -417,8 +417,8 @@ private struct Letters: View {
 // MARK: التذكرة
 
 extension TicketView {
-    private func say(_ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ c: Color, _ w: Font.Weight = .medium, end: Bool = false, kufi: Bool = false, room: CGFloat = 170) -> Ink {
-        Ink(s: s, x: x, y: y, size: size, color: c, k: k, weight: w, end: end, kufi: kufi, room: room)
+    private func say(_ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ c: Color, _ w: Font.Weight = .medium, end: Bool = false, kufi: Bool = false, room: CGFloat = 170) -> Glyph {
+        Glyph(s: s, x: x, y: y, size: size, color: c, k: k, weight: w, end: end, kufi: kufi, room: room)
     }
     private func time(_ d: Date?, _ p: Airport?) -> String? { d.map { let c = clock($0, p?.tz); return ltr(c.time) + (c.mark.isEmpty ? "" : " " + c.mark) } }
     private var brand: String { flight.airline.isEmpty ? L("تذكرة سفر") : flight.airline }
@@ -593,8 +593,8 @@ extension TicketView {
                 say(date, 338, 33, 14, .white, room: 190)
                 say([flight.airline, ltr(digits(flight.number))].filter { !$0.isEmpty }.joined(separator: " "), 23, 33, 14, .white, .semibold, end: true, room: 150)
                 if let a = flight.depart, let b = flight.arrive {
-                    Ink(s: ltr(lengthText(a, b)), x: 180.5, y: 172, size: 24, color: .white, k: k, weight: .bold, mid: true)
-                    Ink(s: L("المدة"), x: 180.5, y: 193, size: 12.5, color: .white.opacity(0.85), k: k, mid: true)
+                    Glyph(s: ltr(lengthText(a, b)), x: 180.5, y: 172, size: 24, color: .white, k: k, weight: .bold, mid: true)
+                    Glyph(s: L("المدة"), x: 180.5, y: 193, size: 12.5, color: .white.opacity(0.85), k: k, mid: true)
                 }
             }
             .shadow(color: .black.opacity(0.28), radius: 3 * k)
@@ -628,13 +628,13 @@ extension TicketView {
             Group {
                 say(date, 334, 35, 12.5, cyan, room: 126)
                 say(ltr(digits(flight.number)), 26, 35, 13, green, .semibold, end: true, room: 126)
-                Ink(s: flight.toCity, x: Lingo.arabic ? 193 : 168, y: 129, size: 15.5, color: Color(red: 1, green: 0.60, blue: 0.96), k: k, weight: .semibold, end: Lingo.arabic, room: 130)
-                Ink(s: flight.fromCity, x: Lingo.arabic ? 200 : 161, y: 324, size: 14, color: hue(0xC9CDD3), k: k, weight: .semibold, end: Lingo.arabic, room: 130)
+                Glyph(s: flight.toCity, x: Lingo.arabic ? 193 : 168, y: 129, size: 15.5, color: Color(red: 1, green: 0.60, blue: 0.96), k: k, weight: .semibold, end: Lingo.arabic, room: 130)
+                Glyph(s: flight.fromCity, x: Lingo.arabic ? 200 : 161, y: 324, size: 14, color: hue(0xC9CDD3), k: k, weight: .semibold, end: Lingo.arabic, room: 130)
                 Rectangle().fill(hue(0x010204)).frame(width: 335 * k, height: 66 * k).overlay(alignment: .top) { Rectangle().fill(hue(0x3A3F46)).frame(height: 1) }.position(x: 180.5 * k, y: 376 * k)
                 ForEach(Array(l.enumerated()), id: \.offset) { i, c in
                     let x = 334 - CGFloat(i) * 111
-                    Ink(s: c.0, x: x, y: 364, size: 11.5, color: cyan, k: k, room: 104)
-                    Ink(s: c.1, x: x, y: 388, size: 19, color: c.2, k: k, weight: .semibold, room: 104)
+                    Glyph(s: c.0, x: x, y: 364, size: 11.5, color: cyan, k: k, room: 104)
+                    Glyph(s: c.1, x: x, y: 388, size: 19, color: c.2, k: k, weight: .semibold, room: 104)
                 }
             }
             Group {
@@ -682,8 +682,8 @@ extension TicketView {
                 }
                 ForEach(Array(l.enumerated()), id: \.offset) { i, c in
                     let x = 338 - (CGFloat(i) + 0.5) * w
-                    Ink(s: c.0, x: x, y: 381, size: 11.5, color: blue, k: k, mid: true, room: w - 6)
-                    Ink(s: c.1, x: x, y: 404, size: 17, color: red, k: k, weight: .bold, mid: true, room: w - 6)
+                    Glyph(s: c.0, x: x, y: 381, size: 11.5, color: blue, k: k, mid: true, room: w - 6)
+                    Glyph(s: c.1, x: x, y: 404, size: 17, color: red, k: k, weight: .bold, mid: true, room: w - 6)
                 }
                 if !holder.isEmpty { say(holder, 338, 479, 19, blue, kufi: true, room: 176) }
                 if !flight.airline.isEmpty { say(flight.airline, 338, 503, 13.5, blue, room: 170) }
