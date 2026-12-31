@@ -184,16 +184,17 @@ struct Rose: View, Animatable {
     var open: Double
     var flower = Flower.red
     var size: CGFloat = 76
-    static let stages = 9
+    var big = false              // صورها أكبر ومراحلها أقل، لصفحة الحصاد
     var animatableData: Double {
         get { open }
         set { open = newValue }
     }
     var body: some View {
-        let p = max(0, min(1, open)) * Double(Self.stages - 1), i = min(Self.stages - 2, Int(p))
+        let steps = big ? 4 : 8, name = big ? "bloom" : "rose-" + flower.file
+        let p = max(0, min(1, open)) * Double(steps), i = min(steps - 1, Int(p))
         ZStack {
-            Picture("rose-\(flower.file)-\(i)")
-            Picture("rose-\(flower.file)-\(i + 1)").opacity(p - Double(i))
+            Picture("\(name)-\(i)")
+            Picture("\(name)-\(i + 1)").opacity(p - Double(i))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

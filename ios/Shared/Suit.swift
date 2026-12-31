@@ -32,10 +32,10 @@ extension Color {
 // MARK: الخط
 
 /// خط مركزي: للعربية واللاتينية معًا. حروفه أصغر من خط النظام، فقياساته أكبر
-enum Weight: String { case regular = "Regular", medium = "Medium", semi = "SemiBold", bold = "Bold" }
+enum Heft: String { case regular = "Regular", medium = "Medium", semi = "SemiBold", bold = "Bold" }
 
 extension Font {
-    static func suit(_ size: CGFloat, _ w: Weight = .medium, relativeTo style: Font.TextStyle = .body) -> Font {
+    static func suit(_ size: CGFloat, _ w: Heft = .medium, relativeTo style: Font.TextStyle = .body) -> Font {
         .custom("MiqatMarkazi-" + w.rawValue, size: size, relativeTo: style)
     }
     /// للعدّاد: أرقامه متساوية العرض فلا يرقص، ولا يكبر مع حجم النص

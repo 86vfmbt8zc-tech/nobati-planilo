@@ -390,7 +390,7 @@ private struct Bloom: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var open = 0.0
     var body: some View {
-        Rose(open: open, size: 270).padding(.vertical, -24)
+        Rose(open: open, size: 270, big: true).padding(.vertical, -24)
             .onAppear { if calm || Demo.still { open = 1 } else { withAnimation(.easeOut(duration: 1.9)) { open = 1 } } }
     }
 }
