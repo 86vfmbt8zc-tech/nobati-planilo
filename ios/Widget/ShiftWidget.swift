@@ -235,7 +235,7 @@ struct ShiftWidgetView: View {
         let lock = family == .accessoryInline || family == .accessoryCircular || family == .accessoryRectangular
         return VStack(alignment: .leading, spacing: -2) {
             Spacer(minLength: 0)
-            Text(title).font(.suit(lock ? 19 : 29, .semi)).foregroundStyle(.white)
+            Text(title).font(.suit(lock ? 19 : 29, .semi)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
             if family != .accessoryInline, family != .accessoryCircular {
                 Text(text).font(.suit(lock ? 15 : 17.5)).foregroundStyle(.white.opacity(0.85)).minimumScaleFactor(0.7)
             }

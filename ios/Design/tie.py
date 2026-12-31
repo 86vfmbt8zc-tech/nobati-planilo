@@ -87,8 +87,8 @@ def collar(t):
     s = np.linspace(0, 1, 60); w = np.linspace(0, 1, 40)
     S, T = np.meshgrid(s, w, indexing='ij')
     # حافة الفتحة من الرقبة إلى أسفلها، والحافة الخارجية حتى طرف الياقة
-    ax = through([(94 * spread, -30), (72 * spread, 30), (40 * spread, deep * .55 + 6), (5, deep)], s)
-    bx = through([(150 * spread, -30), (142 * spread, 26), (112 * spread, deep * .62 + 18), (58 - 30 * k, deep + 27 - 8 * k)], s)
+    ax = through([(82 * spread, -30), (64 * spread, 30), (37 * spread, deep * .55 + 6), (5, deep)], s)
+    bx = through([(113 * spread, -30), (111 * spread, 30), (103 * spread, deep * .62 + 18), (58 - 30 * k, deep + 27 - 8 * k)], s)
     X = ax[:, 0:1] * (1 - T) + bx[:, 0:1] * T; Y = ax[:, 1:2] * (1 - T) + bx[:, 1:2] * T
     e = np.minimum(np.minimum(T, 1 - T) * 9, 1)
     Z = 5 + 9 * np.sqrt(np.clip(e, 0, 1)) * (1 - .25 * T) * np.clip((1 - S) * 14, 0, 1) ** .5
@@ -101,7 +101,10 @@ def build(t, ink=0x070708):
     band = cloth('band', 0x131317, rough=.42, aniso=.3, spec=1., weave=.05, pitch=.9)
     white = cloth('white', 0xffffff, rough=.9, spec=.1, weave=.10, pitch=1.4)
     e = white.node_tree.nodes['Principled BSDF']; e.inputs['Emission Color'].default_value = (1, 1, 1, 1); e.inputs['Emission Strength'].default_value = .20
-    inner = cloth('inner', 0x6d7382, rough=.9, spec=.1)
+    inner = cloth('inner', 0x9aa0ad, rough=.9, spec=.05)
+    n, L = inner.node_tree.nodes, inner.node_tree.links; uv = n.new('ShaderNodeUVMap'); sep = n.new('ShaderNodeSeparateXYZ'); rp = n.new('ShaderNodeValToRGB')
+    L.new(uv.outputs['UV'], sep.inputs[0]); L.new(sep.outputs['Y'], rp.inputs['Fac']); L.new(rp.outputs['Color'], n['Principled BSDF'].inputs['Base Color'])
+    rp.color_ramp.elements[0].color = (*lin(0x2a2d35), 1); rp.color_ramp.elements[1].color = (*lin(0xb9bec9), 1)
     catcher(X0 - 60, Y0 - 60, W + 120, H + 120)
     X, Y, Z, (ax, deep, spread) = collar(t)
     if t < .985:

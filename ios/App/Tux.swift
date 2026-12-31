@@ -334,8 +334,27 @@ struct Sash: View {
 struct Veil: View {
     let height: CGFloat
     var body: some View {
-        LinearGradient(stops: [.init(color: Color(hex: 0x121215), location: 0.62), .init(color: Color(hex: 0x121215).opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+        let c = Color(hex: 0x121215)
+        LinearGradient(stops: [.init(color: c, location: 0.52), .init(color: c.opacity(0.66), location: 0.76), .init(color: c.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
             .frame(height: height + 16).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// صفحة صاعدة على البطانة: ما يمر تحت عنوانها يذوب قبل أن يختلط به
+struct Backing: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                GeometryReader { g in Veil(height: g.safeAreaInsets.top - 8).offset(y: -g.safeAreaInsets.top) }.allowsHitTesting(false)
+            }
+            .background { Lining() }
+    }
+}
+
+/// قضيب الخزانة: معدن يلمع من فوقه
+struct Rod: View {
+    var body: some View {
+        Rectangle().fill(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: Color(hex: 0xB9BCC3), location: 0.30), .init(color: Color(hex: 0x565960), location: 0.62), .init(color: Color(hex: 0x8F9299), location: 1)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
     }
 }
 
@@ -419,7 +438,7 @@ struct Leaf<Content: View>: View {
     var body: some View {
         NavigationStack {
             content
-                .background { Lining() }
+                .modifier(Backing())
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { DoneButton { dismiss() } } }

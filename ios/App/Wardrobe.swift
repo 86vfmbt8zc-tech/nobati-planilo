@@ -74,8 +74,7 @@ struct WardrobePage: View {
         return ZStack(alignment: .top) {
             // ضوء رفيع من فوق كل قضيب
             LinearGradient(colors: [.white.opacity(0.11), .white.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 150 * k).padding(.top, 8 * k)
-            Rectangle().fill(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: Color(hex: 0xB9BCC3), location: 0.30), .init(color: Color(hex: 0x565960), location: 0.62), .init(color: Color(hex: 0x8F9299), location: 1)], startPoint: .top, endPoint: .bottom))
-                .frame(height: 8 * k).shadow(color: .black.opacity(0.55), radius: 6, y: 8).padding(.top, 15 * k)
+            Rod().frame(height: 8 * k).shadow(color: .black.opacity(0.55), radius: 6, y: 8).padding(.top, 15 * k)
             HStack(alignment: .top, spacing: step - wide) {
                 ForEach(Array(l.enumerated()), id: \.element.date) { i, p in
                     Piece(plan: p, attire: attires.of(p), width: wide, sway: sway, turn: i, far: base + i >= 7, note: !notes[p.date].isEmpty, changed: changes.fresh.contains { rome.isDate($0.day, inSameDayAs: p.date) }) { pick(p, $0) }

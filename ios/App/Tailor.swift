@@ -36,8 +36,7 @@ struct TailorBody: View {
                 }
                 ZStack(alignment: .top) {
                     RadialGradient(colors: [.white.opacity(0.17), .white.opacity(0)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 10, endRadius: 230)
-                    Rectangle().fill(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: Color(hex: 0xB9BCC3), location: 0.30), .init(color: Color(hex: 0x565960), location: 0.62), .init(color: Color(hex: 0x8F9299), location: 1)], startPoint: .top, endPoint: .bottom))
-                        .frame(height: 13).shadow(color: .black.opacity(0.55), radius: 8, y: 9).padding(.top, 27)
+                    Rod().frame(height: 13).shadow(color: .black.opacity(0.55), radius: 8, y: 9).padding(.top, 27)
                     Hanging(attire: a, width: 218, big: true)
                         .id(a.cloth).transition(.opacity.animation(.easeInOut(duration: 0.28)))
                         .rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.553, y: 0.10))

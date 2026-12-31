@@ -51,6 +51,7 @@ jobs:
           case "${{ inputs.pick }}" in
             home) PICK="-only-testing:MiqatUITests/TabsUITests/testHome" ;;
             pages) PICK="-only-testing:MiqatUITests/TabsUITests/testPages" ;;
+            slip) PICK="-only-testing:MiqatUITests/TabsUITests/testSlip" ;;
             tongues) PICK="-only-testing:MiqatUITests/TabsUITests/testTongues" ;;
             film) PICK="-only-testing:MiqatUITests/TabsUITests/testSlow -only-testing:MiqatUITests/TabsUITests/testFilm" ;;
             recap) PICK="-only-testing:MiqatUITests/TabsUITests/testRecap" ;;

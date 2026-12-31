@@ -174,6 +174,7 @@ private struct SlipPaper: View {
                 .padding(.horizontal, 18).frame(height: Self.head).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(open ? tr("مفتوح", "Open", "Offen", "Aperta") : tr("مطوي", "Folded", "Gefaltet", "Piegata"))
             .accessibilityLabel(tr("كشف راتب ", "Payslip ", "Abrechnung ", "Busta paga ") + monthName(slip.date) + comma + euroText(Int(slip.net.rounded())))
             details.padding(.horizontal, 18).padding(.bottom, 44)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }

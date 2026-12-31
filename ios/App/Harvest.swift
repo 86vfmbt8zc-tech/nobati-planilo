@@ -160,38 +160,44 @@ struct HarvestPage: View {
                     Text(tr("هذا ما فعلته في \(loc("\(h.count)")) يومًا", "What you did in \(h.count) days", "Das hast du in \(h.count) Tagen geschafft", "Cosa hai fatto in \(h.count) giorni")).font(.suit(22, .semi)).foregroundStyle(Ink.wine).lineLimit(3).modifier(Late(0.45))
                 }
                 .multilineTextAlignment(.center)
-                .frame(width: g.size.width * 0.56).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.12)
+                .frame(width: g.size.width * 0.56).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.10)
             }
         case .days:
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 0) {
                 Big(value: Double(h.worked), unit: tr("يوم عمل", "days worked", "Arbeitstage", "giorni di lavoro"))
+                Spacer(minLength: 12)
                 if !h.slip.daily.isEmpty { StudMonth(harvest: h).modifier(Late(0.2)) }
+                Spacer(minLength: 12)
                 Text(h.rest > 0 ? tr("وارتحت \(daysText(h.rest))", "And \(daysText(h.rest)) off", "Und \(daysText(h.rest)) frei", "E \(daysText(h.rest)) di riposo") : "").font(.suit(30, .semi)).modifier(Late(1.0))
-                Spacer()
+                Spacer(minLength: 12)
             }
         case .hours:
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
                 Big(value: h.slip.hours, unit: tr("ساعة حسبها الفندق", "hours counted by the hotel", "vom Hotel gezählte Stunden", "ore contate dall'hotel"), digits: 1)
-                Text(tr("أي \(hoursText(h.slip.hours / 24)) أيام كاملة، ليلًا ونهارًا", "That's \(hoursText(h.slip.hours / 24)) full days, day and night", "Das sind \(hoursText(h.slip.hours / 24)) volle Tage, rund um die Uhr", "Sono \(hoursText(h.slip.hours / 24)) giorni interi, giorno e notte")).font(.suit(24)).foregroundStyle(Ink.ash).modifier(Late(0.5))
-                if !h.slip.daily.isEmpty { Stitches(daily: h.slip.daily).frame(height: 150).modifier(Late(0.25)).padding(.top, 12) }
+                Text(tr("أي \(hoursText(h.slip.hours / 24)) أيام كاملة، ليلًا ونهارًا", "That's \(hoursText(h.slip.hours / 24)) full days, day and night", "Das sind \(hoursText(h.slip.hours / 24)) volle Tage, rund um die Uhr", "Sono \(hoursText(h.slip.hours / 24)) giorni interi, giorno e notte")).font(.suit(24)).foregroundStyle(Ink.ash).modifier(Late(0.5)).padding(.top, 10)
+                Spacer(minLength: 16)
+                if !h.slip.daily.isEmpty { Stitches(daily: h.slip.daily).frame(maxHeight: 270).modifier(Late(0.25)) }
+                Spacer(minLength: 16)
                 if let l = h.longest {
-                    line("crown.fill", tr("أطول يوم", "Longest day", "Längster Tag", "Giornata più lunga"), dayNames[rome.component(.weekday, from: l.day) - 1].firstUp + " " + dayMonth(l.day) + comma + hoursLabel(l.hours)).modifier(Late(0.9)).padding(.top, 8)
+                    line("crown.fill", tr("أطول يوم", "Longest day", "Längster Tag", "Giornata più lunga"), dayNames[rome.component(.weekday, from: l.day) - 1].firstUp + " " + dayMonth(l.day) + comma + hoursLabel(l.hours)).modifier(Late(0.9))
                 }
-                Spacer()
+                Spacer(minLength: 16)
             }
         case .week:
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 0) {
                 if let w = h.weekday {
                     VStack(alignment: .leading, spacing: -8) {
                         Text(tr("أكثر يوم عملت فيه", "Your busiest weekday", "Dein stärkster Wochentag", "Il giorno in cui lavori di più")).font(.suit(25)).foregroundStyle(Ink.ash)
                         Text(dayNames[(w.index + 1) % 7].firstUp).font(.suit(66, .semi, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.5)
                     }
+                    Spacer(minLength: 14)
                     WeekRail(hours: h.weekdays, best: w.index).modifier(Late(0.2)).padding(.horizontal, -26)
+                    Spacer(minLength: 14)
                 }
                 if h.sundays > 0 {
                     line("sun.max.fill", tr("أيام الأحد التي عملتها", "Sundays you worked", "Sonntage im Dienst", "Domeniche lavorate"), loc("\(h.sundays)")).modifier(Late(0.8))
                 }
-                Spacer()
+                Spacer(minLength: 14)
             }
         case .money:
             VStack(spacing: 8) {
@@ -203,16 +209,27 @@ struct HarvestPage: View {
             }
         case .year:
             if let y = h.year {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: -8) {
                         Text(loc("\(rome.component(.year, from: h.date))")).font(.clock(92))
                         Text(tr("من كشوف \(monthsText(y.slips))", "From \(y.slips) payslips", "Aus \(y.slips) Abrechnungen", "Da \(y.slips) buste paga")).font(.suit(24)).foregroundStyle(Ink.ash)
                     }
-                    SeamLine().modifier(Late(0.1))
-                    ForEach(Array([(y.net, tr("يورو", "euros", "Euro", "euro")), (y.hours, tr("ساعة", "hours", "Stunden", "ore")), (y.days, tr("يوم عمل", "days worked", "Arbeitstage", "giorni di lavoro"))].enumerated()), id: \.offset) { i, r in
-                        Big(value: r.0, unit: r.1, size: 60, wait: 0.2 + Double(i) * 0.25).modifier(Late(0.15 + Double(i) * 0.25))
+                    Spacer(minLength: 10)
+                    // أرقام السنة بجانب بدلتها
+                    ZStack(alignment: .topLeading) {
+                        Rod().frame(height: 11).shadow(color: .black.opacity(0.55), radius: 7, y: 8).padding(.top, 23).padding(.horizontal, -26)
+                        HStack(alignment: .top, spacing: 0) {
+                            VStack(alignment: .leading, spacing: 22) {
+                                ForEach(Array([(y.net, tr("يورو", "euros", "Euro", "euro")), (y.hours, tr("ساعة", "hours", "Stunden", "ore")), (y.days, tr("يوم عمل", "days worked", "Arbeitstage", "giorni di lavoro"))].enumerated()), id: \.offset) { i, r in
+                                    Big(value: r.0, unit: r.1, size: 60, wait: 0.2 + Double(i) * 0.25).modifier(Late(0.15 + Double(i) * 0.25))
+                                }
+                            }
+                            .padding(.top, 62)
+                            Spacer(minLength: 6)
+                            Hanging(attire: Attire(cloth: .black, flower: .red), width: 190, big: true).modifier(Swing(degrees: 5)).padding(.horizontal, -10)
+                        }
                     }
-                    Spacer()
+                    Spacer(minLength: 10); Spacer(minLength: 10)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -339,13 +356,15 @@ private struct Stitches: View {
     @State private var t = 0.0
     var body: some View {
         let top = max(1, daily.max() ?? 1), best = daily.firstIndex(of: daily.max() ?? 0), long = Wave.whole(daily.count)
-        Grow(t: t) { part in
-            HStack(alignment: .bottom, spacing: 3.5) {
-                ForEach(Array(daily.enumerated()), id: \.offset) { i, h in
-                    Capsule().fill(i == best ? AnyShapeStyle(Ink.thread) : h > 0 ? AnyShapeStyle(LinearGradient(colors: [.white, Color(hex: 0xA5A8B1)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.16))).frame(height: max(4, 146 * CGFloat(h / top) * part(i)))
+        GeometryReader { g in
+            Grow(t: t) { part in
+                HStack(alignment: .bottom, spacing: 3.5) {
+                    ForEach(Array(daily.enumerated()), id: \.offset) { i, h in
+                        Capsule().fill(i == best ? AnyShapeStyle(Ink.thread) : h > 0 ? AnyShapeStyle(LinearGradient(colors: [.white, Color(hex: 0xA5A8B1)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.16))).frame(height: max(4, g.size.height * CGFloat(h / top) * part(i)))
+                    }
                 }
+                .frame(maxHeight: .infinity, alignment: .bottom)
             }
-            .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .onAppear { withAnimation(.linear(duration: long).delay(0.35)) { t = long } }
         .accessibilityHidden(true)
@@ -356,32 +375,37 @@ private struct Stitches: View {
 private struct WeekRail: View {
     let hours: [Double]
     let best: Int
-    @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var angle = 0.0
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                Rectangle().fill(LinearGradient(colors: [.white, Color(hex: 0xB9BCC3), Color(hex: 0x565960), Color(hex: 0x8F9299)], startPoint: .top, endPoint: .bottom)).frame(height: 5).padding(.top, 8)
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(0..<7, id: \.self) { i in
-                        VStack(spacing: 3) {
-                            Hanging(attire: hours[i] > 0 ? Attire(cloth: .black, flower: i == best ? .red : .none) : nil, width: 66).rotationEffect(.degrees(angle * (i % 2 == 0 ? 1 : -1)), anchor: UnitPoint(x: 0.553, y: 0.10))
-                                .frame(width: 50, height: 114, alignment: .top).opacity(i == best ? 1 : 0.62)
-                            Text(shortDayNames[(i + 1) % 7].firstUp).font(.suit(18, i == best ? .bold : .medium)).foregroundStyle(i == best ? Ink.chalk : Ink.ash)
-                            Text(hoursText(hours[i])).font(.suit(18, .semi)).foregroundStyle(i == best ? Ink.rose : Ink.ash)
-                        }
-                        .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity).zIndex(i == best ? 9 : Double(7 - i))
+        ZStack(alignment: .top) {
+            Rod().frame(height: 7).shadow(color: .black.opacity(0.55), radius: 6, y: 7).padding(.top, 13)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    VStack(spacing: 3) {
+                        Hanging(attire: hours[i] > 0 ? Attire(cloth: .black, flower: i == best ? .red : .none) : nil, width: 98).modifier(Swing(degrees: i % 2 == 0 ? 4.5 : -4.5))
+                            .frame(width: 50, height: 168, alignment: .top).brightness(i == best ? 0 : -0.10)
+                        Text(shortDayNames[(i + 1) % 7].firstUp).font(.suit(18, i == best ? .bold : .medium)).foregroundStyle(i == best ? Ink.chalk : Ink.ash)
+                        Text(hoursText(hours[i])).font(.suit(18, .semi)).foregroundStyle(i == best ? Ink.rose : Ink.ash)
                     }
+                    .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity).zIndex(i == best ? 9 : Double(7 - i))
                 }
-                .padding(.horizontal, 14)
             }
-        }
-        .onAppear {
-            guard !calm, !Demo.still else { return }
-            angle = 4.5
-            withAnimation(.interpolatingSpring(mass: 1, stiffness: 26, damping: 2.1)) { angle = 0 }
+            .padding(.horizontal, 20)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// بدلة تتأرجح على علّاقتها وتهدأ
+private struct Swing: ViewModifier {
+    let degrees: Double
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var angle = 0.0
+    func body(content: Content) -> some View {
+        content.rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.553, y: 0.10)).onAppear {
+            guard !calm, !Demo.still else { return }
+            angle = degrees
+            withAnimation(.interpolatingSpring(mass: 1, stiffness: 26, damping: 2.1)) { angle = 0 }
+        }
     }
 }
 

@@ -44,7 +44,7 @@ struct Portal: View {
                 .id(lang)           // تغيّرت اللغة: يُرسم كل شيء من جديد، والتبويب يبقى نفسه
             }
             .scrollIndicators(.hidden)
-            .background { Lining() }
+            .modifier(Backing())
             .navigationTitle(tr("الإعدادات", "Settings", "Einstellungen", "Impostazioni")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { DoneButton { dismiss() } } }
         }
@@ -349,7 +349,7 @@ private struct LooksPart: View {
                 }
             }
             Block(title: tr("البدلات والأداة", "Suits and widget", "Anzüge und Widget", "Abiti e widget"), foot: tr("تُكتب النوبات في روزنامة خاصة اسمها ميقات.", "Shifts go into their own calendar, called ميقات.", "Die Schichten stehen in einem eigenen Kalender namens ميقات.", "I turni vanno in un calendario a parte, chiamato ميقات.")) {
-                NavigationLink { TailorBody(kind: .whole).background { Lining() }.navigationTitle(TailorPage.title).navigationBarTitleDisplayMode(.inline) } label: { Row(icon: "scissors", title: TailorPage.title, note: tr("بدلة كل يوم ووردتها", "Each day's suit and flower", "Anzug und Blume für jeden Tag", "L'abito e il fiore di ogni giorno")) { Go() } }.buttonStyle(.plain)
+                NavigationLink { TailorBody(kind: .whole).modifier(Backing()).navigationTitle(TailorPage.title).navigationBarTitleDisplayMode(.inline) } label: { Row(icon: "scissors", title: TailorPage.title, note: tr("بدلة كل يوم ووردتها", "Each day's suit and flower", "Anzug und Blume für jeden Tag", "L'abito e il fiore di ogni giorno")) { Go() } }.buttonStyle(.plain)
                 Split()
                 NavigationLink { WidgetGuide() } label: { Row(icon: "square.grid.2x2.fill", title: tr("أداة الشاشة الرئيسية", "Home Screen widget", "Widget für den Home-Bildschirm", "Widget per la schermata Home")) { Go() } }.buttonStyle(.plain)
                 Split()
@@ -374,7 +374,7 @@ private struct WidgetGuide: View {
             }
             .padding(16)
         }
-        .background { Lining() }
+        .modifier(Backing())
         .navigationTitle(tr("أداة الشاشة", "Widget", "Widget", "Widget")).navigationBarTitleDisplayMode(.inline)
     }
     private func step(_ n: Int, _ t: String, @ViewBuilder _ art: () -> some View) -> some View {
@@ -468,7 +468,7 @@ struct ChangesPage: View {
             }
             .padding(16)
         }
-        .background { Lining() }
+        .modifier(Backing())
         .navigationTitle(tr("سجل التغييرات", "Change log", "Änderungsprotokoll", "Registro delle modifiche")).navigationBarTitleDisplayMode(.inline)
     }
     private func times(_ l: [String], old: Bool) -> some View {
@@ -518,7 +518,7 @@ private struct MakerPage: View {
             }
             .padding(20)
         }
-        .background { Lining() }
+        .modifier(Backing())
         .navigationTitle(tr("المطوّر", "Developer", "Entwickler", "Sviluppatore")).navigationBarTitleDisplayMode(.inline)
     }
 }

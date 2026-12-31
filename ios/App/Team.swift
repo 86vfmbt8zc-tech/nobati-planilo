@@ -294,6 +294,10 @@ private struct TeamTrack: View {
                 let w = label.measure(in: size).width
                 var cx = min(max(rect.midX, w / 2), size.width - w / 2)
                 if cx - w / 2 < lastLabelEnd + 6 { cx = lastLabelEnd + 6 + w / 2 }
+                // خط الآن لا يمر على الأرقام
+                var gap = ctx
+                gap.blendMode = .clear
+                gap.fill(Path(CGRect(x: cx - w / 2 - 2, y: top + height + 3, width: w + 4, height: 16)), with: .color(.black))
                 ctx.draw(label, at: CGPoint(x: cx, y: top + height + 11))
                 lastLabelEnd = cx + w / 2
             }

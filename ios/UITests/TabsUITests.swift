@@ -85,6 +85,25 @@ final class TabsUITests: XCTestCase {
 		lab.terminate()
 	}
 
+	/// كشف الراتب يخرج من الجيب حين تلمسه
+	func testSlip() throws {
+		let a = start(["-open", "pay", "-at", "9.6"])
+		let q = a.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'slip-'"))
+		XCTAssertTrue(q.firstMatch.waitForExistence(timeout: 40))
+		sleep(3)
+		func dump(_ n: String) {
+			for i in 0..<q.count { let e = q.element(boundBy: i); print("SLIP", n, i, e.elementType.rawValue, e.identifier, e.frame, e.isHittable, e.value ?? "-") }
+			shot("slip-" + n)
+		}
+		dump("a")
+		drag(a, 0.8, 0.35); sleep(1); dump("b")
+		q.firstMatch.tap(); sleep(2); dump("c")
+		let f = q.firstMatch.frame
+		a.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.minY + 30)).tap(); sleep(2); dump("d")
+		a.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + 40, dy: f.minY + 30)).tap(); sleep(2); dump("e")
+		a.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + 40, dy: f.minY + 30)).press(forDuration: 0.3); sleep(2); dump("f")
+	}
+
 	// اللغات الثلاث الأخرى: لا نص عربي ولا كلام مقصوص
 	func testTongues() throws {
 		for l in ["de", "it", "en"] {
