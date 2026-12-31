@@ -1168,6 +1168,7 @@ struct Unseal<Back: View>: View, Animatable {
     var angle: Double
     let doc: Doc
     var twin = false
+    var gilt = Gilded(on: false)
     var goal: CGFloat = 1
     @ViewBuilder var back: Back
     @Environment(\.layoutDirection) private var side
@@ -1253,7 +1254,7 @@ struct Unseal<Back: View>: View, Animatable {
             }
         }
     }
-    private var face: some View { CardFace(doc: doc, twin: twin).environment(\.layoutDirection, side) }
+    private var face: some View { CardFace(doc: doc, twin: twin).environment(\.layoutDirection, side).modifier(gilt) }
     private var rtl: Bool { side == .rightToLeft }
 
     /// ما قبل خط عمودي من البطاقة أو ما بعده، بهامش يتسع لما يخرج عنها

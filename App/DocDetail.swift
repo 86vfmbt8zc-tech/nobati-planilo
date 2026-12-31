@@ -88,7 +88,6 @@ struct DocDetail: View {
                     if pageThere { inner }
                     front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
-                    .modifier(Gilded(on: !isTicket && !isOpen, power: max(0, 1 - angle / 25)))
                     .modifier(Gleam(run: gleam))
                     .shadow(color: .black.opacity(isOpen ? plain ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
@@ -170,10 +169,12 @@ struct DocDetail: View {
     /// الغلاف. وهو مقفل يميل قليلًا مع إصبعك
     @ViewBuilder private var front: some View {
         let lean: Double = step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0
+        // اللمعان على وجه الغلاف وحده: لو لُفّ به كله لقُصّ ما يخرج عن حدوده، كظهره المفتوح فوق الصفحة
+        let gilt = Gilded(on: !isTicket && !isOpen, power: max(0, 1 - angle / 25))
         if plain {
-            Flip(angle: angle + lean, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)) } back: { insideCover }
+            Flip(angle: angle + lean, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)).modifier(gilt) } back: { insideCover }
         } else {
-            Unseal(angle: angle + lean, doc: doc, twin: vault.twin(doc), goal: min(1, min(width / aspect, size.height * 0.62) * aspect / width)) { insideCover }
+            Unseal(angle: angle + lean, doc: doc, twin: vault.twin(doc), gilt: gilt, goal: min(1, min(width / aspect, size.height * 0.62) * aspect / width)) { insideCover }
         }
     }
 

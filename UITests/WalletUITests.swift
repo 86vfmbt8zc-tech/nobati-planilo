@@ -955,6 +955,38 @@ final class WalletUITests: XCTestCase {
         shot("217-viewer")
     }
 
+    /// الجواز المفتوح دفتر: فوق صفحته ظهر الغلاف «نسخة رقمية»، لا فراغ
+    func test9Leaf() {
+        for (n, more) in [("264-leaf", ["-guard"]), ("265-leaf-light", [])] {
+            open(contentsOf: ["-few"] + more + (more.isEmpty ? [] : ["-dark"]))
+            let pass = app.buttons["card-passport"].firstMatch
+            XCTAssertTrue(pass.waitForExistence(timeout: 40))
+            sleep(1)
+            pass.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            unlock()
+            XCTAssertTrue(app.descendants(matching: .any)["grabber"].waitForExistence(timeout: 15))
+            sleep(3)
+            shot(n)
+            XCTAssertGreaterThan(paper(), 0.4, "ظهر الغلاف غير ظاهر")
+        }
+    }
+    private func open(contentsOf l: [String]) { app.launchArguments = ["-demo", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_TN"] + l; app.launch() }
+    /// كم من ربع الشاشة الأعلى لونه ورق الجواز، لا أبيض خالص ولا أسود
+    private func paper() -> Double {
+        guard let i = XCUIScreen.main.screenshot().image.cgImage else { return 0 }
+        let w = 60, h = 130
+        var b = [UInt8](repeating: 0, count: w * h * 4)
+        guard let c = CGContext(data: &b, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        c.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var hit = 0, all = 0
+        for y in 18..<36 { for x in 8..<52 {
+            let k = (y * w + x) * 4
+            all += 1
+            if b[k] > 60, !(b[k] > 251 && b[k + 1] > 251 && b[k + 2] > 251) { hit += 1 }
+        } }
+        return Double(hit) / Double(all)
+    }
+
     /// اللمس على الكومة: تلعب بها بإصبعك فلا تنفتح، وترفعها وتنقلها، ولمسة قصيرة تفتحها
     func test9Touch() {
         open("-moving", "-dark")
