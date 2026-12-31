@@ -293,7 +293,7 @@ struct DocDetail: View {
             photo = await Task.detached(priority: .userInitiated) { (try? Data(contentsOf: u)).map { Paper.text($0).isEmpty } ?? false }.value && !pages.isEmpty
             if start > 0 { page = min(start - 1, max(0, pages.count - 1)) }
         }
-        if let first = pages.first, [DocShape.booklet, .card].contains(doc.kind.shape), doc.kind != .bank {
+        if let first = pages.first, [DocShape.booklet, .card].contains(doc.kind.shape), doc.kind != .bank, doc.pass?.drawn != true {
             portrait = Demo.on ? Demo.portrait : await Task.detached { Straighten.portrait(first) }.value
         }
     }
@@ -466,7 +466,7 @@ struct DocDetail: View {
         }
             .overlay { if !marks.isEmpty, pages.count == 1 || i == start - 1 { Highlights(spots: marks) } }
             .overlay {
-                if shown, doc.foil == nil, i == 0 {
+                if shown, doc.foil == nil, i == 0, doc.pass?.drawn != true {
                     GeometryReader { g in
                         let s = min(112, max(70, g.size.width * 0.29))
                         MinistrySeal(side: s).position(x: g.size.width - s * 0.5 - g.size.width * 0.04, y: g.size.height - s * 0.5 - g.size.width * 0.04)
@@ -705,7 +705,7 @@ struct DocDetail: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            if CodeSheet.has(doc), !isTicket { action(L("رمز"), "qrcode") { extra = .code }.source(of: "code", in: doors, round: 22) }
+            if CodeSheet.has(doc), !isTicket, doc.kind != .transit { action(L("رمز"), "qrcode") { extra = .code }.source(of: "code", in: doors, round: 22) }
             if photo, doc.pass?.drawn != true { action(L("ضبط"), "slider.horizontal.3") { raw = vault.origin(doc); if raw != nil { extra = .adjust } }.source(of: "adjust", in: doors, round: 22) }
             action(L("معاينة"), "eye", run: preview)
             action(L("مشاركة"), "square.and.arrow.up") { extra = .copy }.source(of: "copy", in: doors, round: 22).accessibilityIdentifier("share")
