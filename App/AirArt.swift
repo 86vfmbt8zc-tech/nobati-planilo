@@ -429,7 +429,7 @@ extension TicketView {
         return (l + facts(length: true).map { $0.0 + " " + $0.1 }).joined(separator: L("، "))
     }
     /// الرمز في آخر التذكرة من أسفل
-    private func corner(_ side: CGFloat = 76, x: CGFloat = 23, y: CGFloat = 563, _ c: Color) -> some View {
+    private func corner(_ c: Color, _ side: CGFloat = 76, x: CGFloat = 23, y: CGFloat = 563) -> some View {
         let w: CGFloat = 156, h: CGFloat = 122
         return tile(side).foregroundStyle(c).environment(\.layoutDirection, Lingo.flow)
             .frame(width: w * k, height: h * k, alignment: Lingo.arabic ? .bottomLeading : .bottomTrailing)
@@ -578,7 +578,7 @@ extension TicketView {
                 if let t = time(flight.depart, flight.start) { say(t, 78, 393, 16.5, ink, .semibold, end: true, room: 78) }
                 Cells(l: facts(length: true), y: 424, k: k, dim: dim, ink: ink, from: 283, step: strip ? 104 : 62, row: 48, size: 16)
                 if !holder.isEmpty { say(holder, 283, 537, 14.5, ink, .semibold, room: strip ? 200 : 118) }
-                if !strip { corner(62, x: 74, y: 543, ink) }
+                if !strip { corner(ink, 62, x: 74, y: 543) }
             }
         }
         .accessibilityElement(children: .contain).accessibilityLabel(spoken)
@@ -606,7 +606,7 @@ extension TicketView {
                 Rectangle().fill(.white.opacity(0.18)).frame(width: 315 * k, height: 1).position(x: 180.5 * k, y: 412 * k)
                 Cells(l: facts(length: false), y: 440, k: k, dim: dim, ink: .white, step: 92, row: 50, size: 19)
                 if !holder.isEmpty { say(holder, 338, 553, 15, .white, .semibold, room: 178) }
-                corner(82, .white)
+                corner(.white, 82)
             }
         }
         .accessibilityElement(children: .contain).accessibilityLabel(spoken)
@@ -647,7 +647,7 @@ extension TicketView {
                 .environment(\.layoutDirection, Lingo.flow).frame(width: 196 * k, alignment: Lingo.arabic ? .trailing : .leading).position(x: mx(240) * k, y: 441 * k)
                 Cells(l: facts(length: false), y: 480, k: k, dim: dim, ink: .white, step: 96, row: 47, size: 18.5)
                 if !holder.isEmpty { say(holder, 338, 568, 12.5, dim, .semibold, room: 190) }
-                corner(76, y: 566, cyan)
+                corner(cyan, 76, y: 566)
             }
         }
         .accessibilityElement(children: .contain).accessibilityLabel(spoken)
@@ -688,7 +688,7 @@ extension TicketView {
                 if !holder.isEmpty { say(holder, 338, 479, 19, blue, kufi: true, room: 176) }
                 if !flight.airline.isEmpty { say(flight.airline, 338, 503, 13.5, blue, room: 170) }
                 if let s = flight.status() { say(s, 338, 524, 13.5, blue, room: 120) }
-                corner(84, blue)
+                corner(blue, 84)
                 if !landed { Postmark(code: flight.from, date: flight.depart, zone: flight.start?.tz, ink: red, k: k).position(x: mx(206) * k, y: 527 * k) }
             }
         }
