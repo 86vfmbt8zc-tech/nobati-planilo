@@ -822,7 +822,7 @@ final class WalletUITests: XCTestCase {
     }
 
     /// شهادة الخبرة وغلاف البرمجة، والشاشة الكاملة، والمشاركة: لمن، وما يُغطى، والمشفّرة
-    func test9Share() {
+    func test9Sealed() {
         func any(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
         open("-career", "-moving", "-dark")
         XCTAssertTrue(app.buttons["card-certificate"].firstMatch.waitForExistence(timeout: 40))
