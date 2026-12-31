@@ -88,7 +88,7 @@ extension DocReader {
                 if let n = code(here) ?? (i + 1 < lines.count ? code(lines[i + 1]) : nil) { r.number = n; break }
             }
         }
-        if r.number.isEmpty, k == .transit, let m = text.firstMatch(of: #/(?<![\d.\/])\d[\d ]{6,18}\d(?![\d.\/])/#) { r.number = String(m.0) }
+        if r.number.isEmpty, k == .transit, let m = text.firstMatch(of: #/(?:^|[^\d.\/])(\d[\d ]{6,18}\d)(?![\d.\/])/#) { r.number = String(m.1) }
         if r.number.isEmpty, k == .identity, let m = text.firstMatch(of: #/\b\d{8}\b/#) { r.number = String(m.0) }
         return r
     }
