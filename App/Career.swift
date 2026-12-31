@@ -186,7 +186,7 @@ struct CareerPanel: View {
         return [doc.duties.first, where_.isEmpty ? nil : where_, when].compactMap { $0 }.joined(separator: "، ")
     }
     private func pill(_ t: String, _ icon: String, run: @escaping () -> Void) -> some View {
-        Button { tap(.light); run() } label: { Label(t, systemImage: icon).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 11).frame(height: 36).background(Color.accentColor.opacity(0.14), in: Capsule()) }
+        Button { tap(.light); run() } label: { Label(t, systemImage: icon).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 11).frame(maxWidth: .infinity).frame(height: 36).background(Color.accentColor.opacity(0.14), in: Capsule()) }
             .buttonStyle(Squeeze(by: 0.95)).foregroundStyle(Color.accentColor)
     }
 }
