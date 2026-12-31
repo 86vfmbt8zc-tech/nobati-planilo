@@ -7,3 +7,4 @@
 "أضف وثيقة" = "Add document";
 "NSMotionUsageDescription" = "To tell from the air pressure when the plane takes off and starts to land, and follow your flight offline.";
 "NSAlarmKitUsageDescription" = "So the travel alarm wakes you on time, even when the phone is silent.";
+"NFCReaderUsageDescription" = "To recognise your transport card when you hold it near your phone, and open it for you.";

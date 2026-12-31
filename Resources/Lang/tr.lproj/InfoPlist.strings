@@ -7,3 +7,4 @@
 "أضف وثيقة" = "Belge ekle";
 "NSMotionUsageDescription" = "Uçağın ne zaman kalktığını ve alçalmaya başladığını hava basıncından anlayıp uçuşunu internetsiz izlemek için.";
 "NSAlarmKitUsageDescription" = "Telefon sessizde olsa bile yolculuk alarmının seni zamanında uyandırması için.";
+"NFCReaderUsageDescription" = "Ulaşım kartını telefonuna yaklaştırdığında tanımak ve açmak için.";

@@ -7,3 +7,4 @@
 "أضف وثيقة" = "添加证件";
 "NSMotionUsageDescription" = "用于通过气压判断飞机何时起飞和开始下降，离线跟踪你的航班。";
 "NSAlarmKitUsageDescription" = "让出行闹钟准时叫醒你，即使手机处于静音状态。";
+"NFCReaderUsageDescription" = "用于在你将交通卡靠近手机时识别并为你打开。";

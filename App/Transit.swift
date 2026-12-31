@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// ما يخص بطاقة المواصلات وحدها: شبكتها ونوعها وشريحتها
-struct Pass: Codable, Hashable {
+struct Tram: Codable, Hashable {
     enum Plan: String, CaseIterable, Identifiable {
         case flex, family, year, month, u19, u26, senior
         var id: String { rawValue }
@@ -37,7 +37,7 @@ struct Pass: Codable, Hashable {
 }
 
 extension Doc {
-    var ride: Pass { get { pass ?? Pass() } set { pass = newValue } }
+    var ride: Tram { get { pass ?? Tram() } set { pass = newValue } }
 }
 
 /// القطار على الغلاف: ينطلق، ويصل غيره ويقف. واقف في القائمة
@@ -113,7 +113,7 @@ struct TransitPanel: View {
         return VStack(spacing: 18) {
             VStack(spacing: 0) {
                 if p.tyrol {
-                    row("checkmark.circle.fill", L("أكّد رحلتك من هاتفك"), L("في تطبيق الشبكة الرسمي، ولا تحتاج أن تُخرج البطاقة"), "ride-confirm") { openURL(Pass.app) }
+                    row("checkmark.circle.fill", L("أكّد رحلتك من هاتفك"), L("في تطبيق الشبكة الرسمي، ولا تحتاج أن تُخرج البطاقة"), "ride-confirm") { openURL(Tram.app) }
                     Divider().padding(.leading, 71)
                 }
                 row("wave.3.right", L("افتحها بتقريبها"), L("قرّب البطاقة من هاتفك فتظهر هنا، بلا أن تبحث عنها"), "ride-guide", run: guide)
@@ -165,7 +165,7 @@ struct TransitPanel: View {
 
     // MARK: متى تقرّبها
 
-    private func rules(_ p: Pass.Plan) -> some View {
+    private func rules(_ p: Tram.Plan) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L("متى تقرّبها من الجهاز؟")).fontWeight(.semibold).padding(.bottom, 12)
             if p.twice {
@@ -194,11 +194,11 @@ struct TransitPanel: View {
 
 /// في شاشة الكتابة: الشبكة والنوع
 struct TransitEditor: View {
-    @Binding var pass: Pass
+    @Binding var pass: Tram
     var body: some View {
         Section {
             Picker(L("الشبكة"), selection: $pass.tyrol) { Text(L("جنوب تيرول")).tag(true); Text(L("شبكة أخرى")).tag(false) }.accessibilityIdentifier("ride-net")
-            if pass.tyrol { Picker(L("نوع البطاقة"), selection: $pass.kind) { ForEach(Pass.Plan.allCases) { Text($0.label).tag($0.rawValue) } }.accessibilityIdentifier("ride-plan") }
+            if pass.tyrol { Picker(L("نوع البطاقة"), selection: $pass.kind) { ForEach(Tram.Plan.allCases) { Text($0.label).tag($0.rawValue) } }.accessibilityIdentifier("ride-plan") }
         }
     }
 }
@@ -224,7 +224,7 @@ struct TransitGuide: View {
                     Button { if let u = URL(string: "shortcuts://") { openURL(u) } } label: { Text(L("افتح الاختصارات")).font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
                         .glassyMain().padding(.top, 6).accessibilityIdentifier("guide-open")
                     Button {
-                        UIPasteboard.general.string = Pass.link
+                        UIPasteboard.general.string = Tram.link
                         tap(.light)
                         withAnimation { copied = true }
                     } label: { Label(copied ? L("نُسخ الرابط") : L("لم تجدها؟ انسخ الرابط وضعه في «فتح عناوين الويب»"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.footnote).multilineTextAlignment(.leading) }

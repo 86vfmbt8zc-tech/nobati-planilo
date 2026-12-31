@@ -24,6 +24,7 @@ MORE = {
     'ru': ('Чтобы по давлению воздуха понять, когда самолёт взлетел и начал снижаться, и следить за рейсом без интернета.', 'Чтобы дорожный будильник разбудил вас вовремя, даже в беззвучном режиме.', ' И чтобы показывать, где самолёт в воздухе. И чтобы по вашей просьбе запомнить место парковки.'),
     'zh-Hans': ('用于通过气压判断飞机何时起飞和开始下降，离线跟踪你的航班。', '让出行闹钟准时叫醒你，即使手机处于静音状态。', '并显示飞机在空中的位置。并在你需要时保存停车位置。'),
 }
+NFC = {'en': 'To recognise your transport card when you hold it near your phone, and open it for you.', 'fr': 'Pour reconnaître votre carte de transport quand vous l’approchez du téléphone, et vous l’ouvrir.', 'it': 'Per riconoscere la tua tessera dei trasporti quando la avvicini al telefono, e aprirla.', 'de': 'Um deine Fahrkarte zu erkennen, wenn du sie ans Telefon hältst, und sie zu öffnen.', 'es': 'Para reconocer tu tarjeta de transporte cuando la acercas al teléfono y abrirla.', 'tr': 'Ulaşım kartını telefonuna yaklaştırdığında tanımak ve açmak için.', 'pt': 'Para reconhecer seu cartão de transporte quando você o aproxima do telefone e abri-lo.', 'ru': 'Чтобы узнавать ваш проездной, когда вы подносите его к телефону, и открывать его.', 'zh-Hans': '用于在你将交通卡靠近手机时识别并为你打开。'}
 Q = lambda s: '"' + s.replace('\\n', '\n').replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Resources', 'Lang')
 def put(c, name, rows):
@@ -36,4 +37,4 @@ if __name__ == '__main__':
         if not os.path.exists(f): f = os.path.join(sys.argv[2], 'en.tsv'); print(c, 'missing, English for now')
         t = dict(x.rstrip('\n').split('\t') for x in open(f) if x.strip()); assert len(t) == len(keys), (c, len(t))
         put(c, 'Localizable.strings', [(k, t[str(i)].replace('␣', ' ')) for i, k in enumerate(keys)])
-        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة', 'NSMotionUsageDescription', 'NSAlarmKitUsageDescription'), ('Khazna',) + p[:2] + (p[2] + MORE[c][2], p[3] + MORE[c][2]) + (t['623'], t['13']) + MORE[c][:2])))
+        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة', 'NSMotionUsageDescription', 'NSAlarmKitUsageDescription', 'NFCReaderUsageDescription'), ('Khazna',) + p[:2] + (p[2] + MORE[c][2], p[3] + MORE[c][2]) + (t['623'], t['13']) + MORE[c][:2] + (NFC[c],))))
