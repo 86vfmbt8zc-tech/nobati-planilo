@@ -43,13 +43,13 @@
     "en": "Marsa"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/marsa.png",
-   "version": "1.22",
-   "date": "2027-01-01T13:28:42Z",
-   "size": 9669777,
-   "sha256": "12fe82b3afc7771d982e98ab1de9d420c0c446cc17d7082ab4ce7e6280ca5068",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/raw/store/ipa/Marsa-1.22.ipa",
+   "version": "1.24",
+   "date": "2027-01-01T13:42:41Z",
+   "size": 9696252,
+   "sha256": "86941589220fb4a245a80fbb7ac30daf89ca46588d71da32fb01b28392dfa3a6",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/raw/store/ipa/Marsa-1.24.ipa",
    "notes": {
-    "ar": "خمسة ألوان جلد، وحتى خمسة حسابات من عبارة واحدة ترسل بينها، وشاشات تتحرك وترجع بسحبة من الحافة، واهتزاز خفيف مع كل خطوة."
+    "ar": "مسح رمز QR بالكاميرا، وأسماء للعناوين، والنشاط حسب الوارد والصادر، ولمعة على الذهب تتبع ميلان الآيفون، وتحذير أقوى من العناوين المنتحلة."
    }
   }
  ]
