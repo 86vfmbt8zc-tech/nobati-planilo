@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             t.expirationHandler = { job.cancel() }
         }
         ReadLive.clean()
+        RideDesk.clean()
         // قد يكون النظام أيقظنا لأنك دخلت المطار
         FlightDay.shared.wake()
         // بقايا مشاركة لم تكتمل

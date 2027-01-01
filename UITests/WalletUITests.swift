@@ -1052,7 +1052,7 @@ final class WalletUITests: XCTestCase {
     /// خريطة الحافلات والقطارات: من مربعها في أول شاشة، ومن بطاقة المواصلات
     func test9Net() {
         let door = app.buttons["door-net"].firstMatch
-        for (i, s) in ["over@14:52:20", "rail@18:59:20"].enumerated() {
+        for (i, s) in ["over.me@14:02:20", "rail.side@14:52:20", "rail.seat@14:52:20", "find.me@14:02:20", "look@14:52:20"].enumerated() {
             open("-trip", "-dark", "-net", s)
             if i == 0 { sleep(40) } // أول تشغيل على جهاز التجارب بطيء
             XCTAssertTrue(door.waitForExistence(timeout: 40))
@@ -1060,10 +1060,8 @@ final class WalletUITests: XCTestCase {
             if i == 0 { shot("300-net-home") }
             for _ in 0..<5 where !app.webViews.firstMatch.exists { door.tap(); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
             XCTAssertTrue(app.webViews.firstMatch.exists)
-            sleep(i == 0 ? 2 : 1)
-            if i == 0 { shot("301-net-start") }
             if i == 0 { for k in 0..<4 { sleep(5); shot("302-net-open\(k)") } }
-            sleep(i == 0 ? 18 : 34)
+            sleep(i == 0 ? 12 : 22)
             shot("31\(i)-net-" + s.prefix(while: { $0 != "@" }))
             sleep(4)
             shot("32\(i)-net-" + s.prefix(while: { $0 != "@" }))

@@ -141,3 +141,62 @@ private struct ReadCard: View {
         .foregroundStyle(gilt).environment(\.layoutDirection, Lingo.flow).dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
+
+/// الحافلة أو القطار الذي تتابعه
+struct RideIsland: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: RideActivity.self) { c in
+            RideCard(a: c.attributes, s: c.state, done: c.isStale).padding(16).activityBackgroundTint(Color(red: 0.07, green: 0.1, blue: 0.15)).activitySystemActionForegroundColor(.white).widgetURL(URL(string: "khazna://home"))
+        } dynamicIsland: { c in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.bottom) { RideCard(a: c.attributes, s: c.state, done: c.isStale).padding(.horizontal, 8).padding(.bottom, 6) }
+            } compactLeading: { RideMark(a: c.attributes, size: 13).padding(.leading, 3) } compactTrailing: {
+                RideCount(goal: c.state.goal, done: c.isStale).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 54).padding(.trailing, 3)
+            } minimal: { RideMark(a: c.attributes, size: 11) }
+            .widgetURL(URL(string: "khazna://home")).keylineTint(RideMark.ink(c.attributes.color))
+        }
+    }
+}
+private struct RideMark: View {
+    let a: RideActivity
+    var size: CGFloat = 17
+    static func ink(_ h: String) -> Color { let v = Int(h.dropFirst(), radix: 16) ?? 0x2B7BFF; return Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
+    var body: some View {
+        HStack(spacing: 3) {
+            if a.line.isEmpty { Image(systemName: a.rail ? "tram.fill" : "bus.fill") } else { Text(digits(a.line)).lineLimit(1).minimumScaleFactor(0.7) }
+        }
+        .font(.system(size: size, weight: .bold, design: .rounded)).foregroundStyle(.white)
+        .padding(.horizontal, size * 0.5).frame(minWidth: size * 2.1, minHeight: size * 1.75)
+        .background(Self.ink(a.color), in: RoundedRectangle(cornerRadius: size * 0.55, style: .continuous))
+    }
+}
+private struct RideCount: View {
+    let goal: Date
+    let done: Bool
+    var body: some View {
+        if done || goal <= Date() { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+        else { Text(timerInterval: Date()...goal, countsDown: true).monospacedDigit().multilineTextAlignment(.center).foregroundStyle(.white) }
+    }
+}
+private struct RideCard: View {
+    let a: RideActivity
+    let s: RideActivity.ContentState
+    let done: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 12) {
+                RideMark(a: a)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(s.stop).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(done ? L("وصلت إلى محطتك") : L("%1$@، باتجاه %2$@", hourText(s.goal, nil), a.to)).font(.subheadline).opacity(0.75).lineLimit(1).minimumScaleFactor(0.75)
+                }
+                Spacer(minLength: 4)
+                RideCount(goal: s.goal, done: done).font(.title2.weight(.bold)).frame(maxWidth: 96)
+            }
+            if !done, s.goal > a.began { ProgressView(timerInterval: a.began...s.goal, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.tint(RideMark.ink(a.color)) }
+        }
+        .foregroundStyle(.white)
+        .environment(\.layoutDirection, Lingo.flow)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}

@@ -11,6 +11,7 @@ struct KhaznaWidgets: WidgetBundle {
         FlightIsland()
         NoteIsland()
         ReadIsland()
+        RideIsland()
         if #available(iOS 18.0, *) { PassportControl(); TransitControl() }
     }
 }

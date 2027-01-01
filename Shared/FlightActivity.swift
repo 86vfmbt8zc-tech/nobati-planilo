@@ -26,3 +26,13 @@ struct ReadActivity: ActivityAttributes, Hashable {
     static let steps = 5
     var began: Date
 }
+
+/// حافلة أو قطار تتابعه: كم بقي على محطتك
+struct RideActivity: ActivityAttributes, Hashable {
+    struct ContentState: Codable, Hashable { var stop: String; var goal: Date; var late = 0 }
+    var line: String                // فارغ للقطار
+    var rail: Bool
+    var color: String
+    var to: String
+    var began: Date
+}
