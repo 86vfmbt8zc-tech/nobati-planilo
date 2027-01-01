@@ -28,7 +28,7 @@ enum Led {
         let s = t as NSString, room = CGSize(width: CGFloat(cols) - 2, height: 400)
         func box(_ z: CGFloat) -> CGSize { s.boundingRect(with: room, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: ask(z), context: nil).size }
         var z = size
-        while z > 7, s.size(withAttributes: ask(z)).width > room.width { z -= 0.5 }
+        while z > 7, s.size(withAttributes: ask(z)).width > room.width || t.contains("\n") && box(z).height > CGFloat(rows) + 3 { z -= 0.5 }
         if z < 15 {
             var two: CGFloat = 16
             while two > z, box(two).height > CGFloat(rows) + 3 || box(two).width > room.width { two -= 0.5 }
@@ -116,7 +116,7 @@ struct StationSign: View {
             shown = 0
             withAnimation(.linear(duration: 0.24)) { shown = 1 }
         }
-        .accessibilityElement().accessibilityLabel(text)
+        .accessibilityElement().accessibilityLabel(text.replacingOccurrences(of: "\n", with: " "))
     }
 
     private struct Board: View, Animatable {

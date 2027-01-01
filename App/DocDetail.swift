@@ -107,7 +107,7 @@ struct DocDetail: View {
                 .offset(y: up ? fall : from.minY - bar - (back ? 0 : lift))
                 VStack(spacing: 0) {
                     // لوحة المحطة معلّقة من البطاقة، مقفلة ومفتوحة
-                    if rides { StationSign(text: board.0, sign: board.1, color: board.2).frame(width: width).offset(y: up ? 0 : -60).opacity(up ? 1 : 0) }
+                    if rides { StationSign(text: board.0, sign: board.1, color: board.2).frame(width: width).offset(y: up ? 0 : from.minY - bar - 60) }
                     below
                 }
                 .zIndex(-1)         // اللوحة تنزل من خلف البطاقة
@@ -176,7 +176,10 @@ struct DocDetail: View {
         case .shut: return failed ? (L("المس للمحاولة مرة أخرى"), .no, Led.red) : doc.sensitive && !back ? (L("المس لفتح %@ بوجهك", doc.kind.short), .tram, Led.amber) : (doc.name, .tram, Led.amber)
         case .asking: return (L("انظر إلى الهاتف"), .face(0), Led.amber)
         case .done, .ready: return (L("تفضّل"), .go, Led.green)
-        case .open: return (doc.validity?.text ?? (doc.pass?.kind.isEmpty == false ? doc.ride.line : doc.name), .tram, doc.validity?.warn == true ? Led.red : Led.amber)
+        case .open:
+            // سطران متوازنان: الكلمة، ثم التاريخ وحده
+            if let v = doc.validity { return (v.warn ? v.text : doc.expiry.map { L("الصلاحية حتى %@", "\n" + dateText($0)) } ?? v.text, .tram, v.warn ? Led.red : Led.amber) }
+            return (doc.pass?.kind.isEmpty == false ? doc.ride.line.replacingOccurrences(of: "، ", with: "\n") : doc.name, .tram, Led.amber)
         }
     }
     private var light: StationGate.Light { step == .asking ? .look : step == .done || step == .ready || step == .open ? .go : failed ? .no : .wait }
@@ -530,7 +533,7 @@ struct DocDetail: View {
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
         } else if rides {
             VStack(spacing: 14) {
-                StationGate(light: light).frame(width: width).offset(y: up ? 0 : 260)
+                StationGate(light: light).frame(width: width).offset(y: up ? 0 : from.minY - bar)
                     .overlay(alignment: .top) {
                         if let note { Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 90) }
                     }
