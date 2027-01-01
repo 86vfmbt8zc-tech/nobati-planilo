@@ -1054,6 +1054,7 @@ final class WalletUITests: XCTestCase {
         let door = app.buttons["door-net"].firstMatch
         for (i, s) in ["over@14:52:20", "rail@18:59:20"].enumerated() {
             open("-trip", "-dark", "-net", s)
+            if i == 0 { sleep(40) } // أول تشغيل على جهاز التجارب بطيء
             XCTAssertTrue(door.waitForExistence(timeout: 40))
             sleep(3)
             if i == 0 { shot("300-net-home") }

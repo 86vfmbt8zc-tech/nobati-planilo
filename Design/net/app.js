@@ -145,7 +145,7 @@ function step(dt) { const ms = now(); L.ease(dt, ms); const c = clock(ms), act =
   for (const f of fleet.values()) { const me = sel?.id === f.t[0], q = f.rail && f.g?.visible ? f.g.userData.cars[1].position : f.pos; f.e.classList.toggle('me', me); put(f, q.x, q.y + (f.rail ? 4.9 : 3.7) * big, q.z, me ? 1 : sel && V.dist < 300 && q.distanceTo(cam.position) > 420 ? 0 : 1, -5); if (f.o > 0 && (n % 4 === 0 || O.hand)) { const a = L.pt(L.way(f.t[2]), f.s + Math.max(12, V.dist * .03)), b = L.pt(L.way(f.t[2]), f.s - 4); va.set(a[0], q.y, a[1]).project(cam); vb.set(b[0], q.y, b[1]).project(cam); const g = Math.atan2((va.x - vb.x) * W, (va.y - vb.y) * H); if (f.g_ === undefined || Math.abs(wrap(g - f.g_)) > .03) { f.g_ = g; f.ar.style.transform = `rotate(${g.toFixed(2)}rad)` } } }
   const near_ = V.dist < 1500; for (const g of groups.values()) { const d = near_ ? Math.hypot(g.x - V.x, g.z - V.z) : 1e9; put(g, g.x, g.y + 3.2, g.z, near_ && d < V.dist * 1.1 + 60 ? (V.dist > 900 ? clamp((1500 - V.dist) / 500) : 1) : 0) ; if (near_) g.e.classList.toggle('dotty', V.dist > 620) }
   const want = V.dist > 15000 ? 3 : V.dist > 9000 ? 7 : 12; for (const g of towns.values()) if (g.e) put(g, g.x, at(g.x, g.z) + 30 + V.dist * .004, g.z, V.dist > 1100 && (g.rank < want || (g.town === 'سبوندينيا' && V.dist < 15000)) ? clamp((V.dist - 1100) / 400) : 0)
-  if (ms - stripAt > 900) { stripAt = ms; road() }
+  if (Math.abs(ms - stripAt) > 900) { stripAt = ms; road() }
   // أبطأ من اللازم: نخفف الدقة قليلًا
   if (!O.hand && n > 120) { slow = slow * .97 + dt * .03; if (slow > .030 && dpr > 1.3) { dpr = Math.max(1.3, dpr - .25); slow = .018; size() } }
   return done && !land.wait.length && !land.busy }
