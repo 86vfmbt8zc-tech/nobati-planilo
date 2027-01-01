@@ -564,12 +564,7 @@ final class WalletUITests: XCTestCase {
         sleep(6)
         shot("191-sky-ground")
         app.buttons["إغلاق"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 10))
-        sleep(1)
-        app.buttons["door-ticket"].tap()
-        XCTAssertTrue(app.buttons["sky-card"].waitForExistence(timeout: 30))      // انفتحت التذكرة، وتحتها أبوابها
-        sleep(2)
-        shot("192-door-ticket")
+        XCTAssertTrue(app.buttons["door-net"].waitForExistence(timeout: 10))
         open("-trip", "-fly")
         XCTAssertTrue(app.buttons["travel-bar"].waitForExistence(timeout: 25))
         app.buttons["travel-bar"].tap()
@@ -1054,6 +1049,30 @@ final class WalletUITests: XCTestCase {
     }
 
     /// بطاقة المواصلات في آخر القائمة: أغلفتها الأربعة، وما تحت كل واحد وهو مقفل، ثم تبادلها وحدها
+    /// خريطة الحافلات والقطارات: من مربعها في أول شاشة، ومن بطاقة المواصلات
+    func test9Net() {
+        let door = app.buttons["door-net"].firstMatch
+        for (i, s) in ["train@14:51:30", "rail@18:59:20", "bus@14:04:30", "town@11:00:00", "plan@14:40:00", "over@15:20:00"].enumerated() {
+            open("-trip", "-dark", "-net", s)
+            XCTAssertTrue(door.waitForExistence(timeout: 40))
+            sleep(3)
+            if i == 0 { shot("300-net-home") }
+            door.tap()
+            XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 40))
+            sleep(i == 0 ? 2 : 1)
+            if i == 0 { shot("301-net-start") }
+            sleep(38)
+            shot("31\(i)-net-" + s.prefix(while: { $0 != "@" }))
+            sleep(4)
+            shot("32\(i)-net-" + s.prefix(while: { $0 != "@" }))
+        }
+        // الإغلاق يرجع إلى أول شاشة
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.087, dy: 0.093)).tap()
+        sleep(3)
+        XCTAssertTrue(door.isHittable)
+        shot("330-net-back")
+    }
+
     func test9Station() {
         let tram = app.buttons["card-transit"].firstMatch
         for k in 0..<5 {
@@ -1158,7 +1177,7 @@ final class WalletUITests: XCTestCase {
     func test9Air() {
         for n in 1...6 {
             open("-air=\(n)", "-few", "-moving")
-            let door = app.buttons["door-ticket"].firstMatch
+            let door = app.buttons["card-ticket"].firstMatch
             XCTAssertTrue(door.waitForExistence(timeout: 40))
             app.swipeUp()
             sleep(2)
@@ -1201,7 +1220,7 @@ final class WalletUITests: XCTestCase {
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
     func test9Rail() {
         open("-trip")
-        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.buttons["door-net"].waitForExistence(timeout: 25))
         sleep(3)
         app.swipeUp()
         sleep(1)
@@ -1236,13 +1255,13 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("166-rail-hers")
         open("-trip")
-        XCTAssertTrue(app.buttons["door-ticket"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.buttons["door-net"].waitForExistence(timeout: 25))
         sleep(2)
         app.swipeUp()
         sleep(1)
         shot("167-rail-cards")
         app.swipeDown()
-        app.buttons["door-ticket"].tap()
+        app.buttons["travel-bar"].tap()
         let there = app.buttons["الذهاب"].firstMatch
         XCTAssertTrue(there.waitForExistence(timeout: 25))
         XCTAssertTrue(there.isSelected)

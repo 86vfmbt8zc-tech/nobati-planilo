@@ -18,6 +18,17 @@ final class KhaznaTests: XCTestCase {
     }
 
     /// بطاقة المواصلات: غلافها، وقراءتها من صورتها، وشريحتها، وصفحتها المرسومة
+    /// الخريطة: ملفاتها كلها في التطبيق، وكلماتها مترجمة
+    @MainActor func testNet() throws {
+        for (n, e, least) in [("net", "html", 9_000), ("net", "js", 500_000), ("lines", "json", 400_000), ("town", "json", 1_500_000), ("relief", "bin", 1_000_000)] {
+            let u = try XCTUnwrap(Bundle.main.url(forResource: n, withExtension: e), n)
+            XCTAssertGreaterThan(try Data(contentsOf: u).count, least, n)
+        }
+        let j = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "lines", withExtension: "json")))) as? [String: Any])
+        XCTAssertGreaterThan((j["trips"] as? [Any])?.count ?? 0, 300)
+        XCTAssertNotNil(UIImage(named: "NetDoor"))
+        XCTAssertGreaterThan(NetMap.words.count, 60)
+    }
     @MainActor func testTransit() throws {
         var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000")
         // أغلفتها الأربعة تتبادل وحدها، إلا إن ثبّتَّ واحدًا
@@ -35,6 +46,11 @@ final class KhaznaTests: XCTestCase {
         let r = DocReader.parse(["südtirolmobil Pass", "Nr. 1234 5678 9012", "MARIO ESEMPIO"], hint: nil)
         XCTAssertEqual(r.kind, .transit)
         XCTAssertEqual(r.number.filter(\.isNumber), "123456789012")
+        // رقم الشركة الضريبي ليس رقم البطاقة
+        XCTAssertTrue(DocReader.taxed("99999990213"))
+        XCTAssertFalse(DocReader.taxed("123456789012"))
+        XCTAssertEqual(DocReader.parse(["südtirolmobil Pass", "99999990213", "1234 5678 9012", "MARIO ESEMPIO"], hint: nil).number.filter(\.isNumber), "123456789012")
+        XCTAssertEqual(DocReader.parse(["südtirolmobil Pass", "MwSt.Nr. 99999990213", "MARIO ESEMPIO"], hint: nil).number, "")
         XCTAssertNotEqual(DocReader.kind("Reisepass Passaporto"), .transit)
         // «وثيقة» ألبستها غلاف المواصلات تصير بطاقة مواصلات، وغيرها لا يتبدّل
         var o = Doc(kind: .other, title: "وثيقة")

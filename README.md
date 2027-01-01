@@ -12,3 +12,4 @@ XcodeGen ثم GitHub Actions. الناتج IPA غير موقّع.
 - Sea: NASA Blue Marble, NASA EOSDIS GIBS.
 - Train ticket, tracks from above: fields from Sentinel-2 cloudless (EOX, as above), blurred and recoloured; the rest is drawn in `Design/rail/`.
 - Coastlines for blending: Natural Earth. Airport building: © OpenStreetMap contributors.
+- خريطة المواصلات: الجدول ومواقع الحافلات من STA عبر Open Data Hub (CC0)، والصور الجوية من مقاطعة بولزانو (Orthofoto 2023، geoservices.buergernetz.bz.it)، والشوارع والبنايات من OpenStreetMap (ODbL)، والارتفاعات من Terrain Tiles (Mapzen/AWS)، والرسم بمكتبة three.js (MIT).

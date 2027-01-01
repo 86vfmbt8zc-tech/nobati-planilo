@@ -85,10 +85,10 @@ extension DocReader {
             for (i, l) in lines.enumerated() {
                 guard let m = l.firstMatch(of: label) else { continue }
                 let here = String(l[m.range.upperBound...])
-                if let n = code(here) ?? (i + 1 < lines.count ? code(lines[i + 1]) : nil) { r.number = n; break }
+                if let n = code(here) ?? (i + 1 < lines.count ? code(lines[i + 1]) : nil), !(k == .transit && taxed(n)) { r.number = n; break }
             }
         }
-        if r.number.isEmpty, k == .transit, let m = text.firstMatch(of: #/(?:^|[^\d.\/])(\d[\d ]{6,18}\d)(?![\d.\/])/#) { r.number = String(m.1) }
+        if r.number.isEmpty, k == .transit, let m = text.matches(of: #/(?:^|[^\d.\/])(\d[\d ]{6,18}\d)(?![\d.\/])/#).first(where: { !taxed(String($0.1), after: text[..<$0.range.lowerBound]) }) { r.number = String(m.1) }
         if r.number.isEmpty, k == .identity, let m = text.firstMatch(of: #/\b\d{8}\b/#) { r.number = String(m.0) }
         return r
     }
@@ -146,6 +146,14 @@ extension DocReader {
 
     /// كلام قليل كما على البطاقات، لا ورقة كاملة
     static func brief(_ t: String) -> Bool { t.split { $0.isWhitespace }.count < 110 }
+    /// الرقم الضريبي للشركة مطبوع على البطاقة أيضًا، وليس رقمها: أحد عشر رقمًا، فيها رمز المقاطعة، وآخرها رقم تحقق
+    static func taxed(_ n: String, after: Substring = "") -> Bool {
+        let near = after.suffix(26).lowercased()
+        if ["iva", "mwst", "vat", "c.f.", "cod. fisc", "steuer"].contains(where: near.contains) { return true }
+        let d = n.compactMap(\.wholeNumberValue)
+        guard d.count == 11, 1...121 ~= d[7] * 100 + d[8] * 10 + d[9] else { return false }
+        return d.enumerated().reduce(0) { s, e in let v = e.offset % 2 == 1 ? e.element * 2 : e.element; return s + (v > 9 ? v - 9 : v) } % 10 == 0
+    }
     /// ما يصلح اسمًا لوثيقة: ورقة تقول «with passport number …» في جملة، أو فيها خانة «رقم الجواز»، ليست جوازًا.
     /// field: نقبل الخانة أيضًا، لبطاقة لم يُقرأ منها إلا هي
     static func names(_ t: String, field: Bool = false) -> String {

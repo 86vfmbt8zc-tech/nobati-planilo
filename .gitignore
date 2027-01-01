@@ -3,3 +3,5 @@ App/Info.plist
 Widget/Info.plist
 art/
 .DS_Store
+Design/net/node_modules
+__pycache__

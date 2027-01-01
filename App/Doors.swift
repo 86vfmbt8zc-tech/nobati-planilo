@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// أبواب السفر الظاهرة من أول شاشة: تذكرتك، وطريقك في المطار، والطائرة فوق الأرض. كل واحد بلمسة
+/// أبواب السفر الظاهرة من أول شاشة: المواصلات، وطريقك في المطار، والطائرة فوق الأرض. كل واحد بلمسة
 struct TravelDoors: View {
     let up: Upcoming
-    /// في صفحة السفرة التذكرة فوقها أصلًا، فلا نكررها
-    var ticket: (() -> Void)?
+    /// في أول شاشة: المواصلات معها. التذاكر نفسها في القائمة تحتها
+    var home = false
     var high: CGFloat = 96
     @ObservedObject private var day = FlightDay.shared
-    @ObservedObject private var vault = Vault.shared
-    private var ink: TicketInk { vault.docs.first { $0.id == up.doc }?.ink ?? .royal }
     @State private var open: Place?
     @State private var spots = Spots()
 
@@ -20,12 +18,12 @@ struct TravelDoors: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if let ticket { tile(L("تذكرتي"), L("رمز الصعود"), "door-ticket", ticket) { code } }
+            if home { NetDoor(high: high) }
             if Terminal.has(up.flight.from), up.flight.depart.map({ $0 > Date() }) ?? true, !air {
-                tile(L("المطار"), state.gate.isEmpty ? L("طريقك إلى البوابة") : L("البوابة %@", ltr(digits(state.gate))), ticket == nil ? "airport-map" : "door-airport") { go(.airport) } art: { hall }
+                tile(L("المطار"), state.gate.isEmpty ? L("طريقك إلى البوابة") : L("البوابة %@", ltr(digits(state.gate))), home ? "door-airport" : "airport-map") { go(.airport) } art: { hall }
             }
             if let w = up.flight.way {
-                tile(L("الطائرة"), air ? left(w) : L("أين هي فوق الأرض"), ticket == nil ? "sky-card" : "door-sky") { go(.sky) } art: {
+                tile(L("الطائرة"), air ? left(w) : L("أين هي فوق الأرض"), home ? "door-sky" : "sky-card") { go(.sky) } art: {
                     EarthShot(way: w, done: air ? day.live.place(up)?.done : nil, foot: high * 0.42)
                 }
             }
@@ -55,14 +53,6 @@ struct TravelDoors: View {
     }
 
     private func left(_ w: Airway) -> String { day.live.place(up).map { L("بقي %@", minutesText(max(1, Int((w.air - $0.minute).rounded(.up))))) } ?? L("في الجو") }
-
-    private var code: some View {
-        ZStack {
-            ink.halo
-            Guilloche(color: ink.line.opacity(0.34), petals: 11)
-            Image(systemName: "qrcode").font(.system(size: high * 0.34, weight: .medium)).foregroundStyle(ink.text).padding(.bottom, high * 0.36)
-        }
-    }
 
     private func tile<A: View>(_ title: String, _ line: String, _ id: String, _ go: @escaping () -> Void, @ViewBuilder art: @escaping () -> A) -> some View {
         Button { tap(.light); go() } label: {

@@ -162,9 +162,11 @@ struct WalletView: View {
                     VStack(spacing: 10) {
                         TravelBar(doc: t) { sheet = .trip(t.id) }
                         // التذكرة والمطار والطائرة أمامك من أول شاشة
-                        if let u = FlightDay.shared.current(t)?.with(vault.docs) { TravelDoors(up: u, ticket: { jump(t) }) }
+                        if let u = FlightDay.shared.current(t)?.with(vault.docs) { TravelDoors(up: u, home: true) }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
+                } else if vault.docs.contains(where: { $0.kind == .transit }) {
+                    NetDoor(high: 104).padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
                 if let f = inbox.fresh(vault.docs).first {
                     MailBar(found: f, pass: vault.docs.contains { $0.same(as: f.doc) }, more: inbox.fresh(vault.docs).count - 1, open: { sheet = .mail }, hide: { withAnimation { inbox.hide(f) } })
