@@ -1235,7 +1235,7 @@ struct Unseal<Back: View>: View, Animatable {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .opacity(1 - smooth(0.66, 0.97, p))
-            case .streak, .titan, .summit, .aurora:
+            case .transit, .streak, .titan, .summit, .aurora:
                 // ضوء يعبرها فيكشف صفحتها وراءه
                 let t = smooth(0.02, 0.92, p), at = 1.12 * t - 0.06
                 face.mask { SoftEdge(at: at, soft: 0.10) }
