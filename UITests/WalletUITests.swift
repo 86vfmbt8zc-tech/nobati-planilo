@@ -1001,6 +1001,7 @@ final class WalletUITests: XCTestCase {
         let number = app.textFields["الرقم"]
         XCTAssertTrue(number.waitForExistence(timeout: 10))
         number.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 8) { number.tap(); sleep(2) }
         number.typeText("0000 0000 0000")
         shot("281-ride-form")
         app.buttons["حفظ"].tap()

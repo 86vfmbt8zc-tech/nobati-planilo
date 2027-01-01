@@ -108,13 +108,13 @@ struct StationSign: View {
                     .frame(width: Self.W, height: Self.H)
                     .scaleEffect(g.size.width / Self.W, anchor: .topLeading)
             }
-            .environment(\.layoutDirection, .leftToRight)
         }
+        .environment(\.layoutDirection, .leftToRight)
         .aspectRatio(Self.W / Self.H, contentMode: .fit)
         .onChange(of: text) { _, _ in
             guard !calm, !Demo.still else { return }
             shown = 0
-            withAnimation(.linear(duration: 0.34)) { shown = 1 }
+            withAnimation(.linear(duration: 0.24)) { shown = 1 }
         }
         .accessibilityElement().accessibilityLabel(text)
     }
@@ -126,6 +126,7 @@ struct StationSign: View {
         var shown: CGFloat
         var animatableData: CGFloat { get { shown } set { shown = newValue } }
         @Environment(\.colorScheme) private var scheme
+        private static let off = Led.Bits(cols: 142, rows: 32, on: [Bool](repeating: false, count: 142 * 32))
         var body: some View {
             let dark = scheme == .dark, rtl = Lingo.arabic
             Canvas { g, _ in
@@ -138,8 +139,10 @@ struct StationSign: View {
                 let p: CGFloat = 2.36, left = (361 - 142 * p) / 2, top = 66 - 16 * p
                 let word = Led.bits(text, cols: 112, rows: 32, size: 25), mark = Led.sign(sign)
                 let wx = rtl ? left : left + 30 * p, mx = rtl ? left + 120 * p : left
-                Led.draw(g, word, at: CGPoint(x: wx, y: top), pitch: p, color: color, faint: 0.055, shown: shown, fromRight: rtl)
-                Led.draw(g, mark, at: CGPoint(x: mx, y: top + 5 * p), pitch: p, color: color, faint: 0.055)
+                // شبكة واحدة من النقاط المطفأة، ثم ما يضيء فوقها
+                Led.draw(g, Self.off, at: CGPoint(x: left, y: top), pitch: p, color: .clear, faint: 0.055)
+                Led.draw(g, word, at: CGPoint(x: wx, y: top), pitch: p, color: color, faint: 0, shown: shown, fromRight: rtl)
+                Led.draw(g, mark, at: CGPoint(x: mx, y: top + 5 * p), pitch: p, color: color, faint: 0)
             }
         }
     }
@@ -162,8 +165,8 @@ struct StationGate: View {
             Scene(light: light, come: come, open: open, scan: scan ? 1 : 0)
                 .frame(width: Self.W, height: Self.H)
                 .scaleEffect(g.size.width / Self.W, anchor: .topLeading)
-                .environment(\.layoutDirection, .leftToRight)
         }
+        .environment(\.layoutDirection, .leftToRight)
         .aspectRatio(Self.W / Self.H, contentMode: .fit)
         .onChange(of: light, initial: true) { _, l in move(l) }
         .accessibilityHidden(true)

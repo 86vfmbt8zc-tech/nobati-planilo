@@ -164,7 +164,7 @@ struct GuiseFace: View {
     private var warn: Bool { doc.validity?.warn == true }
     private var year: String { digits(Calendar(identifier: .gregorian).component(.year, from: doc.dated ?? doc.added)) }
     /// السطر الأخير: الصلاحية إن كانت لها، وإلا تاريخها
-    private var when: String { doc.validity?.text ?? (doc.kind == .transit ? doc.pass?.kind.isEmpty == false ? doc.ride.line : doc.ride.network : nil) ?? dateText(doc.dated ?? doc.added) }
+    private var when: String { doc.validity?.text ?? (doc.kind == .transit ? doc.pass?.kind.isEmpty == false ? doc.ride.line : "" : nil) ?? dateText(doc.dated ?? doc.added) }
     private var facts: [(String, String)] {
         var l: [(String, String)] = []
         if !doc.holder.isEmpty { l.append((L("الاسم"), doc.holder)) }

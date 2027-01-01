@@ -200,11 +200,11 @@ struct TransitPanel: View {
             HStack(spacing: 13) {
                 node("questionmark")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("أي بطاقة عندك؟")).fontWeight(.semibold).foregroundStyle(.primary)
-                    Text(L("اختر نوعها فنقول لك متى تقرّبها من الجهاز")).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(L("أي بطاقة عندك؟")).fontWeight(.semibold).foregroundStyle(Color.primary)
+                    Text(L("اختر نوعها فنقول لك متى تقرّبها من الجهاز")).font(.footnote).foregroundStyle(Color.secondary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel))
             }
             .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
             .background(alignment: .leading) { Line(last: true) }

@@ -651,7 +651,7 @@ struct DocDetail: View {
                 .accessibilityLabel(L("الصورة الشخصية"))
             VStack(alignment: .leading, spacing: 4) {
                 Text(doc.holder.isEmpty ? doc.name : doc.holder).font(.title3.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                Text(doc.nation != nil ? doc.formal : doc.country.isEmpty ? doc.kind.name : L("%1$@، %2$@", doc.kind.name, doc.country)).font(.subheadline).foregroundStyle(.secondary)
+                Text(rides ? doc.ride.network : doc.nation != nil ? doc.formal : doc.country.isEmpty ? doc.kind.name : L("%1$@، %2$@", doc.kind.name, doc.country)).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
