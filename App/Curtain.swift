@@ -109,6 +109,9 @@ private final class Doors: UIViewController {
             eagle.contentMode = .scaleAspectFit
             eagle.frame = CGRect(x: (s.width - crest) / 2 - x, y: (s.height - crest) / 2, width: crest, height: crest)
             leaf.addSubview(cloth)
+            let glow = Fade([UIColor(red: 1, green: 0.42, blue: 0.3, alpha: 0.2), UIColor(red: 0.3, green: 0, blue: 0, alpha: 0), UIColor(red: 0.05, green: 0, blue: 0, alpha: 0.5)], from: CGPoint(x: 0.5, y: 0.5), to: CGPoint(x: 1.35, y: 1.12), round: true)
+            glow.frame = cloth.frame
+            leaf.addSubview(glow)
             leaf.addSubview(eagle)
             leaves.append((leaf, eagle, x))
             // حافة ذهبية ينزل فيها الضوء، وظل يقع على ما ينكشف
@@ -185,19 +188,35 @@ private final class Doors: UIViewController {
             self.right.transform = CGAffineTransform(translationX: far, y: 0)
         }
         part.addCompletion { _ in done() }
-        light.startAnimation()
-        part.startAnimation(afterDelay: 0.12 * pace)
-        UIView.animate(withDuration: 0.16 * pace, delay: 0.14 * pace) { self.shades.forEach { $0.alpha = 1 } }
-        Task { try? await Task.sleep(for: .seconds(0.13 * pace)); tap(.soft) }
+        for l in leaves { shine(l.view, l.eagle, 0.46 * pace) }
+        light.startAnimation(afterDelay: 0.16 * pace)
+        part.startAnimation(afterDelay: 0.28 * pace)
+        UIView.animate(withDuration: 0.16 * pace, delay: 0.30 * pace) { self.shades.forEach { $0.alpha = 1 } }
+        Task { try? await Task.sleep(for: .seconds(0.28 * pace)); tap(.soft) }
+    }
+
+    /// خط ضوء مائل يقطع الذهب من طرف إلى طرف، ولا يلمس القماش
+    private func shine(_ leaf: UIView, _ eagle: UIView, _ time: Double) {
+        let gold = UIView(frame: eagle.frame), m = UIImageView(image: UIImage(named: "Crest"))
+        m.frame = gold.bounds
+        m.contentMode = .scaleAspectFit
+        gold.mask = m
+        let w = gold.bounds.width, none = UIColor.white.withAlphaComponent(0)
+        let ray = Fade([none, UIColor(red: 1, green: 0.97, blue: 0.84, alpha: 0.9), none], from: CGPoint(x: 0, y: 0.35), to: CGPoint(x: 1, y: 0.65))
+        ray.frame = CGRect(x: -w * 0.55, y: 0, width: w * 0.5, height: gold.bounds.height)
+        gold.addSubview(ray)
+        leaf.insertSubview(gold, aboveSubview: eagle)
+        UIView.animate(withDuration: time, delay: 0, options: .curveEaseInOut) { ray.frame.origin.x = w * 1.05 } completion: { _ in gold.removeFromSuperview() }
     }
 
     /// تدرّج لوني يتمدد مع إطاره
     private final class Fade: UIView {
         override class var layerClass: AnyClass { CAGradientLayer.self }
-        init(_ colors: [UIColor], from: CGPoint, to: CGPoint) {
+        init(_ colors: [UIColor], from: CGPoint, to: CGPoint, round: Bool = false) {
             super.init(frame: .zero)
             guard let g = layer as? CAGradientLayer else { return }
             g.colors = colors.map(\.cgColor)
+            if round { g.type = .radial }
             g.startPoint = from
             g.endPoint = to
         }
@@ -205,7 +224,7 @@ private final class Doors: UIViewController {
     }
 }
 
-/// ما يُطبع على الباب: إطار وخطوط رفيعة كصفحات الوثائق، وتحت الشعار ختم الوزارة وكلامها. الوزارة من خيال صاحب التطبيق
+/// ما يُطبع على الباب: إطار ذهبي، وفوق الشعار ختم الوزارة واسمها، وتحته اسم السجل. الوزارة من خيال صاحب التطبيق
 private struct Print {
     let key: String
     let lines: UIImage, words: UIImage
@@ -232,73 +251,38 @@ private struct Print {
                 c.setStrokeColor(UIColor(red: 0.96, green: 0.84, blue: 0.55, alpha: alpha).cgColor)
             }
             c.setLineJoin(.round)
-            c.saveGState()
-            c.addPath(UIBezierPath(roundedRect: page.insetBy(dx: 5, dy: 5), cornerRadius: 23).cgPath)
-            c.clip()
-            // الوردة: أمواج متشابكة بين حدّين
-            let r = Double(s.width) / 2, cx = Double(s.width) / 2, cy = Double(s.height) / 2
-            func ring(_ count: Int, _ mid: Double, _ wob: Double, _ amp: Double, _ more: Double, _ waves: Double, _ lobes: Double) {
-                for j in 0..<count {
-                    let shift = Double(j) / Double(count) * 2 * .pi
-                    var p: [CGPoint] = []
-                    p.reserveCapacity(961)
-                    for i in 0...960 {
-                        let t = Double(i) / 960 * 2 * .pi, w = cos(lobes * t)
-                        let q = r * (mid + wob * w + (amp + more * w) * sin(waves * t + shift))
-                        p.append(CGPoint(x: cx + q * cos(t), y: cy + q * sin(t)))
-                    }
-                    c.addLines(between: p)
-                    c.strokePath()
-                }
-            }
-            ink(0.45, 0.26)
-            ring(16, 1.02, 0.035, 0.125, 0.045, 48, 10)
-            ink(0.4, 0.2)
-            ring(12, 0.815, 0, 0.04, 0, 60, 1)
-            // أمواج أعلى الصفحة وأسفلها، تخفّ كلما اقتربت من الوسط
-            for (edge, way) in [(Double(page.minY), 1.0), (Double(page.maxY), -1.0)] {
-                for j in 0..<26 {
-                    let e = Double(j) / 25
-                    ink(0.45, 0.26 * pow(1 - e, 1.1) + 0.02)
-                    c.addLines(between: stride(from: 0, through: Double(s.width), by: 3).map { x in
-                        let u = x / Double(s.width) * 2 * .pi
-                        let rise = 6 + 118 * e + (4 + 12 * e) * sin(2 * u + e * 3.2) + 5 * sin(5 * u - e * 4.4)
-                        return CGPoint(x: x, y: edge + way * rise)
-                    })
-                    c.strokePath()
-                }
-            }
-            c.restoreGState()
             ink(1.2, 0.85)
             c.addPath(UIBezierPath(roundedRect: page, cornerRadius: 28).cgPath)
             c.strokePath()
             ink(0.5, 0.45)
             c.addPath(UIBezierPath(roundedRect: page.insetBy(dx: 4.5, dy: 4.5), cornerRadius: 23.5).cgPath)
             c.strokePath()
+            // أعلى الغلاف: ختم الوزارة واسمها
+            let seal: CGFloat = s.height < 740 ? 40 : 54, y = page.minY + (s.height < 740 ? 16 : 30)
+            UIImage(named: "Ministry")?.draw(in: CGRect(x: (s.width - seal) / 2, y: y, width: seal, height: seal))
+            print(L("وزارة البرمجة والتعريب"), .systemFont(ofSize: 17, weight: .semibold), 1).draw(with: CGRect(x: 30, y: y + seal + 7, width: s.width - 60, height: 60), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
         }
     }
-
-    private static func words(_ s: CGSize, _ page: CGRect) -> (UIImage, CGRect) {
+    private static func print(_ t: String, _ f: UIFont, _ alpha: CGFloat) -> NSAttributedString {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         style.baseWritingDirection = Lingo.arabic ? .rightToLeft : .leftToRight
-        func text(_ t: String, _ f: UIFont, _ alpha: CGFloat) -> NSAttributedString {
-            NSAttributedString(string: t, attributes: [.font: f, .paragraphStyle: style, .foregroundColor: UIColor(red: 0.94, green: 0.83, blue: 0.56, alpha: alpha)])
-        }
-        let rows = [text(L("وزارة البرمجة والتعريب"), .systemFont(ofSize: 18, weight: .semibold), 1),
-                    text(L("سجل الوثائق الشخصية"), .systemFont(ofSize: 14, weight: .medium), 0.92),
-                    text(L("ما في هذا السجل ملك لصاحبه، ولا يطّلع عليه أحد إلا بإذنه"), .systemFont(ofSize: 11.5), 0.78)]
+        return NSAttributedString(string: t, attributes: [.font: f, .paragraphStyle: style, .foregroundColor: UIColor(red: 0.94, green: 0.83, blue: 0.56, alpha: alpha)])
+    }
+
+    private static func words(_ s: CGSize, _ page: CGRect) -> (UIImage, CGRect) {
+        let rows = [print(L("سجل الوثائق الشخصية"), .systemFont(ofSize: 23, weight: .semibold), 1),
+                    print(L("ما في هذا السجل ملك لصاحبه، ولا يطّلع عليه أحد إلا بإذنه"), .systemFont(ofSize: 12), 0.8)]
         let wide = page.width - 40, how: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
         let tall = rows.map { ceil($0.boundingRect(with: CGSize(width: wide, height: 200), options: how, context: nil).height) }
-        let seal: CGFloat = s.height < 740 ? 48 : 80, height = seal + 6 + tall.reduce(0, +) + 4
+        let height = tall.reduce(0, +) + 10
         let image = draw(CGSize(width: wide, height: height)) { _ in
-            UIImage(named: "Ministry")?.draw(in: CGRect(x: (wide - seal) / 2, y: 0, width: seal, height: seal))
-            var y = seal + 6
+            var y: CGFloat = 0
             for (r, h) in zip(rows, tall) {
                 r.draw(with: CGRect(x: 0, y: y, width: wide, height: h), options: how, context: nil)
-                y += h + 2
+                y += h + 7
             }
         }
-        return (image, CGRect(x: (s.width - wide) / 2, y: page.maxY - 20 - height, width: wide, height: height))
+        return (image, CGRect(x: (s.width - wide) / 2, y: page.maxY - 30 - height, width: wide, height: height))
     }
 }

@@ -13,3 +13,4 @@ XcodeGen ثم GitHub Actions. الناتج IPA غير موقّع.
 - Train ticket, tracks from above: fields from Sentinel-2 cloudless (EOX, as above), blurred and recoloured; the rest is drawn in `Design/rail/`.
 - Coastlines for blending: Natural Earth. Airport building: © OpenStreetMap contributors.
 - خريطة المواصلات: الجدول ومواقع الحافلات من STA عبر Open Data Hub (CC0)، والصور الجوية وارتفاعات الأرض والبنايات والأشجار المقيسة بالليزر من مقاطعة بولزانو (Orthofoto 2023 وLiDAR، geoservices.buergernetz.bz.it)، والشوارع والبنايات وألوان الأرض من OpenStreetMap (ODbL)، والارتفاعات من Terrain Tiles (Mapzen/AWS)، والرسم بمكتبة three.js (MIT).
+- الأماكن ومواعيدها وممرات المشاة: © مساهمو خريطة الشارع المفتوحة (ODbL). المروحيات: بث adsb.lol وadsb.fi المفتوح (ODbL)، ويظهر منه الإسعاف والشرطة والإطفاء وحدهم. حركة السيارات في الشارع للعرض.

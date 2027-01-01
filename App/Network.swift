@@ -33,8 +33,11 @@ struct NetMap: View {
     }
 
     private func hear(_ o: [String: Any]) {
-        if o["tap"] != nil { tap(.light) }
-        if o["close"] != nil { if let leave { leave() } else { dismiss() } }
+        if let t = o["tap"] { NetTouch.play(t as? String) }
+        if o["close"] != nil {
+            if let shot = o["shot"] as? String { NetShot.shared.take(shot) }
+            if let leave { leave() } else { dismiss() }
+        }
         if o["buy"] != nil { shop = true }
         if o["ticket"] != nil { adding = true }
         if o["locate"] != nil { here.ask() }
@@ -55,6 +58,102 @@ struct NetMap: View {
     /// ما تكتبه الصفحة، بلغة التطبيق
     static var words: [String: String] {
         [
+            "%@ كم": L("%@ كم"),
+            "%@ مشيًا منه": L("%@ مشيًا منه"),
+            "أظهرها على الخريطة": L("أظهرها على الخريطة"),
+            "أقرب موقف: %@": L("أقرب موقف: %@"),
+            "أماكن": L("أماكن"),
+            "أمامه": L("أمامه"),
+            "إدارة": L("إدارة"),
+            "إسعاف": L("إسعاف"),
+            "إطفاء": L("إطفاء"),
+            "إطلالة": L("إطلالة"),
+            "الأماكن": L("الأماكن"),
+            "القادمة %@": L("القادمة %@"),
+            "المروحيات": L("المروحيات"),
+            "المس لإخفائها": L("المس لإخفائها"),
+            "المكان في البلدة نفسها.": L("المكان في البلدة نفسها."),
+            "المواعيد من خريطة الشارع المفتوحة، وقد تتغيّر.": L("المواعيد من خريطة الشارع المفتوحة، وقد تتغيّر."),
+            "اليوم عطلة، قد يكون مغلقًا": L("اليوم عطلة، قد يكون مغلقًا"),
+            "بريد": L("بريد"),
+            "تاكسي": L("تاكسي"),
+            "تاكسي ودراجات": L("تاكسي ودراجات"),
+            "تسوّق": L("تسوّق"),
+            "تطير الآن، مباشر": L("تطير الآن، مباشر"),
+            "ثم %1$@ مشيًا إلى %2$@": L("ثم %1$@ مشيًا إلى %2$@"),
+            "جرّار": L("جرّار"),
+            "حديقة": L("حديقة"),
+            "حركة الشارع، للعرض": L("حركة الشارع، للعرض"),
+            "حركة للعرض على شوارع الوادي. أماكن هذه السيارات لا ينشرها أحد.": L("حركة للعرض على شوارع الوادي. أماكن هذه السيارات لا ينشرها أحد."),
+            "حلاق": L("حلاق"),
+            "خدمات": L("خدمات"),
+            "دراجات": L("دراجات"),
+            "دورة مياه": L("دورة مياه"),
+            "رحلة للعرض من قاعدة الإسعاف الجوي في الوادي.": L("رحلة للعرض من قاعدة الإسعاف الجوي في الوادي."),
+            "رحلة للعرض من قاعدة الإسعاف الجوي في الوادي. حين تطير مروحية إسعاف أو شرطة وتبث مكانها، تظهر هنا مكتوبًا عليها مباشر.": L("رحلة للعرض من قاعدة الإسعاف الجوي في الوادي. حين تطير مروحية إسعاف أو شرطة وتبث مكانها، تظهر هنا مكتوبًا عليها مباشر."),
+            "رحلة للعرض.": L("رحلة للعرض."),
+            "رياضة": L("رياضة"),
+            "رياضة ولعب": L("رياضة ولعب"),
+            "سوبرماركت": L("سوبرماركت"),
+            "سيارات مشتركة": L("سيارات مشتركة"),
+            "سيارة": L("سيارة"),
+            "سيارة إسعاف": L("سيارة إسعاف"),
+            "سيارة إطفاء": L("سيارة إطفاء"),
+            "سيارة توصيل": L("سيارة توصيل"),
+            "سيارة شرطة": L("سيارة شرطة"),
+            "شاحنة": L("شاحنة"),
+            "شحن سيارات": L("شحن سيارات"),
+            "شرطة": L("شرطة"),
+            "صحة": L("صحة"),
+            "صيدلية": L("صيدلية"),
+            "طبيب": L("طبيب"),
+            "طبيب بيطري": L("طبيب بيطري"),
+            "طوارئ": L("طوارئ"),
+            "فنادق": L("فنادق"),
+            "فندق": L("فندق"),
+            "قريبة من": L("قريبة من"),
+            "قلعة": L("قلعة"),
+            "كم في الساعة": L("كم في الساعة"),
+            "كنيسة": L("كنيسة"),
+            "لا مكان بهذا الاسم.": L("لا مكان بهذا الاسم."),
+            "للعرض": L("للعرض"),
+            "للعرض، ليست مباشرة": L("للعرض، ليست مباشرة"),
+            "ماء شرب": L("ماء شرب"),
+            "متجر": L("متجر"),
+            "متحف": L("متحف"),
+            "متر فوق الأرض": L("متر فوق الأرض"),
+            "محطة وقود": L("محطة وقود"),
+            "مخبز": L("مخبز"),
+            "مخيّم": L("مخيّم"),
+            "مدرسة": L("مدرسة"),
+            "مروحية إسعاف": L("مروحية إسعاف"),
+            "مروحية إطفاء": L("مروحية إطفاء"),
+            "مروحية شرطة": L("مروحية شرطة"),
+            "مستشفى": L("مستشفى"),
+            "مشيًا مباشرة %@": L("مشيًا مباشرة %@"),
+            "مصرف": L("مصرف"),
+            "مطاعم ومقاهٍ": L("مطاعم ومقاهٍ"),
+            "مطعم": L("مطعم"),
+            "معالم": L("معالم"),
+            "معلم": L("معلم"),
+            "معلومات سياحية": L("معلومات سياحية"),
+            "مغلق": L("مغلق"),
+            "مغلق الآن": L("مغلق الآن"),
+            "مغلق، يفتح %@": L("مغلق، يفتح %@"),
+            "مغلق، يفتح بعد %2$@ أيام %1$@": L("مغلق، يفتح بعد %2$@ أيام %1$@"),
+            "مغلق، يفتح غدًا %@": L("مغلق، يفتح غدًا %@"),
+            "مفتوح": L("مفتوح"),
+            "مفتوح طوال اليوم": L("مفتوح طوال اليوم"),
+            "مفتوح، يغلق %@": L("مفتوح، يغلق %@"),
+            "مقهى": L("مقهى"),
+            "مكانها من بث الطائرات المفتوح، ويتجدد كل بضع ثوانٍ.": L("مكانها من بث الطائرات المفتوح، ويتجدد كل بضع ثوانٍ."),
+            "مكتبة": L("مكتبة"),
+            "ملعب أطفال": L("ملعب أطفال"),
+            "مهبط مروحيات": L("مهبط مروحيات"),
+            "مواد غذائية": L("مواد غذائية"),
+            "موقف سيارات": L("موقف سيارات"),
+            "ورشة سيارات": L("ورشة سيارات"),
+            "وقود وسيارات": L("وقود وسيارات"),
             "المواصلات": L("المواصلات"),
             "إلى أين؟": L("إلى أين؟"),
             "اشترِ التذكرة": L("اشترِ التذكرة"),
@@ -224,7 +323,15 @@ final class RideDesk {
         n.body = r.mine ? L("اقترب من الموقف، وسيلتك إلى %@ على وشك الوصول.", r.to) : L("جهّز نفسك للنزول.")
         n.sound = .default
         n.interruptionLevel = .timeSensitive
+        if let p = Self.picture(r.rail) { n.attachments = [p] }
         try? await c.add(UNNotificationRequest(identifier: "ride", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
+    }
+    /// النظام يأخذ الملف من مكانه، فنعطيه نسخة
+    private static func picture(_ rail: Bool) -> UNNotificationAttachment? {
+        guard let d = UIImage(named: rail ? "RideTrain" : "RideBus")?.jpegData(compressionQuality: 0.9) else { return nil }
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+        guard (try? d.write(to: f)) != nil else { return nil }
+        return try? UNNotificationAttachment(identifier: "ride", url: f)
     }
     private func stop() async {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["ride"])
@@ -282,7 +389,16 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 private final class NetDesk: NSObject, WKURLSchemeHandler {
     static let name = "khazna-net"
     static let home = URL(string: name + "://app/net.html")!
-    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.json", "relief.bin", "photo.bin", "plain.bin"]
+    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.json", "relief.bin", "photo.bin", "plain.bin", "places.json"]
+    /// مواقع المروحيات من بثّ مفتوح، بلا مكانك: مركز الوادي وحده
+    private static let air = ["https://api.adsb.lol/v2/point/46.65/10.65/30", "https://opendata.adsb.fi/api/v2/lat/46.65/lon/10.65/dist/30"].compactMap { URL(string: $0) }
+    private static let fresh: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.httpCookieStorage = nil
+        c.timeoutIntervalForRequest = 9
+        return URLSession(configuration: c)
+    }()
     private static let sky: URLSession = {
         let c = URLSessionConfiguration.default
         c.urlCache = URLCache(memoryCapacity: 24 << 20, diskCapacity: 400 << 20, directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("net-sky"))
@@ -304,6 +420,16 @@ private final class NetDesk: NSObject, WKURLSchemeHandler {
                 guard let self, self.jobs.removeValue(forKey: id) != nil else { return }
                 let good = (r?.1 as? HTTPURLResponse)?.statusCode == 200
                 self.give(t, u, good ? r?.0 : nil, "image/jpeg")
+            }
+            return
+        }
+        if p == ["heli.json"] {
+            let id = ObjectIdentifier(t as AnyObject)
+            jobs[id] = Task { @MainActor [weak self] in
+                var d: Data?
+                for u in Self.air where d == nil { if let r = try? await Self.fresh.data(from: u), (r.1 as? HTTPURLResponse)?.statusCode == 200 { d = r.0 } }
+                guard let self, self.jobs.removeValue(forKey: id) != nil else { return }
+                self.give(t, u, d, "application/json")
             }
             return
         }
@@ -330,12 +456,38 @@ private struct NetWeb: UIViewRepresentable {
     @Binding var ready: Bool
     let said: ([String: Any]) -> Void
 
+    /// الخريطة تبقى نائمة بعد إغلاقها، فتفتح المرة التالية في لحظتها. ويرميها النظام إن احتاج الذاكرة
+    @MainActor private final class Kept {
+        static var view: WKWebView?
+        static var ear: Weak?
+        static var nap: Task<Void, Never>?
+        static var tongue = ""
+        static func drop() { view = nil; ear = nil; nap?.cancel(); nap = nil }
+    }
+    static func dismantleUIView(_ v: WKWebView, coordinator h: Hand) {
+        guard h.live, v === Kept.view else { return }
+        v.evaluateJavaScript("Net.rest()")
+        Kept.nap?.cancel()
+        Kept.nap = Task { try? await Task.sleep(for: .seconds(600)); if !Task.isCancelled { Kept.drop() } }
+    }
+
     func makeCoordinator() -> Hand { Hand(self) }
     func makeUIView(context: Context) -> WKWebView {
         let c = WKWebViewConfiguration(), h = context.coordinator
+        let tongue = Lingo.code + "\(phoneUsesArabicDigits)"
+        if let v = Kept.view, let ear = Kept.ear, v.superview == nil, Kept.tongue == tongue, Self.trial.isEmpty {
+            Kept.nap?.cancel()
+            ear.to = h
+            v.navigationDelegate = h
+            h.view = v
+            v.evaluateJavaScript("Net.wake(\(NetPlace.last.map { "\($0.latitude),\($0.longitude)" } ?? ""))")
+            return v
+        }
+        Kept.drop()
+        let ear = Weak(h)
         c.websiteDataStore = .nonPersistent()
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
-        c.userContentController.add(Weak(h), name: "khazna")
+        c.userContentController.add(ear, name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59, near = NetPlace.last.map { ",spot:[\($0.latitude),\($0.longitude)]" } ?? ""
         let clock = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "", words = (try? JSONEncoder().encode(NetMap.words)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,prefs:\(NetMap.kept)\(near)\(Self.trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -345,6 +497,9 @@ private struct NetWeb: UIViewRepresentable {
         v.navigationDelegate = h
         h.view = v
         v.load(URLRequest(url: NetDesk.home))
+        Kept.view = v
+        Kept.ear = ear
+        Kept.tongue = tongue
         return v
     }
     func updateUIView(_ v: WKWebView, context: Context) {
@@ -366,6 +521,7 @@ private struct NetWeb: UIViewRepresentable {
         var parent: NetWeb
         weak var view: WKWebView?
         private var up = false
+        var live: Bool { up }
         private var told: CLLocationCoordinate2D?
         private var faced: Double?
         init(_ p: NetWeb) { parent = p }
@@ -382,12 +538,41 @@ private struct NetWeb: UIViewRepresentable {
             parent.said(o)
         }
         /// أغلق النظام الصفحة ليوفّر الذاكرة ونحن في الخلفية
-        func webViewWebContentProcessDidTerminate(_ v: WKWebView) { up = false; told = nil; faced = nil; v.load(URLRequest(url: NetDesk.home)) }
+        func webViewWebContentProcessDidTerminate(_ v: WKWebView) { if v.superview == nil { Kept.drop(); return }; up = false; told = nil; faced = nil; v.load(URLRequest(url: NetDesk.home)) }
     }
     private final class Weak: NSObject, WKScriptMessageHandler {
         weak var to: Hand?
         init(_ h: Hand) { to = h }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { to?.userContentController(c, didReceive: m) }
+    }
+}
+
+/// لمسة لكل فعل: اختيار، ولوح يستقر، وحدّ نصل إليه، ووصول
+@MainActor
+enum NetTouch {
+    private static let pick = UISelectionFeedbackGenerator(), soft = UIImpactFeedbackGenerator(style: .soft), rigid = UIImpactFeedbackGenerator(style: .rigid), light = UIImpactFeedbackGenerator(style: .light), end = UINotificationFeedbackGenerator()
+    static func play(_ k: String?) {
+        switch k {
+        case "sel": pick.selectionChanged()
+        case "soft": soft.impactOccurred(intensity: 0.85)
+        case "rigid": rigid.impactOccurred(intensity: 0.7)
+        case "done": end.notificationOccurred(.success)
+        default: light.impactOccurred()
+        }
+    }
+}
+
+/// آخر ما رأيته في الخريطة: صورة بلا أسماء ولا نقطة مكانك، على هاتفك وحده. منها يكبر الباب وإليها يرجع
+@MainActor
+final class NetShot: ObservableObject {
+    static let shared = NetShot()
+    @Published private(set) var image: UIImage?
+    private static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("net-shot.jpg")
+    private init() { image = Self.file.flatMap { try? Data(contentsOf: $0) }.flatMap(UIImage.init(data:)) }
+    func take(_ s: String) {
+        guard s.utf8.count < 4_000_000, s.hasPrefix("data:image/jpeg;base64,"), let d = Data(base64Encoded: String(s.dropFirst(23))), let i = UIImage(data: d), i.size.width > 200 else { return }
+        image = i
+        if let f = Self.file { try? d.write(to: f, options: [.atomic, .completeFileProtection]) }
     }
 }
 
@@ -425,5 +610,6 @@ struct NetDoor: View {
         .accessibilityIdentifier("door-net")
         .fullScreenCover(isPresented: $open) { Grow(from: spot, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
     }
-    private var art: some View { Image("NetDoor").resizable().scaledToFill() }
+    @ObservedObject private var shot = NetShot.shared
+    @ViewBuilder private var art: some View { if let i = shot.image { Image(uiImage: i).resizable().scaledToFill() } else { Image("NetDoor").resizable().scaledToFill() } }
 }

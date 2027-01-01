@@ -4,10 +4,11 @@ import pandas as pd, numpy as np
 from names import ar
 G, OUT = sys.argv[1].rstrip('/') + '/', sys.argv[2]
 R = lambda n, **k: pd.read_csv(G + n, dtype=str, encoding='utf-8-sig', **k)
-LINES = ['271', '272', '286', '252', 'S1', 'N252', '251', '262', '263', 'B250', 'N251', 'REG']
+LINES = ['271', '272', '286', '252', 'S1', 'N252', '251', '262', '263', 'B250', 'N251', 'REG', '273', '274', '277', '278', '279', '280', '282', '811']
 p = R('stops.txt').set_index('stop_id'); t = R('trips.txt').merge(R('routes.txt')[['route_id', 'route_short_name', 'route_type']], on='route_id').set_index('trip_id')
 st = R('stop_times.txt'); st['q'] = st.stop_sequence.astype(int)
-core = set(p[p.stop_name.str.contains(r'^Prato a|^Silandro|^Spondigna|Prato \d$', na=False)].index); tr = set(st[st.stop_id.isin(core)].trip_id)
+# كل رحلة لها موقفان على الأقل داخل الخريطة
+_x = (p.stop_lon.astype(float) - 10.6005) * 111320 * math.cos(math.radians(46.6262)); _z = -(p.stop_lat.astype(float) - 46.6262) * 111132; core = set(p[(_x > -7200) & (_x < 16200) & (_z > -9300) & (_z < 4500)].index); tr = st[st.stop_id.isin(core)].groupby('trip_id').stop_id.nunique(); tr = set(tr[tr > 1].index)
 k = t[t.index.isin(tr) & t.route_short_name.isin(LINES)]; st = st[st.trip_id.isin(set(k.index))].sort_values(['trip_id', 'q'])
 sec = lambda s: [int(a) * 3600 + int(b) * 60 + int(c) for a, b, c in (x.split(':') for x in s)]
 st['a'] = sec(st.arrival_time); st['d'] = sec(st.departure_time)

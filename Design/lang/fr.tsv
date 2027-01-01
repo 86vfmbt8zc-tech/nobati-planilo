@@ -1438,3 +1438,90 @@
 1437	Prépare-toi à descendre.
 1438	Tu es arrivé à ton arrêt
 1439	%1$@, direction %2$@
+1440	à %@ à pied
+1441	Afficher sur la carte
+1442	Arrêt le plus proche : %@
+1443	Lieux
+1444	Juste devant
+1445	Administration
+1446	Pompiers
+1447	Point de vue
+1448	Lieux
+1449	prochain %@
+1450	Hélicoptères
+1451	Touchez pour masquer
+1452	Ce lieu est dans la même localité.
+1453	Horaires issus d’OpenStreetMap, ils peuvent changer.
+1454	Jour férié, peut-être fermé
+1455	Taxis et vélos
+1456	Courses
+1457	En vol maintenant, en direct
+1458	puis %1$@ à pied jusqu’à %2$@
+1459	Tracteur
+1460	Parc
+1461	Circulation simulée
+1462	Circulation simulée sur les vraies routes de la vallée. Personne ne publie la position de ces véhicules.
+1463	Coiffeur
+1464	Services
+1465	Vélos
+1466	Toilettes
+1467	Vol simulé depuis la base de secours aérien de la vallée.
+1468	Vol simulé depuis la base de secours aérien de la vallée. Quand un vrai hélicoptère de secours ou de police vole et émet sa position, il apparaît ici avec la mention En direct.
+1469	Vol simulé.
+1470	Sport
+1471	Sport et jeux
+1472	Supermarché
+1473	Autopartage
+1474	Voiture
+1475	Ambulance
+1476	Camion de pompiers
+1477	Camionnette
+1478	Voiture de police
+1479	Camion
+1480	Recharge
+1481	Police
+1482	Santé
+1483	Médecin
+1484	Vétérinaire
+1485	Urgences
+1486	Hôtels
+1487	près de
+1488	Château
+1489	km par heure
+1490	Église
+1491	Aucun lieu de ce nom.
+1492	Simulé
+1493	Simulé, pas en direct
+1494	Eau potable
+1495	Magasin
+1496	Musée
+1497	mètres au-dessus du sol
+1498	Station-service
+1499	Boulangerie
+1500	Camping
+1501	École
+1502	Hélicoptère de secours
+1503	Hélicoptère des pompiers
+1504	Hélicoptère de police
+1505	Hôpital
+1506	À pied directement : %@
+1507	Banque
+1508	Restos et cafés
+1509	À voir
+1510	Site
+1511	Office de tourisme
+1512	Fermé
+1513	Fermé actuellement
+1514	Fermé, ouvre à %@
+1515	Fermé, ouvre dans %2$@ jours à %1$@
+1516	Fermé, ouvre demain à %@
+1517	Ouvert
+1518	Ouvert toute la journée
+1519	Ouvert, ferme à %@
+1520	Position issue du flux ouvert des aéronefs, mise à jour toutes les quelques secondes.
+1521	Bibliothèque
+1522	Aire de jeux
+1523	Hélistation
+1524	Épicerie
+1525	Parking
+1526	Carburant et autos

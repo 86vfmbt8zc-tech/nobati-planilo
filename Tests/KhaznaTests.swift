@@ -20,13 +20,13 @@ final class KhaznaTests: XCTestCase {
     /// بطاقة المواصلات: غلافها، وقراءتها من صورتها، وشريحتها، وصفحتها المرسومة
     /// الخريطة: ملفاتها كلها في التطبيق، وكلماتها مترجمة
     @MainActor func testNet() throws {
-        for (n, e, least) in [("net", "html", 9_000), ("net", "js", 500_000), ("lines", "json", 400_000), ("town", "json", 1_500_000), ("relief", "bin", 1_000_000), ("photo", "bin", 4_000_000), ("plain", "bin", 3_000_000)] {
+        for (n, e, least) in [("net", "html", 9_000), ("net", "js", 500_000), ("lines", "json", 400_000), ("town", "json", 1_500_000), ("relief", "bin", 1_000_000), ("photo", "bin", 4_000_000), ("plain", "bin", 3_000_000), ("places", "json", 40_000)] {
             let u = try XCTUnwrap(Bundle.main.url(forResource: n, withExtension: e), n)
             XCTAssertGreaterThan(try Data(contentsOf: u).count, least, n)
         }
         let j = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "lines", withExtension: "json")))) as? [String: Any])
         XCTAssertGreaterThan((j["trips"] as? [Any])?.count ?? 0, 300)
-        XCTAssertNotNil(UIImage(named: "NetDoor"))
+        for n in ["NetDoor", "RideBus", "RideTrain"] { XCTAssertNotNil(UIImage(named: n), n) }
         XCTAssertGreaterThan(NetMap.words.count, 60)
     }
     @MainActor func testTransit() throws {

@@ -97,7 +97,7 @@ struct Grow<Art: View, Page: View>: View {
     }
     private func reveal() {
         guard full, ready, !shown, !going else { return }
-        withAnimation(.easeOut(duration: 0.3)) { shown = true }
+        withAnimation(.easeInOut(duration: 0.38)) { shown = true }
     }
     private func leave() {
         guard !going else { return }

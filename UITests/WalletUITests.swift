@@ -1071,6 +1071,13 @@ final class WalletUITests: XCTestCase {
         sleep(3)
         XCTAssertTrue(door.isHittable)
         shot("330-net-back")
+        // مرة ثانية: تفتح من حيث تركناها
+        door.tap()
+        for k in 0..<3 { sleep(k == 0 ? 2 : 4); shot("33\(k + 1)-net-again") }
+        // الغلاف نفسه
+        open("-door")
+        sleep(4)
+        shot("340-cover")
     }
 
     func test9Station() {
