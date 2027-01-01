@@ -170,7 +170,7 @@ rl, pl = [], []
 for e in E + json.load(open(SRC + '/m_rail.json'))['elements']:
     t = e.get('tags', {})
     if e['type'] != 'way' or e['id'] in {x[0] for x in rl}: continue
-    if t.get('railway') == 'rail': P = [xy(p) for p in e['geometry']]; (any(inb(*p) for p in P)) and rl.append((e['id'], [round(v * 10) for p in P for v in p], t.get('electrified')))
+    if t.get('railway') == 'rail' and t.get('electrified') != 'no': P = [xy(p) for p in e['geometry']]; (any(inb(*p) for p in P)) and rl.append((e['id'], [round(v * 10) for p in P for v in p], t.get('electrified')))
     if t.get('railway') == 'platform' and e['id'] not in {x[0] for x in pl}: pl.append((e['id'], [round(v * 10) for p in e['geometry'] for v in xy(p)]))
 print('rails', len(rl), {x[2] for x in rl}, 'platforms', len(pl)); o['rail'] = [x[1] for x in rl]; o['plat'] = [x[1] for x in pl]
 json.dump(o, open(OUT + '/town.json', 'w'), separators=(',', ':')); print('measured', REAL, 'buildings', B, 'roads', Rn, 'trees', TN, 'rows', ON, 'cells', len(cells), os.path.getsize(OUT + '/town.json') // 1024, 'KB')

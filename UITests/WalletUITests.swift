@@ -1052,7 +1052,7 @@ final class WalletUITests: XCTestCase {
     /// خريطة الحافلات والقطارات: من مربعها في أول شاشة، ومن بطاقة المواصلات
     func test9Net() {
         let door = app.buttons["door-net"].firstMatch
-        for (i, s) in ["over.me@14:02:20", "rail.side@14:52:20", "bus.seat@14:03:30"].enumerated() {
+        for (i, s) in ["over.me.real.storm@14:02:20", "rail.side.real@14:52:20", "bus.side.real@14:03:30"].enumerated() {
             open("-trip", "-dark", "-net", s)
             if i == 0 { sleep(40) } // أول تشغيل على جهاز التجارب بطيء
             XCTAssertTrue(door.waitForExistence(timeout: 40))
@@ -1073,6 +1073,18 @@ final class WalletUITests: XCTestCase {
         for _ in 0..<5 where !app.webViews.firstMatch.exists { door.tap(); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
         sleep(45)
         shot("329-net-plain")
+        // اللوحة السفلية تُسحب إلى أعلى فيظهر كل ما على الطريق، والطقس من زره
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: to)
+        sleep(4)
+        shot("3291-net-now")
+        to.press(forDuration: 0.05, thenDragTo: from)
+        sleep(3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.096)).tap()
+        sleep(5)
+        shot("3292-net-weather")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.096)).tap()
+        sleep(3)
         // الإغلاق يرجع إلى أول شاشة
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.087, dy: 0.093)).tap()
         for _ in 0..<15 where !door.isHittable { sleep(2) }
