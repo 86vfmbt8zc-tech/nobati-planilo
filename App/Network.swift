@@ -215,7 +215,7 @@ private struct NetWeb: UIViewRepresentable {
         c.userContentController.add(Weak(h), name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59
         let clock = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "", words = (try? JSONEncoder().encode(NetMap.words)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false\(Self.trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false\(Self.trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let v = WKWebView(frame: .zero, configuration: c), night = UIColor(red: 16 / 255, green: 26 / 255, blue: 38 / 255, alpha: 1)
         v.isOpaque = false; v.backgroundColor = night; v.scrollView.backgroundColor = night
         v.scrollView.isScrollEnabled = false; v.scrollView.contentInsetAdjustmentBehavior = .never

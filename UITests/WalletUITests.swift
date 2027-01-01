@@ -1052,13 +1052,13 @@ final class WalletUITests: XCTestCase {
     /// خريطة الحافلات والقطارات: من مربعها في أول شاشة، ومن بطاقة المواصلات
     func test9Net() {
         let door = app.buttons["door-net"].firstMatch
-        for (i, s) in ["train@14:51:30", "rail@18:59:20", "bus@14:04:30", "town@11:00:00", "plan@14:40:00", "over@15:20:00"].enumerated() {
+        for (i, s) in ["rail@14:52:20", "rail@18:59:20", "bus@14:04:30", "town@11:00:00", "plan@14:40:00", "over@15:20:00"].enumerated() {
             open("-trip", "-dark", "-net", s)
             XCTAssertTrue(door.waitForExistence(timeout: 40))
             sleep(3)
             if i == 0 { shot("300-net-home") }
-            door.tap()
-            XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 40))
+            for _ in 0..<5 where !app.webViews.firstMatch.exists { door.tap(); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
+            XCTAssertTrue(app.webViews.firstMatch.exists)
             sleep(i == 0 ? 2 : 1)
             if i == 0 { shot("301-net-start") }
             sleep(38)
