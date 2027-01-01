@@ -808,7 +808,7 @@ struct GuiseFace: View {
         case .code: program
         case .titan, .summit, .aurora:
             Image(systemName: "wave.3.right").font(.system(size: 21, weight: .bold)).foregroundStyle(p.ink).shadow(color: p.lift, radius: 0, x: 0.3, y: 0.8)
-                .position(x: x(W - 34), y: 36).environment(\.layoutDirection, .leftToRight)
+                .position(x: x(34), y: 36).environment(\.layoutDirection, .leftToRight)
         default: EmptyView()
         }
     }

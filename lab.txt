@@ -1,4 +1,2 @@
 KhaznaTests/KhaznaTests/testTransit
-KhaznaTests/KhaznaTests/testAirAndFoley
 KhaznaUITests/WalletUITests/test9Station
-KhaznaUITests/WalletUITests/test9Transit

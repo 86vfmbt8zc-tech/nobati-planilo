@@ -130,7 +130,7 @@ struct RideStage: View {
     private var words: some View {
         VStack(spacing: 7) {
             HStack(spacing: 7) {
-                if mood == .go { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(red: 0.42, green: 0.94, blue: 0.58)).transition(.scale(scale: 0.4).combined(with: .opacity)) }
+                if mood == .go, !glass { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(red: 0.42, green: 0.94, blue: 0.58)).transition(.scale(scale: 0.4).combined(with: .opacity)) }
                 SwapText(text: says).foregroundStyle(.white)
             }
             .font(.body.weight(.semibold)).animation(.spring(duration: 0.34, bounce: 0.4), value: mood)
@@ -184,9 +184,10 @@ struct RideStage: View {
     /// انعكاس الغلاف في ماء تحته، وقطرة تسقط فيه حين تعرفك
     private func lake(_ z: CGSize, _ s: Double, _ m: Double) -> some View {
         let w = z.width - 32, h = min(z.height - 90, w * 1.02)
-        return Image("Covers/summit").resizable().scaleEffect(x: Lingo.arabic ? 1 : -1, y: -1).frame(width: w, height: h)
+        return Image("Covers/summit").resizable().scaleEffect(x: Lingo.arabic ? 1 : -1, y: -1).frame(width: w * 1.10, height: h)
             .brightness(-0.05 + 0.16 * flash(m)).saturation(mood == .no ? 0.2 : 0.92)
-            .distortionEffect(ShaderLibrary.lake(.float2(w, h), .float(s), .float(mood == .go ? min(1, m / 1.1) : 0)), maxSampleOffset: CGSize(width: 30, height: 30), isEnabled: !still)
+            .distortionEffect(ShaderLibrary.lake(.float2(w * 1.10, h), .float(s), .float(mood == .go ? min(1, m / 1.1) : 0)), maxSampleOffset: CGSize(width: 30, height: 30), isEnabled: !still)
+            .frame(width: w, height: h).clipped()       // أطراف الموج خارج الحافة
             .mask { LinearGradient(stops: [.init(color: .black.opacity(0.85), location: 0), .init(color: .black.opacity(0.5), location: 0.5), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: CardFace.corner, topTrailingRadius: CardFace.corner, style: .continuous))
             .padding(.top, 5)
@@ -194,14 +195,15 @@ struct RideStage: View {
 
     // MARK: الشفق
 
+    private static let soft: [Gradient.Stop] = (0...16).map { i in let y = Double(i) / 16; return .init(color: .black.opacity(smooth(0, 0.34, y) * (1 - smooth(0.52, 0.98, y))), location: y) }
     /// ألوان الغلاف نفسها تنساب وتملأ ما تحته
     private func sky(_ z: CGSize, _ s: Double, _ m: Double) -> some View {
-        Image("Ride/aurora").resizable().frame(width: z.width * 1.9, height: z.height * 1.25)
+        Image("Ride/aurora").resizable().frame(width: z.width * 1.6, height: z.height * 1.3)
             .rotationEffect(.degrees(10 * sin(s * 0.46))).scaleEffect(1.08 + 0.07 * sin(s * 0.62) + 0.14 * flash(m))
-            .offset(x: z.width * 0.16 * sin(s * 0.58), y: z.height * 0.05 * cos(s * 0.36))
+            .offset(x: z.width * 0.09 * sin(s * 0.58), y: z.height * 0.05 * cos(s * 0.36))
             .brightness(0.02 + 0.16 * flash(m)).saturation(mood == .no ? 0.15 : 1.05).opacity(mood == .wait ? 0.85 : 1)
             .frame(width: z.width, height: z.height)
-            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.24), .init(color: .black, location: 0.60), .init(color: .clear, location: 0.97)], startPoint: .top, endPoint: .bottom) }
+            .mask { LinearGradient(stops: Self.soft, startPoint: .top, endPoint: .bottom) }
             .clipped()
     }
 }

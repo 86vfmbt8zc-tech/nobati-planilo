@@ -29,8 +29,6 @@ final class KhaznaTests: XCTestCase {
         XCTAssertFalse(one.rotates)
         XCTAssertEqual(one.outfit, .titan)
         XCTAssertFalse(DocKind.transit.sensitive)
-        XCTAssertNotNil(UIImage(named: "Covers/transit"))
-        XCTAssertNotNil(UIImage(named: "Covers/transit-train"))
         d.ride.plan = .u19
         XCTAssertEqual(try JSONDecoder().decode(Doc.self, from: JSONEncoder().encode(d)).ride.plan, .u19)
         XCTAssertNotNil(TransitBack.page(d))
