@@ -1046,6 +1046,33 @@ final class WalletUITests: XCTestCase {
         shot("288-ride-shortcut")
     }
 
+    /// الترام في أسفل الشاشة، والمحطة تحت البطاقة: بوابة تنفتح بوجهك، ثم خط المترو
+    func test9Station() {
+        for (n, look) in [("290", ["-dark"]), ("295", [])] {
+            open(contentsOf: ["-moving", "-dressed"] + look)
+            let tram = app.buttons["card-transit"].firstMatch
+            XCTAssertTrue(tram.waitForExistence(timeout: 40))
+            sleep(4)
+            XCTAssertGreaterThan(tram.frame.maxY, app.frame.height - 110)
+            shot(n + "-station-home")
+            tram.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["open-mark"].firstMatch.waitForExistence(timeout: 10))
+            shot(n + "-station-gate")
+            XCTAssertTrue(app.descendants(matching: .any)["ride"].firstMatch.waitForExistence(timeout: 20))
+            sleep(2)
+            shot(n + "-station-open")
+            app.swipeUp()
+            sleep(1)
+            shot(n + "-station-more")
+            app.swipeDown()
+            sleep(1)
+            pullDown()
+            sleep(2)
+            XCTAssertFalse(detail)
+            shot(n + "-station-back")
+        }
+    }
+
     /// ما تلمسه هو ما ينفتح: آخر ما يظهر من الجواز، فوق البطاقة التي أمامه بقليل. وترجع البطاقة إلى مكانها بالضبط
     func test9Aim() {
         for (n, up) in [("270", 5.0), ("272", 40.0)] {

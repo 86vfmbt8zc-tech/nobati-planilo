@@ -130,6 +130,12 @@ enum Demo {
             d.ride.drawn = true
             v.put(d, pdf: TransitBack.page(d), cover: nil)
         }
+        if args.contains("-dressed") {
+            // حُفظت «وثيقة» مقفلة، ولبست غلاف المواصلات بعد ذلك
+            var d = Doc(kind: .other, title: "وثيقة", number: "0000 0000 0000")
+            d.guise = Guise.transit.rawValue
+            v.put(d, pdf: TransitBack.page(d), cover: nil)
+        }
         if args.contains("-career") {
             let who = "سليم المثال"
             let f = [Fact(name: Breed.school, value: "معهد المثال الدولي"), Fact(name: Career.branch, value: "المدينة"), Fact(name: "البداية", value: "", day: day(-480)), Fact(name: Career.issued, value: "", day: day(-90)), Fact(name: Career.now, value: "1"),

@@ -51,6 +51,7 @@ final class Vault: ObservableObject {
                 return
             }
             docs = list
+            for i in docs.indices { docs[i].board() }
         }
         loaded = true
         FoilArt.warm(docs.compactMap(\.foil))
@@ -224,6 +225,7 @@ final class Vault: ObservableObject {
         guard loaded else { return false }
         let fm = FileManager.default
         var new = doc
+        new.board()
         let old = docs.first { $0.id == doc.id }
         let oldURL = old.map { url($0) }
         // الملف لم يتغيّر: ما يصفه يبقى كما في الخزنة، ولو كانت عندك نسخة أقدم من البيانات
@@ -265,6 +267,7 @@ final class Vault: ObservableObject {
         guard loaded, let i = docs.firstIndex(where: { $0.id == d.id }) else { return }
         var new = docs[i]
         new.wear(d, since: old)
+        new.board()
         guard new != docs[i] else { return }
         docs[i] = new
         save()

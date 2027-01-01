@@ -5,6 +5,7 @@
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "To know when you reach the airport on travel day even if the app is closed, tell you your gate and when boarding starts, and work out when to leave for it. And to show you where the plane is in the air. And to save where you parked when you ask.";
 "افتح الجواز" = "Open passport";
 "أضف وثيقة" = "Add document";
+"افتح بطاقة المواصلات" = "Open transport card";
 "NSMotionUsageDescription" = "To tell from the air pressure when the plane takes off and starts to land, and follow your flight offline.";
 "NSAlarmKitUsageDescription" = "So the travel alarm wakes you on time, even when the phone is silent.";
 "NFCReaderUsageDescription" = "To recognise your transport card when you hold it near your phone, and open it for you.";

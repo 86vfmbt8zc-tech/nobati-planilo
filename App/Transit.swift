@@ -34,10 +34,18 @@ struct Tram: Codable, Hashable {
     /// صفحة تطبيق الشبكة الرسمي: فيه وحده تُؤكَّد الرحلة من الهاتف
     static let app = URL(string: "https://apps.apple.com/app/id883614138")!
     static let link = "khazna://transit"
+    static let teal = Color(red: 0.078, green: 0.522, blue: 0.498), deep = Color(red: 0.051, green: 0.361, blue: 0.384)
 }
 
 extension Doc {
     var ride: Tram { get { pass ?? Tram() } set { pass = newValue } }
+    /// «وثيقة» بلا نوع ألبستها أنت غلاف المواصلات: هي بطاقة مواصلات، فلها ما لها
+    mutating func board() {
+        guard kind == .other, guise == Guise.transit.rawValue else { return }
+        kind = .transit
+        guise = nil
+        if title.trimmingCharacters(in: .whitespaces) == "وثيقة" || title == DocKind.other.name { title = ""; titled = nil }
+    }
 }
 
 /// القطار على الغلاف: ينطلق، ويصل غيره ويقف. واقف في القائمة
@@ -99,7 +107,7 @@ struct TransitBack: View {
     }
 }
 
-/// تحت البطاقة المفتوحة: تأكيد الرحلة، وفتحها بتقريبها، ومتى تقرّبها من الجهاز
+/// تحت البطاقة المفتوحة: خط مترو، محطاته ما تفعله بالبطاقة، ثم متى تقرّبها من الجهاز
 struct TransitPanel: View {
     @EnvironmentObject private var vault: Vault
     let doc: Doc
@@ -109,31 +117,27 @@ struct TransitPanel: View {
     @State private var busy = false
 
     var body: some View {
-        let p = doc.ride
-        return VStack(spacing: 18) {
-            VStack(spacing: 0) {
-                if p.tyrol {
-                    row("checkmark.circle.fill", L("أكّد رحلتك من هاتفك"), L("في تطبيق الشبكة الرسمي، ولا تحتاج أن تُخرج البطاقة"), "ride-confirm") { openURL(Tram.app) }
-                    Divider().padding(.leading, 71)
-                }
-                row("wave.3.right", L("افتحها بتقريبها"), L("قرّب البطاقة من هاتفك فتظهر هنا، بلا أن تبحث عنها"), "ride-guide", run: guide)
-                if Chip.ready {
-                    Divider().padding(.leading, 71)
-                    row(p.chip == nil ? "link" : "checkmark.seal.fill", p.chip == nil ? L("اربطها بشريحتها") : L("مربوطة بشريحتها"), p.chip == nil ? L("فتعرفها خزنة من بين بطاقاتك") : L("المس لتتأكد أنها هي"), "ride-chip") { Task { await touch() } }
-                        .disabled(busy)
-                }
+        let p = doc.ride, known = doc.pass != nil && (!p.tyrol || doc.pass?.kind.isEmpty == false)
+        return VStack(spacing: 0) {
+            if p.tyrol { stop("checkmark", L("أكّد رحلتك من هاتفك"), L("في تطبيق الشبكة الرسمي، ولا تحتاج أن تُخرج البطاقة"), "ride-confirm", first: true) { openURL(Tram.app) } }
+            stop("wave.3.right", L("افتحها بتقريبها"), L("قرّب البطاقة من هاتفك فتظهر هنا، بلا أن تبحث عنها"), "ride-guide", first: !p.tyrol, last: !p.tyrol && !Chip.ready, run: guide)
+            if Chip.ready {
+                stop(p.chip == nil ? "link" : "checkmark.seal.fill", p.chip == nil ? L("اربطها بشريحتها") : L("مربوطة بشريحتها"), p.chip == nil ? L("فتعرفها خزنة من بين بطاقاتك") : L("المس لتتأكد أنها هي"), "ride-chip", last: !p.tyrol) { Task { await touch() } }
+                    .disabled(busy)
             }
-            .glassPlate(old: 14, solid: true)
-            if p.tyrol { rules(p.plan) }
+            if p.tyrol { if known { rules(p.plan) } else { ask } }
         }
+        .padding(.vertical, 8)
+        .glassPlate(old: 14, solid: true)
         .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
         .accessibilityElement(children: .contain).accessibilityIdentifier("ride")
     }
 
-    private func row(_ icon: String, _ t: String, _ s: String, _ id: String, run: @escaping () -> Void) -> some View {
+    /// محطة كبيرة تلمسها
+    private func stop(_ icon: String, _ t: String, _ s: String, _ id: String, first: Bool = false, last: Bool = false, run: @escaping () -> Void) -> some View {
         Button { tap(.light); run() } label: {
             HStack(spacing: 13) {
-                Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(Color.accentColor).frame(width: 42, height: 42).background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                node(icon)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(t).fontWeight(.semibold).foregroundStyle(.primary)
                     Text(s).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -142,8 +146,24 @@ struct TransitPanel: View {
                 Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
+            .background(alignment: .leading) { Line(first: first, last: last) }
         }
         .buttonStyle(Squeeze(by: 0.98)).accessibilityIdentifier(id)
+    }
+    private func node(_ icon: String) -> some View {
+        Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(Tram.deep).frame(width: 42, height: 42)
+            .background(.white, in: Circle()).overlay { Circle().strokeBorder(Tram.teal, lineWidth: 5) }
+    }
+    /// السكة بين المحطات: تبدأ من أولاها وتقف عند آخرها
+    private struct Line: View {
+        var first = false, last = false
+        var body: some View {
+            VStack(spacing: 0) {
+                Rectangle().fill(first ? .clear : Tram.teal)
+                Rectangle().fill(last ? .clear : Tram.teal)
+            }
+            .frame(width: 7).frame(width: 42).padding(.leading, 16).accessibilityHidden(true)
+        }
     }
 
     /// أول مرة تُربط، وبعدها نقول لك هل هي نفسها
@@ -156,6 +176,8 @@ struct TransitPanel: View {
             if let old = doc.pass?.chip { note = old == c ? L("نعم، هذه بطاقتك.") : L("هذه بطاقة أخرى."); return }
             if let o = vault.docs.first(where: { $0.id != doc.id && $0.pass?.chip == c }) { note = L("هذه الشريحة مربوطة ببطاقة «%@».", o.name); return }
             var d = doc
+            // النوع لم يُختر بعد: يبقى فارغًا حتى تختاره
+            if d.pass == nil { var t = Tram(); t.kind = ""; d.pass = t }
             d.ride.chip = c
             withAnimation(.smooth(duration: 0.3)) { _ = vault.put(d, pdf: nil, cover: nil) }
         case .cancelled: break
@@ -163,32 +185,64 @@ struct TransitPanel: View {
         }
     }
 
+    /// لم تقل لنا أي بطاقة هي: منها نعرف متى تقرّبها
+    private var ask: some View {
+        Menu {
+            ForEach(Tram.Plan.allCases) { k in
+                Button(k.label) {
+                    var d = doc
+                    d.ride.plan = k
+                    haptic(.success)
+                    withAnimation(.smooth(duration: 0.35)) { _ = vault.put(d, pdf: nil, cover: nil) }
+                }
+            }
+        } label: {
+            HStack(spacing: 13) {
+                node("questionmark")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("أي بطاقة عندك؟")).fontWeight(.semibold).foregroundStyle(.primary)
+                    Text(L("اختر نوعها فنقول لك متى تقرّبها من الجهاز")).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
+            .background(alignment: .leading) { Line(last: true) }
+        }
+        .accessibilityIdentifier("ride-ask")
+    }
+
     // MARK: متى تقرّبها
 
     private func rules(_ p: Tram.Plan) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(L("متى تقرّبها من الجهاز؟")).fontWeight(.semibold).padding(.bottom, 12)
-            if p.twice {
-                rule("bus.fill", L("بين المدن"), L("عند الصعود، ثم عند النزول"))
-                if p.metered { rule("building.2.fill", L("داخل المدينة"), L("عند الصعود فقط")); rule("tram.fill", L("القطار"), L("قبل الصعود، واكتب رمز محطة الوصول")) }
-            } else { rule("bus.fill", L("الحافلة"), L("كلما صعدت")); rule("tram.fill", L("القطار"), L("قبل أن تصعد")) }
+        let l: [(String, String, String)] = !p.twice ? [("bus.fill", L("الحافلة"), L("كلما صعدت")), ("tram.fill", L("القطار"), L("قبل أن تصعد"))]
+            : [("bus.fill", L("بين المدن"), L("عند الصعود، ثم عند النزول"))] + (p.metered ? [("building.2.fill", L("داخل المدينة"), L("عند الصعود فقط")), ("tram.fill", L("القطار"), L("قبل الصعود، واكتب رمز محطة الوصول"))] : [])
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 13) {
+                Color.clear.frame(width: 42, height: 1)
+                Text(L("متى تقرّبها من الجهاز؟")).fontWeight(.semibold)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+            .background(alignment: .leading) { Line() }
+            ForEach(Array(l.enumerated()), id: \.offset) { i, r in
+                HStack(spacing: 13) {
+                    Circle().fill(.white).frame(width: 18, height: 18).overlay { Circle().strokeBorder(Tram.teal, lineWidth: 4) }.frame(width: 42)
+                    Image(systemName: r.0).foregroundStyle(.secondary).frame(width: 24)
+                    Text(r.1).foregroundStyle(.secondary)
+                    Spacer(minLength: 10)
+                    Text(r.2).fontWeight(.medium).multilineTextAlignment(.trailing)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .background(alignment: .leading) { Line(last: i == l.count - 1) }
+                .accessibilityElement(children: .combine)
+            }
             if p.metered {
-                Label(L("إذا نسيت النزول بين المدن حُسب عليك الطريق كله إلى آخر محطة."), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+                Label(L("إذا نسيت النزول بين المدن حُسب عليك الطريق كله إلى آخر محطة."), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .glassPlate(old: 14, solid: true)
-        .accessibilityIdentifier("ride-rules")
-    }
-    private func rule(_ icon: String, _ t: String, _ v: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 24)
-            Text(t).foregroundStyle(.secondary)
-            Spacer(minLength: 10)
-            Text(v).fontWeight(.medium).multilineTextAlignment(.trailing)
-        }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("ride-rules")
     }
 }
 

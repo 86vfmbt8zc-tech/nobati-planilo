@@ -7,10 +7,11 @@ struct KhaznaWidgets: WidgetBundle {
     var body: some Widget {
         SummaryWidget()
         PassportWidget()
+        TransitWidget()
         FlightIsland()
         NoteIsland()
         ReadIsland()
-        if #available(iOS 18.0, *) { PassportControl() }
+        if #available(iOS 18.0, *) { PassportControl(); TransitControl() }
     }
 }
 
@@ -36,6 +37,36 @@ struct PassportWidget: Widget {
         .configurationDisplayName("الجواز")
         .description("يفتح خزنة على جوازك مباشرة.")
         .supportedFamilies([.accessoryCircular])
+    }
+}
+
+/// زر على شاشة القفل يفتح بطاقة المواصلات
+struct TransitWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "transit", provider: Provider()) { _ in
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: "tram.fill").font(.system(size: 25, weight: .medium)).widgetAccentable()
+            }
+            .widgetURL(URL(string: "khazna://transit"))
+            .containerBackground(.clear, for: .widget)
+            .accessibilityLabel(L("افتح بطاقة المواصلات"))
+        }
+        .configurationDisplayName("بطاقة المواصلات")
+        .description("يفتح خزنة على بطاقة المواصلات مباشرة.")
+        .supportedFamilies([.accessoryCircular])
+    }
+}
+
+/// زرها في مركز التحكم وعلى شاشة القفل وزر الإجراءات
+@available(iOS 18.0, *)
+struct TransitControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.dh4hr1.khazna.transit") {
+            ControlWidgetButton(action: OpenTransitIntent()) { Label(L("افتح بطاقة المواصلات"), systemImage: "tram.fill") }
+        }
+        .displayName("افتح بطاقة المواصلات")
+        .description("يفتح خزنة على بطاقة المواصلات مباشرة.")
     }
 }
 

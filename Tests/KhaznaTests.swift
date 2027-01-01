@@ -31,6 +31,23 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(r.kind, .transit)
         XCTAssertEqual(r.number.filter(\.isNumber), "123456789012")
         XCTAssertNotEqual(DocReader.kind("Reisepass Passaporto"), .transit)
+        // «وثيقة» ألبستها غلاف المواصلات تصير بطاقة مواصلات، وغيرها لا يتبدّل
+        var o = Doc(kind: .other, title: "وثيقة")
+        o.guise = Guise.transit.rawValue
+        o.board()
+        XCTAssertEqual(o.kind, .transit)
+        XCTAssertEqual(o.name, L("بطاقة مواصلات"))
+        XCTAssertEqual(o.outfit, .transit)
+        var c = Doc(kind: .certificate, title: "شهادة")
+        c.guise = Guise.transit.rawValue
+        c.board()
+        XCTAssertEqual(c.kind, .certificate)
+        // اللوحة الضوئية: الكلمة القصيرة والطويلة تظهران كاملتين داخلها
+        for t in ["تفضّل", "المس للمحاولة مرة أخرى", "Tippe, um es noch einmal zu versuchen"] {
+            let b = Led.bits(t, cols: 112, rows: 32, size: 25)
+            XCTAssertGreaterThan(b.on.filter { $0 }.count, 150, t)
+            XCTAssertFalse((0..<32).contains { b[0, $0] || b[111, $0] }, t)
+        }
         let a = Chip.print(Data([4, 1, 2, 3, 4, 5, 6]))
         XCTAssertEqual(a?.count, 32)
         XCTAssertEqual(a, Chip.print(Data([4, 1, 2, 3, 4, 5, 6])))

@@ -1315,3 +1315,6 @@
 "افتح بطاقة المواصلات" = "Ouvrir la carte de transport";
 "قرّب بطاقة" = "Approcher une carte";
 "لا نعرف هذه البطاقة. افتح بطاقتك هنا أولًا واربطها بشريحتها." = "Carte inconnue. Ouvrez d’abord la vôtre ici et associez-la à sa puce.";
+"تفضّل" = "Allez-y";
+"أي بطاقة عندك؟" = "Quelle carte avez-vous ?";
+"اختر نوعها فنقول لك متى تقرّبها من الجهاز" = "Choisissez son type et nous vous dirons quand la valider";

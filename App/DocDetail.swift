@@ -105,7 +105,13 @@ struct DocDetail: View {
                 .mask { Covered(cut: cut, rest: true).fill(style: FillStyle(eoFill: true)) }
                 .scaleEffect(1 - min(fall, 500) / 5000)
                 .offset(y: up ? fall : from.minY - bar - (back ? 0 : lift))
-                below.opacity(back ? 0 : 1 - Double(min(fall, 130)) / 130)       // الختم لا يعود فوق البطاقة وهي راجعة
+                VStack(spacing: 0) {
+                    // لوحة المحطة معلّقة من البطاقة، مقفلة ومفتوحة
+                    if rides { StationSign(text: board.0, sign: board.1, color: board.2).frame(width: width).offset(y: up ? 0 : -60).opacity(up ? 1 : 0) }
+                    below
+                }
+                .zIndex(-1)         // اللوحة تنزل من خلف البطاقة
+                .opacity(back ? 0 : 1 - Double(min(fall, 130)) / 130)       // الختم لا يعود فوق البطاقة وهي راجعة
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 40)
@@ -118,7 +124,7 @@ struct DocDetail: View {
         .overlay(alignment: .top) { topBar }
         .overlay(alignment: .bottom) {
             // بقية البطاقات في الأسفل: لمسها يرجعك إليها
-            if !isOpen { Color.clear.frame(height: 96).contentShape(Rectangle()).onTapGesture(perform: leave).accessibilityHidden(true) }
+            if !isOpen, !rides { Color.clear.frame(height: 96).contentShape(Rectangle()).onTapGesture(perform: leave).accessibilityHidden(true) }
         }
         .contentShape(Rectangle())
         .simultaneousGesture(swipe, including: isOpen ? .subviews : .all)
@@ -162,6 +168,19 @@ struct DocDetail: View {
         }
     }
 
+    /// بطاقة مواصلات: تحتها محطة، لا علامة الوجه العادية
+    private var rides: Bool { doc.kind == .transit }
+    /// ما تقوله اللوحة الآن
+    private var board: (String, Led.Sign, Color) {
+        switch step {
+        case .shut: return failed ? (L("المس للمحاولة مرة أخرى"), .no, Led.red) : doc.sensitive && !back ? (L("المس لفتح %@ بوجهك", doc.kind.short), .tram, Led.amber) : (doc.name, .tram, Led.amber)
+        case .asking: return (L("انظر إلى الهاتف"), .face(0), Led.amber)
+        case .done, .ready: return (L("تفضّل"), .go, Led.green)
+        case .open: return (doc.validity?.text ?? (doc.pass?.kind.isEmpty == false ? doc.ride.line : doc.name), .tram, doc.validity?.warn == true ? Led.red : Led.amber)
+        }
+    }
+    private var light: StationGate.Light { step == .asking ? .look : step == .done || step == .ready || step == .open ? .go : failed ? .no : .wait }
+
     /// الصفحة تحت الغلاف قبل أن ينفتح
     private var pageThere: Bool { isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) }
     private var inner: some View {
@@ -185,8 +204,8 @@ struct DocDetail: View {
 
     private func begin() async {
         cover = vault.cover(doc)
-        let rides = doc.outfit == .transit && !calm && !Demo.still
-        if rides { train += 1 }
+        let runs = doc.outfit == .transit && !calm && !Demo.still
+        if runs { train += 1 }
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
         // أسرع من الصعود: تظهر كاملة قبل أن تذوب البطاقات التي كانت أمامها
         withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
@@ -200,7 +219,7 @@ struct DocDetail: View {
             step = .done
             await load()
             // القطار يصل ويقف، ثم تنفتح أبوابه
-            if rides { try? await Task.sleep(for: .seconds(0.72 * Demo.pace)) }
+            if runs { try? await Task.sleep(for: .seconds(0.72 * Demo.pace)) }
             await reveal()
         }
     }
@@ -274,7 +293,7 @@ struct DocDetail: View {
             _ = await seen
             guard !Task.isCancelled, up, step == .done else { return }
             // اخترت الفتح المباشر، أو جئت من البحث تريد صفحة بعينها
-            if start > 0 { await reveal(); return }
+            if start > 0 || rides { await reveal(); return }
             withAnimation(.smooth(duration: 0.3)) { step = .ready }
         case .cancelled:
             withAnimation(.smooth(duration: 0.3)) { step = .shut }
@@ -492,11 +511,11 @@ struct DocDetail: View {
                     VStack(spacing: 18) {
                         // التذكرة: أبوابها أولًا. وغيرها: ما فيها أولًا، ثم ما تفعله بها
                         if isTicket { more; fields; actions } else {
-                            fields.modifier(Cascade(turn: 0))
+                            if rides { TransitPanel(doc: doc) { extra = .ride }.modifier(Cascade(turn: 0)) }
+                            fields.modifier(Cascade(turn: rides ? 1 : 0))
                             // تحت الصلاحية مباشرة: ما ينقصك لتجددها
                             if Renewal.applies(doc.kind), doc.expiry != nil || doc.kind == .residence { RenewalPanel(id: doc.id) { extra = .renewal }.source(of: "renewal", in: doors, round: 26).modifier(Cascade(turn: 1)) }
                             if BondsPanel.any(doc, vault.docs) { BondsPanel(doc: doc) { edit() }.modifier(Cascade(turn: 1)) }
-                            if doc.kind == .transit { TransitPanel(doc: doc) { extra = .ride }.modifier(Cascade(turn: 1)) }
                             if doc.outfit == .code { CodeBanner(doc: doc).modifier(Cascade(turn: 1)) }
                             if doc.career { CareerPanel(doc: doc).modifier(Fogged(on: look.seen != nil, round: 26, blades: false)).modifier(Cascade(turn: 1)) }
                             if doc.facts?.isEmpty == false { facts.modifier(Cascade(turn: 1)) }
@@ -509,6 +528,21 @@ struct DocDetail: View {
             .padding(.horizontal, 16)
             .padding(.top, 18)
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
+        } else if rides {
+            VStack(spacing: 14) {
+                StationGate(light: light).frame(width: width).offset(y: up ? 0 : 260)
+                    .overlay(alignment: .top) {
+                        if let note { Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 90) }
+                    }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 20)
+            .contentShape(Rectangle())
+            .onTapGesture { if waiting, doc.sensitive { Task { await act(on: step) } } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(board.0).accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("open-mark")
+            .transition(.asymmetric(insertion: .opacity, removal: .offset(y: 120).combined(with: .opacity).animation(.easeIn(duration: 0.24))))
         } else if doc.sensitive {
             VStack(spacing: 18) {
                 OpenMark(style: .finger, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 82)

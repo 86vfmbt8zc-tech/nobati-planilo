@@ -5,6 +5,7 @@
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Um am Reisetag auch bei geschlossener App zu wissen, wann du am Flughafen bist, dir Gate und Boardingzeit zu nennen und zu berechnen, wann du losmusst. Und um dir zu zeigen, wo das Flugzeug in der Luft ist. Und um auf Wunsch deinen Parkplatz zu merken.";
 "افتح الجواز" = "Pass öffnen";
 "أضف وثيقة" = "Dokument hinzufügen";
+"افتح بطاقة المواصلات" = "Fahrkarte öffnen";
 "NSMotionUsageDescription" = "Um am Luftdruck zu erkennen, wann das Flugzeug startet und zu sinken beginnt, und deinem Flug offline zu folgen.";
 "NSAlarmKitUsageDescription" = "Damit dich der Reisewecker pünktlich weckt, auch wenn das Telefon lautlos ist.";
 "NFCReaderUsageDescription" = "Um deine Fahrkarte zu erkennen, wenn du sie ans Telefon hältst, und sie zu öffnen.";

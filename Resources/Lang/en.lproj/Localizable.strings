@@ -1315,3 +1315,6 @@
 "افتح بطاقة المواصلات" = "Open transport card";
 "قرّب بطاقة" = "Hold a card near";
 "لا نعرف هذه البطاقة. افتح بطاقتك هنا أولًا واربطها بشريحتها." = "We don’t know this card. Open your card here first and link it to its chip.";
+"تفضّل" = "Go ahead";
+"أي بطاقة عندك؟" = "Which card do you have?";
+"اختر نوعها فنقول لك متى تقرّبها من الجهاز" = "Choose its type and we’ll tell you when to tap it";

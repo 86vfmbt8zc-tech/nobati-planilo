@@ -111,7 +111,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
 /// الضغط المطوّل على أيقونة التطبيق
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {
-    @MainActor static func go(_ i: UIApplicationShortcutItem) { Router.shared.target = i.type == "add" ? .add : .passport }
+    @MainActor static func go(_ i: UIApplicationShortcutItem) { Router.shared.target = i.type == "add" ? .add : i.type == "transit" ? .transit : .passport }
     func windowScene(_ w: UIWindowScene, performActionFor i: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
         SceneDelegate.go(i)
         completionHandler(true)

@@ -73,6 +73,9 @@ targets:
           - UIApplicationShortcutItemType: passport
             UIApplicationShortcutItemTitle: افتح الجواز
             UIApplicationShortcutItemIconSymbolName: globe
+          - UIApplicationShortcutItemType: transit
+            UIApplicationShortcutItemTitle: افتح بطاقة المواصلات
+            UIApplicationShortcutItemIconSymbolName: tram.fill
           - UIApplicationShortcutItemType: add
             UIApplicationShortcutItemTitle: أضف وثيقة
             UIApplicationShortcutItemIconSymbolName: plus

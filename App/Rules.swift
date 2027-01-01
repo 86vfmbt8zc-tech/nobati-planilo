@@ -161,7 +161,7 @@ extension DocReader {
         if Find.arabic(t) > 8, tunisian(t.components(separatedBy: "\n")) { return .identity }
         if s.contains("check-in") || s.contains("check in") || s.contains("arrivo"), s.contains("check-out") || s.contains("check out") || s.contains("partenza"), ["booking", "hotel", "nott", "night", "nuit", "airbnb"].contains(where: s.contains) { return .hotel }
         let words: [(DocKind, [String])] = [
-            (.transit, ["südtirol pass", "sudtirol pass", "suedtirol pass", "alto adige pass", "altoadige pass", "südtirolmobil pass", "altoadigemobilità pass", "flex pass", "بطاقة مواصلات"]),
+            (.transit, ["südtirol pass", "sudtirol pass", "suedtirol pass", "alto adige pass", "altoadige pass", "südtirolmobil", "suedtirolmobil", "sudtirolmobil", "altoadigemobilit", "alto adige mobilit", "flex pass", "بطاقة مواصلات"]),
             (.passport, ["passaporto", "passeport", "passport", "جواز"]),
             (.residence, ["permesso di soggiorno", "titre de séjour", "carte de séjour", "residence permit", "بطاقة إقامة"]),
             (.license, ["patente di guida", "permis de conduire", "driving licence", "führerschein", "رخصة سياقة", "رخصة السياقة"]),

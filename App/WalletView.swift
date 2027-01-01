@@ -137,12 +137,14 @@ struct WalletView: View {
     /// داخل كل كومة ترتيبك أنت إذا رتّبتها بيدك. وإلا فالرحلة القادمة هي الظاهرة كاملة
     private var settled: [Doc] {
         let own = who.flatMap { n in folk.first { $0.name == n } }?.docs, all = own.map { o in vault.docs.filter { o.contains($0.id) } } ?? vault.docs
-        let docs = all.filter { !$0.kind.travels }, trips = all.filter(\.kind.travels)
+        let docs = all.filter { !$0.kind.travels && $0.id != ride?.id }, trips = all.filter(\.kind.travels)
         if vault.manual { return docs + trips }
         // تذاكر من معك في الخلف، ثم تذاكرك أنت
         let next = TravelBar.next(vault.docs), rest = trips.filter { $0.id != next?.id }, theirs = rest.filter { Trips.other($0, vault.docs) }
         return docs + theirs.reversed() + rest.filter { d in !theirs.contains { $0.id == d.id } }.reversed() + trips.filter { $0.id == next?.id }
     }
+    /// بطاقة المواصلات لا تدخل الكومة: واقفة وحدها أسفل الشاشة، قريبة من إبهامك
+    private var ride: Doc? { vault.docs.first { $0.kind == .transit } }
     private var folk: [Person] { People.folk(vault.docs) }
     /// أين تبدأ كومة السفر. صفر: كومة واحدة
     private func split(_ all: [Doc]) -> Int { all.firstIndex(where: \.kind.travels) ?? 0 }
@@ -201,6 +203,20 @@ struct WalletView: View {
         .scrollIndicators(.hidden)
         .allowsHitTesting(shown == nil)
         .accessibilityHidden(shown != nil)
+        .overlay(alignment: .bottom) { if let r = ride { dock(r) } }
+    }
+
+    private func dock(_ r: Doc) -> some View {
+        TramDock(doc: r, away: piled || !risen) { show(r) }
+            .padding(.horizontal, 16)
+            .background(alignment: .bottom) {
+                // البطاقات تذوب خلف الترام، فلا تزاحمه
+                LinearGradient(stops: [.init(color: Color(.systemBackground).opacity(0), location: 0), .init(color: Color(.systemBackground).opacity(0.94), location: 0.42), .init(color: Color(.systemBackground), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -34).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                    .opacity(piled ? 0 : 1)
+            }
+            .allowsHitTesting(shown == nil)
+            .accessibilityHidden(shown != nil)
     }
 
     private func cell(_ d: Doc, _ i: Int, _ all: [Doc], _ size: CGSize, _ bottom: CGFloat) -> some View {
@@ -233,7 +249,7 @@ struct WalletView: View {
         let level = CGFloat(min(all.count - i - 2, 2))
         return (slot(i + 1, all, 0) - slot(i, all, 0), size.height + bottom - 72 - level * 11)
     }
-    private let edge: CGFloat = 14
+    private var edge: CGFloat { ride == nil ? 14 : TramDock.height + 18 }
     /// ارتفاع البطاقة رقم i. كومة السفر تلتصق بأسفل الشاشة ما دام فيها متسع، وإلا تأتي بعد الوثائق بفراغ
     private func slot(_ i: Int, _ all: [Doc], _ pull: CGFloat) -> CGFloat {
         guard i > 0 else { return 0 }
@@ -358,7 +374,9 @@ struct WalletView: View {
         guard shown == nil, finger.lifted == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
         let all = ordered
-        shown = Shown(id: d.id, from: deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0)), lift: finger.up(d.id), page: page, word: word)
+        // من الترام: تطلع من تحت الشاشة، وإليه ترجع
+        let from = d.id == ride?.id ? CGRect(x: 16, y: room.height + 70, width: room.width - 32, height: tall) : deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0))
+        shown = Shown(id: d.id, from: from, lift: d.id == ride?.id ? 0 : finger.up(d.id), page: page, word: word)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
     }

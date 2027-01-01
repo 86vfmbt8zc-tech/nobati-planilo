@@ -5,6 +5,7 @@
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Per sapere quando arrivi in aeroporto il giorno del viaggio, anche se l’app è chiusa, dirti il gate e quando inizia l’imbarco, e calcolare quando partire. E per mostrarti dove si trova l’aereo in volo. E per salvare dove hai parcheggiato, quando lo chiedi.";
 "افتح الجواز" = "Apri passaporto";
 "أضف وثيقة" = "Aggiungi documento";
+"افتح بطاقة المواصلات" = "Apri la tessera dei trasporti";
 "NSMotionUsageDescription" = "Per capire dalla pressione dell’aria quando l’aereo decolla e inizia a scendere, e seguire il volo senza internet.";
 "NSAlarmKitUsageDescription" = "Perché la sveglia di viaggio suoni in orario, anche con il telefono silenzioso.";
 "NFCReaderUsageDescription" = "Per riconoscere la tua tessera dei trasporti quando la avvicini al telefono, e aprirla.";

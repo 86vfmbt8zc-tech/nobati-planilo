@@ -5,6 +5,7 @@
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Para saber quando você chega ao aeroporto no dia da viagem, mesmo com o app fechado, informar o portão e o início do embarque, e calcular a hora de sair. E para mostrar onde o avião está no ar. E para salvar onde você estacionou, quando pedir.";
 "افتح الجواز" = "Abrir passaporte";
 "أضف وثيقة" = "Adicionar documento";
+"افتح بطاقة المواصلات" = "Abrir o cartão de transporte";
 "NSMotionUsageDescription" = "Para saber pela pressão do ar quando o avião decola e começa a descer, e acompanhar seu voo sem internet.";
 "NSAlarmKitUsageDescription" = "Para que o alarme de viagem acorde você na hora, mesmo com o telefone no silencioso.";
 "NFCReaderUsageDescription" = "Para reconhecer seu cartão de transporte quando você o aproxima do telefone e abri-lo.";
