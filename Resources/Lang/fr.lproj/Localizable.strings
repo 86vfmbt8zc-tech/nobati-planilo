@@ -1318,3 +1318,6 @@
 "تفضّل" = "Allez-y";
 "أي بطاقة عندك؟" = "Quelle carte avez-vous ?";
 "اختر نوعها فنقول لك متى تقرّبها من الجهاز" = "Choisissez son type et nous vous dirons quand la valider";
+"ادفع بتقريب هاتفك" = "Payer en approchant le téléphone";
+"في حافلات المدينة، ببطاقتك البنكية من المحفظة" = "Dans les bus urbains, avec votre carte bancaire de Cartes";
+"يعمل في الحافلات التي على بابها ملصق «tap&go». قرّب هاتفك من الجهاز حين تصعد، ثم مرة ثانية قبل أن تنزل، وإلا قد يُحسب عليك الطريق إلى آخر الخط. المال من بطاقتك البنكية، لا من بطاقة المواصلات." = "Fonctionne dans les bus portant l'autocollant « tap&go » sur la porte. Approchez le téléphone du lecteur en montant, puis à nouveau avant de descendre, sinon le trajet peut être compté jusqu'au terminus. L'argent vient de votre carte bancaire, pas de la carte de transport.";

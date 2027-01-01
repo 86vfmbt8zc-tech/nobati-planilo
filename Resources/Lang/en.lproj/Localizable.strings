@@ -1318,3 +1318,6 @@
 "تفضّل" = "Go ahead";
 "أي بطاقة عندك؟" = "Which card do you have?";
 "اختر نوعها فنقول لك متى تقرّبها من الجهاز" = "Choose its type and we’ll tell you when to tap it";
+"ادفع بتقريب هاتفك" = "Pay by tapping your phone";
+"في حافلات المدينة، ببطاقتك البنكية من المحفظة" = "On city buses, with your bank card from Wallet";
+"يعمل في الحافلات التي على بابها ملصق «tap&go». قرّب هاتفك من الجهاز حين تصعد، ثم مرة ثانية قبل أن تنزل، وإلا قد يُحسب عليك الطريق إلى آخر الخط. المال من بطاقتك البنكية، لا من بطاقة المواصلات." = "Works on buses with a “tap&go” sticker on the door. Hold your phone to the reader when you board, then again before you get off, otherwise you may be charged to the end of the line. The money comes from your bank card, not from your transit card.";

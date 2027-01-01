@@ -115,11 +115,13 @@ struct TransitPanel: View {
     @Environment(\.openURL) private var openURL
     @State private var note: String?
     @State private var busy = false
+    @State private var paying = false
 
     var body: some View {
         let p = doc.ride, known = doc.pass != nil && (!p.tyrol || doc.pass?.kind.isEmpty == false)
         return VStack(spacing: 0) {
             if p.tyrol { stop("checkmark", L("أكّد رحلتك من هاتفك"), L("في تطبيق الشبكة الرسمي، ولا تحتاج أن تُخرج البطاقة"), "ride-confirm", first: true) { openURL(Tram.app) } }
+            if p.tyrol { stop("iphone.gen3.radiowaves.left.and.right", L("ادفع بتقريب هاتفك"), L("في حافلات المدينة، ببطاقتك البنكية من المحفظة"), "ride-pay") { paying = true } }
             stop("wave.3.right", L("افتحها بتقريبها"), L("قرّب البطاقة من هاتفك فتظهر هنا، بلا أن تبحث عنها"), "ride-guide", first: !p.tyrol, last: !p.tyrol && !Chip.ready, run: guide)
             if Chip.ready {
                 stop(p.chip == nil ? "link" : "checkmark.seal.fill", p.chip == nil ? L("اربطها بشريحتها") : L("مربوطة بشريحتها"), p.chip == nil ? L("فتعرفها خزنة من بين بطاقاتك") : L("المس لتتأكد أنها هي"), "ride-chip", last: !p.tyrol) { Task { await touch() } }
@@ -130,6 +132,10 @@ struct TransitPanel: View {
         .padding(.vertical, 8)
         .glassPlate(old: 14, solid: true)
         .alert(L("خزنة"), isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button(L("حسنًا")) {} } message: { Text(note ?? "") }
+        .alert(L("ادفع بتقريب هاتفك"), isPresented: $paying) {
+            Button(L("افتح المحفظة")) { if let u = URL(string: "shoebox://") { openURL(u) } }
+            Button(L("إلغاء"), role: .cancel) {}
+        } message: { Text(L("يعمل في الحافلات التي على بابها ملصق «tap&go». قرّب هاتفك من الجهاز حين تصعد، ثم مرة ثانية قبل أن تنزل، وإلا قد يُحسب عليك الطريق إلى آخر الخط. المال من بطاقتك البنكية، لا من بطاقة المواصلات.")) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("ride")
     }
 
@@ -151,18 +157,19 @@ struct TransitPanel: View {
         .buttonStyle(Squeeze(by: 0.98)).accessibilityIdentifier(id)
     }
     private func node(_ icon: String) -> some View {
-        Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(Tram.deep).frame(width: 42, height: 42)
-            .background(.white, in: Circle()).overlay { Circle().strokeBorder(Tram.teal, lineWidth: 5) }
+        Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 42, height: 42)
+            .background(Self.glass, in: Circle()).overlay { Circle().strokeBorder(ReaderLight.wait.tint, lineWidth: 1.6) }
     }
-    /// السكة بين المحطات: تبدأ من أولاها وتقف عند آخرها
+    private static let glass = LinearGradient(colors: [Color(red: 0.19, green: 0.23, blue: 0.24), Color(red: 0.04, green: 0.06, blue: 0.065)], startPoint: .topLeading, endPoint: .bottom)
+    /// الخط بين المحطات: يبدأ من أولاها ويقف عند آخرها
     private struct Line: View {
         var first = false, last = false
         var body: some View {
             VStack(spacing: 0) {
-                Rectangle().fill(first ? .clear : Tram.teal)
-                Rectangle().fill(last ? .clear : Tram.teal)
+                Rectangle().fill(first ? .clear : Tram.teal.opacity(0.55))
+                Rectangle().fill(last ? .clear : Tram.teal.opacity(0.55))
             }
-            .frame(width: 7).frame(width: 42).padding(.leading, 16).accessibilityHidden(true)
+            .frame(width: 2).frame(width: 42).padding(.leading, 16).accessibilityHidden(true)
         }
     }
 
@@ -227,7 +234,7 @@ struct TransitPanel: View {
             .background(alignment: .leading) { Line() }
             ForEach(Array(l.enumerated()), id: \.offset) { i, r in
                 HStack(spacing: 13) {
-                    Circle().fill(.white).frame(width: 18, height: 18).overlay { Circle().strokeBorder(Tram.teal, lineWidth: 4) }.frame(width: 42)
+                    Circle().fill(Self.glass).frame(width: 13, height: 13).overlay { Circle().strokeBorder(ReaderLight.wait.tint, lineWidth: 1.6) }.frame(width: 42)
                     Image(systemName: r.0).foregroundStyle(.secondary).frame(width: 24)
                     Text(r.1).foregroundStyle(.secondary)
                     Spacer(minLength: 10)

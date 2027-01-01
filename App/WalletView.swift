@@ -207,10 +207,10 @@ struct WalletView: View {
     }
 
     private func dock(_ r: Doc) -> some View {
-        TramDock(doc: r, away: piled || !risen) { show(r) }
+        ReaderDock(doc: r, away: piled || !risen) { show(r) }
             .padding(.horizontal, 16)
             .background(alignment: .bottom) {
-                // البطاقات تذوب خلف الترام، فلا تزاحمه
+                // البطاقات تذوب خلف الشريط، فلا تزاحمه
                 LinearGradient(stops: [.init(color: Color(.systemBackground).opacity(0), location: 0), .init(color: Color(.systemBackground).opacity(0.94), location: 0.42), .init(color: Color(.systemBackground), location: 1)], startPoint: .top, endPoint: .bottom)
                     .padding(.top, -34).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                     .opacity(piled ? 0 : 1).accessibilityHidden(true)
@@ -249,7 +249,7 @@ struct WalletView: View {
         let level = CGFloat(min(all.count - i - 2, 2))
         return (slot(i + 1, all, 0) - slot(i, all, 0), size.height + bottom - 72 - level * 11)
     }
-    private var edge: CGFloat { ride == nil ? 14 : TramDock.height + 18 }
+    private var edge: CGFloat { ride == nil ? 14 : ReaderDock.height + 12 }
     /// ارتفاع البطاقة رقم i. كومة السفر تلتصق بأسفل الشاشة ما دام فيها متسع، وإلا تأتي بعد الوثائق بفراغ
     private func slot(_ i: Int, _ all: [Doc], _ pull: CGFloat) -> CGFloat {
         guard i > 0 else { return 0 }

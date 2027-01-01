@@ -75,11 +75,17 @@ import SwiftUI
         }
         players[s]?.prepareToPlay()
     }
-    static func play(_ s: Stuff) {
+    /// الصوت وحده
+    static func sound(_ s: Stuff) {
         warm(s)
         defer { listen() }          // ربما كتمته للتو: نعرف قبل المرة القادمة
+        guard muted == false, UserDefaults.standard.object(forKey: slot) as? Bool ?? true else { return }
+        players[s]?.currentTime = 0
+        players[s]?.play()
+    }
+    static func play(_ s: Stuff) {
+        sound(s)
         guard muted == false else { tap(.soft); return }
-        if UserDefaults.standard.object(forKey: slot) as? Bool ?? true { players[s]?.currentTime = 0; players[s]?.play() }
         guard let engine, let p = try? CHHapticPattern(events: beats(s), parameters: []) else { tap(.soft); return }
         try? engine.start()
         try? engine.makePlayer(with: p).start(atTime: CHHapticTimeImmediate)

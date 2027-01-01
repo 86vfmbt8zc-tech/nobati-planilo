@@ -1047,7 +1047,7 @@ final class WalletUITests: XCTestCase {
         shot("288-ride-shortcut")
     }
 
-    /// الترام في أسفل الشاشة، والمحطة تحت البطاقة: بوابة تنفتح بوجهك، ثم خط المترو
+    /// شريط القارئ في أسفل الشاشة، والقارئ تحت البطاقة: تلمسه فيخضرّ، ثم تنفتح على خياراتها
     func test9Station() {
         for (n, look) in [("290", ["-dark"]), ("295", [])] {
             open(contentsOf: ["-moving", "-dressed"] + look)
@@ -1056,10 +1056,12 @@ final class WalletUITests: XCTestCase {
             sleep(4)
             XCTAssertGreaterThan(tram.frame.maxY, app.frame.height - 110)
             shot(n + "-station-home-h\(Int(tram.frame.height))")
-            // أعلى سقف الترام يفتحها أيضًا، لا البطاقة التي خلفه
+            // أعلى الشريط يفتحها أيضًا، لا البطاقة التي خلفه
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: tram.frame.midX, dy: tram.frame.maxY - (n == "290" ? 79 : 44))).tap()
             XCTAssertTrue(app.descendants(matching: .any)["open-mark"].firstMatch.waitForExistence(timeout: 10))
             shot(n + "-station-gate")
+            usleep(700_000)
+            shot(n + "-station-tap")
             XCTAssertTrue(app.descendants(matching: .any)["ride"].firstMatch.waitForExistence(timeout: 20))
             sleep(2)
             shot(n + "-station-open")

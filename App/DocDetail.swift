@@ -45,6 +45,8 @@ struct DocDetail: View {
     @State private var cover: UIImage?
     @State private var note: String?
     @State private var failed = false       // لم تنجح بصمة الوجه
+    @State private var dip: CGFloat = 0     // كم نزلت بطاقة المواصلات إلى القارئ
+    @State private var struck = false       // لمسته
     @State private var portrait: UIImage?
     @State private var copied = false
     @State private var deleting = false
@@ -104,13 +106,13 @@ struct DocDetail: View {
                 }
                 .mask { Covered(cut: cut, rest: true).fill(style: FillStyle(eoFill: true)) }
                 .scaleEffect(1 - min(fall, 500) / 5000)
+                // بطاقة المواصلات تميل وتنزل حتى تلمس القارئ
+                .rotation3DEffect(.degrees(26 * dip), axis: (1, 0, 0), perspective: 0.45)
+                .scaleEffect(1 - 0.06 * dip)
+                .offset(y: 84 * dip)
                 .offset(y: up ? fall : from.minY - bar - (back ? 0 : lift))
-                VStack(spacing: 0) {
-                    // لوحة المحطة معلّقة من البطاقة، مقفلة ومفتوحة
-                    if rides { StationSign(text: board.0, sign: board.1, color: board.2).frame(width: width).offset(y: up ? 0 : from.minY - bar - 60) }
-                    below
-                }
-                .zIndex(-1)         // اللوحة تنزل من خلف البطاقة
+                below
+                .zIndex(-1)         // البطاقة تنزل فوق القارئ لا تحته
                 .opacity(back ? 0 : 1 - Double(min(fall, 130)) / 130)       // الختم لا يعود فوق البطاقة وهي راجعة
             }
             .frame(maxWidth: .infinity)
@@ -168,21 +170,26 @@ struct DocDetail: View {
         }
     }
 
-    /// بطاقة مواصلات: تحتها محطة، لا علامة الوجه العادية
+    /// بطاقة مواصلات: تحتها قارئ التذاكر، لا علامة الوجه العادية
     private var rides: Bool { doc.kind == .transit }
-    /// ما تقوله اللوحة الآن
-    private var board: (String, Led.Sign, Color) {
-        switch step {
-        case .shut: return failed ? (L("المس للمحاولة مرة أخرى"), .no, Led.red) : doc.sensitive && !back ? (L("المس لفتح %@ بوجهك", doc.kind.short), .tram, Led.amber) : (doc.name, .tram, Led.amber)
-        case .asking: return (L("انظر إلى الهاتف"), .face(0), Led.amber)
-        case .done, .ready: return (L("تفضّل"), .go, Led.green)
-        case .open:
-            // سطران متوازنان: الكلمة، ثم التاريخ وحده
-            if let v = doc.validity { return (v.warn ? v.text : doc.expiry.map { L("الصلاحية حتى %@", "\n" + dateText($0)) } ?? v.text, .tram, v.warn ? Led.red : Led.amber) }
-            return (doc.pass?.kind.isEmpty == false ? doc.ride.line.replacingOccurrences(of: "، ", with: "\n") : doc.name, .tram, Led.amber)
-        }
+    private var light: ReaderLight { struck ? .go : step == .asking || step == .done ? .look : failed ? .no : .wait }
+    /// ما يُكتب تحت القارئ
+    private var says: String {
+        if struck { return L("تفضّل") }
+        if step == .asking || step == .done { return L("انظر إلى الهاتف") }
+        return failed ? L("المس للمحاولة مرة أخرى") : L("المس لفتح %@ بوجهك", doc.kind.short)
     }
-    private var light: StationGate.Light { step == .asking ? .look : step == .done || step == .ready || step == .open ? .go : failed ? .no : .wait }
+    /// تنزل فتلمس القارئ، فيخضرّ لحظة اللمسة نفسها
+    private func strike() async {
+        if !calm {
+            withAnimation(.timingCurve(0.45, 0, 0.75, 0.75, duration: 0.25).speed(1 / Demo.pace)) { dip = 1 }
+            try? await Task.sleep(for: .seconds(0.23 * Demo.pace))
+        }
+        guard up, step == .done else { return }
+        struck = true
+        haptic(.success)
+        Foley.sound(Foley.stuff(doc))
+    }
 
     /// الصفحة تحت الغلاف قبل أن ينفتح
     private var pageThere: Bool { isOpen || angle > 0 || !pages.isEmpty || (isTicket && (step == .done || step == .ready)) }
@@ -222,8 +229,8 @@ struct DocDetail: View {
         if doc.sensitive { await ask() } else {
             step = .done
             await load()
-            // القطار يصل ويقف، ثم تنفتح أبوابه
-            if runs { try? await Task.sleep(for: .seconds(0.72 * Demo.pace)) }
+            // القطار يصل ويقف، ثم تنفتح أبوابه. وبطاقة المواصلات تلمس القارئ
+            if rides { await strike(); try? await Task.sleep(for: .seconds(0.5 * Demo.pace)) } else if runs { try? await Task.sleep(for: .seconds(0.72 * Demo.pace)) }
             await reveal()
         }
     }
@@ -240,6 +247,8 @@ struct DocDetail: View {
             angle = 0
             pull = 0
             fall = 0
+            dip = 0
+            struck = false
             step = .shut
         }
         close(true)
@@ -289,10 +298,10 @@ struct DocDetail: View {
         switch answer {
         case .ok:
             Task { await look.start(ask: false) }          // ينظر قبل أن تنفتح، فلا تفوته أول لحظة
-            Task { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) }       // مع اكتمال علامة النجاح
             withAnimation(.spring(duration: 0.3)) { step = .done }
+            Task { if rides { await strike() } else { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) } }       // مع اكتمال علامة النجاح
             // الصفحات تُقرأ أثناء علامة النجاح، فتنفتح مع إصبعك بلا انتظار
-            async let seen: Void? = try? Task.sleep(for: .seconds(0.85 * Demo.pace))
+            async let seen: Void? = try? Task.sleep(for: .seconds((rides ? 0.78 : 0.85) * Demo.pace))
             await load()
             _ = await seen
             guard !Task.isCancelled, up, step == .done else { return }
@@ -327,7 +336,13 @@ struct DocDetail: View {
         // الصفحة تأخذ مكانها تحت الغلاف قبل أن ينقلب، فلا تتقطع الحركة
         if step == .done { try? await Task.sleep(for: .milliseconds(60)) }
         guard !Task.isCancelled, up, step == .done || step == .ready else { return }
-        Foley.play(Foley.stuff(doc))
+        if !rides { Foley.play(Foley.stuff(doc)) }
+        // ترتفع عن القارئ أولًا، ثم تنفتح
+        if dip > 0 {
+            withAnimation(.spring(duration: 0.40, bounce: 0.10).speed(1 / Demo.pace)) { dip = 0 }
+            try? await Task.sleep(for: .seconds(0.16 * Demo.pace))
+            guard !Task.isCancelled, up, step == .done || step == .ready else { return }
+        }
         // نابض ثقيل بلا ارتداد: يبدأ بسرعة إصبعك ويهدأ وحده
         withAnimation(calm ? .easeOut(duration: 0.25) : .interpolatingSpring(mass: 1, stiffness: 58, damping: 15.2, initialVelocity: push).speed(1 / Demo.pace)) {
             angle = 180
@@ -533,18 +548,18 @@ struct DocDetail: View {
             .padding(.top, 18)
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
         } else if rides {
-            VStack(spacing: 14) {
-                StationGate(light: light).frame(width: width).offset(y: up ? 0 : from.minY - bar)
-                    .overlay(alignment: .top) {
-                        if let note { Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 90) }
-                    }
+            VStack(spacing: 2) {
+                let w = min(width - 8, (size.height - bar - cardHeight - 78) * ReaderPad.ratio)
+                ReaderPad(light: light).frame(width: w).padding(.top, 26 - w * ReaderPad.air)
+                SwapText(text: says).font(.body.weight(.medium)).foregroundStyle(.primary)
+                if let note { Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 6) }
             }
             .frame(maxWidth: .infinity)
-            .padding(.top, 20)
+            .offset(y: up ? 0 : from.minY - bar)
             .contentShape(Rectangle())
             .onTapGesture { if waiting, doc.sensitive { Task { await act(on: step) } } }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(board.0).accessibilityAddTraits(.isButton)
+            .accessibilityLabel(says).accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("open-mark")
             .transition(.asymmetric(insertion: .opacity, removal: .offset(y: 120).combined(with: .opacity).animation(.easeIn(duration: 0.24))))
         } else if doc.sensitive {

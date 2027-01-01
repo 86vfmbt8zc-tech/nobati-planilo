@@ -42,12 +42,7 @@ final class KhaznaTests: XCTestCase {
         c.guise = Guise.transit.rawValue
         c.board()
         XCTAssertEqual(c.kind, .certificate)
-        // اللوحة الضوئية: الكلمة القصيرة والطويلة تظهران كاملتين داخلها
-        for t in ["تفضّل", "المس للمحاولة مرة أخرى", "Tippe, um es noch einmal zu versuchen"] {
-            let b = Led.bits(t, cols: 112, rows: 32, size: 25)
-            XCTAssertGreaterThan(b.on.filter { $0 }.count, 150, t)
-            XCTAssertFalse((0..<32).contains { b[0, $0] || b[111, $0] }, t)
-        }
+        for n in ["body", "ring", "waves", "check", "bar"] { XCTAssertNotNil(UIImage(named: "Reader/" + n), n) }
         let a = Chip.print(Data([4, 1, 2, 3, 4, 5, 6]))
         XCTAssertEqual(a?.count, 32)
         XCTAssertEqual(a, Chip.print(Data([4, 1, 2, 3, 4, 5, 6])))
