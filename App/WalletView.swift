@@ -213,7 +213,7 @@ struct WalletView: View {
                 // البطاقات تذوب خلف الترام، فلا تزاحمه
                 LinearGradient(stops: [.init(color: Color(.systemBackground).opacity(0), location: 0), .init(color: Color(.systemBackground).opacity(0.94), location: 0.42), .init(color: Color(.systemBackground), location: 1)], startPoint: .top, endPoint: .bottom)
                     .padding(.top, -34).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
-                    .opacity(piled ? 0 : 1)
+                    .opacity(piled ? 0 : 1).accessibilityHidden(true)
             }
             .allowsHitTesting(shown == nil)
             .accessibilityHidden(shown != nil)

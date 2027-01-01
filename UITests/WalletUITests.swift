@@ -1008,7 +1008,7 @@ final class WalletUITests: XCTestCase {
         let card = app.buttons["card-transit"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15))
         sleep(3)
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        card.tap()
         let link = app.buttons["ride-chip"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 15))
         sleep(2)
@@ -1055,8 +1055,9 @@ final class WalletUITests: XCTestCase {
             XCTAssertTrue(tram.waitForExistence(timeout: 40))
             sleep(4)
             XCTAssertGreaterThan(tram.frame.maxY, app.frame.height - 110)
-            shot(n + "-station-home")
-            tram.tap()
+            shot(n + "-station-home-h\(Int(tram.frame.height))")
+            // أعلى سقف الترام يفتحها أيضًا، لا البطاقة التي خلفه
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: tram.frame.midX, dy: tram.frame.maxY - (n == "290" ? 79 : 44))).tap()
             XCTAssertTrue(app.descendants(matching: .any)["open-mark"].firstMatch.waitForExistence(timeout: 10))
             shot(n + "-station-gate")
             XCTAssertTrue(app.descendants(matching: .any)["ride"].firstMatch.waitForExistence(timeout: 20))
