@@ -1,7 +1,7 @@
 import SwiftUI
 
 // الشهر: علبة أزرار مبطّنة بالمخمل، لكل يوم عمل زر من حجر بدلته، والعروة الفارغة راحة.
-// اسحب العلبة يمينًا أو يسارًا لتبدّل الشهر. وتحتها ثلاث حسابات للساعات: الجدول، وحضورك الفعلي، وما حسبه الفندق
+// اسحب العلبة يمينًا أو يسارًا لتبدّل الشهر. وتحتها حساب الساعات: الجدول، وما زدته عليه، وحضورك الفعلي، وما حسبه الفندق
 
 struct MonthPage: View {
     @EnvironmentObject var store: Store
@@ -11,6 +11,7 @@ struct MonthPage: View {
     @State private var picked = rome.startOfDay(for: Date())
     @State private var ahead = true           // آخر تبديل كان إلى الأمام
     @State private var recap: Tag?
+    @State private var mend: Interval?       // نوبة تصحّح وقت نهايتها
     @State private var set = false            // الأزرار في أماكنها
     @Environment(\.accessibilityReduceMotion) private var calm
     private struct Tag: Identifiable { let id: String }
@@ -30,7 +31,7 @@ struct MonthPage: View {
                 VStack(alignment: .leading, spacing: 20) {
                     head
                     box
-                    MonthDay(date: picked, plan: plan(picked), slip: store.slips.first { $0.hours(on: picked) != nil })
+                    MonthDay(date: picked, plan: plan(picked), slip: store.slips.first { $0.hours(on: picked) != nil }) { mend = $0 }
                         .id(picked).transition(.opacity)
                     MonthTotals(month: month, plans: dates.compactMap(plan), slip: slip)
                     if let s = slip {
@@ -41,6 +42,7 @@ struct MonthPage: View {
             }
             .scrollIndicators(.hidden)
             .sheet(item: $recap) { HarvestPage(month: $0.id).modifier(Tongue()) }
+            .sheet(item: $mend) { TapePage(shift: $0).modifier(Tongue()) }
         }
         .onAppear { set = true }
     }
@@ -149,6 +151,7 @@ struct MonthPage: View {
         .buttonStyle(.plain)
         .accessibilityLabel(fullDateLine(d) + (isHoliday(d) ? comma + holidayWord : "") + comma + (p.map { $0.isRest ? restWord : hoursLabel($0.hours) } ?? (counted > 0 ? hoursLabel(counted) : "")))
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("month-day-\(rome.component(.day, from: d))")
     }
 }
 
@@ -160,6 +163,7 @@ private struct MonthDay: View {
     let date: Date
     let plan: DayPlan?
     let slip: Payslip?
+    let mend: (Interval) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -174,7 +178,12 @@ private struct MonthDay: View {
                 if let p = plan, !p.isRest {
                     ForEach(Array(p.shifts.enumerated()), id: \.offset) { i, iv in
                         if i > 0 { SeamLine() }
-                        shift(iv)
+                        // نوبة بدأت: المسها فتصحّح وقت نهايتها
+                        if iv.start <= Date() {
+                            Button { tap(); mend(iv) } label: { shift(iv).contentShape(Rectangle()) }
+                                .buttonStyle(Squeeze(by: 0.985)).accessibilityIdentifier("mend-\(i + 1)")
+                                .accessibilityHint(tr("صحّح وقت النهاية", "Correct the end time", "Ende korrigieren", "Correggi l'ora di fine"))
+                        } else { shift(iv) }
                     }
                     SeamLine()
                     Pair(tr("أجر اليوم", "Day's pay", "Tagesverdienst", "Paga del giorno"), approx(euroText(store.earn(p.hours))))
@@ -211,7 +220,9 @@ private struct MonthDay: View {
             VStack(alignment: .trailing, spacing: -3) {
                 Text(ltr(iv.text)).font(.suit(24, .semi)).foregroundStyle(Ink.chalk)
                 Text(hoursLabel(iv.hours)).font(.suit(17.5)).foregroundStyle(Ink.ash)
+                if iv.extra != 0 { Text(extraText(iv, money: false)).font(.suit(17.5, .semi)).foregroundStyle(Ink.rose) }
             }
+            if iv.start <= Date() { Image(systemName: "ruler").font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.dim) }
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .padding(.vertical, 9)
@@ -254,12 +265,14 @@ private struct MonthTotals: View {
     let month: Date
     let plans: [DayPlan]
     let slip: Payslip?
+    private static func scheduled(_ l: [Interval]) -> Double { l.reduce(0) { $0 + $1.planned.timeIntervalSince($1.start) / 3600 } }
 
     var body: some View {
         let now = Date()
         let shifts = plans.flatMap(\.intervals)
-        let planned = shifts.reduce(0) { $0 + $1.hours }
-        let done = shifts.filter { $0.end <= now }.reduce(0) { $0 + $1.hours }
+        // الجدول كما كتبه الفندق، ثم ما زدته أنت عليه
+        let past = shifts.filter { $0.end <= now }, planned = Self.scheduled(shifts), done = Self.scheduled(past)
+        let real = past.reduce(0) { $0 + $1.hours }, mended = past.filter { $0.extra != 0 }
         let recorded = stays.all.filter { rome.isDate($0.start, equalTo: month, toGranularity: .month) }.compactMap(\.hours)
         if planned > 0 || slip != nil {
             VStack(alignment: .leading, spacing: 8) {
@@ -267,6 +280,12 @@ private struct MonthTotals: View {
                 VStack(spacing: 0) {
                     if planned > 0 {
                         Pair(tr("في الجدول", "Scheduled", "Laut Plan", "Previste"), hoursLabel(done), done < planned ? tr("من ", "of ", "von ", "su ") + hoursLabel(planned) : nil)
+                    }
+                    if !mended.isEmpty {
+                        SeamLine()
+                        let n = loc("\(mended.count)"), one = mended.count == 1, more = real >= done
+                        Pair(more ? tr("زيادة على الجدول", "Beyond the schedule", "Über dem Plan", "Oltre l'orario") : tr("أقل من الجدول", "Under the schedule", "Unter dem Plan", "Sotto l'orario"), spanText(abs(real - done) * 3600),
+                            tr(one ? "في نوبة صحّحتها" : "في \(n) نوبات صحّحتها", "over \(n) corrected shift\(one ? "" : "s")", "in \(n) korrigierten Schicht\(one ? "" : "en")", one ? "in 1 turno corretto" : "in \(n) turni corretti"))
                     }
                     if !recorded.isEmpty {
                         if planned > 0 { SeamLine() }
@@ -281,7 +300,7 @@ private struct MonthTotals: View {
                             tr("في \(n) يوم عمل", "over \(n) working days", "an \(n) Arbeitstagen", "in \(n) giorni di lavoro"))
                     } else {
                         SeamLine()
-                        Pair(tr("ربحت حتى الآن", "Earned so far", "Bisher verdient", "Guadagnato finora"), approx(euroText(store.earn(done))))
+                        Pair(tr("ربحت حتى الآن", "Earned so far", "Bisher verdient", "Guadagnato finora"), approx(euroText(store.earn(real))))
                     }
                 }
                 .padding(.horizontal, 16).panel()

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// صفحة تُطلب من أي مكان
 enum Page: Identifiable, Equatable {
-    case day(Date), team(Date?), month, pay, road, tailor(DayKind), settings, key, harvest(String)
+    case day(Date), team(Date?), month, pay, road, tailor(DayKind), settings, key, harvest(String), end(Interval)
     var id: String {
         switch self {
         case .day(let d): return "day" + dayKey(d)
@@ -16,6 +16,7 @@ enum Page: Identifiable, Equatable {
         case .settings: return "settings"
         case .key: return "key"
         case .harvest(let m): return "harvest" + m
+        case .end(let s): return "end\(Int(s.start.timeIntervalSince1970))"
         }
     }
 }
@@ -40,6 +41,7 @@ struct HomeView: View {
     @ObservedObject private var commute = Commute.shared
     @ObservedObject private var changes = Changes.shared
     @ObservedObject private var gate = Gate.shared
+    @ObservedObject private var overtime = Overtime.shared
     @AppStorage("harvestSeen") private var harvestSeen = ""
     @AppStorage("lang") private var lang = Lang.ar.rawValue
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -107,6 +109,7 @@ struct HomeView: View {
                 case .settings: Portal()
                 case .key: KeyPage()
                 case .harvest(let m): HarvestPage(month: m)
+                case .end(let s): TapePage(shift: s)
                 case .team, .pay: EmptyView()
                 }
             }
@@ -188,6 +191,18 @@ struct HomeView: View {
                 if let u = URL(string: Store.secretsPage) { UIApplication.shared.open(u) }
             }
         }
+        if let l = overtime.late, let s = overtime.shift(l.start) {
+            return Notice(id: "late", icon: "ruler", title: l.title, line: l.line) { go(.end(s)) }
+        }
+        if let s = overtime.running {
+            return Notice(id: "stop", icon: "ruler", title: tr("وقتك الإضافي يُحسب", "Counting your extra time", "Überstunden laufen", "Straordinario in corso"), line: tr("المسها حين تنتهي", "Tap when you're done", "Tippen, wenn du fertig bist", "Tocca quando hai finito")) { go(.end(s)) }
+        }
+        if let s = overtime.still {
+            return Notice(id: "stay", icon: "ruler", title: tr("ما زلت تعمل؟", "Still working?", "Arbeitest du noch?", "Lavori ancora?"), line: tr("وقتك انتهى \(ltr(clockText(s.planned))). المسها فيكمل الحساب", "Your shift ended at \(clockText(s.planned)). Tap to keep counting", "Schichtende war \(clockText(s.planned)). Tippen, dann zählt es weiter", "Il turno è finito alle \(clockText(s.planned)). Tocca per continuare")) {
+                haptic(.success)
+                finish { await Overtime.shared.stay(s.start) }
+            }
+        }
         if let c = changes.fresh.last {
             return Notice(id: "change", icon: "arrow.triangle.2.circlepath", title: tr("الفندق غيّر ", "Changed: ", "Geändert: ", "Cambiato: ") + relativeDayName(c.day), line: ChangeLine.text(c)) {
                 day = days.first { rome.isDate($0.date, inSameDayAs: c.day) }?.date ?? day
@@ -218,6 +233,7 @@ struct HomeView: View {
         case "settings": page = .settings
         case "harvest": page = .harvest(store.slips.last?.month ?? "")
         case "today": page = .day(today.date)
+        case "end": if let s = today.shifts.first { page = .end(s) }
         case "posters":
             let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             var l: [UIImage?] = [Poster.image(WeekPoster(days: store.coming(7))), days.dropFirst(2).first.map { Poster.image(DayPoster(plan: $0)) } ?? nil, store.nextRest.map { Poster.image(DayPoster(plan: $0)) } ?? nil]

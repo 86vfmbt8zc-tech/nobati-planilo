@@ -1,6 +1,7 @@
 import BackgroundTasks
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @main
 struct MiqatApp: App {
@@ -50,7 +51,20 @@ struct MiqatApp: App {
 }
 
 /// الضغط المطوّل على الأيقونة يفتح صفحة بعينها
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+    /// جواب السؤال من الإشعار نفسه، إذا لم تكن الجزيرة متاحة. ولمس الإشعار وحده يفتح التطبيق وفيه السؤال
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        guard let what = EndIntent.What(rawValue: r.actionIdentifier), let at = r.notification.request.content.userInfo["shift"] as? Double else { return done() }
+        Task { @MainActor in
+            await Overtime.shared.answer(what, Date(timeIntervalSince1970: at))
+            done()
+        }
+    }
+
     func application(_ app: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if let i = options.shortcutItem { Gate.shared.open(i.type) }
         let c = UISceneConfiguration(name: nil, sessionRole: s.role)

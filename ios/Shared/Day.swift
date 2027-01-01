@@ -19,7 +19,17 @@ struct Interval: Hashable {
     var start: Date
     var end: Date
     var text: String
+    /// النهاية في الجدول، إذا انتهيت أنت في وقت آخر
+    var due: Date?
+    /// وقتك انتهى وما زلت تعمل: النهاية تتقدم مع الساعة
+    var open = false
+
     var hours: Double { end.timeIntervalSince(start) / 3600 }
+    var planned: Date { due ?? end }
+    /// كم زدت على الجدول، أو نقصت عنه
+    var extra: TimeInterval { end.timeIntervalSince(planned) }
+    /// أوقاتها كما كتبها الفندق
+    var plannedText: String { due == nil ? text : clockText(start) + " - " + clockText(planned) }
 }
 
 struct DayPlan: Identifiable {
@@ -69,7 +79,8 @@ func dayMonth(_ d: Date) -> String {
 }
 
 extension DayPlan {
-    init?(remote r: RemoteDay) {
+    init?(remote r: RemoteDay) { self.init(remote: r, ends: Ends.all) }
+    init?(remote r: RemoteDay, ends: [RealEnd]) {
         let f = DateFormatter()
         f.calendar = rome
         f.timeZone = rome.timeZone
@@ -80,10 +91,18 @@ extension DayPlan {
         for t in r.times ?? [] where t.count == 2 {
             guard let s = DayPlan.time(t[0], on: day), var e = DayPlan.time(t[1], on: day) else { continue }
             if e <= s { e = rome.date(byAdding: .day, value: 1, to: e)! }
-            list.append(Interval(start: s, end: e, text: twelveHour(t[0]) + " - " + twelveHour(t[1])))
+            var iv = Interval(start: s, end: e, text: twelveHour(t[0]) + " - " + twelveHour(t[1]))
+            // وقتك الحقيقي. وإذا مدّد الفندق النوبة بعد أن تجاوزت وقتها، فالجدول لحق بك
+            if let r = Ends.of(s, in: ends), r.end > s, r.open ? r.end >= e : r.end != e {
+                (iv.due, iv.end, iv.open) = (e, r.end, r.open)
+                if !r.open { iv.text = twelveHour(t[0]) + " - " + clockText(r.end) }
+            }
+            list.append(iv)
         }
         self.init(raw: r, date: day, intervals: list)
     }
+    /// يتغيّر كلما غيّرت نهاية نوبة، لا كل دقيقة وأنت تعمل بعد وقتك
+    var ends: String { intervals.map { $0.open ? "+" : "\(Int($0.end.timeIntervalSince1970))" }.joined(separator: ",") }
 
     static func time(_ hhmm: String, on day: Date) -> Date? {
         let p = hhmm.split(separator: ":")

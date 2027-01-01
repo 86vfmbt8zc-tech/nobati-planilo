@@ -145,6 +145,142 @@ final class TabsUITests: XCTestCase {
 		app.terminate()
 	}
 
+	// وقتك الحقيقي: القميص وأنت تعمل بعد وقتك، والسؤال بعد خروجك، وشريط القياس، ثم البطاقة والشهر بعد التصحيح
+	func testEnd() throws {
+		var app = start(["-at", "12.62", "-over"])
+		XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today").firstMatch.waitForExistence(timeout: 40))
+		shot("e-over", wait: 5)
+		press(app, "today")
+		shot("e-over-card", wait: 2.5)
+		press(app, "done"); sleep(1)
+		press(app, "notice-stop")
+		shot("e-over-tape", wait: 2.5)
+		app.terminate()
+		app = start(["-at", "12.4", "-still"])
+		shot("e-still", wait: 7)
+		press(app, "notice-stay")
+		shot("e-still-on", wait: 2)
+		app.terminate()
+		app = start(["-at", "13.2", "-late"])
+		shot("e-late", wait: 7)
+		press(app, "notice-late")
+		shot("e-tape", wait: 2.5)
+		let t = app.descendants(matching: .any).matching(identifier: "tape").firstMatch
+		print("TAPE", t.exists, t.frame, t.value ?? "-")
+		func pull(_ dx: CGFloat) {
+			let a = t.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+			a.press(forDuration: 0.05, thenDragTo: a.withOffset(CGVector(dx: dx, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
+			usleep(700_000)
+			print("TAPE", dx, t.value ?? "-")
+		}
+		pull(-52)
+		shot("e-tape-more")
+		pull(150)
+		shot("e-tape-less")
+		pull(-130)
+		press(app, "tape-save")
+		shot("e-saved", wait: 2)
+		press(app, "today"); sleep(2)
+		shot("e-saved-card")
+		press(app, "mend-1")
+		shot("e-mend", wait: 2)
+		press(app, "tape-no")
+		shot("e-back", wait: 2)
+		app.terminate()
+		app = start(["-open", "month", "-at", "9.6"])
+		sleep(7)
+		let day = Calendar(identifier: .gregorian).date(byAdding: .day, value: -1, to: Date())!
+		var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Rome")!
+		if c.component(.day, from: Date()) == 1 { press(app, "last-month"); sleep(1) }
+		press(app, "month-day-\(c.component(.day, from: day))")
+		shot("e-month", wait: 1.5)
+		drag(app, 0.8, 0.4)
+		shot("e-month-low")
+		press(app, "mend-1")
+		shot("e-month-tape", wait: 2)
+		app.terminate()
+		for l in ["de", "it", "en"] {
+			app = start(["-lang", l, "-at", "13.2", "-late"])
+			shot("e-" + l + "-late", wait: 7)
+			press(app, "notice-late")
+			shot("e-" + l + "-tape", wait: 2.5)
+			app.terminate()
+			app = start(["-lang", l, "-at", "12.62", "-over"])
+			shot("e-" + l + "-over", wait: 7)
+			app.terminate()
+		}
+	}
+
+	/// حساب الخروج والجواب والنسيان، بلا شاشة: النتائج في السجل
+	func testEndLab() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["-endLab"]
+		app.launch()
+		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		for _ in 0..<3 { let b = board.alerts.buttons; if b.count > 0 { b.element(boundBy: max(0, b.count - 1)).tap() }; sleep(1) }
+		sleep(105)
+		app.terminate()
+	}
+
+	// أزرار الجزيرة تعمل فعلًا: ما زلت أعمل، ثم انتهيت، ثم جواب السؤال. ومرة من شاشة القفل
+	func testEndIsland() throws {
+		let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		func open() { board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3); sleep(1) }
+		func close() { board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap(); sleep(2) }
+		func hit(_ name: String, _ x: CGFloat = 0.5, _ y: CGFloat = 0.165) {
+			let b = board.buttons[name].firstMatch
+			if b.waitForExistence(timeout: 3) { print("BUTTON", name, b.frame); b.tap() } else { print("MISSING", name); board.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
+		}
+		// المحاكي البارد يتأخر في أول رسم للجزيرة: تشغيل يسخّنه أولًا
+		var app = XCUIApplication()
+		app.launchArguments = ["-islandDone", "two"]
+		app.launch()
+		sleep(6)
+		XCUIDevice.shared.press(.home)
+		sleep(60)
+		open(); close()
+		app.terminate()
+		sleep(2)
+		app = XCUIApplication()
+		app.launchArguments = ["-islandDone", "stay"]
+		app.launch()
+		sleep(6)
+		XCUIDevice.shared.press(.home)
+		sleep(12)
+		shot("ei-0-compact")
+		open()
+		shot("ei-1-stay")
+		print("TAP stay", Date().timeIntervalSince1970)
+		hit("ما زلت أعمل")
+		for i in 0..<5 { shot("ei-2-over-\(i)", wait: 1.5) }
+		close()
+		shot("ei-3-over-compact")
+		sleep(20)
+		open()
+		shot("ei-4-over-a"); shot("ei-4-over-b", wait: 3)
+		print("TAP done", Date().timeIntervalSince1970)
+		hit("انتهيت")
+		for i in 0..<4 { shot("ei-5-finished-\(i)", wait: 1.5) }
+		close()
+		app.terminate()
+		sleep(2)
+		app = XCUIApplication()
+		app.launchArguments = ["-islandDone", "ask"]
+		app.launch()
+		sleep(4)
+		XCUIDevice.shared.press(.home)
+		for i in 0..<10 { shot("ei-6-ask-\(i)", wait: 1) }
+		sleep(6)
+		shot("ei-7-ask-compact")
+		open()
+		shot("ei-8-ask-open")
+		print("TAP yes", Date().timeIntervalSince1970)
+		hit("احسبها", 0.3)
+		for i in 0..<6 { shot("ei-9-yes-\(i)", wait: 1.5) }
+		close()
+		shot("ei-9-yes-compact")
+	}
+
 	// اللغات الثلاث الأخرى: لا نص عربي ولا كلام مقصوص
 	func testTongues() throws {
 		for l in ["de", "it", "en"] {

@@ -6,10 +6,11 @@ import UIKit
 
 /// أين أنت من يومك الآن
 enum Moment {
-    case working(Interval), waiting(Interval, first: Bool), finished, rest
+    case working(Interval), over(Interval), waiting(Interval, first: Bool), finished, rest
     static func of(_ p: DayPlan, _ now: Date) -> Moment {
         let l = p.shifts
         guard !l.isEmpty else { return .rest }
+        if let o = l.first(where: \.open) { return .over(o) }
         if let c = l.first(where: { $0.start <= now && $0.end > now }) { return .working(c) }
         if let n = l.first(where: { $0.start > now }) { return .waiting(n, first: n.start == l[0].start) }
         return .finished
@@ -332,7 +333,7 @@ private struct ShirtPage: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .contain)
         .accessibilityAction { open() }
-        .task(id: "\(store.updated)\(commute.next?.leave.timeIntervalSince1970 ?? 0)\(Lang.now)\(store.wakeOn)\(store.wakeMinutes)\(store.hushed)") { await count() }
+        .task(id: "\(store.updated)\(commute.next?.leave.timeIntervalSince1970 ?? 0)\(Lang.now)\(store.wakeOn)\(store.wakeMinutes)\(store.hushed)\(plan.ends)") { await count() }
     }
 
     private func count() async {
@@ -357,7 +358,7 @@ private struct ShirtPage: View {
     private static var ends: String { tr("تنتهي", "Ends", "Ende", "Fine") }
     /// قبل أن يُحسب الطريق: بداية كل نوبة ونهايتها
     private var bare: [Stop] {
-        plan.shifts.flatMap { [Stop(id: "start\(Int($0.start.timeIntervalSince1970))", at: $0.start, title: Self.starts), Stop(id: "end\(Int($0.end.timeIntervalSince1970))", at: $0.end, title: Self.ends)] }
+        plan.shifts.flatMap { [Stop(id: "start\(Int($0.start.timeIntervalSince1970))", at: $0.start, title: Self.starts), Stop(id: "end\(Int($0.end.timeIntervalSince1970))", at: $0.open ? $0.planned : $0.end, title: Self.ends)] }
     }
 
     private func page(_ now: Date) -> some View {
@@ -375,7 +376,7 @@ private struct ShirtPage: View {
         return VStack(spacing: 0) {
             Text(line(now)).font(.suit(19 * k)).foregroundStyle(Ink.soft).frame(maxWidth: 146 * k)
             if let t = w.title { Text(t).font(.suit(24 * k)).frame(maxWidth: 164 * k).padding(.top, -1 * k) }
-            Text(w.big).font(w.word ? .suit(82 * k, .semi) : .clock(104 * k)).contentTransition(.numericText(countsDown: true))
+            Text(w.big).font(w.word ? .suit(82 * k, .semi) : .clock(104 * k)).contentTransition(.numericText(countsDown: !w.up))
                 .frame(maxWidth: (w.word ? 190 : 170) * k).tight((w.word ? 78 : 87) * k)
                 .environment(\.layoutDirection, w.word ? (Lang.now.rtl ? .rightToLeft : .leftToRight) : .leftToRight)
             if let r = w.red { Text(r).font(.suit(21 * k, .semi)).foregroundStyle(Ink.wine).frame(maxWidth: 208 * k) }
@@ -392,7 +393,7 @@ private struct ShirtPage: View {
         return (Lang.now == .ar ? dayNames[wd] : shortDayNames[wd].firstUp) + " " + dayMonth(plan.date)
     }
 
-    private struct Said { var title: String?; var big: String; var word = false; var red: String?; var foot: String? }
+    private struct Said { var title: String?; var big: String; var word = false; var up = false; var red: String?; var foot: String? }
     private func said(_ now: Date) -> Said {
         let total = store.earn(plan.hours)
         guard isToday else {
@@ -403,6 +404,10 @@ private struct ShirtPage: View {
         case .working(let iv):
             let got = euros(Double(total) * plan.part(now)) + euroMark
             return Said(title: iv.period.shift.firstUp, big: left(iv.end, now), red: tr("حتى النهاية، وربحت \(got)", "to go, earned \(got)", "bis Ende, verdient \(got)", "alla fine, guadagnati \(got)"))
+        case .over(let iv):
+            // وقتك انتهى وما زلت تعمل: يعدّ صاعدًا
+            let got = euros(Double(total) * plan.part(now)) + euroMark
+            return Said(title: tr("وقت إضافي", "Extra time", "Überstunden", "Straordinario"), big: up(iv.planned, now), up: true, red: tr("ربحت \(got) حتى الآن", "\(got) earned so far", "bisher \(got) verdient", "\(got) finora"))
         case .waiting(let iv, let first):
             return Said(title: iv.period.shift.firstUp, big: left(iv.start, now), red: first ? tr("حتى تبدأ", "until it starts", "bis Beginn", "all'inizio") : tr("راحة حتى تبدأ", "break until it starts", "Pause bis Beginn", "pausa fino all'inizio"))
         case .finished:
@@ -415,6 +420,11 @@ private struct ShirtPage: View {
     /// ساعات ودقائق، وفي الساعة الأخيرة دقائق وثوانٍ
     private func left(_ to: Date, _ now: Date) -> String {
         let s = Int(max(0, to.timeIntervalSince(now)).rounded(.up))
+        return loc(s >= 3600 ? String(format: "%d:%02d", s / 3600, s / 60 % 60) : String(format: "%02d:%02d", s / 60, s % 60))
+    }
+    /// من نهاية وقتك حتى الآن
+    private func up(_ from: Date, _ now: Date) -> String {
+        let s = Int(max(0, now.timeIntervalSince(from)))
         return loc(s >= 3600 ? String(format: "%d:%02d", s / 3600, s / 60 % 60) : String(format: "%02d:%02d", s / 60, s % 60))
     }
     private func after(_ now: Date) -> String {

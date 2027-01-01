@@ -71,6 +71,8 @@ final class Store: ObservableObject {
             slips = (try? JSONDecoder().decode(PayFile.self, from: p))?.slips ?? []
         }
     }
+    /// تغيّر وقت انتهيت فيه: تُحسب الأيام من جدولها نفسه
+    func rebuild() { days = days.map { DayPlan(remote: $0.raw) ?? $0 } }
 
     // MARK: التحميل
     func refresh() async {
@@ -79,6 +81,7 @@ final class Store: ObservableObject {
         if let c = Store.doneDemo { startDoneDemo(c); return }
         if #available(iOS 26.0, *), AlarmLab.on { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await AlarmLab.run() } }; return }
         if Store.motion { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await startMotionDemo() } }; return }
+        if Store.endLab { if !labbed { labbed = true; await Commute.shared.demoEnds() }; return }
         if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
         loading = true
@@ -98,6 +101,7 @@ final class Store: ObservableObject {
             days = file.days.compactMap(DayPlan.init(remote:)).sorted { $0.date < $1.date }
             Changes.shared.compare(days)
             await announceChanges()
+            Overtime.shared.review()
         }
         // الجزيرة أولا: ما تستنّاش بقية التحميل
         Commute.shared.followShift()
@@ -112,6 +116,7 @@ final class Store: ObservableObject {
         KeyBox.save(passphrase)
         KeyBox.save(Lang.now.rawValue, .lang)
         WidgetCenter.shared.reloadAllTimelines()
+        await Overtime.shared.beat()
         startActivityIfNeeded()
         scheduleBackgroundRefresh()
     }
@@ -119,7 +124,7 @@ final class Store: ObservableObject {
     // نوباتك: مشفّرة بنفس مفتاح الفريق. ترجع nil إذا ما تنجّمش تتقرا، والتطبيق يكمّل بآخر نسخة محفوظة
     private func loadShifts() async -> Data? {
         #if DEBUG
-        if Store.sample { return Store.sampleShifts() }
+        if Store.sample { Overtime.shared.demo(); return Store.sampleShifts() }
         #endif
         let key = passphrase
         if key.isEmpty { shiftsState = "nokey"; return nil }
@@ -161,7 +166,8 @@ final class Store: ObservableObject {
             if let d = rome.date(byAdding: .day, value: 3, to: soon), let p = days.first(where: { rome.isDate($0.date, inSameDayAs: d) }) {
                 Changes.shared.load([Change(day: d, old: ["6:00 - 12:30"], new: p.intervals.map(\.text), seen: Date().addingTimeInterval(-5400))])
             }
-            Stays.shared.load(sample: days.flatMap(\.intervals).filter { $0.end < Date() }.map {
+            let here = ProcessInfo.processInfo.arguments.contains("-still")
+            Stays.shared.load(sample: days.flatMap(\.intervals).filter { $0.end < Date() && !(here && rome.isDateInToday($0.start)) }.map {
                 Stay(start: $0.start, end: $0.end, came: $0.start.addingTimeInterval(-600), left: $0.end.addingTimeInterval(540))
             })
             return
@@ -339,7 +345,7 @@ final class Store: ObservableObject {
     private var scheduleAgain = false
     func schedule(fresh: Bool = false) async {
         #if DEBUG
-        if Store.shots || Store.awayDemo { return }      // صور المحاكي: بدون نوافذ أذونات
+        if Store.shots || Store.awayDemo || Store.endLab { return }      // صور المحاكي: بدون نوافذ أذونات
         #endif
         if scheduling { scheduleAgain = true; return }
         scheduling = true
@@ -541,6 +547,7 @@ final class Store: ObservableObject {
 
     // النوبة اللي تظهر الآن: الشغّالة أو الجاية. وبعد نهاية نوبة نخلّيو «ربحت» ساعتين إذا الجاية بعيدة
     private var islandShift: Interval? {
+        if let o = Overtime.shared.running { return o }          // تعمل بعد وقتك
         let now = Date()
         let next = nextShift.flatMap { $0.start.timeIntervalSince(now) < 24 * 3600 ? $0 : nil }
         if let n = next, n.start.timeIntervalSince(now) < 2 * 3600 { return n }
@@ -559,10 +566,56 @@ final class Store: ObservableObject {
             nextDay = relativeDayName(n.start, from: endDay)
         }
         let weekSum = weekDays(0).reduce(0) { $0 + earn($1.intervals.reduce(0) { $0 + $1.hours }) }
-        return MiqatAttributes.ContentState(
+        var s = MiqatAttributes.ContentState(
             start: t.start, end: t.end, timeText: t.text,
             earn: earn(t.hours), phase: t.start <= Date() ? "working" : "before", style: styleToday,
             tomorrow: tomorrow, nextDay: nextDay, next: nextText, week: weekSum, asOf: Date(), mates: matesNow(t))
+        if t.open {
+            // العداد يصعد من نهاية الجدول، والمبلغ يزيد من أجر النوبة كلها
+            s.end = t.planned
+            s.earn = earn(t.planned.timeIntervalSince(t.start) / 3600)
+            s.over = true
+            s.mates = nil
+        } else {
+            s.stay = Overtime.shared.mayStay(t)
+        }
+        return s
+    }
+
+    /// السؤال بعد خروجك متأخرًا: زران في الجزيرة وشاشة القفل
+    private func lateState(_ l: Overstay) -> MiqatAttributes.ContentState? {
+        guard let t = Overtime.shared.shift(l.start) else { return nil }
+        var s = shiftState(t)
+        s.shiftText = t.text
+        s.timeText = l.title
+        s.note = l.line
+        s.phase = "alert"
+        s.style = 5
+        s.ask = true
+        s.stay = nil
+        s.noteUntil = l.until
+        return s
+    }
+    /// سؤال جديد لم تجب عنه، وما زال وقته في الجزيرة
+    private var freshLate: MiqatAttributes.ContentState? {
+        guard let l = Overtime.shared.late, l.lost != true, l.until > Date() else { return nil }
+        return lateState(l)
+    }
+    func askLate(_ l: Overstay, aloud: Bool) async {
+        guard let s = lateState(l) else { return }
+        let text = l.title + " " + l.line
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, await push(s, stale: s.noteUntil, sound: aloud ? sound(text) : nil) else {
+            if aloud { await notifyNow(text, asks: l) }
+            return
+        }
+    }
+    /// لمست زرًا أو صحّحت وقتًا: الجزيرة تتبدّل في لحظتها
+    func showNow() async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, !Commute.shared.commuting else { return }
+        openUntil = .distantPast
+        held = nil
+        if let s = freshLate { await push(s, stale: s.noteUntil) } else if let t = islandShift { await push(shiftState(t), stale: nextMark(t)) }
+        else { for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     // من يعمل معك في هذه اللحظة. قبل النوبة: من يبدأ معك
@@ -572,6 +625,7 @@ final class Store: ObservableObject {
     }
 
     // الجزيرة تتجدّد وحدها مرة عند أقرب عتبة، حتى لو التطبيق نايم
+    private func nextMark(_ t: Interval) -> Date? { t.open ? Date().addingTimeInterval(900) : nextMark(t.start, t.end) }
     private func nextMark(_ start: Date, _ end: Date) -> Date? {
         let soon = Date().addingTimeInterval(5)
         var marks = [start.addingTimeInterval(-3 * 3600), start.addingTimeInterval(-2 * 3600), start, end]
@@ -659,6 +713,7 @@ final class Store: ObservableObject {
     func startActivityIfNeeded(force: Bool = false, skipAlert: Bool = false) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         if Commute.shared.commuting, !force { return }      // رسالة الطريق تتحدّث لحالها
+        if !force, let s = freshLate { Task { await push(s, stale: s.noteUntil) }; return }
         let shift = islandShift
         let near = shift.map { $0.start.timeIntervalSinceNow < 2 * 3600 } ?? false
         if !skipAlert, !near, let a = alert {
@@ -678,36 +733,47 @@ final class Store: ObservableObject {
             Task { for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
             return
         }
-        Task { await push(shiftState(target), stale: nextMark(target.start, target.end)) }
+        Task { await push(shiftState(target), stale: nextMark(target)) }
     }
 
     // نبضة: كي تبدأ النوبة تتحوّل الجزيرة لحالة الشغل، وكل ٥ دقايق يتجدّد المبلغ، وكي تكمل تظهر «ربحت»
     func heartbeat() async {
+        await Overtime.shared.beat()
         guard let a = liveActivity, Date() >= openUntil else { return }
         var s = a.content.state
         let now = Date()
         if s.phase == "alert", s.shiftText == nil || now < (s.noteUntil ?? .distantFuture) { return }
         guard now >= s.start else { return }
-        let last = s.asOf ?? .distantPast
-        if last >= s.end { return }                                        // حالة النهاية انبعثت
-        let turned = s.phase != "working" || now >= s.end
+        let last = s.asOf ?? .distantPast, over = s.over == true
+        if last >= s.end, !over { return }                                 // حالة النهاية انبعثت
+        let turned = s.phase != "working" || (now >= s.end && last < s.end)
         guard turned || now.timeIntervalSince(last) >= 290 else { return }
         if let t = s.shiftText { s.timeText = t }
         s.shiftText = nil
         s.noteUntil = nil
+        s.ask = nil
+        s.note = nil
+        s.stay = over ? nil : Overtime.shared.shift(s.start).map(Overtime.shared.mayStay)
         s.phase = "working"
         s.asOf = now
-        s.mates = matesNow(Interval(start: s.start, end: s.end, text: s.timeText))
-        await change(a, ActivityContent(state: s, staleDate: nextMark(s.start, s.end)))
+        s.mates = over ? nil : matesNow(Interval(start: s.start, end: s.end, text: s.timeText))
+        await change(a, ActivityContent(state: s, staleDate: over ? now.addingTimeInterval(900) : nextMark(s.start, s.end)))
     }
 
-    private func notifyNow(_ text: String) async {
+    private func notifyNow(_ text: String, asks: Overstay? = nil) async {
         let c = UNMutableNotificationContent()
         c.title = appName; c.body = text; c.sound = .default
         c.interruptionLevel = .timeSensitive
+        if let l = asks {
+            // بلا جزيرة: الزران على الإشعار نفسه
+            let yes = UNNotificationAction(identifier: EndIntent.What.yes.rawValue, title: tr("احسبها", "Count it", "Zählen", "Contala"))
+            let no = UNNotificationAction(identifier: EndIntent.What.no.rawValue, title: tr("لا، لم أكن أعمل", "No, I wasn't working", "Nein, nicht gearbeitet", "No, non stavo lavorando"))
+            UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "late", actions: [yes, no], intentIdentifiers: [])])
+            c.categoryIdentifier = "late"
+            c.userInfo = ["shift": l.start.timeIntervalSince1970]
+        }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
-            identifier: "ann" + UUID().uuidString, content: c,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
+            identifier: "ann" + UUID().uuidString, content: c, trigger: nil))        // في لحظته، فلا يمسحه جدول التنبيهات
     }
 
     // النظام يقفل الجزيرة بعد ٨ ساعات وما يخلّيناش نفتحو وحدة جديدة من الخلفية: لمسة وحدة تكفي
@@ -760,6 +826,15 @@ final class Store: ObservableObject {
     }
 
     static let awayDemo = ProcessInfo.processInfo.arguments.contains("-awayDemo")
+    static let endLab = ProcessInfo.processInfo.arguments.contains("-endLab")
+    private var labbed: Bool { get { Self.lab } set { Self.lab = newValue } }
+    private static var lab = false
+    /// متى وصلت لمسة الزر ومتى انتهى عملها، لقياس التأخير في المحاكي
+    func note(_ s: String) {
+        guard Store.doneDemo != nil, let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let u = d.appendingPathComponent("away.log"), old = (try? String(contentsOf: u, encoding: .utf8)) ?? ""
+        try? (old + String(format: "%.2f ", Date().timeIntervalSince1970) + s + "\n").write(to: u, atomically: true, encoding: .utf8)
+    }
     func setDemo(start: Date, hours: Double) {
         let text = clockText(start) + " - " + clockText(start.addingTimeInterval(hours * 3600))
         days = [DayPlan(raw: RemoteDay(date: "demo", off: false, times: nil), date: rome.startOfDay(for: start),
@@ -782,7 +857,25 @@ final class Store: ObservableObject {
         let f = DateFormatter()
         f.timeZone = rome.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
         team = [TeamDay(date: f.string(from: today), people: ["Anna", "Marco", "Karim"].map { TeamPerson(name: $0, times: [["00:00", "23:59"]], mine: false) })]
+        /// نوبة من الجدول نفسه، فالأزرار تغيّرها كما في الهاتف
+        func real(_ s: Date, _ e: Date) -> DayPlan {
+            func hm(_ d: Date) -> String { let c = rome.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour!, c.minute!) }
+            return DayPlan(remote: RemoteDay(date: dayKey(s), off: false, times: [[hm(s), hm(e)]], guestsMorning: nil, guestsEvening: nil))!
+        }
+        let minute = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
         switch kind {
+        case "stay": days = [real(minute.addingTimeInterval(-6 * 3600 - 120), minute.addingTimeInterval(-120)), plan(1, two)]
+        case "ask":
+            let p = real(minute.addingTimeInterval(-7 * 3600), minute.addingTimeInterval(-3600)), iv = p.intervals[0]
+            days = [p, plan(1, two)]
+            startActivityIfNeeded(skipAlert: true)
+            Task {
+                try? await Task.sleep(nanoseconds: 9_000_000_000)
+                let l = Overstay(start: iv.start, due: iv.end, left: iv.end.addingTimeInterval(33 * 60))
+                Overtime.shared.load(l)
+                await askLate(l, aloud: true)
+            }
+            return
         case "working": days = [plan(0, [(now.addingTimeInterval(-7200), now.addingTimeInterval(9000), "7:40 - 12:10")]), plan(1, two)]
         case "rest": days = [plan(0, [ended]), plan(1, []), plan(2, [(at(2, 7, 40), at(2, 12, 10), "7:40 - 12:10")])]
         case "today": days = [plan(0, [ended, (now.addingTimeInterval(3 * 3600), now.addingTimeInterval(5 * 3600), "6:45 - 8:45")]), plan(1, two)]
@@ -868,7 +961,7 @@ final class Store: ObservableObject {
         var byDate: [String: String] = [:]
         for i in 0..<7 {
             let d = rome.date(byAdding: .day, value: i, to: start)!
-            byDate[String(Int(d.timeIntervalSince1970))] = days.first(where: { rome.isDate($0.date, inSameDayAs: d) })?.intervals.map { $0.text }.joined(separator: ",") ?? ""
+            byDate[String(Int(d.timeIntervalSince1970))] = days.first(where: { rome.isDate($0.date, inSameDayAs: d) })?.intervals.map(\.plannedText).joined(separator: ",") ?? ""
         }
         let key = "shiftSig"
         let old = UserDefaults.standard.dictionary(forKey: key) as? [String: String]

@@ -7,7 +7,7 @@ targets:
       - path: Widget/ShiftWidget.swift
     settings:
       base:
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WIDGETLAB
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WIDGETLAB MIQAT_APP
   MiqatUITests:
     type: bundle.ui-testing
     platform: iOS
