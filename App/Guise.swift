@@ -1238,7 +1238,7 @@ struct Unseal<Back: View>: View, Animatable {
             case .streak, .titan, .summit, .aurora:
                 // ضوء يعبرها فيكشف صفحتها وراءه
                 let t = smooth(0.02, 0.92, p), at = 1.12 * t - 0.06
-                face.mask { Veil(at: at, soft: 0.10) }
+                face.mask { SoftEdge(at: at, soft: 0.10) }
                     .overlay {
                         LinearGradient(colors: [.clear, .white.opacity(0.95), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: 46).position(x: w * (1 - at), y: h / 2).blendMode(.plusLighter).opacity(smooth(0, 0.08, p) * (1 - smooth(0.80, 0.96, p)))

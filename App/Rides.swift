@@ -30,7 +30,7 @@ final class Rota {
 }
 
 /// حافة ناعمة تمشي من اليمين إلى اليسار: ما وراءها يختفي، وما أمامها باقٍ
-struct Veil: View {
+struct SoftEdge: View {
     var at: Double              // كم مشت
     var soft = 0.3
     var hides = true            // أو تكشف ما وراءها
@@ -43,7 +43,7 @@ struct Veil: View {
 private struct Wipe: ViewModifier, Animatable {
     var at: Double
     var animatableData: Double { get { at } set { at = newValue } }
-    func body(content: Content) -> some View { content.mask { Veil(at: at, soft: 0.5, hides: false) } }
+    func body(content: Content) -> some View { content.mask { SoftEdge(at: at, soft: 0.5, hides: false) } }
 }
 
 /// بطاقة المواصلات في آخر القائمة
