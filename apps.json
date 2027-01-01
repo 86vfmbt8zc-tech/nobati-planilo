@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.117",
-   "date": "2027-01-01T18:04:21Z",
-   "size": 105849510,
-   "sha256": "04bb82aa04a8b057867ef1fea83811c1b5e4fbd6062305e7e8adcb5e4131c824",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-117/Khazna.ipa",
+   "version": "1.120",
+   "date": "2027-01-01T22:25:42Z",
+   "size": 106376501,
+   "sha256": "5e1e3df37413683fbff0af0ccaad5601a3e7c84864f886aef29ce2ae5cf43c9f",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-120/Khazna.ipa",
    "notes": {
-    "ar": "المواصلات: خريطة عادية وواقعية وصورة جوية، أنت عليها ومتى يصلك القطار، قائمة محطات، متابعة من مقعد السائق، وتقريب سلس"
+    "ar": "أماكن الوادي وكل خطوطه، الحافلة والقطار بشكلهما الحقيقي، أرض أوضح، واجهة أبسط، وغلاف جديد"
    }
   },
   {
