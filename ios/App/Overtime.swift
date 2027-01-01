@@ -10,17 +10,21 @@ struct Overstay: Codable, Hashable {
     var start: Date          // بداية النوبة في الجدول
     var due: Date            // نهايتها في الجدول
     var left: Date
+    /// ضغطت «ما زلت أعمل» وبلغ الحساب حده ولم نعرف أين كنت: الوقت تقوله أنت
+    var lost: Bool?
 
     /// الوقت الذي يُحسب إن قلت نعم
     var end: Date { Overtime.five(left, .down) }
     /// كم يبقى السؤال في الجزيرة. وفي التطبيق يبقى حتى تجيب
     var until: Date { left.addingTimeInterval(40 * 60) }
     var title: String {
+        if lost == true { return tr("متى انتهيت؟", "When did you finish?", "Wann warst du fertig?", "A che ora hai finito?") }
         let t = ltr(clockText(end))
         return tr("هل عملت حتى \(t)؟", "Did you work until \(t)?", "Bis \(t) gearbeitet?", "Hai lavorato fino alle \(t)?")
     }
     var line: String {
         let a = ltr(clockText(left)), b = ltr(clockText(due))
+        if lost == true { return tr("لم تقل متى انتهيت. الجدول حتى \(b)", "You didn't say when you finished. Plan: \(b)", "Ende nicht gemeldet. Im Plan steht \(b)", "Non hai detto quando hai finito. Orario: \(b)") }
         return tr("خرجت \(a)، والجدول حتى \(b)", "You left at \(a), the plan says \(b)", "Gegangen um \(a), im Plan steht \(b)", "Sei uscito alle \(a), l'orario dice \(b)")
     }
 }
@@ -87,10 +91,9 @@ final class Overtime: ObservableObject {
         Store.shared.ensureDays()
         switch what {
         case .stay: await stay(start)
-        case .done: if let r = running { await keep(r.start, Self.five(Demo.now, .toNearestOrEven)) }
+        case .done: if let r = Ends.all.first(where: \.open) { await close(r.start, Demo.now) }
         case .yes:
             guard let l = late, abs(l.start.timeIntervalSince(start)) < 3600 else { return }
-            refused = 0
             await keep(l.start, l.end)
         case .no:
             guard let l = late, abs(l.start.timeIntervalSince(start)) < 3600 else { return }
@@ -102,6 +105,7 @@ final class Overtime: ObservableObject {
     func stay(_ start: Date) async {
         let now = Demo.now
         guard let iv = shift(start), !iv.open, now.timeIntervalSince(iv.planned) < Self.most else { return }
+        for r in Ends.all where r.open { Ends.drop(r.start) }
         Ends.put(RealEnd(start: iv.start, end: max(now, iv.planned), open: true, seen: Commute.shared.atWork ? now : nil))
         setLate(nil)
         await changed()
@@ -109,12 +113,23 @@ final class Overtime: ObservableObject {
     }
 
     /// يحفظ وقتك الحقيقي. وإذا كان مثل الجدول لا يبقى شيء محفوظ
-    func keep(_ start: Date, _ end: Date) async {
-        guard let iv = shift(start), end > iv.start else { return }
-        if abs(end.timeIntervalSince(iv.planned)) < 150 { Ends.drop(iv.start) } else { Ends.put(RealEnd(start: iv.start, end: end)) }
-        say(iv.start)
-        if late?.start == iv.start { setLate(nil) }
+    func keep(_ start: Date, _ wanted: Date) async {
+        guard let iv = shift(start), wanted > iv.start else { return }
+        // «انتهيت» تعني الآن: التقريب إلى خمس دقائق قد يضعها بعد قليل، فتعود النوبة جارية
+        let now = Demo.now, soon = iv.open && wanted.timeIntervalSince(now) > -60 && wanted.timeIntervalSince(now) < 300
+        let end = soon ? Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60) : wanted
+        let same = abs(end.timeIntervalSince(iv.planned)) < 150, had = Ends.of(iv.start) != nil, asked = late?.start == iv.start
+        if same { Ends.drop(iv.start) } else { Ends.put(RealEnd(start: iv.start, end: end)) }
+        // أجبت، أو أرجعتها أنت إلى الجدول بعد نهايتها: لا نسأل عنها ثانية. وفتح الشريط بلا تغيير ليس جوابًا
+        if asked || (same && had && now >= iv.planned) { say(iv.start) }
+        if asked { setLate(nil); refused = 0 }
+        guard !same || had || asked else { return }
         await changed()
+    }
+    /// يُغلق ما هو مفتوح. والخروج قبل نهاية مدّدها الفندق لا ينقص من الجدول
+    private func close(_ start: Date, _ end: Date) async {
+        guard let iv = shift(start) else { Ends.drop(start); return await changed() }
+        await keep(start, max(iv.planned, end))
     }
 
     /// لم أكن أعمل: لا نسأل عنها ثانية
@@ -130,8 +145,8 @@ final class Overtime: ObservableObject {
 
     /// خرجت من الفندق بعد نهاية وقتك
     func left(_ at: Date, _ s: Interval) async {
-        if running?.start == s.start {
-            await keep(s.start, max(s.planned, Self.five(at, .down)))
+        if Ends.of(s.start)?.open == true {
+            await close(s.start, Self.five(at, .down))
             if let iv = shift(s.start) { await Store.shared.announce(Self.counted(iv), kind: 6) }
         } else if let l = question(s, at) {
             setLate(l)
@@ -177,19 +192,29 @@ final class Overtime: ObservableObject {
     /// والتطبيق مستيقظ: النهاية تتقدم معك كل دقيقة، ولا تُنسى مفتوحة
     func beat() async {
         let now = Demo.now
-        if var r = Ends.all.first(where: \.open) {
-            let due = shift(r.start)?.planned ?? r.end
+        // الفندق أزال هذه النوبة أو نقلها: لا شيء يُحسب بعدها
+        if let r = Ends.all.first(where: \.open), !Store.shared.days.isEmpty, shift(r.start) == nil { Ends.drop(r.start); save() }
+        if var r = Ends.all.first(where: \.open), let due = shift(r.start)?.planned {
             let limit = min(due.addingTimeInterval(Self.most), shifts.map(\.start).filter { $0 > due }.min() ?? .distantFuture)
             if now >= limit {
-                // غبت عن الفندق قبل الحد بأكثر من ربع ساعة: آخر لحظة كنت فيها هناك
-                let seen = r.seen.flatMap { $0.addingTimeInterval(900) < limit ? $0 : nil } ?? limit
-                await keep(r.start, max(due, Self.five(seen, .down)))
-                if let iv = shift(r.start) { await Store.shared.announce(Self.counted(iv), kind: 6) }
+                if let seen = r.seen {
+                    // غبت عن الفندق قبل الحد بأكثر من ربع ساعة: آخر لحظة كنت فيها هناك
+                    await close(r.start, Self.five(seen.addingTimeInterval(900) < limit ? seen : limit, .down))
+                    if let iv = shift(r.start) { await Store.shared.announce(Self.counted(iv), kind: 6) }
+                } else {
+                    // لا موقع ولا ويفي يقول أين كنت: لا يُحسب شيء قبل أن تقول أنت متى انتهيت
+                    Ends.drop(r.start)
+                    setLate(Overstay(start: r.start, due: due, left: limit, lost: true))
+                    await changed()
+                    await Store.shared.announce(tr("متى انتهيت؟ افتح ميقات وحدّد الوقت", "When did you finish? Open Miqat and set the time", "Wann warst du fertig? Öffne Miqat und stell die Zeit ein", "A che ora hai finito? Apri Miqat e imposta l'ora"))
+                }
             } else if now.timeIntervalSince(r.end) >= 60 {
                 r.end = now
                 Ends.put(r)
                 save()
                 Store.shared.rebuild()
+                // الأداة مرة كل ربع ساعة تكفيها
+                if now.timeIntervalSince(sharedAt) > 900 { share(); WidgetCenter.shared.reloadAllTimelines() }
             }
         }
         let s = running == nil && late == nil && Commute.shared.atWork
@@ -208,8 +233,10 @@ final class Overtime: ObservableObject {
         guard saves else { return }
         ud.set(try? JSONEncoder().encode(Ends.all), forKey: Ends.key)
     }
+    private var sharedAt = Date.distantPast
     /// الأداة تحتاج الأيام القريبة وحدها
     private func share() {
+        sharedAt = Date()
         guard saves else { return }
         let old = Date().addingTimeInterval(-3 * 86400)
         KeyBox.save((try? JSONEncoder().encode(Ends.all.filter { $0.start > old })).flatMap { String(data: $0, encoding: .utf8) } ?? "", .ends)
@@ -277,10 +304,12 @@ struct TapePage: View {
         return max(1, Int(last.timeIntervalSince(first) / 300))
     }
     private var late: Overstay? { overtime.late.flatMap { $0.start == shift.start ? $0 : nil } }
+    /// سؤال عن وقت رأيناك تخرج فيه
+    private var seen: Overstay? { late?.lost == true ? nil : late }
     private var at: Date { first.addingTimeInterval(Double(roll.step) * 300) }
     private func step(_ d: Date) -> Int { max(0, min(steps, Int((d.timeIntervalSince(first) / 300).rounded()))) }
     /// على أي وقت يقف الشريط حين تفتحه
-    private var goal: Int { step(late?.end ?? (shift.open ? Demo.now : shift.end)) }
+    private var goal: Int { step(seen?.end ?? (shift.open ? Demo.now : shift.end)) }
     private var picked: Interval { Interval(start: shift.start, end: abs(at.timeIntervalSince(shift.planned)) < 150 ? shift.planned : at, text: "", due: shift.planned) }
 
     var body: some View {
@@ -312,7 +341,7 @@ struct TapePage: View {
 
     private var head: some View {
         VStack(spacing: -4) {
-            Text(late == nil ? tr("متى انتهيت؟", "When did you finish?", "Wann warst du fertig?", "A che ora hai finito?") : tr("هل كنت تعمل؟", "Were you working?", "Hast du gearbeitet?", "Stavi lavorando?"))
+            Text(seen == nil ? tr("متى انتهيت؟", "When did you finish?", "Wann warst du fertig?", "A che ora hai finito?") : tr("هل كنت تعمل؟", "Were you working?", "Hast du gearbeitet?", "Stavi lavorando?"))
                 .font(.suit(28, .semi)).foregroundStyle(Ink.chalk).accessibilityAddTraits(.isHeader)
             Text(late?.line ?? relativeDayName(shift.start).firstUp + comma + tr("الجدول حتى \(ltr(clockText(shift.planned)))", "scheduled until \(clockText(shift.planned))", "laut Plan bis \(clockText(shift.planned))", "in orario fino alle \(clockText(shift.planned))"))
                 .font(.suit(20)).foregroundStyle(Ink.ash)
@@ -322,7 +351,7 @@ struct TapePage: View {
 
     private func buttons(_ p: Interval) -> some View {
         let t = ltr(clockText(p.end))
-        let word = late != nil ? tr("احسبها حتى \(t)", "Count until \(t)", "Bis \(t) zählen", "Conta fino alle \(t)")
+        let word = seen != nil ? tr("احسبها حتى \(t)", "Count until \(t)", "Bis \(t) zählen", "Conta fino alle \(t)")
             : shift.open ? tr("انتهيت \(t)", "Finished at \(t)", "Fertig um \(t)", "Finito alle \(t)")
             : tr("احفظ", "Save", "Speichern", "Salva")
         return VStack(spacing: 4) {
@@ -333,8 +362,8 @@ struct TapePage: View {
                 else if shift.due != nil { done { await overtime.keep(shift.start, shift.planned) } }
                 else { tap(); dismiss() }
             } label: {
-                Text(late != nil ? tr("لا، لم أكن أعمل", "No, I wasn't working", "Nein, nicht gearbeitet", "No, non stavo lavorando")
-                     : shift.due != nil ? tr("أرجعها كما في الجدول", "Back to the schedule", "Zurück zum Plan", "Torna all'orario")
+                Text(seen != nil ? tr("لا، لم أكن أعمل", "No, I wasn't working", "Nein, nicht gearbeitet", "No, non stavo lavorando")
+                     : shift.due != nil || late != nil ? tr("أرجعها كما في الجدول", "Back to the schedule", "Zurück zum Plan", "Torna all'orario")
                      : tr("إلغاء", "Cancel", "Abbrechen", "Annulla"))
                     .font(.suit(21)).foregroundStyle(Ink.ash).frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle())
             }

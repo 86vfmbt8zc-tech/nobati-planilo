@@ -616,7 +616,11 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             if now < s.start.addingTimeInterval(300) { Stays.shared.came(min(now, s.start), for: s) }
             if Stays.shared.stay(for: s)?.left != nil { Stays.shared.left(nil, for: s) }
             Overtime.shared.here()
-        } else if at == .home || far {
+        } else if at != .home, !far {
+            // موقع ضعيف بلا ويفي: لا دليل على الخروج، فأنت ما زلت هناك
+            awaySince = nil
+            if spot == .work { Overtime.shared.here() }
+        } else {
             let lost = wifiLostAt.flatMap { now.timeIntervalSince($0) < 900 ? $0 : nil }
             let since = awaySince ?? lost ?? Overtime.shared.lastSeen(s) ?? now
             awaySince = since
@@ -652,11 +656,13 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             await trackStay()
             guard mode == .working else { return }
             let left = workUntil.timeIntervalSinceNow
-            mgr.desiredAccuracy = left < 600 ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyHundredMeters
+            // حول النهاية بدقة، وبعدها بساعة ونصف كما أثناء النوبة
+            mgr.desiredAccuracy = left < 600 && left > -90 * 60 ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyHundredMeters
             if Overtime.shared.running != nil { return }        // حتى تخرج، أو يبلغ الحد فيُغلق وحده
-            // انتهت النوبة ولم تخرج: ننتظر ساعة ونصفًا، أو حتى تقترب النوبة التالية
+            // انتهت النوبة وأنت ما زلت في الفندق: ننتظر خروجك لنسألك عنه. وإن خرجت قبلها فساعة ونصف، أو حتى تقترب النوبة التالية
+            let inside = spot == .work && tracked.map { Stays.shared.stay(for: $0)?.left == nil } ?? false
             let soon = left < 0 && (Store.shared.nextShift?.start.timeIntervalSinceNow ?? .infinity) < 45 * 60
-            if left < -90 * 60 || soon { run(.idle); followShift() }
+            if left < -(inside ? Overtime.most : 90 * 60) || soon { run(.idle); followShift() }
         }
     }
 
@@ -905,12 +911,13 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         let asked = o.late
         expect("left 33 min late: asked", asked?.due == iv.end && asked.map { abs($0.end.timeIntervalSinceNow) < 420 } == true, asked.map { $0.title + " " + $0.line } ?? "nothing")
         expect("hours unchanged before the answer", now(iv)?.hours == 5)
+        let known = Changes.shared.all.count
         await o.answer(.yes, iv.start)
         let r = now(iv)
         expect("yes: hours follow", r?.due == iv.end && r?.end == asked?.end && (r?.hours ?? 0) > 5.4 && o.late == nil, "\(r?.hours ?? 0) \(r?.text ?? "") planned \(r?.plannedText ?? "")")
         expect("saved on the phone", Ends.unpack(ud.data(forKey: Ends.key)) == Ends.all && Ends.all.count == 1)
         Changes.shared.compare(store.days)
-        expect("not a hotel change", Changes.shared.on(iv.start).isEmpty)
+        expect("not a hotel change", Changes.shared.all.count == known)
         if let r {
             let same = day(r.start, r.end).intervals[0]
             expect("hotel catches up with my end", same.due == nil && same.end == r.end, same.text)
@@ -940,13 +947,52 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         await leave()
         expect("leaving stops the count", o.running == nil && now(iv)?.open == false && (now(iv)?.extra ?? 0) >= 15 * 60 && (now(iv)?.extra ?? 0) <= 23 * 60, "\(now(iv)?.text ?? "") extra \(Int(now(iv)?.extra ?? 0) / 60)")
 
+        iv = await scene(ended: 18)
+        await o.answer(.stay, iv.start)
+        await o.answer(.done, iv.start)
+        let stop = now(iv)?.end ?? .distantFuture
+        expect("done means now, never later", o.running == nil && stop <= Date() && Date().timeIntervalSince(stop) < 62, now(iv)?.text ?? "")
+
         iv = await scene(ended: 50, next: -1)
         Ends.put(RealEnd(start: iv.start, end: minute(-3), open: true, seen: minute(-2)))
         store.rebuild()
         await o.beat()
         expect("the next shift closes it", o.running == nil && abs((now(iv)?.end ?? .distantPast).timeIntervalSince(minute(-1))) <= 300, now(iv)?.text ?? "")
 
+        iv = await scene(ended: 50)
+        await o.answer(.stay, iv.start)
+        store.days = [DayPlan(raw: RemoteDay(date: "x", off: true, times: nil), date: rome.startOfDay(for: Date()), intervals: [])]
+        await o.beat()
+        expect("the hotel removes the shift: nothing stays open", Ends.all.isEmpty)
+
+        iv = await scene(ended: 20)
+        await o.answer(.stay, iv.start)
+        store.days = [day(iv.start, minute(25))]
+        expect("the hotel extends the shift: back to the schedule", o.running == nil && now(iv)?.due == nil && now(iv)?.end == minute(25))
+        await leave()
+        expect("leaving before the new end costs nothing", Ends.all.isEmpty && now(iv)?.due == nil, now(iv)?.text ?? "")
+
+        iv = await scene(ended: -60)
+        await o.keep(iv.start, iv.end)
+        expect("tape opened during the shift, nothing changed: still asks later", o.mayStay(iv))
+
+        iv = await scene(ended: 130)
+        lastTick = .distantPast
+        await tick()
+        expect("in the hotel 2 h after the end: still watching", mode == .working)
+        await leave()
+        expect("leaving 2 h late: asked", o.late?.due == iv.end, o.late.map { $0.title } ?? "nothing")
+        await o.keep(iv.start, iv.end)
+        expect("kept the schedule: answered", o.late == nil && !o.mayStay(iv))
+
         iv = await scene(ended: 310)
+        Ends.put(RealEnd(start: iv.start, end: minute(-20), open: true, seen: nil))
+        store.rebuild()
+        await o.beat()
+        expect("limit with no proof: asks, counts nothing", o.late?.lost == true && o.running == nil && now(iv)?.due == nil, (o.late?.title ?? "") + " " + (o.late?.line ?? ""))
+        await o.no()
+
+        iv = await scene(ended: 311)
         Ends.put(RealEnd(start: iv.start, end: minute(-20), open: true, seen: minute(-250)))
         store.rebuild()
         await o.beat()

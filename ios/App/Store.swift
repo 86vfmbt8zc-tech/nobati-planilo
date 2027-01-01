@@ -598,7 +598,7 @@ final class Store: ObservableObject {
     }
     /// سؤال جديد لم تجب عنه، وما زال وقته في الجزيرة
     private var freshLate: MiqatAttributes.ContentState? {
-        guard let l = Overtime.shared.late, l.until > Date() else { return nil }
+        guard let l = Overtime.shared.late, l.lost != true, l.until > Date() else { return nil }
         return lateState(l)
     }
     func askLate(_ l: Overstay, aloud: Bool) async {
@@ -615,6 +615,7 @@ final class Store: ObservableObject {
         openUntil = .distantPast
         held = nil
         if let s = freshLate { await push(s, stale: s.noteUntil) } else if let t = islandShift { await push(shiftState(t), stale: nextMark(t)) }
+        else { for a in Activity<MiqatAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     // من يعمل معك في هذه اللحظة. قبل النوبة: من يبدأ معك
@@ -772,8 +773,7 @@ final class Store: ObservableObject {
             c.userInfo = ["shift": l.start.timeIntervalSince1970]
         }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
-            identifier: "ann" + UUID().uuidString, content: c,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
+            identifier: "ann" + UUID().uuidString, content: c, trigger: nil))        // في لحظته، فلا يمسحه جدول التنبيهات
     }
 
     // النظام يقفل الجزيرة بعد ٨ ساعات وما يخلّيناش نفتحو وحدة جديدة من الخلفية: لمسة وحدة تكفي
