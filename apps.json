@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.100",
-   "date": "2026-12-31T16:20:24Z",
-   "size": 83285999,
-   "sha256": "112e0d12864543bb3754ea8dcb103c058283b52aa2fe95b50127a76359304785",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-100/Khazna.ipa",
+   "version": "1.102",
+   "date": "2027-01-01T01:35:02Z",
+   "size": 83392435,
+   "sha256": "dbdcb7bc84afb9bea97c436fe94d93661f368332414aeed64ebb710bbd54d334",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-102/Khazna.ipa",
    "notes": {
-    "ar": "بطاقة المواصلات: افتحها بتقريبها من هاتفك"
+    "ar": "بطاقة المواصلات: ترام في أسفل الشاشة يفتحها، وتحتها محطة"
    }
   },
   {
