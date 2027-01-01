@@ -43,13 +43,13 @@
     "en": "Marsa"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/marsa.png",
-   "version": "1.16",
-   "date": "2027-01-01T06:56:30Z",
-   "size": 5248219,
-   "sha256": "3db315384e722a8ff99089059921e7d19d13e872812d65bf8517dc5c8e5d7e37",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/raw/store/ipa/Marsa-1.16.ipa",
+   "version": "1.22",
+   "date": "2027-01-01T13:28:42Z",
+   "size": 9669777,
+   "sha256": "12fe82b3afc7771d982e98ab1de9d420c0c446cc17d7082ab4ce7e6280ca5068",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/raw/store/ipa/Marsa-1.22.ipa",
    "notes": {
-    "ar": "عملة مرسى التجريبية: خذ 10000 وجرّب الإرسال والاستلام"
+    "ar": "خمسة ألوان جلد، وحتى خمسة حسابات من عبارة واحدة ترسل بينها، وشاشات تتحرك وترجع بسحبة من الحافة، واهتزاز خفيف مع كل خطوة."
    }
   }
  ]
