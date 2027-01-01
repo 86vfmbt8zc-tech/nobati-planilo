@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.105",
-   "date": "2027-01-01T06:42:49Z",
-   "size": 83982422,
-   "sha256": "5355129d1c7aecc50ae1ad1a11bb9a9a1ef29b5508d961ed21cd274f01f3082a",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-105/Khazna.ipa",
+   "version": "1.106",
+   "date": "2027-01-01T07:43:36Z",
+   "size": 84834059,
+   "sha256": "881b3704fac776726017ff524f1dafd349eefcdc6bedc16de9cf028faaed17f0",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-106/Khazna.ipa",
    "notes": {
-    "ar": "شريط المواصلات في آخر القائمة"
+    "ar": "أربعة أغلفة لبطاقة المواصلات تتبادل وحدها"
    }
   },
   {
