@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.109",
-   "date": "2027-01-01T14:48:17Z",
-   "size": 87589123,
-   "sha256": "9b3e328e10ba8e4910959f6d8646415225227403c13b11b1693e62ed73c2d8ac",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-109/Khazna.ipa",
+   "version": "1.112",
+   "date": "2027-01-01T16:19:31Z",
+   "size": 100378142,
+   "sha256": "eaf5fb0ecc67eef75a414dae9579d45483416dfab710a5b31b5c2ce950666728",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-112/Khazna.ipa",
    "notes": {
-    "ar": "خريطة مجسّمة للحافلات والقطارات كما هي الآن، من ماليس وبراتو إلى سيلاندرو"
+    "ar": "خريطة المواصلات تفتح على قطار يمشي الآن، وقائمة بكل ما على الطريق، وخطوط رفيعة فوق السكة والشارع بالضبط"
    }
   },
   {
