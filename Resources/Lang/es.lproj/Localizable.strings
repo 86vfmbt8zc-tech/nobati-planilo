@@ -1389,3 +1389,8 @@
 "متأخرة %@ دقيقة" = "%@ min de retraso";
 "أين حافلتك الآن" = "Dónde está tu autobús ahora";
 "الحافلات والقطارات تتحرك أمامك على الخريطة" = "Autobuses y trenes se mueven ante ti en el mapa";
+"على الطريق الآن" = "En ruta ahora";
+"أقرب انطلاق" = "Próximas salidas";
+"واقف في %@" = "Parado en %@";
+"واقفة في %@" = "Parado en %@";
+"%1$@ كم/س نحو %2$@" = "%1$@ km/h hacia %2$@";

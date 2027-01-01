@@ -32,7 +32,7 @@ K0 = k
 for f in glob.glob(sys.argv[3] + '/c_*.json') + glob.glob(sys.argv[3] + '/m_rail.json'):
     for e in json.load(open(f))['elements']:
         g = e.get('tags', {}); k = 1 if g.get('railway') == 'rail' else 0 if g.get('highway') in ROAD else None
-        if k is None or e['type'] != 'way' or e['id'] in seen: continue
+        if k is None or e['type'] != 'way' or e['id'] in seen or g.get('service') == 'yard': continue
         seen.add(e['id']); q = np.array([(v['lon'] * KX, v['lat'] * KY) for v in e['geometry']])
         for a, b in zip(q, q[1:]):
             n = max(1, int(np.hypot(*(b - a)) // 3)); d = (b - a) / max(1e-6, np.hypot(*(b - a)))
@@ -42,7 +42,18 @@ def snap(P, k):
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; u = np.linspace(0, s[-1], max(2, int(s[-1] / 3))); X = np.column_stack([np.interp(u, s, P[:, 0]), np.interp(u, s, P[:, 1])]); T = np.gradient(X, axis=0); T /= np.hypot(*T.T)[:, None] + 1e-9
     d, j = tree[k].query(X, k=24, distance_upper_bound=22); off = np.zeros_like(X); w = np.zeros(len(X)); ok = np.isfinite(d); jj = np.where(ok, j, 0); al = np.abs((net[k][jj][:, :, 2:] * T[:, None, :]).sum(2)); c = np.where(ok, d + 16 * (1 - al), 1e9); b = c.argmin(1); good = c[np.arange(len(X)), b] < 16
     off[good] = net[k][jj[np.arange(len(X)), b]][good, :2] - X[good]; w[good] = 1; w2 = gaussian_filter1d(w, 2.5) + 1e-6; off = gaussian_filter1d(off * w[:, None], 2.5, axis=0) / w2[:, None]; off *= np.clip(gaussian_filter1d(w, 6) * 1.4, 0, 1)[:, None]; off[0] *= good[0]; X = X + off
-    return gaussian_filter1d(X, 1.6, axis=0, mode='nearest')
+    X = gaussian_filter1d(X, 1.6, axis=0, mode='nearest')
+    # في المحطة مساران: كل اتجاه على يساره، فلا يمر قطار في قطار
+    if k:
+        T = np.gradient(X, axis=0); T /= np.hypot(*T.T)[:, None] + 1e-9; d, j = tree[1].query(X, k=40, distance_upper_bound=9); ok = np.isfinite(d); jj = np.where(ok, j, 0); v = net[1][jj][:, :, :2] - X[:, None]; side = v[:, :, 0] * -T[:, None, 1] + v[:, :, 1] * T[:, None, 0]; al = np.abs((net[1][jj][:, :, 2:] * T[:, None, :]).sum(2))
+        side = np.where(ok & (al > .985) & (side > 2.8) & (side < 8.5) & (np.abs((v * T[:, None]).sum(2)) < 2.2), side, np.inf).min(1); go = np.isfinite(side); mv = np.where(go, side, 0); a = 0
+        while a < len(go):
+            b = a
+            while b < len(go) and go[b] == go[a]: b += 1
+            if go[a] and b - a < 20: mv[a:b] = 0
+            a = b
+        print('left track', int((mv > 0).sum() * 3), 'm'); mv = gaussian_filter1d(mv, 7); X = X + np.column_stack([-T[:, 1], T[:, 0]]) * mv[:, None]
+    return X
 k = K0; rail = set(k[k.route_short_name == 'REG'].shape_id)
 ways, index = [], {}
 for s, g in sh.sort_values(['shape_id', 'q']).groupby('shape_id'):

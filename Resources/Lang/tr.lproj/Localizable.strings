@@ -1389,3 +1389,8 @@
 "متأخرة %@ دقيقة" = "%@ dk gecikmeli";
 "أين حافلتك الآن" = "Otobüsün şu an nerede";
 "الحافلات والقطارات تتحرك أمامك على الخريطة" = "Otobüsler ve trenler haritada önünde hareket eder";
+"على الطريق الآن" = "Şu an yolda";
+"أقرب انطلاق" = "Sıradaki kalkışlar";
+"واقف في %@" = "%@ durağında";
+"واقفة في %@" = "%@ durağında";
+"%1$@ كم/س نحو %2$@" = "%2$@ yönünde %1$@ km/sa";
