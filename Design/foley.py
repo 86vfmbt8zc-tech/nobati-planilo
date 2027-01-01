@@ -53,13 +53,10 @@ def glass():
     o = np.zeros(int(SR * 1.15))
     for at, k, g in ((.02, 1, .8), (.085, 1.19, .55), (.16, .93, .62), (.27, 1.31, .36), (.41, 1.07, .22)): put(o, modal(.75, [2480 * k, 5260 * k, 8130 * k], [.26, .13, .06], [1, .42, .2]), at, .32 * g); put(o, bp(noise(120), 5000, 14000) * np.exp(-np.arange(120) / 14), at, .25 * g)
     return o
-def doors():                      # نغمتان، ثم هواء، ثم بابان ينزلقان ويقفان
-    o = np.zeros(int(SR * 1.25))
-    for at, f in ((.02, 784), (.24, 622.25)): put(o, modal(.55, [f, f*2, f*3.01], [.22, .11, .05], [1, .28, .10]), at, .42)
-    t = T(.16); put(o, bp(noise(len(t)), 1500, 7000) * np.exp(-t / .045), .42, .55)
-    t = T(.46); put(o, (bp(noise(len(t)), 180, 1100) + bp(noise(len(t)), 1100, 3000) * .25) * np.clip(t / .07, 0, 1) * np.clip((.46 - t) / .12, 0, 1), .46, .50)
-    put(o, modal(.18, [104, 188, 420], [.045, .028, .014], [1, .6, .3]), .92, .85); put(o, bp(noise(500), 500, 3200) * np.exp(-np.arange(500) / 70), .92, .40)
-    return o
+def doors():                      # نغمتان ناعمتان قصيرتان، بلا هواء ولا ارتطام
+    o = np.zeros(int(SR * .85))
+    for at, f, g in ((.01, 587.33, .75), (.14, 880.0, 1)): t = T(.65); put(o, (np.sin(2*np.pi*f*t) + .16*np.sin(4*np.pi*f*t) * np.exp(-t/.05) + .05*np.sin(8*np.pi*f*t) * np.exp(-t/.02)) * (1 - np.exp(-t/.004)) * np.exp(-t/.15), at, g)
+    return lp(o, 3200)
 for f in (paper, tear, leather, metal, cloth, stone, wood, clack, keys, glass, doors):
     x = f(); x = np.concatenate([x, np.zeros(1200)]); n = 900; x[-n:] *= np.linspace(1, 0, n); x[:90] *= np.linspace(0, 1, 90); x = np.tanh(x / np.abs(x).max() * 1.15); rms = np.sqrt(np.mean(x[np.abs(x) > .02] ** 2)); x *= min(.55 / np.abs(x).max(), .13 / rms)
     p = f'/home/claude/foley/{f.__name__}'; w = wave.open(p + '.wav', 'wb'); w.setparams((1, 2, SR, 0, 'NONE', '')); w.writeframes((x * 32767).astype('<i2').tobytes()); w.close()

@@ -216,6 +216,7 @@ struct DocDetail: View {
         guard !Task.isCancelled else { return }
         gleam += 1
         Foley.warm(Foley.stuff(doc))
+        Foley.listen()
         if doc.sensitive { look.warm() }
         // المقفلة تطلب بصمة الوجه وحدها، ثم تنتظر أن تسحبها
         if doc.sensitive { await ask() } else {

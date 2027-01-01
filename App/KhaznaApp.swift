@@ -64,6 +64,7 @@ private struct Root: View {
             }
         }
         .onChange(of: phase) { _, p in
+            if p == .active { Foley.listen() }
             if p == .active { tamper = Integrity.check() }
             guard tamper == nil else { return }
             if p == .active, !Demo.on { vault.load() }

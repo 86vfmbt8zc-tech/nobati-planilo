@@ -81,6 +81,7 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(d.air, .map)
         for n in ["wall", "wall-wide", "wing", "tag", "tag-wide", "retro", "retro-wide", "jet", "sky-dawn", "sky-day", "sky-dusk", "sky-night", "city-dome", "city-arch", "city-gable", "city-tower", "city-palm"] { XCTAssertNotNil(UIImage(named: "Air/" + n), n) }
         for s in Foley.Stuff.allCases { XCTAssertNotNil(Bundle.main.url(forResource: s.rawValue, withExtension: "m4a"), s.rawValue) }
+        XCTAssertNotNil(Bundle.main.url(forResource: "hush", withExtension: "wav"))
         for g in Guise.allCases { if let p = Plate.of(g) { XCTAssertNotNil(UIImage(named: "Covers/" + p.art), p.art) } }
         XCTAssertEqual(Set(Guise.shelves.flatMap(\.1)).count, Guise.allCases.count)
         for l in AirLook.allCases { XCTAssertFalse(l.name.isEmpty) }
