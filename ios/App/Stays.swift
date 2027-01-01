@@ -34,8 +34,8 @@ final class Stays: ObservableObject {
     }
 
     private func change(_ shift: Interval, _ edit: (inout Stay) -> Void) {
-        var s = stay(for: shift) ?? Stay(start: shift.start, end: shift.end)
-        s.end = shift.end
+        var s = stay(for: shift) ?? Stay(start: shift.start, end: shift.planned)
+        s.end = shift.planned
         edit(&s)
         let old = Date().addingTimeInterval(-120 * 86400)
         all = (all.filter { $0.start != shift.start && $0.start > old } + [s]).sorted { $0.start < $1.start }

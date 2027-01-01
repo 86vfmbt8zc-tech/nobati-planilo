@@ -170,7 +170,7 @@ final class Overtime: ObservableObject {
         let now = Date()
         if let l = late, now.timeIntervalSince(l.left) > 3 * 86400 || Ends.of(l.start) != nil { setLate(nil) }
         guard late == nil, running == nil else { return }
-        let recent = shifts.filter { $0.planned < now && now.timeIntervalSince($0.planned) < 2 * 86400 }.reversed()
+        let recent = shifts.filter { $0.planned < now && now.timeIntervalSince($0.planned) < 36 * 3600 }.reversed()
         for iv in recent {
             guard let at = Stays.shared.stay(for: iv)?.left, let l = question(iv, at) else { continue }
             return setLate(l)
