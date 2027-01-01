@@ -43,13 +43,13 @@
     "en": "Marsa"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/marsa.png",
-   "version": "1.10",
-   "date": "2027-01-01T04:38:48Z",
-   "size": 5232401,
-   "sha256": "afc760bc7e4311d8c68cc7bff791607f46beb0b20aca4bf378c8eac23ed5d90c",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/raw/store/ipa/Marsa-1.10.ipa",
+   "version": "1.13",
+   "date": "2027-01-01T05:11:24Z",
+   "size": 5244323,
+   "sha256": "1dd937a4bf0f4f0d03b3c440bfcc9fc9db7922ec402aa8a6ec017c7ba9c40dac",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/raw/store/ipa/Marsa-1.13.ipa",
    "notes": {
-    "ar": "لم يعد يسألك عن كلمات الاسترداد"
+    "ar": "افتحها بـ Face ID بعد كتابة كلمة المرور مرة واحدة. الغلاف لا يغطي خانة الكتابة. وطلب ETH التجريبي بضغطة"
    }
   }
  ]
