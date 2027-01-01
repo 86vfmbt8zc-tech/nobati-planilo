@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.102",
-   "date": "2027-01-01T01:35:02Z",
-   "size": 83392435,
-   "sha256": "dbdcb7bc84afb9bea97c436fe94d93661f368332414aeed64ebb710bbd54d334",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-102/Khazna.ipa",
+   "version": "1.103",
+   "date": "2027-01-01T04:47:42Z",
+   "size": 83388712,
+   "sha256": "cd0c02dff70104d1b5bb5053a39e33ae9d2f22f378823086f9b1fe4f2b1000fe",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-103/Khazna.ipa",
    "notes": {
-    "ar": "بطاقة المواصلات: ترام في أسفل الشاشة يفتحها، وتحتها محطة"
+    "ar": "الأصوات تسكت مع كتم الهاتف، ولبطاقة المواصلات نغمة ناعمة"
    }
   },
   {
