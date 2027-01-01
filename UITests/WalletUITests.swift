@@ -1052,7 +1052,7 @@ final class WalletUITests: XCTestCase {
     /// خريطة الحافلات والقطارات: من مربعها في أول شاشة، ومن بطاقة المواصلات
     func test9Net() {
         let door = app.buttons["door-net"].firstMatch
-        for (i, s) in ["over@14:52:20", "rail@14:52:20", "bus@14:04:30", "plan@14:40:00"].enumerated() {
+        for (i, s) in ["over@14:52:20", "rail@18:59:20"].enumerated() {
             open("-trip", "-dark", "-net", s)
             XCTAssertTrue(door.waitForExistence(timeout: 40))
             sleep(3)

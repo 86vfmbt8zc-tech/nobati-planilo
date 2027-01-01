@@ -166,7 +166,7 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 private final class NetDesk: NSObject, WKURLSchemeHandler {
     static let name = "khazna-net"
     static let home = URL(string: name + "://app/net.html")!
-    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.json", "relief.bin"]
+    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.json", "relief.bin", "photo.bin"]
     private static let sky: URLSession = {
         let c = URLSessionConfiguration.default
         c.urlCache = URLCache(memoryCapacity: 24 << 20, diskCapacity: 400 << 20, directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("net-sky"))
