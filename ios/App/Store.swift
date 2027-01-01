@@ -81,7 +81,7 @@ final class Store: ObservableObject {
         if let c = Store.doneDemo { startDoneDemo(c); return }
         if #available(iOS 26.0, *), AlarmLab.on { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await AlarmLab.run() } }; return }
         if Store.motion { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; Task { await startMotionDemo() } }; return }
-        if Store.endLab { if days.isEmpty { days = [DayPlan(raw: RemoteDay(date: "demo", off: true, times: nil), date: Date(), intervals: [])]; await Commute.shared.demoEnds() }; return }
+        if Store.endLab { if !labbed { labbed = true; await Commute.shared.demoEnds() }; return }
         if Store.awayDemo { if days.isEmpty { team = Store.sampleTeam(); await Commute.shared.demoAway() }; return }
         #endif
         loading = true
@@ -166,7 +166,8 @@ final class Store: ObservableObject {
             if let d = rome.date(byAdding: .day, value: 3, to: soon), let p = days.first(where: { rome.isDate($0.date, inSameDayAs: d) }) {
                 Changes.shared.load([Change(day: d, old: ["6:00 - 12:30"], new: p.intervals.map(\.text), seen: Date().addingTimeInterval(-5400))])
             }
-            Stays.shared.load(sample: days.flatMap(\.intervals).filter { $0.end < Date() }.map {
+            let here = ProcessInfo.processInfo.arguments.contains("-still")
+            Stays.shared.load(sample: days.flatMap(\.intervals).filter { $0.end < Date() && !(here && rome.isDateInToday($0.start)) }.map {
                 Stay(start: $0.start, end: $0.end, came: $0.start.addingTimeInterval(-600), left: $0.end.addingTimeInterval(540))
             })
             return
@@ -592,12 +593,12 @@ final class Store: ObservableObject {
         s.style = 5
         s.ask = true
         s.stay = nil
-        s.noteUntil = l.asked.addingTimeInterval(Overtime.asking)
+        s.noteUntil = l.until
         return s
     }
     /// سؤال جديد لم تجب عنه، وما زال وقته في الجزيرة
     private var freshLate: MiqatAttributes.ContentState? {
-        guard let l = Overtime.shared.late, l.asked.timeIntervalSinceNow > -Overtime.asking else { return nil }
+        guard let l = Overtime.shared.late, l.until > Date() else { return nil }
         return lateState(l)
     }
     func askLate(_ l: Overstay, aloud: Bool) async {
@@ -826,6 +827,14 @@ final class Store: ObservableObject {
 
     static let awayDemo = ProcessInfo.processInfo.arguments.contains("-awayDemo")
     static let endLab = ProcessInfo.processInfo.arguments.contains("-endLab")
+    private var labbed: Bool { get { Self.lab } set { Self.lab = newValue } }
+    private static var lab = false
+    /// متى وصلت لمسة الزر ومتى انتهى عملها، لقياس التأخير في المحاكي
+    func note(_ s: String) {
+        guard Store.doneDemo != nil, let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let u = d.appendingPathComponent("away.log"), old = (try? String(contentsOf: u, encoding: .utf8)) ?? ""
+        try? (old + String(format: "%.2f ", Date().timeIntervalSince1970) + s + "\n").write(to: u, atomically: true, encoding: .utf8)
+    }
     func setDemo(start: Date, hours: Double) {
         let text = clockText(start) + " - " + clockText(start.addingTimeInterval(hours * 3600))
         days = [DayPlan(raw: RemoteDay(date: "demo", off: false, times: nil), date: rome.startOfDay(for: start),
@@ -862,7 +871,7 @@ final class Store: ObservableObject {
             startActivityIfNeeded(skipAlert: true)
             Task {
                 try? await Task.sleep(nanoseconds: 9_000_000_000)
-                let l = Overstay(start: iv.start, due: iv.end, left: iv.end.addingTimeInterval(33 * 60), asked: Date())
+                let l = Overstay(start: iv.start, due: iv.end, left: iv.end.addingTimeInterval(33 * 60))
                 Overtime.shared.load(l)
                 await askLate(l, aloud: true)
             }

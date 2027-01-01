@@ -10,10 +10,11 @@ struct Overstay: Codable, Hashable {
     var start: Date          // بداية النوبة في الجدول
     var due: Date            // نهايتها في الجدول
     var left: Date
-    var asked: Date
 
     /// الوقت الذي يُحسب إن قلت نعم
     var end: Date { Overtime.five(left, .down) }
+    /// كم يبقى السؤال في الجزيرة. وفي التطبيق يبقى حتى تجيب
+    var until: Date { left.addingTimeInterval(40 * 60) }
     var title: String {
         let t = ltr(clockText(end))
         return tr("هل عملت حتى \(t)؟", "Did you work until \(t)?", "Bis \(t) gearbeitet?", "Hai lavorato fino alle \(t)?")
@@ -39,8 +40,6 @@ final class Overtime: ObservableObject {
     static let most: TimeInterval = 5 * 3600
     /// كم يبقى زر «ما زلت أعمل» بعد النهاية
     static let offer: TimeInterval = 90 * 60
-    /// كم يبقى السؤال في الجزيرة. وفي التطبيق يبقى حتى تجيب
-    static let asking: TimeInterval = 30 * 60
 
     private let ud = UserDefaults.standard
     private var saves: Bool {
@@ -90,9 +89,12 @@ final class Overtime: ObservableObject {
         case .stay: await stay(start)
         case .done: if let r = running { await keep(r.start, Self.five(Demo.now, .toNearestOrEven)) }
         case .yes:
+            guard let l = late, abs(l.start.timeIntervalSince(start)) < 3600 else { return }
             refused = 0
-            if let l = late { await keep(l.start, l.end) }
-        case .no: await no()
+            await keep(l.start, l.end)
+        case .no:
+            guard let l = late, abs(l.start.timeIntervalSince(start)) < 3600 else { return }
+            await no()
         }
     }
 
@@ -130,7 +132,7 @@ final class Overtime: ObservableObject {
     func left(_ at: Date, _ s: Interval) async {
         if running?.start == s.start {
             await keep(s.start, max(s.planned, Self.five(at, .down)))
-            if let iv = shift(s.start) { await Store.shared.announce(Self.counted(iv), kind: 4) }
+            if let iv = shift(s.start) { await Store.shared.announce(Self.counted(iv), kind: 6) }
         } else if let l = question(s, at) {
             setLate(l)
             still = nil
@@ -145,7 +147,7 @@ final class Overtime: ObservableObject {
         guard let iv = shift(s.start), Ends.of(iv.start) == nil, !said(iv.start) else { return nil }
         let over = at.timeIntervalSince(iv.planned)
         guard over >= Self.least, over <= Self.most else { return nil }
-        return Overstay(start: iv.start, due: iv.planned, left: at, asked: Date())
+        return Overstay(start: iv.start, due: iv.planned, left: at)
     }
 
     /// عند فتح التطبيق: خرجت متأخرًا ولم تُسأل؟
@@ -182,7 +184,7 @@ final class Overtime: ObservableObject {
                 // غبت عن الفندق قبل الحد بأكثر من ربع ساعة: آخر لحظة كنت فيها هناك
                 let seen = r.seen.flatMap { $0.addingTimeInterval(900) < limit ? $0 : nil } ?? limit
                 await keep(r.start, max(due, Self.five(seen, .down)))
-                if let iv = shift(r.start) { await Store.shared.announce(Self.counted(iv), kind: 4) }
+                if let iv = shift(r.start) { await Store.shared.announce(Self.counted(iv), kind: 6) }
             } else if now.timeIntervalSince(r.end) >= 60 {
                 r.end = now
                 Ends.put(r)
@@ -243,7 +245,7 @@ final class Overtime: ObservableObject {
         let args = ProcessInfo.processInfo.arguments, today = rome.startOfDay(for: Date())
         guard let start = DayPlan.time("07:40", on: today), let due = DayPlan.time("12:10", on: today) else { return }
         if args.contains("-over") { Ends.put(RealEnd(start: start, end: max(due, Demo.now), open: true, seen: nil)) }
-        if args.contains("-late") { late = Overstay(start: start, due: due, left: due.addingTimeInterval(33 * 60), asked: Date()) }
+        if args.contains("-late") { late = Overstay(start: start, due: due, left: due.addingTimeInterval(33 * 60)) }
         if let y = rome.date(byAdding: .day, value: -1, to: start) { Ends.put(RealEnd(start: y, end: y.addingTimeInterval(5 * 3600))) }
     }
     func load(_ l: Overstay?) { late = l }

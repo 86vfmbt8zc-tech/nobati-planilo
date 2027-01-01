@@ -11,15 +11,15 @@ struct RealEnd: Codable, Hashable {
 
 enum Ends {
     static let key = "realEnds"
-    /// في التطبيق من ذاكرته. والأداة عملية أخرى، تقرؤها من سلسلة المفاتيح قبل كل حساب
+    /// في التطبيق وحده. والأداة عملية أخرى: تقرأ نسختها من سلسلة المفاتيح
     private(set) static var all = unpack(UserDefaults.standard.data(forKey: key))
+    static var shared: [RealEnd] { unpack(KeyBox.read(.ends).map { Data($0.utf8) }) }
 
     static func unpack(_ d: Data?) -> [RealEnd] { d.flatMap { try? JSONDecoder().decode([RealEnd].self, from: $0) } ?? [] }
-    static func read(_ text: String?) { all = unpack(text.map { Data($0.utf8) }) }
 
     /// نهاية النوبة التي تبدأ هنا. وقد يقدّم الفندق البداية أو يؤخرها قليلًا بعد أن عملت
-    static func of(_ start: Date) -> RealEnd? {
-        all.filter { abs($0.start.timeIntervalSince(start)) < 3600 }.min { abs($0.start.timeIntervalSince(start)) < abs($1.start.timeIntervalSince(start)) }
+    static func of(_ start: Date, in list: [RealEnd] = all) -> RealEnd? {
+        list.filter { abs($0.start.timeIntervalSince(start)) < 3600 }.min { abs($0.start.timeIntervalSince(start)) < abs($1.start.timeIntervalSince(start)) }
     }
     static func put(_ e: RealEnd) {
         drop(e.start)

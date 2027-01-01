@@ -20,7 +20,13 @@ struct EndIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         #if MIQAT_APP
+        #if DEBUG
+        await Store.shared.note("tap \(what)")
+        #endif
         if let w = What(rawValue: what) { await Overtime.shared.answer(w, Date(timeIntervalSince1970: shift)) }
+        #if DEBUG
+        await Store.shared.note("done \(what)")
+        #endif
         #endif
         return .result()
     }

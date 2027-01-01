@@ -14,12 +14,12 @@ struct MiqatWidgetBundle: WidgetBundle {
 private let accent = Ink.cash
 private let caution = Color(red: 1.0, green: 0.80, blue: 0.0), alarm = Color(red: 1.0, green: 0.27, blue: 0.23)
 private func alertColor(_ s: MiqatAttributes.ContentState) -> Color {
-    switch s.style { case 1: return alarm; case 2, 4: return accent; case 5: return .white; default: return caution }
+    switch s.style { case 1: return alarm; case 2, 4, 6: return accent; case 5: return .white; default: return caution }
 }
 private func alertIcon(_ s: MiqatAttributes.ContentState) -> String {
-    switch s.style { case 0: return "exclamationmark.triangle.fill"; case 4: return "checkmark.circle.fill"; case 5: return "ruler.fill"; default: return "figure.walk" }
+    switch s.style { case 0: return "exclamationmark.triangle.fill"; case 4, 6: return "checkmark.circle.fill"; case 5: return "ruler.fill"; default: return "figure.walk" }
 }
-// رسائل الطريق فقط (1-3) فيها عدّاد لبداية النوبة
+// رسائل الطريق فقط (1-3) فيها عدّاد لبداية النوبة. و4 وصلت، و5 سؤال، و6 حُسب وقتك
 private func walking(_ s: MiqatAttributes.ContentState) -> Bool { (1...3).contains(s.style) }
 private func shiftTimes(_ s: MiqatAttributes.ContentState) -> String { ltrd(s.shiftText ?? s.timeText, arab: s.arab) }
 
@@ -383,7 +383,7 @@ struct MiqatLiveActivity: Widget {
                 else { Buttonhole(state: st, size: 27) }
             } compactTrailing: {
                 if alert {
-                    if walking(st) { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else if st.style == 4 { Text(say(st, "وصلت", "Arrived", "Da", "Arrivato")).font(.system(size: 13, weight: .heavy)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7) } else if st.ask == true { Text(say(st, "عملت؟", "Worked?", "Arbeit?", "Lavoro?")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(caution) }
+                    if walking(st) { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else if st.style == 4 { Text(say(st, "وصلت", "Arrived", "Da", "Arrivato")).font(.system(size: 13, weight: .heavy)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7) } else if st.style == 6 { Text(plus(st) + "€").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(accent).minimumScaleFactor(0.6).lineLimit(1) } else if st.ask == true { Text(say(st, "عملت؟", "Worked?", "Arbeit?", "Lavoro?")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(caution) }
                 } else {
                     Text(plus(st) + "€").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(accent)
                         .minimumScaleFactor(0.6).lineLimit(1)

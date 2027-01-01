@@ -79,7 +79,8 @@ func dayMonth(_ d: Date) -> String {
 }
 
 extension DayPlan {
-    init?(remote r: RemoteDay) {
+    init?(remote r: RemoteDay) { self.init(remote: r, ends: Ends.all) }
+    init?(remote r: RemoteDay, ends: [RealEnd]) {
         let f = DateFormatter()
         f.calendar = rome
         f.timeZone = rome.timeZone
@@ -92,7 +93,7 @@ extension DayPlan {
             if e <= s { e = rome.date(byAdding: .day, value: 1, to: e)! }
             var iv = Interval(start: s, end: e, text: twelveHour(t[0]) + " - " + twelveHour(t[1]))
             // وقتك الحقيقي. وإذا مدّد الفندق النوبة بعد أن تجاوزت وقتها، فالجدول لحق بك
-            if let r = Ends.of(s), r.end > s, r.open ? r.end >= e : r.end != e {
+            if let r = Ends.of(s, in: ends), r.end > s, r.open ? r.end >= e : r.end != e {
                 (iv.due, iv.end, iv.open) = (e, r.end, r.open)
                 if !r.open { iv.text = twelveHour(t[0]) + " - " + clockText(r.end) }
             }

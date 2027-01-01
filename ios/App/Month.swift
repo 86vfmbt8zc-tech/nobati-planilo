@@ -285,7 +285,7 @@ private struct MonthTotals: View {
                         SeamLine()
                         let n = loc("\(mended.count)"), one = mended.count == 1, more = real >= done
                         Pair(more ? tr("زيادة على الجدول", "Beyond the schedule", "Über dem Plan", "Oltre l'orario") : tr("أقل من الجدول", "Under the schedule", "Unter dem Plan", "Sotto l'orario"), spanText(abs(real - done) * 3600),
-                            tr("في \(n) نوبة صحّحتها", "over \(n) corrected shift\(one ? "" : "s")", "in \(n) korrigierten Schicht\(one ? "" : "en")", one ? "in 1 turno corretto" : "in \(n) turni corretti"))
+                            tr(one ? "في نوبة صحّحتها" : "في \(n) نوبات صحّحتها", "over \(n) corrected shift\(one ? "" : "s")", "in \(n) korrigierten Schicht\(one ? "" : "en")", one ? "in 1 turno corretto" : "in \(n) turni corretti"))
                     }
                     if !recorded.isEmpty {
                         if planned > 0 { SeamLine() }

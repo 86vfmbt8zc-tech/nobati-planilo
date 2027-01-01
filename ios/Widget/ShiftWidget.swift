@@ -57,9 +57,9 @@ struct ShiftProvider: AppIntentTimelineProvider {
             }
             ud.set(plain, forKey: Self.cache)
         }
-        Ends.read(KeyBox.read(.ends))          // ونهاياتك الحقيقية، فالمبلغ هو نفسه في التطبيق
+        let ends = Ends.shared          // نهاياتك الحقيقية، فالمبلغ هو نفسه في التطبيق
         let saved = ud.data(forKey: Self.cache).flatMap { try? JSONDecoder().decode(RemoteFile.self, from: $0) }
-        let plans = (saved?.days ?? []).compactMap(DayPlan.init(remote:)).sorted { $0.date < $1.date }
+        let plans = (saved?.days ?? []).compactMap { DayPlan(remote: $0, ends: ends) }.sorted { $0.date < $1.date }
         let shifts = plans.flatMap(\.intervals).sorted { $0.start < $1.start }
         // تتغيّر الأداة عند بداية كل نوبة ونهايتها، وكل ربع ساعة أثناءها ليتجدّد المبلغ
         var marks: Set<Date> = [now, rome.startOfDay(for: now.addingTimeInterval(86400))]

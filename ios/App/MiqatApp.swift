@@ -57,9 +57,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
     /// جواب السؤال من الإشعار نفسه، إذا لم تكن الجزيرة متاحة. ولمس الإشعار وحده يفتح التطبيق وفيه السؤال
-    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
-        guard let what = EndIntent.What(rawValue: r.actionIdentifier), let at = r.notification.request.content.userInfo["shift"] as? Double else { return }
-        await Overtime.shared.answer(what, Date(timeIntervalSince1970: at))
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        guard let what = EndIntent.What(rawValue: r.actionIdentifier), let at = r.notification.request.content.userInfo["shift"] as? Double else { return done() }
+        Task { @MainActor in
+            await Overtime.shared.answer(what, Date(timeIntervalSince1970: at))
+            done()
+        }
     }
 
     func application(_ app: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {

@@ -231,22 +231,36 @@ final class TabsUITests: XCTestCase {
 			let b = board.buttons[name].firstMatch
 			if b.waitForExistence(timeout: 3) { print("BUTTON", name, b.frame); b.tap() } else { print("MISSING", name); board.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
 		}
+		// المحاكي البارد يتأخر في أول رسم للجزيرة: تشغيل يسخّنه أولًا
 		var app = XCUIApplication()
-		app.launchArguments = ["-islandDone", "stay"]
+		app.launchArguments = ["-islandDone", "two"]
 		app.launch()
 		sleep(6)
 		XCUIDevice.shared.press(.home)
 		sleep(60)
+		open(); close()
+		app.terminate()
+		sleep(2)
+		app = XCUIApplication()
+		app.launchArguments = ["-islandDone", "stay"]
+		app.launch()
+		sleep(6)
+		XCUIDevice.shared.press(.home)
+		sleep(12)
+		shot("ei-0-compact")
 		open()
 		shot("ei-1-stay")
+		print("TAP stay", Date().timeIntervalSince1970)
 		hit("ما زلت أعمل")
-		shot("ei-2-over", wait: 2)
+		for i in 0..<5 { shot("ei-2-over-\(i)", wait: 1.5) }
 		close()
 		shot("ei-3-over-compact")
+		sleep(20)
 		open()
-		shot("ei-4-over-again")
+		shot("ei-4-over-a"); shot("ei-4-over-b", wait: 3)
+		print("TAP done", Date().timeIntervalSince1970)
 		hit("انتهيت")
-		shot("ei-5-finished", wait: 2)
+		for i in 0..<4 { shot("ei-5-finished-\(i)", wait: 1.5) }
 		close()
 		app.terminate()
 		sleep(2)
@@ -255,31 +269,16 @@ final class TabsUITests: XCTestCase {
 		app.launch()
 		sleep(4)
 		XCUIDevice.shared.press(.home)
-		for i in 0..<8 { shot("ei-6-ask-\(i)", wait: 1) }
-		sleep(4)
+		for i in 0..<10 { shot("ei-6-ask-\(i)", wait: 1) }
+		sleep(6)
 		shot("ei-7-ask-compact")
 		open()
 		shot("ei-8-ask-open")
+		print("TAP yes", Date().timeIntervalSince1970)
 		hit("احسبها", 0.3)
-		for i in 0..<3 { shot("ei-9-yes-\(i)", wait: 0.8) }
+		for i in 0..<6 { shot("ei-9-yes-\(i)", wait: 1.5) }
 		close()
-		app.terminate()
-		sleep(2)
-		app = XCUIApplication()
-		app.launchArguments = ["-islandDone", "stay"]
-		app.launch()
-		sleep(6)
-		XCUIDevice.shared.press(.home)
-		sleep(3)
-		let lock = NSSelectorFromString("pressLockButton")
-		if XCUIDevice.shared.responds(to: lock) {
-			XCUIDevice.shared.perform(lock)
-			sleep(3)
-			XCUIDevice.shared.perform(lock)
-			shot("ei-10-lock", wait: 3)
-			hit("ما زلت أعمل", 0.5, 0.9)
-			shot("ei-11-lock-over", wait: 3)
-		}
+		shot("ei-9-yes-compact")
 	}
 
 	// اللغات الثلاث الأخرى: لا نص عربي ولا كلام مقصوص
