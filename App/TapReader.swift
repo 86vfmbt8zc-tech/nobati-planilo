@@ -92,10 +92,14 @@ struct ReaderPad: View {
     }
 }
 
-/// بطاقة المواصلات في أسفل الشاشة الرئيسية: شريط من القارئ نفسه. لمسة واحدة تفتحها
+/// بطاقة المواصلات في آخر القائمة: شريط من القارئ نفسه. لمسة واحدة تفتحها
 struct ReaderDock: View {
-    static let height: CGFloat = 100
+    /// يملأ العرض في كل هاتف، وارتفاعه يتبعه
+    static func tall(_ w: CGFloat) -> CGFloat { w * 300 / 1083 }
+    /// وسط طرفه المستدير، وفيه دائرة التقريب
+    private var cap: CGFloat { wide * 0.1564 }
     let doc: Doc
+    let wide: CGFloat
     let away: Bool          // وثيقة مفتوحة، فينزل عن الشاشة
     let open: () -> Void
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -111,15 +115,15 @@ struct ReaderDock: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
             }
-            .padding(.leading, 92).padding(.trailing, 34)
+            .padding(.leading, cap + 38).padding(.trailing, wide * 0.1)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(Press(warn: warn))
+        .buttonStyle(Press(warn: warn, cap: cap))
         .dynamicTypeSize(.large)
-        .frame(height: Self.height)
-        .offset(y: away && !calm ? Self.height + 60 : 0)
-        .opacity(away && calm ? 0 : 1)
+        .frame(width: wide, height: Self.tall(wide))
+        .offset(y: away && !calm ? 190 : 0)
+        .opacity(away ? 0 : 1)
         .animation(Demo.still ? nil : away ? .easeIn(duration: 0.20).speed(1 / Demo.pace) : .spring(duration: 0.5, bounce: 0.14).delay(0.12).speed(1 / Demo.pace), value: away)
         .simultaneousGesture(DragGesture(minimumDistance: 18).onEnded { if $0.translation.height < -24 { open() } })
         .accessibilityElement(children: .ignore)
@@ -131,6 +135,7 @@ struct ReaderDock: View {
     /// يضيء تحت إصبعك
     private struct Press: ButtonStyle {
         let warn: Bool
+        let cap: CGFloat
         func makeBody(configuration: Configuration) -> some View {
             let on = configuration.isPressed, c = warn ? ReaderLight.no.tint : ReaderLight.wait.tint
             return configuration.label
@@ -145,7 +150,7 @@ struct ReaderDock: View {
                         Image(systemName: "wave.3.right").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
                     }
                     .environment(\.layoutDirection, .leftToRight)
-                    .padding(.leading, 28)
+                    .padding(.leading, cap - 24)
                 }
                 .scaleEffect(on ? 0.975 : 1)
                 .animation(.spring(duration: 0.26, bounce: 0.1), value: on)

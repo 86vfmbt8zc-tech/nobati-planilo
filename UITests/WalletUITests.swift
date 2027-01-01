@@ -1008,6 +1008,9 @@ final class WalletUITests: XCTestCase {
         let card = app.buttons["card-transit"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15))
         sleep(3)
+        app.swipeUp()
+        app.swipeUp()
+        sleep(1)
         card.tap()
         let link = app.buttons["ride-chip"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 15))
@@ -1032,6 +1035,9 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         pullDown()
         sleep(2)
+        app.swipeDown()
+        app.swipeDown()
+        sleep(1)
         app.buttons["more"].firstMatch.tap()
         XCTAssertTrue(app.buttons["near"].waitForExistence(timeout: 5))
         app.buttons["near"].tap()
@@ -1054,10 +1060,15 @@ final class WalletUITests: XCTestCase {
             let tram = app.buttons["card-transit"].firstMatch
             XCTAssertTrue(tram.waitForExistence(timeout: 40))
             sleep(4)
-            XCTAssertGreaterThan(tram.frame.maxY, app.frame.height - 110)
-            shot(n + "-station-home-h\(Int(tram.frame.height))")
-            // أعلى الشريط يفتحها أيضًا، لا البطاقة التي خلفه
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: tram.frame.midX, dy: tram.frame.maxY - (n == "290" ? 79 : 44))).tap()
+            // في أعلى القائمة لا أثر لها، وفي آخرها كاملة
+            shot(n + "-station-top")
+            XCTAssertGreaterThan(tram.frame.maxY, app.frame.height)
+            app.swipeUp()
+            app.swipeUp()
+            sleep(1)
+            XCTAssertLessThan(tram.frame.maxY, app.frame.height)
+            shot(n + "-station-home-w\(Int(tram.frame.width))")
+            tram.tap()
             XCTAssertTrue(app.descendants(matching: .any)["open-mark"].firstMatch.waitForExistence(timeout: 10))
             shot(n + "-station-gate")
             usleep(700_000)

@@ -34,7 +34,8 @@ jobs:
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing 2>&1 | tee /tmp/kz-build.log | grep --line-buffered -E "error:|BUILD"
       - name: Boot simulator
         run: |
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9] Pro Max \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}' || true)
+          [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
