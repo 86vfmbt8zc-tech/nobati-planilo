@@ -19,7 +19,7 @@ struct DayPage: View {
             VStack(spacing: 0) {
                 head
                 if let c = changes.on(plan.date).last { changed(c) }
-                if !plan.isRest { LineList(plan: plan).modifier(Cascade(turn: 0)); rule }
+                if !plan.isRest { LineList(plan: plan) { over = .end($0) }.modifier(Cascade(turn: 0)); rule }
                 facts.modifier(Cascade(turn: 1)); rule
                 if !store.crew(plan.date).isEmpty { Mates(plan: plan) { away(.team(plan.date)) }.modifier(Cascade(turn: 2)); rule }
                 AirList(plan: plan).modifier(Cascade(turn: 3))
@@ -54,6 +54,7 @@ struct DayPage: View {
                 switch p {
                 case .road: RoadPage()
                 case .tailor(let k): TailorPage(kind: k)
+                case .end(let s): TapePage(shift: s)
                 default: EmptyView()
                 }
             }
@@ -160,6 +161,8 @@ struct DoneButtonLight: View {
 /// محطات اليوم على خيط واحد. ما مضى مخيط بالأحمر وعليه زره، والتالي يعدّ
 struct LineList: View {
     let plan: DayPlan
+    /// تصحيح وقت النهاية
+    let fix: (Interval) -> Void
     @EnvironmentObject private var store: Store
     @ObservedObject private var attires = Attires.shared
     @State private var stops: [Station] = []
@@ -179,7 +182,7 @@ struct LineList: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .task(id: store.updated + dayKey(plan.date)) {
+        .task(id: store.updated + dayKey(plan.date) + plan.ends) {
             quiet = Quiet.on(plan.date)
             stops = await DayLine.build(plan)
         }
@@ -218,6 +221,7 @@ struct LineList: View {
                 if next { Text(tr("بعد \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "in \(spanText(s.at.timeIntervalSince(now)))", "tra \(spanText(s.at.timeIntervalSince(now)))")).font(.suit(19, .semi)).foregroundStyle(Ink.thread) }
                 else if let n = s.note { Text(n).font(.suit(18)).foregroundStyle(Ink.soft) }
                 if s.kind == .wake, s.at > now { hush }
+                if let iv = s.shift, iv.start <= now { mend(iv) }
             }
             .padding(.top, 0).padding(.bottom, 15)
             Spacer(minLength: 6)
@@ -228,6 +232,17 @@ struct LineList: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// انتهيت في وقت غير الجدول: شريط القياس يصحّحه
+    private func mend(_ iv: Interval) -> some View {
+        Button { tap(); fix(iv) } label: {
+            Label { Text(tr("صحّح وقت النهاية", "Correct the end time", "Ende korrigieren", "Correggi l'ora di fine")).font(.suit(18)) } icon: { Image(systemName: "ruler").font(.system(size: 12, weight: .semibold)) }
+                .foregroundStyle(Ink.ink).padding(.horizontal, 12).frame(minHeight: 34)
+                .background(.black.opacity(0.07), in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(Squeeze()).padding(.top, 8)
+        .accessibilityIdentifier(rome.component(.hour, from: iv.start) < 14 ? "mend-1" : "mend-2")
     }
 
     /// المنبّه يسكت هذا اليوم وحده، وبقية الأيام كما هي

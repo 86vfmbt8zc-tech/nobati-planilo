@@ -96,7 +96,7 @@ final class Changes: ObservableObject {
     /// 18:15-22:15 للمقارنة، و6:15 - 10:15 للعرض
     private static func mark(_ iv: Interval) -> String {
         func at(_ d: Date) -> String { let c = rome.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour!, c.minute!) }
-        return at(iv.start) + "-" + at(iv.end)
+        return at(iv.start) + "-" + at(iv.planned)          // الجدول، لا وقتك الحقيقي
     }
     private static func said(_ m: String) -> String { m.split(separator: "-").map { twelveHour(String($0)) }.joined(separator: " - ") }
 
@@ -194,6 +194,7 @@ struct Station: Identifiable {
     let title: String
     var note: String?
     var real = false         // وقع فعلًا، لا تقدير
+    var shift: Interval?     // نهايتها يمكن تصحيحها
     var icon: String {
         switch kind {
         case .wake: return "alarm.fill"
@@ -230,12 +231,17 @@ enum DayLine {
                 add(.leave, t.leave, t.fromHome ? tr("اخرج من البيت", "Leave home", "Von zu Hause los", "Esci di casa") : tr("انطلق إلى العمل", "Set off for work", "Los zur Arbeit", "Parti per il lavoro"), how)
                 add(.arrive, t.arrive, tr("تصل إلى العمل", "You get to work", "Ankunft bei der Arbeit", "Arrivi al lavoro"))
             }
+            // وأنت تعمل بعد وقتك: المحطة تبقى عند نهاية الجدول حتى تنتهي فعلًا
+            let end = iv.open ? iv.planned : iv.end
             add(.start, iv.start, tr("تبدأ \(iv.period.shift)", "The \(iv.period.shift) starts", "\(iv.period.shift) beginnt", "Inizia il \(iv.period.shift)"), hoursLabel(iv.hours))
-            add(.end, iv.end, tr("تنتهي \(iv.period.shift)", "The \(iv.period.shift) ends", "\(iv.period.shift) endet", "Finisce il \(iv.period.shift)"))
+            add(.end, end, iv.due != nil && !iv.open ? tr("انتهيت من \(iv.period.shift)", "You finished the \(iv.period.shift)", "\(iv.period.shift) beendet", "Hai finito il \(iv.period.shift)") : tr("تنتهي \(iv.period.shift)", "The \(iv.period.shift) ends", "\(iv.period.shift) endet", "Finisce il \(iv.period.shift)"),
+                iv.open ? tr("وما زلت تعمل", "and you're still working", "und du arbeitest noch", "e lavori ancora")
+                    : iv.due == nil ? nil : extraText(iv, money: false) + comma + tr("الجدول ", "plan ", "Plan ", "orario ") + ltr(clockText(iv.planned)))
+            out[out.count - 1].shift = iv
             if let l = stay?.left { add(.left, l, tr("خرجت من العمل", "You left work", "Du bist gegangen", "Sei uscito dal lavoro"), real: true) }
             if i + 1 < shifts.count {
-                let rest = shifts[i + 1].start.timeIntervalSince(iv.end)
-                if rest > 15 * 60 { add(.pause, max(iv.end, stay?.left ?? iv.end).addingTimeInterval(1), tr("استراحة", "Break", "Pause", "Pausa"), spanText(rest)) }
+                let rest = shifts[i + 1].start.timeIntervalSince(end)
+                if rest > 15 * 60, !iv.open { add(.pause, max(end, stay?.left ?? end).addingTimeInterval(1), tr("استراحة", "Break", "Pause", "Pausa"), spanText(rest)) }
             }
         }
         return out

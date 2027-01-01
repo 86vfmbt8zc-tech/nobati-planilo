@@ -41,10 +41,10 @@ struct SealedFile: Codable {
     }
 }
 
-// ما تحتاجه الأداة من التطبيق: مفتاح الفريق واللغة وبدلات الأيام، في سلسلة المفاتيح.
+// ما تحتاجه الأداة من التطبيق: مفتاح الفريق واللغة وبدلات الأيام ونهاياتك الحقيقية، في سلسلة المفاتيح.
 // إذا لم يسمح التوقيع بالمشاركة يُلصق المفتاح في إعدادات الأداة، وتأخذ اللغة من الجزيرة
 enum KeyBox {
-    enum Slot: String { case key = "miqat.teamKey", lang = "miqat.lang", suits = "miqat.suits" }
+    enum Slot: String { case key = "miqat.teamKey", lang = "miqat.lang", suits = "miqat.suits", ends = "miqat.ends" }
 
     private static func item(_ slot: Slot) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: slot.rawValue, kSecAttrAccount as String: "team"]

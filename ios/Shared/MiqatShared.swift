@@ -20,6 +20,10 @@ struct MiqatAttributes: ActivityAttributes {
         var asOf: Date? = nil          // آخر تجديد (يخلي كل تجديد مختلف)
         var mates: String? = nil       // من يعمل معك الآن
         var lang: String? = Lang.now.rawValue   // لغة التطبيق وقت الإرسال
+        var stay: Bool? = nil          // بعد النهاية وأنت في الفندق: زر «ما زلت أعمل»
+        var over: Bool? = nil          // تعمل بعد وقتك: العداد يصعد من النهاية، والمبلغ معه
+        var ask: Bool? = nil           // رسالة فيها سؤال، وجوابها زران
+        var note: String? = nil        // سطر صغير تحت السؤال
     }
     var name: String
 }
@@ -64,6 +68,11 @@ func digits(_ s: String, arab: Bool) -> String {
     return String(s.map { m[$0] ?? $0 })
 }
 func ltrd(_ s: String, arab: Bool) -> String { "\u{2066}" + digits(s, arab: arab) + "\u{2069}" }
+
+/// المبلغ بعد وقتك: مبلغ النوبة كله، ويزيد مع كل دقيقة
+func earnedOver(total: Int, end: Date, now: Date = Date()) -> Double {
+    Double(total) + max(0, now.timeIntervalSince(end)) / 3600 * Pay.netPerHour
+}
 
 // المبلغ المكسوب لحد الآن، بالتناسب مع الوقت اللي تعدّى من النوبة
 func earnedSoFar(total: Int, start: Date, end: Date, now: Date = Date()) -> Double {

@@ -98,6 +98,13 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     var configured: Bool { homeSet && workSet }
+    /// أنت في الفندق الآن، حسب الشبكة أو آخر مكان تأكد
+    var atWork: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-still") { return true }
+        #endif
+        return wifiSpot == .work || spot == .work
+    }
     var home: CLLocationCoordinate2D? {
         guard ud.object(forKey: "homeLat") != nil else { return nil }
         return CLLocationCoordinate2D(latitude: ud.double(forKey: "homeLat"), longitude: ud.double(forKey: "homeLon"))
@@ -457,6 +464,13 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     // قبل النوبة بساعة أو أثناءها: نبقى مستيقظين حتى تنتهي وتخرج
     func followShift(within minutes: Double = 60) {
         Store.shared.ensureDays()
+        // تعمل بعد وقتك: نبقى معك حتى تخرج
+        if liveEarnings, auth == .authorizedAlways, mode == .idle || mode == .armed, let o = Overtime.shared.running {
+            spot = .work
+            track(o)
+            Task { await check(); await tick() }
+            return
+        }
         guard liveEarnings, mode == .idle, auth == .authorizedAlways,
               let n = Store.shared.nextShift, n.start.timeIntervalSinceNow < minutes * 60 else { return }
         if n.start > Date(), arrivedFor != n.start { run(.armed) } else { track(n) }
@@ -464,7 +478,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func track(_ shift: Interval) {
-        workUntil = shift.end
+        workUntil = shift.planned
         run(.working)
         tracked = shift
     }
@@ -559,7 +573,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
                 await cameHome()
             }
         case .working:
-            trackStay()
+            await trackStay()
         }
     }
 
@@ -590,7 +604,7 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     // أثناء النوبة وبعدها: متى خرجت فعلًا؟
-    private func trackStay() {
+    private func trackStay() async {
         guard let s = tracked else { return }
         let now = Date(), at = wifiSpot, g = gps(.work)
         let near = g.map { $0.meters <= 60 } ?? false
@@ -601,14 +615,21 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             // لم نلاحظ دخولك لكنك هنا والنوبة في بدايتها
             if now < s.start.addingTimeInterval(300) { Stays.shared.came(min(now, s.start), for: s) }
             if Stays.shared.stay(for: s)?.left != nil { Stays.shared.left(nil, for: s) }
+            Overtime.shared.here()
         } else if at == .home || far {
             let lost = wifiLostAt.flatMap { now.timeIntervalSince($0) < 900 ? $0 : nil }
-            let since = awaySince ?? lost ?? now
+            let since = awaySince ?? lost ?? Overtime.shared.lastSeen(s) ?? now
             awaySince = since
-            guard now.timeIntervalSince(since) >= settle, spot == .work else { return }
+            // بعد وقتك: دقيقتان في الخارج ليستا خروجًا. شبكة البيت وحدها تكفي
+            let over = now >= s.planned
+            guard now.timeIntervalSince(since) >= (over && at != .home ? settle * 4 : settle), spot == .work else { return }
             Stays.shared.left(since, for: s)
             spot = at
-            if now >= s.end { run(.idle); followShift() }
+            guard over else { return }
+            tracked = nil                      // مرة واحدة. والموقع يبقى شغّالًا حتى يظهر السؤال، فلا ينام التطبيق قبله
+            await Overtime.shared.left(since, s)
+            run(.idle)
+            followShift()
         }
     }
 
@@ -628,10 +649,11 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
             if mode == .walking, let l = lastLoc { await follow(l, shift: n) }
         case .working:
             await Store.shared.heartbeat()
-            trackStay()
+            await trackStay()
             guard mode == .working else { return }
             let left = workUntil.timeIntervalSinceNow
             mgr.desiredAccuracy = left < 600 ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyHundredMeters
+            if Overtime.shared.running != nil { return }        // حتى تخرج، أو يبلغ الحد فيُغلق وحده
             // انتهت النوبة ولم تخرج: ننتظر ساعة ونصفًا، أو حتى تقترب النوبة التالية
             let soon = left < 0 && (Store.shared.nextShift?.start.timeIntervalSinceNow ?? .infinity) < 45 * 60
             if left < -90 * 60 || soon { run(.idle); followShift() }
@@ -837,6 +859,112 @@ final class Commute: NSObject, ObservableObject, CLLocationManagerDelegate {
         await log("WIFI left the hotel, recorded \(s?.left != nil) hours \(s?.hours ?? -1)")
         settle = 90
         run(.idle)
+    }
+
+    // وقتك الحقيقي: كل حالة وحدها مع نتيجتها المتوقعة. الويفي والأماكن بأيدينا، والساعة حقيقية
+    func demoEnds() async {
+        ud.set(46.6180, forKey: "homeLat"); ud.set(10.5900, forKey: "homeLon"); homeSet = true
+        ud.set(46.6216, forKey: "workLat"); ud.set(10.5900, forKey: "workLon"); workSet = true
+        mgr.delegate = nil
+        auth = .authorizedAlways
+        let homeNet = WifiID(router6: ["aa"], router4: ["192.168.1.1"], subnet: "192.168.1.0")
+        let workNet = WifiID(router6: ["bb"], router4: ["192.168.1.1"], subnet: "192.168.1.0")
+        Spot.home.networks = [homeNet]; Spot.work.networks = [workNet]
+        settle = 0.4
+        let store = Store.shared, o = Overtime.shared
+        var out = ""
+        func expect(_ name: String, _ ok: Bool, _ more: String = "") {
+            out += (ok ? "OK   " : "BAD  ") + name + (more.isEmpty ? "" : "  | " + more) + "\n"
+            if let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first { try? out.write(to: d.appendingPathComponent("away.log"), atomically: true, encoding: .utf8) }
+        }
+        func hm(_ d: Date) -> String { let c = rome.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour!, c.minute!) }
+        func minute(_ m: Double) -> Date { Date(timeIntervalSinceReferenceDate: (Date().timeIntervalSinceReferenceDate / 60).rounded(.down) * 60 + m * 60) }
+        func day(_ s: Date, _ e: Date) -> DayPlan { DayPlan(remote: RemoteDay(date: dayKey(s), off: false, times: [[hm(s), hm(e)]], guestsMorning: nil, guestsEvening: nil))! }
+        func at(_ lat: Double) { lastLoc = CLLocation(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: 10.5900), altitude: 0, horizontalAccuracy: 20, verticalAccuracy: -1, timestamp: Date()) }
+        func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+        /// نوبة انتهت قبل دقائق وأنت في الفندق
+        func scene(ended: Double, next: Double? = nil) async -> Interval {
+            run(.idle)
+            (spot, arrivedFor, awaySince, wifiLostAt) = (nil, nil, nil, nil)
+            for e in Ends.all { Ends.drop(e.start) }
+            let e = minute(-ended), s = e.addingTimeInterval(-5 * 3600)
+            store.days = [day(s, e)] + (next.map { [day(minute($0), minute($0 + 120))] } ?? [])
+            Changes.shared.compare(store.days)
+            let iv = store.days[0].intervals[0]
+            at(46.6216); Wifi.shared.fake(workNet)
+            track(iv)
+            await check()
+            return iv
+        }
+        func leave() async { at(46.6190); Wifi.shared.fake(nil); await wait(2.2); at(46.6185); await check(); await wait(0.3) }
+        func now(_ iv: Interval) -> Interval? { o.shift(iv.start) }
+
+        var iv = await scene(ended: 33)
+        expect("in the hotel after the end: the button is offered", o.mayStay(iv) && atWork)
+        await leave()
+        let asked = o.late
+        expect("left 33 min late: asked", asked?.due == iv.end && asked.map { abs($0.end.timeIntervalSinceNow) < 420 } == true, asked.map { $0.title + " " + $0.line } ?? "nothing")
+        expect("hours unchanged before the answer", now(iv)?.hours == 5)
+        await o.answer(.yes, iv.start)
+        let r = now(iv)
+        expect("yes: hours follow", r?.due == iv.end && r?.end == asked?.end && (r?.hours ?? 0) > 5.4 && o.late == nil, "\(r?.hours ?? 0) \(r?.text ?? "") planned \(r?.plannedText ?? "")")
+        expect("saved on the phone", Ends.unpack(ud.data(forKey: Ends.key)) == Ends.all && Ends.all.count == 1)
+        Changes.shared.compare(store.days)
+        expect("not a hotel change", Changes.shared.on(iv.start).isEmpty)
+        if let r {
+            let same = day(r.start, r.end).intervals[0]
+            expect("hotel catches up with my end", same.due == nil && same.end == r.end, same.text)
+            let moved = day(r.start.addingTimeInterval(900), iv.end).intervals[0]
+            expect("hotel moves the start 15 min", moved.end == r.end && moved.due == iv.end, moved.text)
+        }
+        await o.keep(iv.start, iv.end)
+        expect("back to the schedule", now(iv)?.due == nil && now(iv)?.hours == 5 && Ends.all.isEmpty)
+
+        iv = await scene(ended: 6)
+        await leave()
+        expect("left 6 min late: not asked", o.late == nil && Stays.shared.stay(for: iv)?.left != nil)
+
+        iv = await scene(ended: 41)
+        await leave()
+        await o.answer(.no, iv.start)
+        o.review()
+        expect("no: nothing counted, not asked again", o.late == nil && now(iv)?.due == nil && !o.mayStay(iv))
+
+        iv = await scene(ended: 22)
+        at(46.6190); Wifi.shared.fake(nil); await wait(0.6); await check()
+        expect("a step outside is not leaving", o.late == nil && Stays.shared.stay(for: iv)?.left == nil)
+        at(46.6216); Wifi.shared.fake(workNet); await check()
+        await o.answer(.stay, iv.start)
+        expect("still working: counting", o.running?.start == iv.start && o.running?.due == iv.end && (o.running?.extra ?? 0) >= 22 * 60 - 1, "extra \(Int(o.running?.extra ?? 0) / 60) min, text \(o.running?.text ?? "")")
+        if case .over = Moment.of(store.days[0], Date()) { expect("the shirt shows extra time", true) } else { expect("the shirt shows extra time", false) }
+        await leave()
+        expect("leaving stops the count", o.running == nil && now(iv)?.open == false && (now(iv)?.extra ?? 0) >= 15 * 60 && (now(iv)?.extra ?? 0) <= 23 * 60, "\(now(iv)?.text ?? "") extra \(Int(now(iv)?.extra ?? 0) / 60)")
+
+        iv = await scene(ended: 50, next: -1)
+        Ends.put(RealEnd(start: iv.start, end: minute(-3), open: true, seen: minute(-2)))
+        store.rebuild()
+        await o.beat()
+        expect("the next shift closes it", o.running == nil && abs((now(iv)?.end ?? .distantPast).timeIntervalSince(minute(-1))) <= 300, now(iv)?.text ?? "")
+
+        iv = await scene(ended: 310)
+        Ends.put(RealEnd(start: iv.start, end: minute(-20), open: true, seen: minute(-250)))
+        store.rebuild()
+        await o.beat()
+        expect("forgotten: stops at the last moment in the hotel", o.running == nil && abs((now(iv)?.end ?? .distantPast).timeIntervalSince(minute(-250))) <= 360, now(iv)?.text ?? "")
+
+        iv = await scene(ended: 70)
+        run(.idle)
+        Ends.put(RealEnd(start: iv.start, end: minute(-31), open: true, seen: minute(-31)))
+        store.rebuild()
+        (spot, awaySince, wifiLostAt) = (nil, nil, nil)
+        at(46.6180); Wifi.shared.fake(homeNet)
+        followShift()
+        await wait(3)
+        expect("relaunched at home: ends when last seen there", o.running == nil && abs((now(iv)?.end ?? .distantPast).timeIntervalSince(minute(-31))) <= 360, now(iv)?.text ?? "")
+        settle = 90
+        run(.idle)
+        out += "DONE\n"
+        expect("end of the lab", true)
     }
 
     // تجربة المحاكي: شغل على بعد ٤٠٠ متر من البيت، ونوبة تبدأ بعد دقيقة

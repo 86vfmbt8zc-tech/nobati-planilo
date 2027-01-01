@@ -15,7 +15,7 @@ enum PhoneCalendar {
 
     static func sync(_ days: [DayPlan]) async {
         #if DEBUG
-        if Store.sample { return }
+        if Store.sample || Store.endLab || Store.doneDemo != nil { return }
         #endif
         guard on, !days.isEmpty else { return }
         if EKEventStore.authorizationStatus(for: .event) == .notDetermined {

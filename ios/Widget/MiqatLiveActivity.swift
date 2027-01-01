@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -13,10 +14,10 @@ struct MiqatWidgetBundle: WidgetBundle {
 private let accent = Ink.cash
 private let caution = Color(red: 1.0, green: 0.80, blue: 0.0), alarm = Color(red: 1.0, green: 0.27, blue: 0.23)
 private func alertColor(_ s: MiqatAttributes.ContentState) -> Color {
-    switch s.style { case 1: return alarm; case 2, 4: return accent; default: return caution }
+    switch s.style { case 1: return alarm; case 2, 4: return accent; case 5: return .white; default: return caution }
 }
 private func alertIcon(_ s: MiqatAttributes.ContentState) -> String {
-    switch s.style { case 0: return "exclamationmark.triangle.fill"; case 4: return "checkmark.circle.fill"; default: return "figure.walk" }
+    switch s.style { case 0: return "exclamationmark.triangle.fill"; case 4: return "checkmark.circle.fill"; case 5: return "ruler.fill"; default: return "figure.walk" }
 }
 // رسائل الطريق فقط (1-3) فيها عدّاد لبداية النوبة
 private func walking(_ s: MiqatAttributes.ContentState) -> Bool { (1...3).contains(s.style) }
@@ -32,7 +33,7 @@ private func title(_ s: MiqatAttributes.ContentState) -> String { say(s, "ميق
 private func way(_ s: MiqatAttributes.ContentState) -> LayoutDirection { lang(s).rtl ? .rightToLeft : .leftToRight }
 
 private func mates(_ s: MiqatAttributes.ContentState) -> String? {
-    guard !isDone(s), let m = s.mates else { return nil }
+    guard !isDone(s), stage(s) != "over", let m = s.mates else { return nil }
     return say(s, "معك ", "With ", "Mit ", "Con ") + digits(m, arab: s.arab)
 }
 
@@ -41,11 +42,14 @@ private func stage(_ s: MiqatAttributes.ContentState) -> String {
     let n = Date()
     // الرسالة تبقى لين وقتها يخلص، وبعدها الجزيرة ترجع للنوبة وحدها (ما تعلقش على «تصل قبل النوبة»)
     if s.phase == "alert", s.shiftText == nil || n < (s.noteUntil ?? .distantFuture) { return "alert" }
+    if s.over == true, n >= s.end { return "over" }          // وقتك انتهى وما زلت تعمل
     if n >= s.end { return "done" }
     if n >= s.start { return "working" }
     return "before"
 }
 private func isDone(_ s: MiqatAttributes.ContentState) -> Bool { stage(s) == "done" }
+// انتهى وقتك ولم نسجّل خروجك: الزر يبقى ساعة ونصفًا
+private func mayStay(_ s: MiqatAttributes.ContentState) -> Bool { isDone(s) && s.stay == true && Date().timeIntervalSince(s.end) < 90 * 60 }
 
 // الهدف: بداية النوبة قبلها، ونهايتها وقت الشغل
 private func target(_ s: MiqatAttributes.ContentState) -> Date { ["before", "alert"].contains(stage(s)) ? s.start : s.end }
@@ -53,6 +57,7 @@ private func target(_ s: MiqatAttributes.ContentState) -> Date { ["before", "ale
 // أصفر لما يبقى ٣ ساعات أو أقل، أحمر لما يبقى ساعتين أو أقل
 private func urgency(_ s: MiqatAttributes.ContentState) -> Color {
     if isDone(s) { return accent }
+    if stage(s) == "over" { return .white }
     if stage(s) == "alert" { return alertColor(s) }
     let left = target(s).timeIntervalSinceNow
     if left <= 2 * 3600 { return alarm }
@@ -67,7 +72,8 @@ private struct Count: View {
         if isDone(state) {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(accent)
         } else {
-            Text(timerInterval: min(Date(), t)...t, pauseTime: nil, countsDown: true, showsHours: true)
+            let over = stage(state) == "over"
+            Text(timerInterval: over ? state.end...state.end.addingTimeInterval(12 * 3600) : min(Date(), t)...t, pauseTime: nil, countsDown: !over, showsHours: true)
                 .monospacedDigit()
                 .foregroundStyle(urgency(state))
                 .multilineTextAlignment(.center)
@@ -76,10 +82,47 @@ private struct Count: View {
     }
 }
 
+// زر في الجزيرة أو شاشة القفل. الأبيض هو الجواب الأهم
+private struct Act: View {
+    let text: String
+    let what: EndIntent.What
+    let state: MiqatAttributes.ContentState
+    var strong = true
+    var body: some View {
+        Button(intent: EndIntent(what, state.start)) {
+            Text(text).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(strong ? .black : .white)
+                .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 36)
+                .background(strong ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(0.2)), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// الأزرار التي تناسب اللحظة: ما زلت أعمل، أو انتهيت، أو جواب السؤال
+private struct Acts: View {
+    let state: MiqatAttributes.ContentState
+    static func any(_ s: MiqatAttributes.ContentState) -> Bool { mayStay(s) || stage(s) == "over" || (stage(s) == "alert" && s.ask == true) }
+    var body: some View {
+        HStack(spacing: 9) {
+            if stage(state) == "alert" {
+                Act(text: say(state, "احسبها", "Count it", "Zählen", "Contala"), what: .yes, state: state)
+                Act(text: say(state, "لا", "No", "Nein", "No"), what: .no, state: state, strong: false)
+            } else if stage(state) == "over" {
+                Act(text: say(state, "انتهيت", "I'm done", "Fertig", "Ho finito"), what: .done, state: state)
+            } else {
+                Act(text: say(state, "ما زلت أعمل", "Still working", "Ich arbeite noch", "Lavoro ancora"), what: .stay, state: state)
+            }
+        }
+        .environment(\.layoutDirection, way(state))
+    }
+}
+
 // أثناء النوبة: المبلغ الذي ربحته لحد الآن (يتحسب من الوقت الحالي)، قبلها وبعدها المبلغ الكامل
 private func plus(_ s: MiqatAttributes.ContentState) -> String {
-    guard stage(s) == "working" else { return "+" + digits("\(s.earn)", arab: s.arab) }
-    let t = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), earnedSoFar(total: s.earn, start: s.start, end: s.end))
+    let over = stage(s) == "over"
+    guard over || stage(s) == "working" else { return "+" + digits("\(s.earn)", arab: s.arab) }
+    let t = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), over ? earnedOver(total: s.earn, end: s.end) : earnedSoFar(total: s.earn, start: s.start, end: s.end))
     let mark = s.arab ? "٫" : [.de, .it].contains(lang(s)) ? "," : "."
     return "+" + digits(t.replacingOccurrences(of: ".", with: mark), arab: s.arab)
 }
@@ -91,6 +134,7 @@ private func clock(_ s: MiqatAttributes.ContentState) -> String {
 private func head(_ s: MiqatAttributes.ContentState) -> String {
     switch stage(s) {
     case "done": return say(s, "انتهت نوبتك", "Shift done", "Schicht vorbei", "Turno finito")
+    case "over": return say(s, "وقت إضافي", "Extra time", "Überstunden", "Extra")
     case "working": return say(s, "ينتهي بعد", "Ends in", "Endet in", "Finisce tra")
     default: return say(s, "نوبتك بعد", "Starts in", "Beginnt in", "Inizia tra")
     }
@@ -98,6 +142,9 @@ private func head(_ s: MiqatAttributes.ContentState) -> String {
 private func earnLine(_ s: MiqatAttributes.ContentState) -> String {
     switch stage(s) {
     case "done": return say(s, "أنت في فترة راحة · ربحت", "Time off · you earned", "Pause · verdient", "In pausa · guadagnati")
+    case "over":
+        let at = clock(s)
+        return say(s, "ربحت حتى \(at)", "Earned by \(at)", "Stand \(at)", "Alle \(at)")
     // نكتبو وقت الحساب: المبلغ يبقى صحيح حتى لو تأخر التجديد
     case "working":
         let all = digits("\(s.earn)", arab: s.arab) + " €", at = clock(s)
@@ -201,7 +248,7 @@ private struct Buttonhole: View {
     var body: some View {
         let part: Double = {
             switch stage(state) {
-            case "done": return 1
+            case "done", "over": return 1
             case "working": return 0.25 + 0.75 * Date().timeIntervalSince(state.start) / max(1, state.end.timeIntervalSince(state.start))
             default: return 0.15
             }
@@ -229,13 +276,17 @@ private struct LockCard: View {
     var body: some View {
         Group {
             if stage(state) == "alert" {
-                HStack(spacing: 14) {
-                    Image(systemName: alertIcon(state)).font(.system(size: 30, weight: .bold)).foregroundStyle(alertColor(state))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(title(state)).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.7))
-                        Text(state.timeText).font(.system(size: 19, weight: .heavy)).foregroundStyle(.white)
+                VStack(spacing: 12) {
+                    HStack(spacing: 14) {
+                        Image(systemName: alertIcon(state)).font(.system(size: state.ask == true ? 25 : 30, weight: .bold)).foregroundStyle(alertColor(state))
+                        VStack(alignment: .leading, spacing: state.note == nil ? 4 : 1) {
+                            if state.note == nil { Text(title(state)).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.7)) }
+                            Text(state.timeText).font(.system(size: 19, weight: .heavy)).foregroundStyle(.white)
+                            if let n = state.note { Text(digits(n, arab: state.arab)).font(.system(size: 14)).foregroundStyle(.white.opacity(0.7)) }
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer()
+                    if Acts.any(state) { Acts(state: state) }
                 }
             } else {
                 VStack(spacing: 10) {
@@ -252,7 +303,8 @@ private struct LockCard: View {
                             Text(shiftTimes(state)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
                         }
                     }
-                    if isDone(state) { DoneInfo(state: state) } else { Bar(state: state) }
+                    // ارتفاع البطاقة محدود: الزر مكان السطرين أو الشريط
+                    if Acts.any(state) { Acts(state: state) } else if isDone(state) { DoneInfo(state: state) } else { Bar(state: state) }
                     if let m = mates(state) {
                         Text(m).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -296,6 +348,7 @@ struct MiqatLiveActivity: Widget {
                     if alert {
                         VStack(spacing: 2) {
                             Text(st.timeText).font(.system(size: 16, weight: .heavy)).multilineTextAlignment(.center).foregroundStyle(alertColor(st))
+                            if let n = st.note { Text(digits(n, arab: st.arab)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).lineLimit(1).minimumScaleFactor(0.7) }
                             if walking(st) { Count(state: st).font(.system(size: 22, weight: .bold, design: .rounded)) }
                         }
                     } else {
@@ -306,7 +359,9 @@ struct MiqatLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if alert {
+                    if Acts.any(st) {
+                        Acts(state: st).padding(.horizontal, 6).padding(.top, 4)
+                    } else if alert {
                         Text(title(st)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                     } else if isDone(st) {
                         DoneInfo(state: st).padding(.horizontal, 8)
@@ -328,7 +383,7 @@ struct MiqatLiveActivity: Widget {
                 else { Buttonhole(state: st, size: 27) }
             } compactTrailing: {
                 if alert {
-                    if walking(st) { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else if st.style == 4 { Text(say(st, "وصلت", "Arrived", "Da", "Arrivato")).font(.system(size: 13, weight: .heavy)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(caution) }
+                    if walking(st) { Count(state: st).font(.system(size: 12, weight: .bold, design: .rounded)).frame(width: 54) } else if st.style == 4 { Text(say(st, "وصلت", "Arrived", "Da", "Arrivato")).font(.system(size: 13, weight: .heavy)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7) } else if st.ask == true { Text(say(st, "عملت؟", "Worked?", "Arbeit?", "Lavoro?")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7) } else { Text("!").font(.system(size: 15, weight: .heavy)).foregroundStyle(caution) }
                 } else {
                     Text(plus(st) + "€").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(accent)
                         .minimumScaleFactor(0.6).lineLimit(1)
