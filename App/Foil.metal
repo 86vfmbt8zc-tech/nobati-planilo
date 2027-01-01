@@ -261,3 +261,17 @@ static float pixel(float2 size, float asp, float scale) { return 1.0 / (scale * 
     c.rgb = clamp(c.rgb + half3(half(wave * 0.16)) * c.a, half3(0.0h), half3(c.a));
     return c;
 }
+
+/// ماء ساكن تحت البطاقة: كلما ابتعد عن حافتها اتسعت تموّجاته. hit: قطرة سقطت عند الحافة، من صفر إلى واحد
+[[ stitchable ]] float2 lake(float2 p, float2 size, float t, float hit) {
+    float d = clamp(p.y / size.y, 0.0, 1.0), k = 1.0 + 8.0 * d;
+    float2 q = p;
+    q.x += (sin(p.y * (0.50 - 0.30 * d) + t * 1.7) * 0.75 + sin(p.y * 0.21 - t * 1.1 + p.x * 0.010) * 0.5) * k;
+    q.y += (sin(p.y * (0.40 - 0.24 * d) - t * 2.0) * 0.55 + sin(p.y * 0.16 + p.x * 0.014 + t * 1.3) * 0.45) * k;
+    if (hit > 0.0) {
+        float2 v = p - float2(size.x * 0.5, 0.0);
+        float r = max(length(v), 1.0), f = r - hit * size.y * 1.25;
+        q += v / r * sin(f * 0.085) * exp(-f * f / 5200.0) * 15.0 * (1.0 - hit);
+    }
+    return q;
+}

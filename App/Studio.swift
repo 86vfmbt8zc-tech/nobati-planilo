@@ -67,21 +67,23 @@ struct Studio: View {
     private func ring(_ on: Bool, _ r: CGFloat) -> some View { RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(on ? Color.accentColor : .clear, lineWidth: 2.5) }
 
     private var shapes: some View {
-        VStack(alignment: .leading, spacing: 18) { ForEach(Array(Guise.shelves.enumerated()), id: \.offset) { _, s in VStack(alignment: .leading, spacing: 8) { Text(s.0).font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).padding(.horizontal, 6); shelf(s.1) } } }
+        VStack(alignment: .leading, spacing: 18) { ForEach(Array(rows.enumerated()), id: \.offset) { _, s in VStack(alignment: .leading, spacing: 8) { Text(s.0).font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).padding(.horizontal, 6); shelf(s.1) } } }
             .padding(.horizontal, 14)
     }
+    /// بطاقة المواصلات تجد أغلفتها أولًا
+    private var rows: [(String, [Guise])] { let l = Guise.shelves; return doc.kind == .transit ? l.filter { $0.1.contains(.transit) } + l.filter { !$0.1.contains(.transit) } : l }
     private func shelf(_ l: [Guise]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 12) {
             ForEach(l) { g in
                 Button { withAnimation { doc.guise = g.rawValue }; Foley.play(Foley.stuff(doc)) } label: {
                     VStack(spacing: 5) {
-                        Mini(doc: with(g), cover: g == .seal ? cover : nil).padding(5).overlay { ring(doc.outfit == g, 14) }
-                        Text(g.name).font(.footnote.weight(doc.outfit == g ? .semibold : .regular)).foregroundStyle(doc.outfit == g ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.7)
+                        Mini(doc: with(g), cover: g == .seal ? cover : nil).padding(5).overlay { ring(doc.wearing(g), 14) }
+                        Text(g.name).font(.footnote.weight(doc.wearing(g) ? .semibold : .regular)).foregroundStyle(doc.wearing(g) ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(Squeeze(by: 0.95))
-                .accessibilityLabel(L("شكل %@", g.name)).accessibilityAddTraits(doc.outfit == g ? .isSelected : []).accessibilityIdentifier("guise-\(g.rawValue)")
+                .accessibilityLabel(L("شكل %@", g.name)).accessibilityAddTraits(doc.wearing(g) ? .isSelected : []).accessibilityIdentifier("guise-\(g.rawValue)")
             }
         }
     }

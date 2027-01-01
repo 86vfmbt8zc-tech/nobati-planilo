@@ -1053,39 +1053,49 @@ final class WalletUITests: XCTestCase {
         shot("288-ride-shortcut")
     }
 
-    /// شريط القارئ في أسفل الشاشة، والقارئ تحت البطاقة: تلمسه فيخضرّ، ثم تنفتح على خياراتها
+    /// بطاقة المواصلات في آخر القائمة: أغلفتها الأربعة، وما تحت كل واحد وهو مقفل، ثم تبادلها وحدها
     func test9Station() {
-        for (n, look) in [("290", ["-dark"]), ("295", [])] {
-            open(contentsOf: ["-moving", "-dressed"] + look)
-            let tram = app.buttons["card-transit"].firstMatch
+        let tram = app.buttons["card-transit"].firstMatch
+        for k in 0..<5 {
+            let n = "\(290 + k)", light = k == 4
+            open(contentsOf: ["-moving", "-dressed", "-look\(k % 4)"] + (light ? [] : ["-dark"]))
             XCTAssertTrue(tram.waitForExistence(timeout: 40))
-            sleep(4)
-            // في أعلى القائمة لا أثر لها، وفي آخرها كاملة
-            shot(n + "-station-top")
-            XCTAssertGreaterThan(tram.frame.maxY, app.frame.height)
+            sleep(3)
+            if k == 0 {
+                // في أعلى القائمة لا أثر لها
+                shot(n + "-ride-top")
+                XCTAssertGreaterThan(tram.frame.maxY, app.frame.height)
+            }
             app.swipeUp()
             app.swipeUp()
-            sleep(1)
+            sleep(2)
             XCTAssertLessThan(tram.frame.maxY, app.frame.height)
-            shot(n + "-station-home-w\(Int(tram.frame.width))")
+            let was = tram.frame
+            shot(n + "-ride-end")
             tram.tap()
             XCTAssertTrue(app.descendants(matching: .any)["open-mark"].firstMatch.waitForExistence(timeout: 10))
-            shot(n + "-station-gate")
-            usleep(700_000)
-            shot(n + "-station-tap")
+            shot(n + "-ride-look")
+            shot(n + "-ride-go")
             XCTAssertTrue(app.descendants(matching: .any)["ride"].firstMatch.waitForExistence(timeout: 20))
             sleep(2)
-            shot(n + "-station-open")
-            app.swipeUp()
-            sleep(1)
-            shot(n + "-station-more")
-            app.swipeDown()
-            sleep(1)
+            shot(n + "-ride-open")
             pullDown()
             sleep(2)
             XCTAssertFalse(detail)
-            shot(n + "-station-back")
+            XCTAssertEqual(tram.frame.minY, was.minY, accuracy: 1)
         }
+        open("-moving", "-dressed", "-dark")
+        XCTAssertTrue(tram.waitForExistence(timeout: 40))
+        sleep(2)
+        app.swipeUp()
+        app.swipeUp()
+        var seen = Set<String>()
+        for i in 0..<26 {
+            seen.insert(tram.value as? String ?? "")
+            if i % 6 == 0 { shot("296-ride-turn-\(i / 6)") }
+            sleep(1)
+        }
+        XCTAssertGreaterThanOrEqual(seen.count, 3, "\(seen)")
     }
 
     /// ما تلمسه هو ما ينفتح: آخر ما يظهر من الجواز، فوق البطاقة التي أمامه بقليل. وترجع البطاقة إلى مكانها بالضبط

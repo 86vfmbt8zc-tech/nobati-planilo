@@ -54,6 +54,13 @@ final class Vault: ObservableObject {
             for i in docs.indices { docs[i].board() }
         }
         loaded = true
+        // أغلفتها الجديدة تتبادل وحدها. مرة واحدة: ما تختاره بعدها يبقى
+        if !UserDefaults.standard.bool(forKey: "ride-looks") {
+            UserDefaults.standard.set(true, forKey: "ride-looks")
+            let l = docs.indices.filter { docs[$0].kind == .transit }
+            for i in l { docs[i].guise = Guise.transit.rawValue }
+            if !l.isEmpty { save() }
+        }
         FoilArt.warm(docs.compactMap(\.foil))
         manual = FileManager.default.fileExists(atPath: manualFile.path)
         if let d = try? Data(contentsOf: textFile), let t = try? JSONDecoder().decode([UUID: [String]].self, from: d) { text = t }

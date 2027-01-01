@@ -43,27 +43,9 @@ extension Doc {
     mutating func board() {
         guard kind == .other, guise == Guise.transit.rawValue else { return }
         kind = .transit
-        guise = nil
         if title.trimmingCharacters(in: .whitespaces) == "وثيقة" || title == DocKind.other.name { title = ""; titled = nil }
     }
 }
-
-/// القطار على الغلاف: ينطلق، ويصل غيره ويقف. واقف في القائمة
-struct TrainPass: View {
-    @Environment(\.trainTurn) private var turn
-    var body: some View {
-        Image("Covers/transit-train").resizable().frame(width: 300, height: 44)
-            .keyframeAnimator(initialValue: CGFloat(0), trigger: turn) { v, x in v.offset(x: x) } keyframes: { _ in
-                CubicKeyframe(-372, duration: 0.42 * Demo.pace, startVelocity: 0, endVelocity: -1500)
-                MoveKeyframe(388)
-                CubicKeyframe(0, duration: 0.86 * Demo.pace, startVelocity: -1350, endVelocity: 0)
-            }
-            .position(x: 168, y: 181.2)
-            .accessibilityHidden(true)
-    }
-}
-private struct TrainTurn: EnvironmentKey { static let defaultValue = 0 }
-extension EnvironmentValues { var trainTurn: Int { get { self[TrainTurn.self] } set { self[TrainTurn.self] = newValue } } }
 
 /// ظهر البطاقة، نرسمه من بياناتها حين لا تصوّرها
 struct TransitBack: View {
@@ -158,8 +140,9 @@ struct TransitPanel: View {
     }
     private func node(_ icon: String) -> some View {
         Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 42, height: 42)
-            .background(Self.glass, in: Circle()).overlay { Circle().strokeBorder(ReaderLight.wait.tint, lineWidth: 1.6) }
+            .background(Self.glass, in: Circle()).overlay { Circle().strokeBorder(Self.rim, lineWidth: 1.6) }
     }
+    private static let rim = Color(red: 0.49, green: 0.94, blue: 0.89)
     private static let glass = LinearGradient(colors: [Color(red: 0.19, green: 0.23, blue: 0.24), Color(red: 0.04, green: 0.06, blue: 0.065)], startPoint: .topLeading, endPoint: .bottom)
     /// الخط بين المحطات: يبدأ من أولاها ويقف عند آخرها
     private struct Line: View {
@@ -234,7 +217,7 @@ struct TransitPanel: View {
             .background(alignment: .leading) { Line() }
             ForEach(Array(l.enumerated()), id: \.offset) { i, r in
                 HStack(spacing: 13) {
-                    Circle().fill(Self.glass).frame(width: 13, height: 13).overlay { Circle().strokeBorder(ReaderLight.wait.tint, lineWidth: 1.6) }.frame(width: 42)
+                    Circle().fill(Self.glass).frame(width: 13, height: 13).overlay { Circle().strokeBorder(Self.rim, lineWidth: 1.6) }.frame(width: 42)
                     Image(systemName: r.0).foregroundStyle(.secondary).frame(width: 24)
                     Text(r.1).foregroundStyle(.secondary)
                     Spacer(minLength: 10)

@@ -20,7 +20,7 @@ import SwiftUI
         case .board, .tape: return .clack
         case .code, .lab: return .keys
         case .ramadan, .fitr: return .glass
-        case .transit: return .doors
+        case .transit, .streak, .titan, .summit, .aurora: return .doors
         default: return .paper
         }
     }

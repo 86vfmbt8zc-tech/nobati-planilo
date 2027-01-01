@@ -40,7 +40,7 @@ struct WalletView: View {
     }
 
     /// بطاقة مرفوعة بالإصبع: من أين بدأت، وأين الإصبع الآن
-    private final class Place { var rect = CGRect.zero; var dropped = Date.distantPast }
+    private final class Place { var rect = CGRect.zero; var ride = CGRect.zero; var dropped = Date.distantPast }
 
     @State private var deck = Place()       // مكان أول بطاقة في الشاشة. لا يعيد الرسم عند كل حركة تمرير
     @State private var finger = Finger()    // ما تحت إصبعك وما في يدك
@@ -52,6 +52,7 @@ struct WalletView: View {
     private var tall: CGFloat { max(0, room.width - 32) / CardFace.ratio }
     @State private var stretch: CGFloat = 0 // تنفرد البطاقات عند سحب القائمة إلى الأسفل
     @State private var shown: Shown?
+    @State private var rideSeen = false     // بطاقة المواصلات أمامك الآن، في آخر القائمة
     @State private var piled = false        // بقية البطاقات متجمعة في الأسفل
     @State private var opened = false       // الوثيقة مفتوحة، فتختفي الكومة أيضًا
     @State private var sheet: Sheet?
@@ -196,7 +197,15 @@ struct WalletView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, ride == nil ? 14 : 24)
                 // آخر القائمة: تجدها حين تنزل، وتختفي مع الصفحة حين تصعد إلى وثائقك
-                if let r = ride { ReaderDock(doc: r, wide: size.width - 32, away: piled || !risen) { show(r) }.padding(.horizontal, 16).padding(.bottom, 14) }
+                if let r = ride {
+                    RideCard(doc: r, out: shown?.id == r.id, away: piled || !risen, turning: rideSeen && shown == nil && sheet == nil && phase == .active) { show(r) }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("wallet")) } action: { deck.ride = $0 }
+                        .onGeometryChange(for: Bool.self) { $0.frame(in: .named("wallet")).minY < size.height - 90 } action: { seen in
+                            rideSeen = seen
+                            if !seen, shown == nil { Rota.shared.next() }        // في كل نزول إليها غلاف آخر
+                        }
+                        .padding(.horizontal, 16).padding(.bottom, 14)
+                }
             }
         }
         .onChange(of: size, initial: true) { _, s in room = s }
@@ -237,7 +246,7 @@ struct WalletView: View {
         let level = CGFloat(min(all.count - i - 2, 2))
         return (slot(i + 1, all, 0) - slot(i, all, 0), size.height + bottom - 72 - level * 11)
     }
-    private var edge: CGFloat { ride == nil ? 14 : ReaderDock.tall(room.width - 32) + 38 }
+    private var edge: CGFloat { ride == nil ? 14 : tall + 38 }
     /// ارتفاع البطاقة رقم i. كومة السفر تلتصق بأسفل الشاشة ما دام فيها متسع، وإلا تأتي بعد الوثائق بفراغ
     private func slot(_ i: Int, _ all: [Doc], _ pull: CGFloat) -> CGFloat {
         guard i > 0 else { return 0 }
@@ -362,8 +371,7 @@ struct WalletView: View {
         guard shown == nil, finger.lifted == nil, Date().timeIntervalSince(deck.dropped) > 0.3 else { return }
         tap(.light)
         let all = ordered
-        // من الشريط: تطلع من تحت الشاشة، وإليه ترجع
-        let from = d.id == ride?.id ? CGRect(x: 16, y: room.height + 70, width: room.width - 32, height: tall) : deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0))
+        let from = d.id == ride?.id ? deck.ride : deck.rect.offsetBy(dx: 0, dy: slot(all.firstIndex { $0.id == d.id } ?? 0, all, 0))
         shown = Shown(id: d.id, from: from, lift: d.id == ride?.id ? 0 : finger.up(d.id), page: page, word: word)
         opened = false
         withAnimation(.spring(duration: 0.45, bounce: 0.10).speed(1 / Demo.pace)) { piled = true }
@@ -375,7 +383,7 @@ struct WalletView: View {
         withAnimation(.spring(duration: 0.42, bounce: 0.06).speed(1 / Demo.pace)) { piled = false; opened = false }
         Task {
             try? await Task.sleep(for: .seconds(0.45 * Demo.pace))
-            if shown?.token == token { shown = nil }
+            if shown?.token == token { shown = nil; if !rideSeen { Rota.shared.next() } }
         }
     }
 

@@ -45,14 +45,12 @@ struct DocDetail: View {
     @State private var cover: UIImage?
     @State private var note: String?
     @State private var failed = false       // لم تنجح بصمة الوجه
-    @State private var dip: CGFloat = 0     // كم نزلت بطاقة المواصلات إلى القارئ
-    @State private var struck = false       // لمسته
+    @State private var struck = false       // بطاقة المواصلات عرفتك
     @State private var portrait: UIImage?
     @State private var copied = false
     @State private var deleting = false
     @State private var stuck = false        // لا رمز دخول في الهاتف، فلا وضع تسليم
     @State private var settled = false      // انتهت حركة الغلاف
-    @State private var train = 0            // قطار بطاقة المواصلات يعبر غلافها
     @State private var gleam = 0            // كم مرة عبرت اللمعة الغلاف
     @State private var shown = false        // المعلومات تحت الصفحة تظهر بعد أن يستقر الغلاف
     @State private var past = false         // سحبت ما يكفي لفتحها
@@ -93,7 +91,6 @@ struct DocDetail: View {
                     if pageThere { inner }
                     front
                     .frame(width: width, height: isOpen && leaf ? pageHeight : cardHeight, alignment: .top)
-                    .environment(\.trainTurn, train)
                     .modifier(Gleam(run: gleam))
                     .shadow(color: .black.opacity(isOpen ? plain ? 0.10 : 0 : 0.24), radius: 14, y: 8)
                     .allowsHitTesting(!isOpen)
@@ -106,13 +103,9 @@ struct DocDetail: View {
                 }
                 .mask { Covered(cut: cut, rest: true).fill(style: FillStyle(eoFill: true)) }
                 .scaleEffect(1 - min(fall, 500) / 5000)
-                // بطاقة المواصلات تميل وتنزل حتى تلمس القارئ
-                .rotation3DEffect(.degrees(26 * dip), axis: (1, 0, 0), perspective: 0.45)
-                .scaleEffect(1 - 0.06 * dip)
-                .offset(y: 84 * dip)
                 .offset(y: up ? fall : from.minY - bar - (back ? 0 : lift))
                 below
-                .zIndex(-1)         // البطاقة تنزل فوق القارئ لا تحته
+                .zIndex(-1)
                 .opacity(back ? 0 : 1 - Double(min(fall, 130)) / 130)       // الختم لا يعود فوق البطاقة وهي راجعة
             }
             .frame(maxWidth: .infinity)
@@ -170,21 +163,17 @@ struct DocDetail: View {
         }
     }
 
-    /// بطاقة مواصلات: تحتها قارئ التذاكر، لا علامة الوجه العادية
+    /// بطاقة مواصلات: تحتها ما يكمّل غلافها، لا علامة الوجه العادية
     private var rides: Bool { doc.kind == .transit }
-    private var light: ReaderLight { struck ? .go : step == .asking || step == .done ? .look : failed ? .no : .wait }
-    /// ما يُكتب تحت القارئ
+    private var mood: RideStage.Mood { struck ? .go : step == .asking || step == .done ? .look : failed ? .no : .wait }
+    /// ما يُكتب تحتها
     private var says: String {
         if struck { return L("تفضّل") }
         if step == .asking || step == .done { return L("انظر إلى الهاتف") }
         return failed ? L("المس للمحاولة مرة أخرى") : L("المس لفتح %@ بوجهك", doc.kind.short)
     }
-    /// تنزل فتلمس القارئ، فيخضرّ لحظة اللمسة نفسها
-    private func strike() async {
-        if !calm {
-            withAnimation(.timingCurve(0.45, 0, 0.75, 0.75, duration: 0.25).speed(1 / Demo.pace)) { dip = 1 }
-            try? await Task.sleep(for: .seconds(0.23 * Demo.pace))
-        }
+    /// عرفتك: يشتدّ الضوء تحتها لحظة ثم تنفتح
+    private func strike() {
         guard up, step == .done else { return }
         struck = true
         haptic(.success)
@@ -204,7 +193,7 @@ struct DocDetail: View {
     @ViewBuilder private var front: some View {
         let lean: Double = step == .shut || step == .asking ? Double(min(pull, 120)) * 0.09 : 0
         // اللمعان على وجه الغلاف وحده: لو لُفّ به كله لقُصّ ما يخرج عن حدوده، كظهره المفتوح فوق الصفحة
-        let gilt = Gilded(on: !isTicket && !isOpen, power: max(0, 1 - angle / 25))
+        let gilt = Gilded(on: !isTicket && !isOpen && !Guise.rides.contains(doc.outfit), power: max(0, 1 - angle / 25))
         if plain {
             Flip(angle: angle + lean, staysOpen: leaf) { CardFace(doc: doc, cover: cover, twin: vault.twin(doc)).modifier(gilt) } back: { insideCover }
         } else {
@@ -214,8 +203,6 @@ struct DocDetail: View {
 
     private func begin() async {
         cover = vault.cover(doc)
-        let runs = doc.outfit == .transit && !calm && !Demo.still
-        if runs { train += 1 }
         withAnimation(.spring(duration: 0.45, bounce: 0.12).speed(1 / Demo.pace)) { up = true }
         // أسرع من الصعود: تظهر كاملة قبل أن تذوب البطاقات التي كانت أمامها
         withAnimation(.easeOut(duration: 0.2).speed(1 / Demo.pace)) { clear = true }
@@ -229,8 +216,7 @@ struct DocDetail: View {
         if doc.sensitive { await ask() } else {
             step = .done
             await load()
-            // القطار يصل ويقف، ثم تنفتح أبوابه. وبطاقة المواصلات تلمس القارئ
-            if rides { await strike(); try? await Task.sleep(for: .seconds(0.5 * Demo.pace)) } else if runs { try? await Task.sleep(for: .seconds(0.72 * Demo.pace)) }
+            if rides { strike(); try? await Task.sleep(for: .seconds(0.7 * Demo.pace)) }
             await reveal()
         }
     }
@@ -247,7 +233,6 @@ struct DocDetail: View {
             angle = 0
             pull = 0
             fall = 0
-            dip = 0
             struck = false
             step = .shut
         }
@@ -299,9 +284,9 @@ struct DocDetail: View {
         case .ok:
             Task { await look.start(ask: false) }          // ينظر قبل أن تنفتح، فلا تفوته أول لحظة
             withAnimation(.spring(duration: 0.3)) { step = .done }
-            Task { if rides { await strike() } else { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) } }       // مع اكتمال علامة النجاح
+            Task { if rides { strike() } else { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) } }       // مع اكتمال علامة النجاح
             // الصفحات تُقرأ أثناء علامة النجاح، فتنفتح مع إصبعك بلا انتظار
-            async let seen: Void? = try? Task.sleep(for: .seconds((rides ? 0.78 : 0.85) * Demo.pace))
+            async let seen: Void? = try? Task.sleep(for: .seconds((rides ? 0.95 : 0.85) * Demo.pace))
             await load()
             _ = await seen
             guard !Task.isCancelled, up, step == .done else { return }
@@ -337,12 +322,6 @@ struct DocDetail: View {
         if step == .done { try? await Task.sleep(for: .milliseconds(60)) }
         guard !Task.isCancelled, up, step == .done || step == .ready else { return }
         if !rides { Foley.play(Foley.stuff(doc)) }
-        // ترتفع عن القارئ أولًا، ثم تنفتح
-        if dip > 0 {
-            withAnimation(.spring(duration: 0.40, bounce: 0.10).speed(1 / Demo.pace)) { dip = 0 }
-            try? await Task.sleep(for: .seconds(0.16 * Demo.pace))
-            guard !Task.isCancelled, up, step == .done || step == .ready else { return }
-        }
         // نابض ثقيل بلا ارتداد: يبدأ بسرعة إصبعك ويهدأ وحده
         withAnimation(calm ? .easeOut(duration: 0.25) : .interpolatingSpring(mass: 1, stiffness: 58, damping: 15.2, initialVelocity: push).speed(1 / Demo.pace)) {
             angle = 180
@@ -424,7 +403,8 @@ struct DocDetail: View {
 
     /// خلف البطاقة المفتوحة: أبيض في الوضع الفاتح، وأسود في الداكن
     private var backdrop: some View {
-        Color(.systemBackground)
+        // ضوء ما تحت بطاقة المواصلات يحتاج عتمة حوله، حتى تنفتح
+        (rides && !isOpen && !back ? Color.black : Color(.systemBackground))
         .ignoresSafeArea()
         .opacity(up ? 1 : 0)
         .animation(.easeOut(duration: 0.35), value: up)
@@ -548,20 +528,16 @@ struct DocDetail: View {
             .padding(.top, 18)
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)), removal: .identity))
         } else if rides {
-            VStack(spacing: 2) {
-                let w = min(width - 8, (size.height - bar - cardHeight - 78) * ReaderPad.ratio)
-                ReaderPad(light: light).frame(width: w).padding(.top, 26 - w * ReaderPad.air)
-                SwapText(text: says).font(.body.weight(.medium)).foregroundStyle(.primary)
-                if let note { Text(note).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 6) }
-            }
-            .frame(maxWidth: .infinity)
-            .offset(y: up ? 0 : from.minY - bar)
+            RideStage(look: doc.outfit, mood: mood, says: says, note: note)
+                .frame(width: size.width, height: max(200, size.height - bar - cardHeight + 70))
+                .opacity(up ? 1 : 0)
+                .offset(y: up ? 0 : from.minY - bar)
             .contentShape(Rectangle())
             .onTapGesture { if waiting, doc.sensitive { Task { await act(on: step) } } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(says).accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("open-mark")
-            .transition(.asymmetric(insertion: .opacity, removal: .offset(y: 120).combined(with: .opacity).animation(.easeIn(duration: 0.24))))
+            .transition(.opacity.animation(.easeOut(duration: 0.38)))
         } else if doc.sensitive {
             VStack(spacing: 18) {
                 OpenMark(style: .finger, face: step == .asking ? .look : step == .done ? .ok : step == .ready ? .go : failed ? .no : .shut, lift: min(1, pull / 110), side: 82)
@@ -628,7 +604,7 @@ struct DocDetail: View {
         if isTicket, doc.rail == nil { door(L("وثائق الرحلة"), "suitcase.fill", digits(Trips.pack(doc, vault.docs).count), "trip") { extra = .trip } }
         if isTicket, doc.rail == nil { let n = Packing.count(doc); door(L("قائمة السفر"), "checklist", n.ready == n.all ? L("جاهزة") : L("%1$@ من %2$@", digits(n.ready), digits(n.all)), "bag") { extra = .bag } }
         if doc.kind == .passport { door(L("ضاع جوازي"), "exclamationmark.shield", L("ماذا تفعل الآن"), "lost") { extra = .lost } }
-        if doc.wears { door(L("شكل البطاقة"), "paintpalette", doc.outfit.name, "studio") { extra = .studio } }
+        if doc.wears { door(L("شكل البطاقة"), "paintpalette", doc.rotates ? Guise.transit.name : doc.outfit.name, "studio") { extra = .studio } }
         if !isTicket, !pages.isEmpty { door(L("وضع التسليم"), "lock.iphone", L("هذه الوثيقة فقط"), "hand") { handOver() } }
     }
     /// تعطي هاتفك لموظف الاستقبال: لا يرى غير هذه الوثيقة

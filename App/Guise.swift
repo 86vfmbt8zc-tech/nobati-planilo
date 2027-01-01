@@ -7,11 +7,13 @@ enum Guise: Int, CaseIterable, Identifiable {
     case receipt, payroll, clinic, keytag, diploma, binder
     case code
     case ramadan, fitr, adha
-    case transit
+    case transit                        // أغلفة بطاقة المواصلات تتبادل وحدها
+    case streak, titan, summit, aurora  // وهي واحدًا واحدًا
     var id: Int { rawValue }
     var name: String { [L("الأصلي"), L("المجلّد"), L("الملف"), L("الشارة"), L("الظرف"), L("المختبر"), L("من الوثيقة"), L("الرسمية"), L("الصورة"), L("القسيمة"), L("الفهرس"), L("المحفظة"), L("البريد الجوي"), L("السجل"), L("النحاسية"),
                          L("الكليم"), L("المخمل"), L("الفسيفساء"), L("الجينز"), L("المتحف"), L("الجريدة"), L("الشريط"), L("لوحة المغادرة"), L("الرخام"), L("الصدف"),
-                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة"), L("هندسة البرمجيات"), L("رمضان"), L("عيد الفطر"), L("عيد الأضحى"), L("المواصلات")][rawValue] }
+                         L("الوصل"), L("الكشف"), L("الوصفة"), L("المفتاح"), L("التخرّج"), L("الحافظة"), L("هندسة البرمجيات"), L("رمضان"), L("عيد الفطر"), L("عيد الأضحى"), L("تتبادل وحدها"), L("ضوء الليل"), L("تيتانيوم"), L("قمم الغروب"), L("الشفق")][rawValue] }
+    static let rides: [Guise] = [.streak, .titan, .summit, .aurora]
     /// صفحتها ظاهرة في الغلاف نفسه، فتكبر منه إلى مكانها
     var grows: Bool { [.page, .folder, .photo, .wallet, .airmail, .museum, .news].contains(self) }
     /// كما تُعرض عليك: مجموعات
@@ -25,7 +27,8 @@ enum Guise: Int, CaseIterable, Identifiable {
     private static var rest: [(String, [Guise])] {
         [(L("الأساسية"), [.seal, .official, .photo, .page, .folder, .book, .envelope, .badge, .lab]),
          (L("خامات"), [.wallet, .kilim, .velvet, .ledger, .denim, .brass, .marble, .wood, .mosaic]),
-         (L("من الحياة"), [.transit, .airmail, .museum, .news, .tape, .board, .stub, .index]),
+         (L("من الحياة"), [.airmail, .museum, .news, .tape, .board, .stub, .index]),
+         (L("المواصلات"), [.transit] + rides),
          (L("لأوراقك"), [.receipt, .payroll, .clinic, .keytag, .diploma, .binder, .code])]
     }
 }
@@ -34,9 +37,9 @@ extension Doc {
     /// ما اخترته، وإلا ما يليق بنوعها. الجواز والبطاقات الرسمية والتذاكر تبقى بأغلفتها
     var outfit: Guise {
         if kind == .passport || drawn { return .seal }
+        if rotates { return Rota.shared.guise }
         if let g = guise.flatMap({ Guise(rawValue: $0) }) { return g }
         if hasCover { return .seal }
-        if kind == .transit { return .transit }
         if let b = Breed.of(self) { return b.guise }
         if nation != nil { return .seal }
         switch kind {
@@ -46,6 +49,10 @@ extension Doc {
         default: return .seal
         }
     }
+    /// غلافها يتبدّل وحده: بطاقة المواصلات، ما لم تثبّت لها واحدًا
+    var rotates: Bool { guise == Guise.transit.rawValue || (guise == nil && kind == .transit && !hasCover) }
+    /// هو المختار في شاشة الأشكال
+    func wearing(_ g: Guise) -> Bool { rotates ? g == .transit : outfit == g }
     /// لها شكل تختاره
     var wears: Bool { kind != .passport && !drawn }
     var sign: String { mark ?? kind.icon }
@@ -89,7 +96,10 @@ extension Doc {
         case .ramadan: return [0.13, 0.09, 0.32]
         case .fitr: return [0.05, 0.33, 0.25]
         case .adha: return [0.11, 0.10, 0.09]
-        case .transit: return [0.03, 0.23, 0.29]
+        case .transit, .streak: return [0.02, 0.07, 0.10]
+        case .titan: return [0.66, 0.64, 0.60]
+        case .summit: return [0.45, 0.38, 0.50]
+        case .aurora: return [0.05, 0.42, 0.42]
         }
     }
     /// يأخذ من المظهر ما بدّلته أنت وحده: ما رتّبه التطبيق في هذه الأثناء يبقى
@@ -796,12 +806,9 @@ struct GuiseFace: View {
         case .tape: reels
         case .news: column
         case .code: program
-        case .transit:
-            ZStack {
-                TrainPass()
-                Image(systemName: "wave.3.right").font(.system(size: 21, weight: .bold)).foregroundStyle(.white).position(x: 34, y: 33)
-            }
-            .frame(width: W, height: H).scaleEffect(x: rtl ? 1 : -1).environment(\.layoutDirection, .leftToRight)
+        case .titan, .summit, .aurora:
+            Image(systemName: "wave.3.right").font(.system(size: 21, weight: .bold)).foregroundStyle(p.ink).shadow(color: p.lift, radius: 0, x: 0.3, y: 0.8)
+                .position(x: x(W - 34), y: 36).environment(\.layoutDirection, .leftToRight)
         default: EmptyView()
         }
     }
@@ -1193,7 +1200,7 @@ struct Unseal<Back: View>: View, Animatable {
             let h = g.size.height, w = g.size.width, shut = p < 0.001
             switch doc.outfit {
             // وهي مقفلة وجه واحد: لو كانت نصفين لوقع ظل أحدهما على الآخر فبان خط في وسطها
-            case .lab where shut, .velvet where shut, .mosaic where shut, .marble where shut, .code where shut, .ramadan where shut, .fitr where shut, .stub where shut, .transit where shut: face
+            case .lab where shut, .velvet where shut, .mosaic where shut, .marble where shut, .code where shut, .ramadan where shut, .fitr where shut, .stub where shut, .streak where shut, .titan where shut, .summit where shut, .aurora where shut: face
             case .envelope, .page, .folder, .photo, .wallet, .airmail, .museum, .news:
                 if p < 0.001 { face } else { GuiseFace(doc: doc, guise: doc.outfit, twin: twin, open: p, goal: goal) }
             case .book, .ledger, .binder:
@@ -1228,22 +1235,16 @@ struct Unseal<Back: View>: View, Animatable {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .opacity(1 - smooth(0.66, 0.97, p))
-            case .transit:
-                // بابا القطار: يخرجان من مكانهما قليلًا، ثم ينزلق كل منهما إلى جهته
-                let out = smooth(0, 0.13, p), d = smooth(0.11, 0.95, p) * w * 0.60
-                ZStack {
-                    ForEach([true, false], id: \.self) { left in
-                        face.overlay {
-                            HStack(spacing: 0) { Rectangle().fill(.black.opacity(0.75)); Rectangle().fill(Color(red: 0.95, green: 0.72, blue: 0.24)) }
-                                .frame(width: 7).scaleEffect(x: left ? -1 : 1).position(x: w / 2 + (left ? -3.5 : 3.5), y: h / 2).opacity(out)
-                        }
-                        .mask { Cut(at: 0.5, first: left) }
-                        .shadow(color: .black.opacity(0.42 * out), radius: 9 * out)
-                        .scaleEffect(1 + 0.018 * out).offset(x: left ? -d : d)
+            case .streak, .titan, .summit, .aurora:
+                // ضوء يعبرها فيكشف صفحتها وراءه
+                let t = smooth(0.02, 0.92, p), at = 1.12 * t - 0.06
+                face.mask { Veil(at: at, soft: 0.10) }
+                    .overlay {
+                        LinearGradient(colors: [.clear, .white.opacity(0.95), .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 46).position(x: w * (1 - at), y: h / 2).blendMode(.plusLighter).opacity(smooth(0, 0.08, p) * (1 - smooth(0.80, 0.96, p)))
+                            .mask { RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous) }
                     }
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .opacity(1 - smooth(0.74, 0.99, p))
+                    .environment(\.layoutDirection, .leftToRight)
             case .index:
                 // تميل إليك من أعلاها كبطاقة تُقلَّب في درجها، ثم تنزل
                 face.rotation3DEffect(.degrees(-86 * smooth(0, 0.78, p)), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)

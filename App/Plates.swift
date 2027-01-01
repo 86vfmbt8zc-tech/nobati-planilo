@@ -22,6 +22,8 @@ struct Plate {
     private static func rgb(_ h: UInt32) -> Color { Color(red: Double(h >> 16 & 255) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255) }
     private static let sun = rgb(0xFFCC73), red = rgb(0xA31A26), paper = Color.white.opacity(0.5), deep = Color.black.opacity(0.6)
 
+    private static let ride = Way.stack(167, 188, 209, 17)       // الاسم فوق، والرقم وما بعده في أسفلها
+
     static func of(_ g: Guise) -> Plate? {
         switch g {
         case .wallet: return Plate(art: "wallet", way: .pairs(80, 40), from: 22, to: 24, wide: 128, head: 45, size: 26, foot: 207, ink: rgb(0xFBEED8), dim: rgb(0xE2BD92), hot: sun, gilt: true, lift: deep, window: CGRect(x: 26, y: 68, width: 172, height: 112), round: 5.5)
@@ -47,7 +49,10 @@ struct Plate {
         case .ramadan: return Plate(art: "ramadan", way: .rows(107, 28, 46, 14.5), from: 26, to: 192, head: 64, size: 26, foot: 199, ink: rgb(0xF7EFDC), dim: rgb(0xC3B2E6), hot: sun, gilt: true, dates: false, lift: deep, soak: 0.6)
         case .fitr: return Plate(art: "fitr", way: .rows(107, 28, 46, 14.5), from: 26, to: 190, head: 64, size: 26, foot: 199, ink: rgb(0xF6F1DF), dim: rgb(0xA6D3BF), hot: sun, gilt: true, dates: false, lift: deep, soak: 0.6)
         case .adha: return Plate(art: "adha", way: .stack(81, 103, 212, 17), from: 24, to: 24, head: 50, size: 30, foot: 125, ink: rgb(0xF3E4BE), dim: rgb(0xA8997A), hot: sun, gilt: true, lift: deep, soak: 0.4)
-        case .transit: return Plate(art: "transit", way: .stack(79, 99, 121, 17), from: 24, to: 172, head: 48, size: 26, foot: 0, ink: rgb(0xFFFFFF), dim: rgb(0xBFE0DE), hot: rgb(0xFFD98F), dates: false, lift: deep, soak: 0.35)
+        case .streak: return Plate(art: "streak", way: ride, from: 24, to: 150, head: 47, size: 27, foot: 0, ink: rgb(0xFFFFFF), dim: rgb(0xC4D2D8), hot: sun, dates: false, lift: deep, soak: 0.5)
+        case .titan: return Plate(art: "titan", way: ride, from: 24, to: 110, head: 47, size: 27, foot: 0, ink: rgb(0x2B2A28), dim: rgb(0x5A5752), hot: rgb(0x8D1710), dates: false, lift: paper)
+        case .summit: return Plate(art: "summit", way: ride, from: 24, to: 110, head: 47, size: 27, foot: 0, ink: rgb(0xFFFFFF), dim: rgb(0xF1E4E8), hot: sun, dates: false, lift: deep, soak: 0.5)
+        case .aurora: return Plate(art: "aurora", way: ride, from: 24, to: 110, head: 47, size: 27, foot: 0, ink: rgb(0xFFFFFF), dim: rgb(0xC9F0EA), hot: sun, dates: false, lift: deep)
         default: return nil
         }
     }

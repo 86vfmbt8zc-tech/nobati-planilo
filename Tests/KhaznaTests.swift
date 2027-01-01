@@ -20,7 +20,14 @@ final class KhaznaTests: XCTestCase {
     /// بطاقة المواصلات: غلافها، وقراءتها من صورتها، وشريحتها، وصفحتها المرسومة
     @MainActor func testTransit() throws {
         var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000")
-        XCTAssertEqual(d.outfit, .transit)
+        // أغلفتها الأربعة تتبادل وحدها، إلا إن ثبّتَّ واحدًا
+        XCTAssertTrue(d.rotates)
+        XCTAssertTrue(Guise.rides.contains(d.outfit))
+        XCTAssertTrue(d.wearing(.transit))
+        var one = d
+        one.guise = Guise.titan.rawValue
+        XCTAssertFalse(one.rotates)
+        XCTAssertEqual(one.outfit, .titan)
         XCTAssertFalse(DocKind.transit.sensitive)
         XCTAssertNotNil(UIImage(named: "Covers/transit"))
         XCTAssertNotNil(UIImage(named: "Covers/transit-train"))
@@ -37,12 +44,13 @@ final class KhaznaTests: XCTestCase {
         o.board()
         XCTAssertEqual(o.kind, .transit)
         XCTAssertEqual(o.name, L("بطاقة مواصلات"))
-        XCTAssertEqual(o.outfit, .transit)
+        XCTAssertTrue(o.rotates)
         var c = Doc(kind: .certificate, title: "شهادة")
         c.guise = Guise.transit.rawValue
         c.board()
         XCTAssertEqual(c.kind, .certificate)
-        for n in ["body", "ring", "waves", "check", "bar"] { XCTAssertNotNil(UIImage(named: "Reader/" + n), n) }
+        for n in ["trail", "aurora"] { XCTAssertNotNil(UIImage(named: "Ride/" + n), n) }
+        for g in Guise.rides { XCTAssertNotNil(Plate.of(g), g.name) }
         let a = Chip.print(Data([4, 1, 2, 3, 4, 5, 6]))
         XCTAssertEqual(a?.count, 32)
         XCTAssertEqual(a, Chip.print(Data([4, 1, 2, 3, 4, 5, 6])))
