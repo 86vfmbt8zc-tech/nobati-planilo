@@ -44,6 +44,8 @@ struct PageReady: PreferenceKey {
 /// صورة الباب تكبر من مكانها حتى تملأ الشاشة، ثم تظهر الصفحة نفسها. وعند الإغلاق ترجع كما خرجت
 struct Grow<Art: View, Page: View>: View {
     let from: CGRect
+    /// كم ننتظر الصفحة والصورة ظاهرة، بالثواني
+    var patience = 0.9
     let done: () -> Void
     @ViewBuilder let art: Art
     @ViewBuilder let page: Page
@@ -54,6 +56,7 @@ struct Grow<Art: View, Page: View>: View {
     @State private var full = false         // انتهى الكبر
     @State private var born = false         // الصفحة نفسها بدأت خلف الصورة
     @State private var ready = false
+    @State private var long = false         // طال الانتظار: دائرة صغيرة على الصورة
     @State private var going = false
 
     var body: some View {
@@ -76,6 +79,7 @@ struct Grow<Art: View, Page: View>: View {
                     .opacity(shown ? 0 : calm && !open ? 0 : 1)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
+                if long, !shown, !going { ProgressView().controlSize(.regular).tint(.white).padding(13).background(.black.opacity(0.35), in: Circle()).transition(.opacity).allowsHitTesting(false) }
             }
             .environment(\.layoutDirection, Lingo.flow)
         }
@@ -92,7 +96,11 @@ struct Grow<Art: View, Page: View>: View {
         try? await Task.sleep(for: .seconds(0.1))
         full = true
         // لا ننتظر الصفحة طويلًا: تظهر ولو لم تكتمل، فزر الإغلاق فيها
-        try? await Task.sleep(for: .seconds(0.9))
+        try? await Task.sleep(for: .seconds(min(0.9, patience)))
+        if patience > 0.9 {
+            if !ready { withAnimation(.easeOut(duration: 0.25)) { long = true } }
+            try? await Task.sleep(for: .seconds(patience - 0.9))
+        }
         ready = true
     }
     private func reveal() {

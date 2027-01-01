@@ -20,7 +20,7 @@ struct NetMap: View {
     var body: some View {
         ZStack {
             Color(red: 16 / 255, green: 26 / 255, blue: 38 / 255).ignoresSafeArea()
-            NetWeb(spot: here.spot, way: here.way, asked: here.asked, ready: $ready, said: hear).opacity(ready ? 1 : 0).animation(.easeOut(duration: 0.35), value: ready).ignoresSafeArea()
+            NetWeb(spot: here.spot, way: here.way, asked: here.asked, ready: $ready, said: hear).opacity(ready ? 1 : 0).ignoresSafeArea()
             if !ready { ProgressView().controlSize(.large).tint(.white) }
         }
         .preference(key: PageReady.self, value: ready)
@@ -608,7 +608,7 @@ struct NetDoor: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("door-net")
-        .fullScreenCover(isPresented: $open) { Grow(from: spot, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
+        .fullScreenCover(isPresented: $open) { Grow(from: spot, patience: 5, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
     }
     @ObservedObject private var shot = NetShot.shared
     @ViewBuilder private var art: some View { if let i = shot.image { Image(uiImage: i).resizable().scaledToFill() } else { Image("NetDoor").resizable().scaledToFill() } }
