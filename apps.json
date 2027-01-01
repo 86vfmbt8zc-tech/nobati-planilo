@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.104",
-   "date": "2027-01-01T06:08:17Z",
-   "size": 83983962,
-   "sha256": "4a485886f4ddfa1c81a9399282a232b0780c01d9b09fc9c0c2bc741dc75c3f8f",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-104/Khazna.ipa",
+   "version": "1.105",
+   "date": "2027-01-01T06:42:49Z",
+   "size": 83982422,
+   "sha256": "5355129d1c7aecc50ae1ad1a11bb9a9a1ef29b5508d961ed21cd274f01f3082a",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-105/Khazna.ipa",
    "notes": {
-    "ar": "قارئ التذاكر لبطاقة المواصلات، والدفع بتقريب الهاتف"
+    "ar": "شريط المواصلات في آخر القائمة"
    }
   },
   {
