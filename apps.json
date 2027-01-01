@@ -35,6 +35,22 @@
    "sha256": "13a1a9a60fc3818b497b3bf55c948922c11f4ebb1a528a731b6a574433725841",
    "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/miqat-51/Miqat.ipa",
    "notes": {}
+  },
+  {
+   "id": "com.dh4hr1.marsa",
+   "name": {
+    "ar": "مرسى",
+    "en": "Marsa"
+   },
+   "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/marsa.png",
+   "version": "1.10",
+   "date": "2027-01-01T04:38:48Z",
+   "size": 5232401,
+   "sha256": "afc760bc7e4311d8c68cc7bff791607f46beb0b20aca4bf378c8eac23ed5d90c",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/raw/store/ipa/Marsa-1.10.ipa",
+   "notes": {
+    "ar": "لم يعد يسألك عن كلمات الاسترداد"
+   }
   }
  ]
 }
