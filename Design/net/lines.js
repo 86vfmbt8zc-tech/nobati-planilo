@@ -4,7 +4,7 @@ const rome = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hourCyc
 export function clock(ms) { const o = {}; for (const p of rome.formatToParts(ms)) o[p.type] = +p.value; return { day: Math.round(Date.UTC(o.year, o.month - 1, o.day) / 864e5), sec: o.hour * 3600 + o.minute * 60 + o.second + (ms % 1000) / 1000 } }
 export const secs = ms => clock(ms).sec
 export class Lines {
-  constructor(J, at) { this.J = J; this.at = at; const f = J.from; this.d0 = Math.round(Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6)) / 864e5); this.W = []; this.by = new Map(J.trips.map(t => [t[0], t])); this.stops = J.stops.map((s, i) => ({ i, la: s[0], lo: s[1], x: (s[1] - LO0) * KX, z: -(s[0] - LA0) * KY, town: s[2], name: s[3], id: s[4], raw: s[5] })); this.live = new Map(); this.prof = new Map() }
+  constructor(J, at) { this.J = J; this.at = at; const f = J.from; this.d0 = Math.round(Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6)) / 864e5); this.W = []; this.by = new Map(J.trips.map(t => [t[0], t])); this.stops = J.stops.map((s, i) => ({ i, la: s[0], lo: s[1], x: (s[1] - LO0) * KX, z: -(s[0] - LA0) * KY, town: s[2], name: s[3], id: s[4], raw: s[5] })); this.live = new Map(); this.prof = new Map(); this.held = new Map() }
   name(t) { return this.J.lines[t[1]][0] }
   rail(t) { return this.J.lines[t[1]][1] === 1 }
   runs(t, day) { return this.J.runs[t[3]][day - this.d0] === '1' }
@@ -18,7 +18,8 @@ export class Lines {
   lane(W, s, o) { const a = this.pt(W, s - 3), b = this.pt(W, s + 3), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, p = this.pt(W, s), e = Math.min(1, s / 14, (W.L - s) / 14 + .3); return [p[0] - (b[1] - a[1]) / l * o * Math.max(.3, e), p[1] + (b[0] - a[0]) / l * o * Math.max(.3, e)] }
   /// كم يمضي من الوقت عند كل نقطة بين موقفين: ينطلق ويسرع ويبطئ في المنعطف ويقف
   span(w, a, b) { const k = w + ':' + a + ':' + b; let p = this.prof.get(k); if (p) return p; const W = this.way(w), n = Math.max(2, Math.ceil((b - a) / 4) + 1), T = new Float32Array(n), A = .85; for (let i = 1; i < n; i++) { const s = a + (b - a) * (i - .5) / (n - 1), lim = W.v[Math.max(0, Math.min(W.n - 1, Math.round(s / 4)))], v = Math.min(lim, Math.sqrt(2 * A * (s - a)) + .5, Math.sqrt(2 * A * (b - s)) + .5); T[i] = T[i - 1] + (b - a) / (n - 1) / v } p = { T, n, a, b, all: T[n - 1] }; this.prof.set(k, p); return p }
-  hold(t, i) { const q = t[4], n = q.length / 4; return [q[i * 4 + 1] - (i ? 9 : 0), Math.max(q[i * 4 + 2], q[i * 4 + 1] + (i && i < n - 1 ? 9 : 0))] }
+  /// الجدول بالدقيقة، وموقفان في الدقيقة نفسها لا يعنيان قفزة: لكل مسافة وقتها الأدنى، ثم يلحق بالجدول حين يتسع الوقت
+  hold(t, i) { let h = this.held.get(t[0]); if (!h) { const q = t[4], n = q.length / 4, f = this.rail(t) ? .74 : .8; h = []; for (let k = 0, d = -1e9; k < n; k++) { const a = k ? Math.max(q[k * 4 + 1] - 9, d + this.span(t[2], q[k * 4 - 1], q[k * 4 + 3]).all * f) : q[1]; d = Math.max(q[k * 4 + 2], a + (k && k < n - 1 ? 9 : 0)); h.push([a, d]) } this.held.set(t[0], h) } return h[i] }
   /// أين هي في هذه الثانية من الجدول
   where(t, T) { const q = t[4], n = q.length / 4; if (T <= q[1]) return { s: q[3], i: 0, f: 0, stop: true }; for (let i = 0; i < n; i++) { const [a, d] = this.hold(t, i); if (T < a) { const [, d0] = this.hold(t, i - 1), sa = q[(i - 1) * 4 + 3], sb = q[i * 4 + 3], p = this.span(t[2], sa, sb), want = (T - d0) / Math.max(1, a - d0) * p.all; let lo = 0, hi = p.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; p.T[m] <= want ? lo = m : hi = m } const f = (lo + (want - p.T[lo]) / (p.T[hi] - p.T[lo] || 1)) / (p.n - 1); return { s: sa + (sb - sa) * f, i, f, stop: false } } if (T <= d) return { s: q[i * 4 + 3], i: i, f: 0, stop: true, at: true } } return { s: q[n * 4 - 1], i: n - 1, f: 1, stop: true, end: true } }
   /// متى يقول الجدول إنها عند هذه المسافة
@@ -33,7 +34,7 @@ export class Lines {
   /// التأخير يزيد بهدوء: المركبة تبطئ ولا ترجع أبدًا
   ease(dt, now) { for (const [k, o] of this.live) { const d = (o.want ?? 0) - o.lag; o.lag += d > 0 ? Math.min(d, dt * .8) : Math.max(d, -dt * .55); o.slow = d > 2; if (now - o.seen > 6e5) this.live.delete(k) } }
   lag(id) { return this.live.get(id)?.lag ?? 0 }
-  active(ms) { const c = clock(ms), o = []; for (const t of this.J.trips) for (const [d, a] of [[c.day, 0], [c.day - 1, 86400]]) if (this.runs(t, d)) { const T = c.sec + a - this.lag(t[0]), q = t[4]; if (T >= q[1] - 45 && T <= q[q.length - 2] + 40) o.push({ t, T }) } return o }
+  active(ms) { const c = clock(ms), o = []; for (const t of this.J.trips) for (const [d, a] of [[c.day, 0], [c.day - 1, 86400]]) if (this.runs(t, d)) { const T = c.sec + a - this.lag(t[0]), q = t[4]; if (T >= q[1] - 45 && T <= q[q.length - 2] + 240 && T <= this.hold(t, q.length / 4 - 1)[1] + 40) o.push({ t, T }) } return o }
   /// من بلدة إلى بلدة: مباشر، أو بتبديل واحد
   plan(A, B, ms, want = 6, cost = null, foot = null) { const c = clock(ms), out = []; for (let add = 0; add < 2 && out.length < want; add++) { const day = c.day + add, T0 = add ? 0 : c.sec - 30, L = this.J.trips.filter(t => this.runs(t, day)), first = [], res = []
       for (const t of L) { const q = t[4]; let a = -1, ac = 1e9; for (let i = 0; i < q.length; i += 4) { if (A.has(q[i])) { if (i < q.length - 4 && q[i + 2] + this.lag(t[0]) >= T0 + (foot && !add ? foot(this.stops[q[i]]) : 0)) { const c = cost ? cost(this.stops[q[i]]) : i; if (c < ac) { ac = c; a = i } } } else if (a >= 0 && B.has(q[i])) { res.push({ day, legs: [{ t, a, b: i }], dep: q[a + 2], arr: q[i + 1] }); a = -2; break } } if (a >= 0 && a !== -2) first.push([t, a]) }
