@@ -197,6 +197,8 @@ final class WalletUITests: XCTestCase {
         app.swipeUp()
         sleep(1)
         shot("10-settings")
+        app.buttons["التفضيلات"].firstMatch.tap()
+        sleep(1)
         for _ in 0..<5 where !app.switches["ear"].firstMatch.isHittable { app.swipeUp(velocity: .slow); sleep(1) }
         XCTAssertTrue(app.switches["ear"].firstMatch.exists)
         shot("101-settings-guard")

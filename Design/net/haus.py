@@ -7,13 +7,14 @@ from pyproj import Transformer
 from scipy.spatial import cKDTree
 from PIL import Image
 import dach
+from grenz import hier, meins, tmp, E0, N1, E1, N0
 LA0, LO0 = 46.6262, 10.6005; KX = 111320 * math.cos(math.radians(LA0)); KY = 111132; I = Transformer.from_crs(4326, 25832, always_xy=True); U = Transformer.from_crs(25832, 4326, always_xy=True); RAW = '/home/claude/bahn/gv/raw/'
 def xz(c): lo, la = U.transform(c[:, 0], c[:, 1]); return np.column_stack([(lo - LO0) * KX, -(la - LA0) * KY])
 USE = {'residenziale': 0, 'servizi di trasporto': 1, 'pertinenziale': 1, 'agricolturale': 2, 'industriale': 3, 'impianto di produzione energia': 3, 'militare': 4, 'struttura ricettiva': 4, 'commerciale': 4, 'servizi': 4, 'istruzione/ricerca': 4, 'sanita’': 4, 'amministrativo': 4, 'sede di attivita’ culturali': 4, 'ferroviario': 4, 'sede di attivita’ sportive': 4, 'luogo di culto': 5}
 MAN = {'tettoia/pensilina': 8, 'baracca': 9, 'serra': 10, 'silo': 11, 'serbatoio': 11, 'ciminiera': 11, 'mura di cinta di citta’': 7, 'bastione': 7, 'manufatto edilizio': 1, 'manufatto industriale': 3}
 def load(layer):
     S = {}
-    for f in glob.glob(RAW + layer + '_*.json'):
+    for f in filter(meins, glob.glob(RAW + layer + '_*.json')):
         for q in json.load(open(f))['features']: S.setdefault(q['properties']['ID'], q)
     return S
 def polys(g):
@@ -21,7 +22,7 @@ def polys(g):
     if not g.is_valid: g = g.buffer(0)
     return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > 2]
 def gather():
-    f = '/tmp/teile.pkl'
+    f = tmp('teile.pkl')
     if os.path.exists(f): return pickle.load(open(f, 'rb'))
     B = {k: q['properties'] for k, q in load('BuilBuilding-Polygon').items()}; W = []; L = []
     for w in json.load(open('/tmp/out/lines.json'))['ways']: q = np.cumsum(np.array(w).reshape(-1, 2), 0) * 1e-6; e, n = I.transform(q[:, 1], q[:, 0]); W.append(np.column_stack([e, n]))
@@ -34,7 +35,7 @@ def gather():
     for q in load('BuilManufact-Polygon').values():
         k = MAN.get(q['properties']['TYPE_IT'])
         if k: L += [(g, k, 0, -1) for g in polys(q['geometry']) if g.area > 4]
-    c = np.array([[*g.representative_point().coords[0]] for g, *_ in L]); w = xz(c); d = T.query(c)[0]; ok = (d < 1400) & (w[:, 0] > -6900) & (w[:, 0] < 45500) & (w[:, 1] > -9000) & (w[:, 1] < 4250) & ((d < 460) | (np.array([g.area for g, *_ in L]) > 60)); R = [(*l, float(x), (float(a), float(b))) for l, x, (a, b), o in zip(L, d, w, ok) if o]; pickle.dump(R, open(f, 'wb')); return R
+    c = np.array([[*g.representative_point().coords[0]] for g, *_ in L]); w = xz(c); d = T.query(c)[0]; ok = (d < 1400) & hier(w[:, 0], w[:, 1]) & ((d < 460) | (np.array([g.area for g, *_ in L]) > 60)); R = [(*l, float(x), (float(a), float(b))) for l, x, (a, b), o in zip(L, d, w, ok) if o]; pickle.dump(R, open(f, 'wb')); return R
 n18 = 2 ** 18
 @functools.lru_cache(160)
 def photo(i, j):
@@ -129,18 +130,18 @@ def one(i):
     c = max(col, key=lambda v: v[0])[1] if col else np.array([150, 130, 120])
     return dict(kind=kind, lifted=lifted, g=g, lo=lo, hi=hi, faces=fs, walls=W, bumps=R['bumps'], col=c, flat=len(F) == 1 and math.hypot(*F[0][1][:2]) < .07, ax=ax, area=P.area, d=d, c=c0, i=i, over=R['over'])
 def far():
-    f = '/tmp/dsm25.npz'
+    f = tmp('dsm25.npz')
     if not os.path.exists(f):
         import rasterio
-        E0, N1 = 613000, 5177000; w, h = int((669000 - E0) / 2.5), int((N1 - 5161000) / 2.5); O = {k: np.full((h, w), np.nan, np.float32) for k in 'st'}
+        w, h = int((E1 - E0) / 2.5), int((N1 - N0) / 2.5); O = {k: np.full((h, w), np.nan, np.float32) for k in 'st'}
         for p in glob.glob('/home/claude/bahn/z/dsm/[st]_*.tif'):
             with rasterio.open(p) as r:
                 a = r.read(1).astype(np.float32); a[(a < 100) | (a > 4200)] = np.nan; j = round((r.bounds.left - E0) / 2.5); i = round((N1 - r.bounds.top) / 2.5); i0, j0 = max(0, i), max(0, j); b = a[i0 - i:, j0 - j:][:h - i0, :w - j0]
                 if b.size: q = O[os.path.basename(p)[0]][i0:i0 + b.shape[0], j0:j0 + b.shape[1]]; np.copyto(q, b, where=np.isfinite(b))
-        np.save('/tmp/d_s.npy', O['s']); np.save('/tmp/d_t.npy', O['t']); np.savez(f, e0=E0, n1=N1)
-    return np.load('/tmp/d_s.npy', mmap_mode='r'), np.load('/tmp/d_t.npy', mmap_mode='r')
+        np.save(tmp('d_s.npy'), O['s']); np.save(tmp('d_t.npy'), O['t']); np.savez(f, e0=E0, n1=N1)
+    return np.load(tmp('d_s.npy'), mmap_mode='r'), np.load(tmp('d_t.npy'), mmap_mode='r')
 PARTS = gather(); TREE = STRtree([p[0] for p in PARTS]); S25, T25 = far()
-def _r(a, e, n): i, j = int((5177000 - n) / 2.5), int((e - 613000) / 2.5); return float(a[i, j]) if 0 <= i < a.shape[0] and 0 <= j < a.shape[1] else float('nan')
+def _r(a, e, n): i, j = int((N1 - n) / 2.5), int((e - E0) / 2.5); return float(a[i, j]) if 0 <= i < a.shape[0] and 0 <= j < a.shape[1] else float('nan')
 DSM = lambda e, n: _r(S25, e, n); DTM = lambda e, n: _r(T25, e, n)
 if __name__ == '__main__':
     out = sys.argv[1]; J = list(range(len(PARTS)))

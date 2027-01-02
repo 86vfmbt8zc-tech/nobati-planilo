@@ -2,6 +2,7 @@
 import glob, io, json, math, os, struct, sys, concurrent.futures as C
 import numpy as np, skia
 from PIL import Image
+from grenz import inn
 SRC, OUT = sys.argv[1:3]; LA0, LO0 = 46.6262, 10.6005; KX = 111320 * math.cos(math.radians(LA0)); KY = 111132; PX = 512
 INK = dict(ground='#E9EDDA', forest='#BAD3A5', wood='#BAD3A5', scrub='#CDDDB8', grassland='#DFE9C9', heath='#DCE3C2', meadow='#DEEAC8', grass='#D6E6BD', farmland='#ECE9D1', orchard='#D2E2B3', vineyard='#DBE1B1', plant_nursery='#D2E2B3', residential='#F0EBE1', commercial='#ECE6E0', retail='#F1E6DC', industrial='#E7E4E1', farmyard='#EBE3D3', construction='#E9E4DA', quarry='#DCD6CB', military='#E6E3D8', railway='#E0DDD7', cemetery='#CFDEBB', village_green='#CBE3B0', recreation_ground='#CBE3B0', allotments='#D5E3BC', park='#C5E1AB', garden='#CBE3B0', golf_course='#CBE3B0', playground='#D3E7BD', sports_centre='#DCEBC9', pitch='#A9D58F', swimming_pool='#8CC6EE', parking='#E3E2E0', school='#F2EBDC', hospital='#F6E6E3', bare_rock='#DAD6CD', scree='#DFDBD1', glacier='#F3F8FB', wetland='#CFE2CE', sand='#EFE6CB', shingle='#E2DED4', water='#9DCCF0', reservoir='#9DCCF0', basin='#9DCCF0', riverbank='#9DCCF0')
 ORDER = ['residential', 'commercial', 'retail', 'industrial', 'construction', 'military', 'farmland', 'farmyard', 'meadow', 'grassland', 'heath', 'bare_rock', 'scree', 'glacier', 'quarry', 'forest', 'wood', 'scrub', 'grass', 'orchard', 'vineyard', 'plant_nursery', 'allotments', 'railway', 'cemetery', 'village_green', 'recreation_ground', 'sand', 'shingle', 'wetland', 'school', 'hospital', 'park', 'garden', 'golf_course', 'sports_centre', 'playground', 'parking', 'pitch', 'swimming_pool', 'basin', 'reservoir', 'riverbank', 'water']
@@ -65,7 +66,7 @@ if __name__ == '__main__':
     P = []
     for w in json.load(open(OUT + '/lines.json'))['ways']:
         q = np.cumsum(np.array(w).reshape(-1, 2), 0) * 1e-6; q = np.column_stack([(q[:, 1] - LO0) * KX, -(q[:, 0] - LA0) * KY]); l = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; u = np.arange(0, l[-1], 60.); P.append(np.column_stack([np.interp(u, l, q[:, 0]), np.interp(u, l, q[:, 1])]))
-    P = np.vstack(P); P = P[(P[:, 0] > -7500) & (P[:, 0] < 45900) & (P[:, 1] > -9600) & (P[:, 1] < 4800)]; KD = cKDTree(P)
+    P = np.vstack(P); P = P[inn(P[:, 0], P[:, 1], 600)]; KD = cKDTree(P)
     def near(z, x, y, r): lo = ((x + .5) / 2 ** z * 360 - 180 - LO0) * KX; la = -(math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + .5) / 2 ** z)))) - LA0) * KY; return KD.query([lo, la])[0] < r + M0 / 2 ** z * .62
     if '-t' in sys.argv:
         for k in ((16, 34696, 23152), (15, 17348, 11576), (14, 8674, 5788), (12, 2168, 1447)): open('/tmp/p%d.webp' % k[0], 'wb').write(draw(k)[1]); print(k, os.path.getsize('/tmp/p%d.webp' % k[0]))

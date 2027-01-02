@@ -7,6 +7,7 @@ from scipy.spatial import cKDTree
 import rasterio.features as rf
 from rasterio.transform import from_origin
 import haus
+from grenz import hier, E0, N1
 from haus import xz, plane, load, LA0, LO0, KX, KY, U, I
 CELL = 400; OUT, HO, SO = sys.argv[1:4]; Q = 80; Y = 20; quick = '-q' in sys.argv; rng = np.random.default_rng(3)
 H = pickle.load(open(HO, 'rb')); B = pickle.load(open(SO, 'rb')); cells = collections.defaultdict(lambda: dict(h=[], s=[], t=[], r=[], l=[], p=[]))
@@ -110,7 +111,7 @@ for c, v in main.items():
 print('paint', dict(paint), flush=True)
 # ————— الأشجار من الليزر، والصفوف من البساتين، والأعمدة والأسوار من الخريطة البلدية
 if not quick:
-    S25, T25 = haus.S25, haus.T25; E0, N1 = 613000, 5177000; up = np.nan_to_num(np.asarray(S25) - np.asarray(T25)); shp = up.shape; tr = from_origin(E0, N1, 2.5, 2.5)
+    S25, T25 = haus.S25, haus.T25; up = np.nan_to_num(np.asarray(S25) - np.asarray(T25)); shp = up.shape; tr = from_origin(E0, N1, 2.5, 2.5)
     bad = rf.rasterize([(q.buffer(1.6), 1) for q, *_ in haus.PARTS], shp, transform=tr, all_touched=True, dtype=np.uint8); road = []
     und = lambda p: str(p.get('LOC_IT') or '').startswith(('in gal', 'sotto'))
     for lay in ('TrasRoadArea-Polygon', 'TrasRailway-Polygon'): road += [(shape(q['geometry']).buffer(.4), 1) for q in load(lay).values() if not und(q['properties'])]
@@ -122,7 +123,7 @@ if not quick:
     wood = rf.rasterize(wl, shp, transform=tr, dtype=np.uint8); del wl, road
     sm = nd.gaussian_filter(up, .6); pk = (sm == nd.maximum_filter(sm, size=3)) & (up > 2.9) & (up < 42) & (bad == 0); i, j = np.nonzero(pk); e, n = E0 + (j + .5) * 2.5, N1 - (i + .5) * 2.5; w = xz(np.column_stack([e, n])); W = []
     for q in json.load(open('/tmp/out/lines.json'))['ways']: q = np.cumsum(np.array(q).reshape(-1, 2), 0) * 1e-6; W.append(np.column_stack([(q[:, 1] - LO0) * KX, -(q[:, 0] - LA0) * KY]))
-    W = np.vstack([np.column_stack([np.interp(u, l, q[:, 0]), np.interp(u, l, q[:, 1])]) for q in W for l in [np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]] for u in [np.arange(0, l[-1], 25.)]]); KD = cKDTree(W); d = KD.query(w, distance_upper_bound=900)[0]; ok = (d < 780) & (w[:, 0] > -6900) & (w[:, 0] < 45500) & (w[:, 1] > -9000) & (w[:, 1] < 4250); i, j, w, d, e, n = i[ok], j[ok], w[ok], d[ok], e[ok], n[ok]
+    W = np.vstack([np.column_stack([np.interp(u, l, q[:, 0]), np.interp(u, l, q[:, 1])]) for q in W for l in [np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]] for u in [np.arange(0, l[-1], 25.)]]); KD = cKDTree(W); d = KD.query(w, distance_upper_bound=900)[0]; ok = (d < 780) & hier(w[:, 0], w[:, 1]); i, j, w, d, e, n = i[ok], j[ok], w[ok], d[ok], e[ok], n[ok]
     big = (sm == nd.maximum_filter(sm, size=5))[i, j]; big7 = (sm == nd.maximum_filter(sm, size=7))[i, j]; w5 = wood[i, j]; r = rng.random(len(i)); take = np.where(w5 > 0, np.where(d < 160, big, np.where(d < 400, big7 | (big & (r < .3)), big7)), np.where(d < 450, True, big)); i, j, w, d, e, n, w5, r = [v[take] for v in (i, j, w, d, e, n, w5, r)]
     lum = haus.colours(e, n); l = lum.sum(1) / 3; h = up[i, j]; known = np.isfinite(l); pine = np.where(known, (l < 78) & (h > 6) & (w5 != 2), np.where(w5 == 1, r < .72, (h > 17) & (r < .5))); pine &= w5 != 2
     for (x, z), h_, p, r_ in zip(w, h, pine, r):
@@ -189,7 +190,7 @@ E = {}
 for f in glob.glob('/home/claude/bahn/z/m_rail*.json') + glob.glob('/home/claude/bahn/z/c_*.json'):
     for e in json.load(open(f))['elements']:
         if e['type'] == 'way' and (e.get('tags', {}).get('railway') in ('rail', 'platform')): E[e['id']] = e
-xy = lambda p: ((p['lon'] - LO0) * KX, -(p['lat'] - LA0) * KY); inb = lambda p: -6900 < p[0] < 45500 and -9000 < p[1] < 4250; rail, plat = [], []
+xy = lambda p: ((p['lon'] - LO0) * KX, -(p['lat'] - LA0) * KY); inb = lambda p: hier(*p); rail, plat = [], []
 for e in E.values():
     t = e['tags']; p = [xy(q) for q in e['geometry']]
     if not any(map(inb, p)) or t.get('tunnel', 'no') != 'no': continue

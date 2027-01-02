@@ -3,12 +3,13 @@ import io, json, math, os, struct, sys, time, urllib.request, concurrent.futures
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
+from grenz import inn
 CACHE, OUT = sys.argv[1:3]; LA0, LO0 = 46.6262, 10.6005; KX = 111320 * math.cos(math.radians(LA0)); KY = 111132; os.makedirs(CACHE, exist_ok=True)
 U = 'https://geoservices.buergernetz.bz.it/mapproxy/root/wmts/p_bz-Orthoimagery:Aerial-2023-RGB/EPSG_3857/%d/%d/%d.png'
 P = []
 for w in json.load(open(OUT + '/lines.json'))['ways']:
     q = np.cumsum(np.array(w).reshape(-1, 2), 0) * 1e-6; q = np.column_stack([(q[:, 1] - LO0) * KX, -(q[:, 0] - LA0) * KY]); l = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; u = np.arange(0, l[-1], 60.); P.append(np.column_stack([np.interp(u, l, q[:, 0]), np.interp(u, l, q[:, 1])]))
-P = np.vstack(P); P = P[(P[:, 0] > -6900) & (P[:, 0] < 45500) & (P[:, 1] > -9000) & (P[:, 1] < 4200)]; T = cKDTree(P)
+P = np.vstack(P); P = P[inn(P[:, 0], P[:, 1])]; T = cKDTree(P)
 def box(z, x, y):
     lo = lambda x: (x / 2 ** z * 360 - 180 - LO0) * KX; la = lambda y: -(math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / 2 ** z)))) - LA0) * KY; return lo(x), la(y), lo(x + 1), la(y + 1)
 def near(b, r): nx, nz = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; return T.query([nx, nz])[0] < r + (b[2] - b[0]) * .62

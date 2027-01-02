@@ -177,23 +177,25 @@ final class Diary: ObservableObject {
 /// عين صغيرة فوق الوثيقة المفتوحة: تدور وهي تراقب، وتحمرّ حين تنتبه. لمسها يفتح السجل
 struct GuardMark: View {
     @ObservedObject private var diary = Diary.shared
+    @ObservedObject private var lookout = Lookout.shared
+    private var hot: Bool { diary.alert || lookout.seen != nil }
     @Environment(\.accessibilityReduceMotion) private var calm
     let open: () -> Void
     var body: some View {
         Button { tap(.light); open() } label: {
             HStack(spacing: 7) {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm || Demo.still)) { t in
-                    let s = t.date.timeIntervalSinceReferenceDate, x = calm || Demo.still ? 0 : sin(s * (diary.alert ? 5 : 1.5)) * 3.6
+                    let s = t.date.timeIntervalSinceReferenceDate, x = calm || Demo.still ? 0 : sin(s * (hot ? 5 : 1.5)) * 3.6
                     ZStack {
-                        Lid().stroke(diary.alert ? Color.orange : Ink.gilt, lineWidth: 1.6)
-                        Circle().fill(diary.alert ? Color.orange : Ink.gilt).frame(width: 6.5, height: 6.5).offset(x: x)
+                        Lid().stroke(hot ? Color.orange : Ink.gilt, lineWidth: 1.6)
+                        Circle().fill(hot ? Color.orange : Ink.gilt).frame(width: 6.5, height: 6.5).offset(x: x)
                     }
                     .frame(width: 23, height: 14)
                 }
-                Text(diary.alert ? L("الحارس منتبه") : L("الحارس يراقب")).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                Text(hot ? L("الحارس منتبه") : L("الحارس يراقب")).font(.caption.weight(.semibold)).foregroundStyle(.primary)
             }
-            .padding(.horizontal, 12).frame(height: 34).background(.ultraThinMaterial, in: Capsule()).overlay { Capsule().strokeBorder((diary.alert ? Color.orange : Ink.gilt).opacity(0.45), lineWidth: 0.8) }
-            .animation(.smooth(duration: 0.3), value: diary.alert)
+            .padding(.horizontal, 12).frame(height: 34).background(.ultraThinMaterial, in: Capsule()).overlay { Capsule().strokeBorder((hot ? Color.orange : Ink.gilt).opacity(0.45), lineWidth: 0.8) }
+            .animation(.smooth(duration: 0.3), value: hot)
         }
         .buttonStyle(Squeeze(by: 0.95)).dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityIdentifier("guard-mark")

@@ -6,11 +6,12 @@ from shapely.ops import unary_union
 from rasterio.transform import from_origin
 from scipy import ndimage as nd
 import haus
+from grenz import hier, tmp
 from haus import load, xz, colours, I, LA0, LO0, KX, KY
 CELL = 400
 def world(g): return shapely.transform(g, lambda c: xz(c[:, :2]))
 def read():
-    f = '/tmp/boden.pkl'
+    f = tmp('boden.pkl')
     if os.path.exists(f): return pickle.load(open(f, 'rb'))
     L = []
     def add(layer, kind):
@@ -82,7 +83,7 @@ if __name__ == '__main__':
     C = {(math.floor(p[5][0] / CELL) + i, math.floor(p[5][1] / CELL) + j) for p in P0 if p[4] < 460 for i in (0,) for j in (0,)}
     for w in json.load(open('/tmp/out/lines.json'))['ways']:
         q = np.cumsum(np.array(w).reshape(-1, 2), 0) * 1e-6; x = (q[:, 1] - LO0) * KX; z = -(q[:, 0] - LA0) * KY; l = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(z)))]; s = np.arange(0, l[-1], 60.)
-        C |= {(math.floor(a / CELL), math.floor(b / CELL)) for a, b in zip(np.interp(s, l, x), np.interp(s, l, z)) if -6900 < a < 45500 and -9000 < b < 4250}
+        C |= {(math.floor(a / CELL), math.floor(b / CELL)) for a, b in zip(np.interp(s, l, x), np.interp(s, l, z)) if hier(a, b)}
     if len(sys.argv) > 5: a, b, c, d = map(float, sys.argv[2:6]); C = {k for k in C if a <= k[0] * CELL < c and b <= k[1] * CELL < d}
     print('cells', len(C), flush=True); mp.set_start_method('fork')
     with mp.Pool(2) as X: R = {c: r for c, r in X.imap_unordered(one, sorted(C), chunksize=4) if r}
