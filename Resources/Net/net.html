@@ -7,6 +7,8 @@ button,.place{transition:transform .45s var(--sp),background-color .2s}button:ac
 .hid{display:none!important}.dim{color:rgb(var(--i)/.6)}.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 .glass{background:rgb(var(--p)/var(--pa));-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5);box-shadow:var(--sh)}
 
+/* الساعة والبطارية تُقرآن فوق الثلج وفوق الغابة */
+#veil{position:fixed;top:0;left:0;right:0;height:calc(var(--t) + 26px);pointer-events:none;background:linear-gradient(rgb(9 14 26/.62),rgb(9 14 26/.34) 55%,rgb(9 14 26/0))}@media (prefers-color-scheme:light){#veil{background:linear-gradient(rgb(255 255 255/.72),rgb(255 255 255/.42) 55%,rgb(255 255 255/0))}}
 /* فوق الخريطة */
 #tags{position:fixed;inset:0;overflow:hidden;pointer-events:none}#tags>*{position:absolute;left:0;top:0;white-space:nowrap;visibility:hidden;will-change:transform}
 .b{display:flex;align-items:center;gap:5px;direction:ltr;color:#fff;font-size:15px;line-height:1;font-weight:700;padding:6px 9px;border-radius:12px;box-shadow:0 0 0 2px #fff,0 4px 12px rgb(0 0 0/.35)}.b svg{width:14px;height:14px}.b .ar{width:10px;height:10px}.b.sel{font-size:18px;padding:9px 13px;border-radius:15px;z-index:3;box-shadow:0 0 0 2.5px #fff,0 6px 18px rgb(0 0 0/.4)}.b.sel svg{width:18px;height:18px}.b.sel .ar{width:12px;height:12px}
@@ -67,7 +69,7 @@ button,.place{transition:transform .45s var(--sp),background-color .2s}button:ac
 .safe{display:flex;gap:12px;align-items:flex-start;font-size:16px;line-height:1.55;color:rgb(var(--i)/.7);margin:14px 0 18px}.safe svg{width:25px;height:25px;flex:none;margin-top:1px;color:var(--ok)}
 body:not(.up) #close,body:not(.up) #side,body:not(.up) #sky{opacity:0}body:not(.up) #close,body:not(.up) #sky{transform:scale(.6)}body:not(.up) #dock{transform:translateY(calc(100% + 50px))}
 @media (prefers-reduced-motion:reduce){.sheet,#dock,#mini,#side,button{transition-duration:.01s!important}#live i,.me s,.pin i,.av i,.st i{animation:none}}
-</style></head><body><div id="gl"></div><div id="tags"></div>
+</style></head><body><div id="gl"></div><div id="tags"></div><div id="veil"></div>
 <button id="sky" class="glass none" aria-label="الطقس"><i></i><span></span></button>
 <button id="close" class="glass round" aria-label="أغلق"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 4l10 10M14 4L4 14"/></svg></button>
 <div id="side"><button id="camb" class="glass round" aria-label="الكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 7.5a2 2 0 012-2h8a2 2 0 012 2v9a2 2 0 01-2 2h-8a2 2 0 01-2-2zM15.5 10.5l5-3v9l-5-3"/></svg></button><button id="layers" class="glass round" aria-label="شكل الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg></button><button id="where" class="glass round" aria-label="مكاني"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M21 3L3 10.5l8 2.5 2.5 8z"/></svg></button></div>
