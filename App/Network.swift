@@ -46,7 +46,7 @@ struct NetMap: View {
     }
 
     /// شكل الخريطة والمحطات المفضلة كما تركتها
-    private static func keep(_ p: String) {
+    fileprivate static func keep(_ p: String) {
         guard p.utf8.count < 20_000, let d = p.data(using: .utf8), (try? JSONSerialization.jsonObject(with: d)) is [String: Any] else { return }
         UserDefaults.standard.set(p, forKey: "net.prefs")
     }
