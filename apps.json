@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.137",
-   "date": "2027-01-02T13:13:28Z",
-   "size": 149809074,
-   "sha256": "436ac2e32d8b58095d55b2e3ab5ff28a7b27e7f504f6419590b75a37a763a9c1",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-137/Khazna.ipa",
+   "version": "1.138",
+   "date": "2027-01-02T14:21:30Z",
+   "size": 149816517,
+   "sha256": "7841b9fe10b29b87de38ca1b2af709577e7acf689eddfa88df07fc422addc904",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-138/Khazna.ipa",
    "notes": {
-    "ar": "غلاف لكل جواز من بلده (58 بلدًا) ولا يتغيّر، وخانتان أسفل الشاشة: المحفظة والمواصلات، ومدخل جديد للمواصلات"
+    "ar": "الخريطة أخف: لا تسخّن الهاتف كما كانت، والحركة بلا تعثر عند دخول مكان جديد، والشاشة تنطفئ كعادتها"
    }
   },
   {
