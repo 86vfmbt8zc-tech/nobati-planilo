@@ -1163,7 +1163,7 @@ final class WalletUITests: XCTestCase {
     func test9Passes() {
         let net = app.buttons["tab-net"]
         for (i, l) in ["SA,IT,JP,BR", "DZ,FR,MA,CA,TN", "AE,DE,EG,GB,EG"].enumerated() {
-            open("-cards", "-pass=" + l, i == 1 ? "-dark" : "-light")
+            open("-nations", "-pass=" + l, i == 1 ? "-dark" : "-light")
             XCTAssertTrue(app.buttons["card-passport"].firstMatch.waitForExistence(timeout: 40))
             sleep(3)
             shot("41\(i)-passes")

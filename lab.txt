@@ -1,2 +1,1 @@
 KhaznaUITests/WalletUITests/test9Passes
-KhaznaUITests/WalletUITests/test9Tabs
