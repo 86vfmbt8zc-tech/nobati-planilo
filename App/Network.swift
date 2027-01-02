@@ -295,6 +295,25 @@ struct NetMap: View {
             "متأخر %@ دقائق": L("متأخر %@ دقائق"),
             "متأخر %@ دقيقة": L("متأخر %@ دقيقة"),
             "متأخرة %@ دقائق": L("متأخرة %@ دقائق"),
+        "أمس": L("أمس"),
+        "بين %@": L("بين %@"),
+        "ثلج قليل": L("ثلج قليل"),
+        "ثلج كثير": L("ثلج كثير"),
+        "ذاب": L("ذاب"),
+        "ذاب منه %@": L("ذاب منه %@"),
+        "لا ثلج": L("لا ثلج"),
+        "لم يذب منه شيء": L("لم يذب منه شيء"),
+        "لم ينزل شيء هنا منذ أمس": L("لم ينزل شيء هنا منذ أمس"),
+        "ماذا ترى الآن حيث أنت؟": L("ماذا ترى الآن حيث أنت؟"),
+        "مم": L("مم"),
+        "ناتورنو": L("ناتورنو"),
+        "ميرانو": L("ميرانو"),
+        "نزل ثلجًا": L("نزل ثلجًا"),
+        "نزل مطرًا": L("نزل مطرًا"),
+        "نزل هنا %@ من الثلج": L("نزل هنا %@ من الثلج"),
+        "نزل هنا %@ من المطر": L("نزل هنا %@ من المطر"),
+        "و": L("و"),
+        "وبقي %@": L("وبقي %@"),
             "متأخرة %@ دقيقة": L("متأخرة %@ دقيقة"),
             "، ": Lingo.arabic ? "، " : ", "
         ]
@@ -410,7 +429,7 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 
 /// الطقس: توقعات أربع بلدات ثابتة، فلا يخرج مكانك من الهاتف. وآخر خريطة ثلج محفوظة لتظهر فورًا وبلا إنترنت
 @MainActor enum NetSnow {
-    static let towns: [(Double, Double)] = [(46.62, 10.59), (46.69, 10.55), (46.62, 10.70), (46.63, 10.77)]
+    static let towns: [(Double, Double)] = [(46.62, 10.59), (46.69, 10.55), (46.62, 10.70), (46.63, 10.77), (46.65, 11.00), (46.67, 11.16)]
     private static var fresh: [Int: (Date, Data)] = [:]
     private static var file: URL? { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("net-snow.json") }
 
@@ -440,7 +459,7 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 private final class NetDesk: NSObject, WKURLSchemeHandler {
     static let name = "khazna-net"
     static let home = URL(string: name + "://app/net.html")!
-    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.json", "relief.bin", "photo.bin", "plain.bin", "places.json"]
+    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.bin", "relief.bin", "photo.bin", "plain.bin", "places.json"]
     /// مواقع المروحيات من بثّ مفتوح، بلا مكانك: مركز الوادي وحده
     private static let air = ["https://api.adsb.lol/v2/point/46.65/10.65/30", "https://opendata.adsb.fi/api/v2/lat/46.65/lon/10.65/dist/30"].compactMap { URL(string: $0) }
     private static let fresh: URLSession = {

@@ -7,7 +7,7 @@ INK = dict(ground='#E9EDDA', forest='#BAD3A5', wood='#BAD3A5', scrub='#CDDDB8', 
 ORDER = ['residential', 'commercial', 'retail', 'industrial', 'construction', 'military', 'farmland', 'farmyard', 'meadow', 'grassland', 'heath', 'bare_rock', 'scree', 'glacier', 'quarry', 'forest', 'wood', 'scrub', 'grass', 'orchard', 'vineyard', 'plant_nursery', 'allotments', 'railway', 'cemetery', 'village_green', 'recreation_ground', 'sand', 'shingle', 'wetland', 'school', 'hospital', 'park', 'garden', 'golf_course', 'sports_centre', 'playground', 'parking', 'pitch', 'swimming_pool', 'basin', 'reservoir', 'riverbank', 'water']
 merc = lambda lo, la: ((np.asarray(lo) + 180) / 360, (1 - np.arcsinh(np.tan(np.radians(la))) / math.pi) / 2)
 E = {}
-for f in sorted(glob.glob(SRC + '/c_*.json')) + sorted(glob.glob(SRC + '/w_*.json')) + [SRC + '/m_rail.json']:
+for f in sorted(glob.glob(SRC + '/c_*.json')) + sorted(glob.glob(SRC + '/w_*.json')) + sorted(glob.glob(SRC + '/m_rail*.json')):
     for e in json.load(open(f))['elements']: E[(e['type'], e['id'])] = e
 def line(g): x, y = merc([p['lon'] for p in g], [p['lat'] for p in g]); return np.column_stack([x, y])
 def rings(e, role):
@@ -33,12 +33,7 @@ for (ty, _), e in E.items():
     elif ty == 'way' and t.get('railway') == 'rail': q = line(e['geometry']); WAY.append((9, 3.2, q, q.min(0), q.max(0)))
     elif ty == 'way' and t.get('waterway') in ('river', 'stream', 'canal'): q = line(e['geometry']); WAY.append((8 if t['waterway'] == 'river' else 7, 13. if t['waterway'] == 'river' else 2.2, q, q.min(0), q.max(0)))
 AREA.sort(key=lambda a: a[:2]); WAY.sort(key=lambda w: (0 if w[0] in (7, 8) else 1 if w[0] == 9 else 2, -w[0]))
-# صفوف البساتين خطوط خفيفة على الأرض
-ROW = []; T = json.load(open(OUT + '/town.json'))
-for k, c in T['cells'].items():
-    i, j = [int(v) * T['cell'] for v in k.split(',')]; o = np.array(c.get('o', []), float).reshape(-1, 2, 2) / 2
-    if len(o): x, y = merc((o[:, :, 0] + i) / KX + LO0, -(o[:, :, 1] + j) / KY + LA0); ROW.append((np.stack([x, y], 2), np.array([x.min(), y.min()]), np.array([x.max(), y.max()])))
-bb = lambda L, a, b: (np.array([v[a] for v in L]), np.array([v[b] for v in L])); AB, WB, OB = bb(AREA, 4, 5), bb(WAY, 3, 4), bb(ROW, 1, 2); print('areas', len(AREA), 'ways', len(WAY), 'rows', len(ROW), flush=True)
+bb = lambda L, a, b: (np.array([v[a] for v in L]), np.array([v[b] for v in L])); AB, WB = bb(AREA, 4, 5), bb(WAY, 3, 4); print('areas', len(AREA), 'ways', len(WAY), flush=True)
 col = lambda h: skia.Color(int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)); M0 = 40075016.7 * math.cos(math.radians(46.64))
 def path(rs, z, x, y, closed):
     p = skia.Path(); n = 2 ** z * PX
@@ -54,11 +49,6 @@ def draw(k):
         p = path(a[3], z, x, y, True); p.setFillType(skia.PathFillType.kEvenOdd); c.drawPath(p, P(INK[a[2]]))
         # حافة ناعمة بدرجة أغمق تفصل الحقل عن جاره
         if z > 13 and a[2] in ('orchard', 'vineyard', 'meadow', 'forest', 'wood', 'farmland', 'pitch'): h = INK[a[2]]; d = '#%02X%02X%02X' % tuple(int(int(h[q:q + 2], 16) * .945) for q in (1, 3, 5)); c.drawPath(p, P(d, StrokeWidth=max(1, 1.1 / mpp), **st))
-    if z > 14:
-        for i in hit(OB):
-            g = ROW[i][0] * (n * PX) - np.array([x * PX, y * PX]); q = skia.Path()
-            for a, b in g: q.moveTo(float(a[0]), float(a[1])); q.lineTo(float(b[0]), float(b[1]))
-            c.drawPath(q, P('#C1D79E', StrokeWidth=1.9 / mpp, **st))
     W = [WAY[i] for i in hit(WB)]; least = {0: 3.4, 1: 2.9, 2: 2.5, 3: 1.7, 4: 1.3, 5: 1, 7: 1, 8: 2.2, 9: 1.5}; show = {0: 10, 1: 10, 2: 11, 3: 13, 4: 15, 5: 15, 7: 14, 8: 10, 9: 11}; L = [(w, path([w[2]], z, x, y, False), max(least[w[0]] * (.72 if z < 12 else 1), w[1] / mpp)) for w in W if z >= show[w[0]]]
     for w, p, t in L:
         if w[0] in (7, 8): c.drawPath(p, P(INK['water'], StrokeWidth=t, **st))
@@ -75,13 +65,13 @@ if __name__ == '__main__':
     P = []
     for w in json.load(open(OUT + '/lines.json'))['ways']:
         q = np.cumsum(np.array(w).reshape(-1, 2), 0) * 1e-6; q = np.column_stack([(q[:, 1] - LO0) * KX, -(q[:, 0] - LA0) * KY]); l = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; u = np.arange(0, l[-1], 60.); P.append(np.column_stack([np.interp(u, l, q[:, 0]), np.interp(u, l, q[:, 1])]))
-    P = np.vstack(P); P = P[(P[:, 0] > -7500) & (P[:, 0] < 16300) & (P[:, 1] > -9600) & (P[:, 1] < 4800)]; KD = cKDTree(P)
+    P = np.vstack(P); P = P[(P[:, 0] > -7500) & (P[:, 0] < 45900) & (P[:, 1] > -9600) & (P[:, 1] < 4800)]; KD = cKDTree(P)
     def near(z, x, y, r): lo = ((x + .5) / 2 ** z * 360 - 180 - LO0) * KX; la = -(math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + .5) / 2 ** z)))) - LA0) * KY; return KD.query([lo, la])[0] < r + M0 / 2 ** z * .62
     if '-t' in sys.argv:
         for k in ((16, 34696, 23152), (15, 17348, 11576), (14, 8674, 5788), (12, 2168, 1447)): open('/tmp/p%d.webp' % k[0], 'wb').write(draw(k)[1]); print(k, os.path.getsize('/tmp/p%d.webp' % k[0]))
         sys.exit()
-    top = [(10, x, y) for x in range(540, 544) for y in range(360, 364)]; want = list(top)
-    for z, r in ((11, 12000), (12, 9000), (13, 6500), (14, 3600), (15, 1300), (16, 330)): top = [(z, x * 2 + i, y * 2 + j) for _, x, y in top if near(z - 1, x, y, r) for i in (0, 1) for j in (0, 1)]; want += top; print(z, len(top), flush=True)
+    top = [(10, x, y) for x in range(540, 546) for y in range(360, 364)]; want = list(top)
+    for z, r in ((11, 12000), (12, 9000), (13, 6000), (14, 3000), (15, 900)): top = [(z, x * 2 + i, y * 2 + j) for _, x, y in top if near(z - 1, x, y, r) for i in (0, 1) for j in (0, 1)]; want += top; print(z, len(top), flush=True)
     if '-n' in sys.argv: sys.exit()
     with C.ProcessPoolExecutor(2) as X: R = list(X.map(draw, want, chunksize=12))
     idx, at = [], 0

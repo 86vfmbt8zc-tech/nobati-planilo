@@ -4,12 +4,12 @@ import pandas as pd, numpy as np
 from names import ar
 G, OUT = sys.argv[1].rstrip('/') + '/', sys.argv[2]
 R = lambda n, **k: pd.read_csv(G + n, dtype=str, encoding='utf-8-sig', **k)
-LINES = ['271', '272', '286', '252', 'S1', 'N252', '251', '262', '263', 'B250', 'N251', 'REG', '273', '274', '277', '278', '279', '280', '282', '811']
+FIRST = ['271', '272', '286', '252', 'S1', 'N252', '251', '262', '263', 'B250', 'N251', 'REG']
 p = R('stops.txt').set_index('stop_id'); t = R('trips.txt').merge(R('routes.txt')[['route_id', 'route_short_name', 'route_type']], on='route_id').set_index('trip_id')
 st = R('stop_times.txt'); st['q'] = st.stop_sequence.astype(int)
 # كل رحلة لها موقفان على الأقل داخل الخريطة
-_x = (p.stop_lon.astype(float) - 10.6005) * 111320 * math.cos(math.radians(46.6262)); _z = -(p.stop_lat.astype(float) - 46.6262) * 111132; core = set(p[(_x > -7200) & (_x < 16200) & (_z > -9300) & (_z < 4500)].index); tr = st[st.stop_id.isin(core)].groupby('trip_id').stop_id.nunique(); tr = set(tr[tr > 1].index)
-k = t[t.index.isin(tr) & t.route_short_name.isin(LINES)]; st = st[st.trip_id.isin(set(k.index))].sort_values(['trip_id', 'q'])
+_x = (p.stop_lon.astype(float) - 10.6005) * 111320 * math.cos(math.radians(46.6262)); _z = -(p.stop_lat.astype(float) - 46.6262) * 111132; core = set(p[(_x > -7200) & (_x < 45200) & (_z > -9300) & (_z < 4500)].index); tr = st[st.stop_id.isin(core)].groupby('trip_id').stop_id.nunique(); tr = set(tr[tr > 1].index)
+k = t[t.index.isin(tr)]; LINES = FIRST + sorted(set(k.route_short_name) - set(FIRST)); st = st[st.trip_id.isin(set(k.index))].sort_values(['trip_id', 'q'])
 sec = lambda s: [int(a) * 3600 + int(b) * 60 + int(c) for a, b, c in (x.split(':') for x in s)]
 st['a'] = sec(st.arrival_time); st['d'] = sec(st.departure_time)
 # الطرق: نقطة كل بضعة أمتار تكفي
@@ -30,7 +30,7 @@ from scipy.ndimage import gaussian_filter1d
 LO0 = 10.6005; LA0 = 46.6262; ROAD = {'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'trunk'}
 net = {0: [], 1: []}; seen = set()
 K0 = k
-for f in glob.glob(sys.argv[3] + '/c_*.json') + glob.glob(sys.argv[3] + '/m_rail.json'):
+for f in glob.glob(sys.argv[3] + '/c_*.json') + glob.glob(sys.argv[3] + '/m_rail*.json'):
     for e in json.load(open(f))['elements']:
         g = e.get('tags', {}); k = 1 if g.get('railway') == 'rail' else 0 if g.get('highway') in ROAD else None
         if k is None or e['type'] != 'way' or e['id'] in seen or g.get('service') == 'yard': continue
@@ -58,7 +58,7 @@ def snap(P, k):
 k = K0; rail = set(k[k.route_short_name == 'REG'].shape_id)
 ways, index = [], {}
 for s, g in sh.sort_values(['shape_id', 'q']).groupby('shape_id'):
-    P = np.column_stack([g.shape_pt_lon.astype(float) * KX, g.shape_pt_lat.astype(float) * KY]); P = P[np.r_[True, np.hypot(*np.diff(P, axis=0).T) > .5]]; P = simple(snap(P, int(s in rail)), .35)
+    P = np.column_stack([g.shape_pt_lon.astype(float) * KX, g.shape_pt_lat.astype(float) * KY]); P = P[np.r_[True, np.hypot(*np.diff(P, axis=0).T) > .5]]; P = snap(P, int(s in rail)); xx, zz = P[:, 0] - LO0 * KX, LA0 * KY - P[:, 1]; out = (xx < -8200) | (xx > 46500) | (zz < -10300) | (zz > 5500); P = simple(P, .35) if not out.any() else np.vstack([q for a, b in zip(np.r_[0, np.flatnonzero(np.diff(out.astype(int))) + 1], np.r_[np.flatnonzero(np.diff(out.astype(int))) + 1, len(out)]) for q in [simple(P[a:b], 9. if out[a] else .35)]]) # خارج الخريطة يكفي شكل الطريق
     key = tuple(np.round(P).astype(int).ravel())
     if key not in index: index[key] = len(ways); ways.append(P)
     index[s] = index[key]
