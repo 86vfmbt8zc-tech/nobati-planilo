@@ -23,22 +23,21 @@ final class Stage: ObservableObject {
             turn += 1
             net = true
             RideDesk.shared.alone(false)                // الخريطة نفسها تتابع رحلتك
-            Task {
-                // غطاها المشهد: تُغلق وتترك ما رسمته
-                try? await Task.sleep(for: .seconds(0.6))
-                guard side == .net else { return }
-                wallet = false
-                Vault.shared.hush = true
-                Lookout.shared.cool()
-                EarthShot.drop()
-                PagePeek.drop()
-            }
         case .wallet:
             wallet = true
             Vault.shared.hush = false
             // خرجت من التطبيق والخريطة أمامك: المحفظة وراء بابها
             if Door.shared.shut { Task { await Door.shared.come() } }
         }
+    }
+    /// غطّى المشهد المحفظة كلها: تُغلق وتترك ما رسمته
+    func covered() {
+        guard side == .net, wallet else { return }
+        wallet = false
+        Vault.shared.hush = true
+        Lookout.shared.cool()
+        EarthShot.drop()
+        PagePeek.drop()
     }
     /// وقفت الخريطة وذابت: تُغلق
     func slept() {
@@ -105,9 +104,8 @@ struct TabBar: View {
             HStack(spacing: 0) { ForEach(Self.order) { cell($0) } }
         }
         .padding(Self.edge)
+        .overlay { Pad { touch($0, $1, $2, w) } }
         .modifier(BarGlass())
-        .contentShape(Capsule())
-        .gesture(drag(w, home))
         .animation(calm ? nil : .spring(duration: 0.36, bounce: 0.24), value: stage.side)
         .environment(\.layoutDirection, .leftToRight)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -125,7 +123,6 @@ struct TabBar: View {
         .scaleEffect(held == s ? 0.92 : 1)
         .animation(.spring(duration: 0.28, bounce: 0.4), value: held)
         .frame(width: Self.cell.width, height: Self.cell.height)
-        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(s == .wallet ? L("المحفظة") : L("المواصلات"))
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -134,23 +131,23 @@ struct TabBar: View {
     }
 
     /// لمسة واحدة أو سحبة: الخانة التي يرفع عنها إصبعك
-    private func drag(_ w: CGFloat, _ home: CGFloat) -> some Gesture {
-        let far = w * CGFloat(Self.order.count - 1)
-        func under(_ x: CGFloat) -> Stage.Side { Self.order[min(Self.order.count - 1, max(0, Int((x - Self.edge) / w)))] }
-        return DragGesture(minimumDistance: 0)
-            .onChanged { v in
-                let s = under(v.location.x)
-                if held != s { if held != nil { tap(.light) }; held = s }
-                guard abs(v.translation.width) > 8 || pull != nil else { return }
-                let x = min(far + 5, max(-5, v.location.x - Self.edge - w / 2))
-                withAnimation(.interactiveSpring(duration: 0.18)) { pull = x }
-            }
-            .onEnded { v in
-                held = nil
-                let away = v.location.y < -60 || v.location.y > Self.high + 60
-                withAnimation(calm ? nil : .spring(duration: 0.36, bounce: 0.24)) { pull = nil }
-                if !away { pick(under(v.location.x)) }
-            }
+    private func touch(_ p: Pad.Phase, _ at: CGPoint, _ from: CGPoint, _ w: CGFloat) {
+        let last = Self.order.count - 1
+        func under(_ x: CGFloat) -> Stage.Side { Self.order[min(last, max(0, Int((x - Self.edge) / w)))] }
+        switch p {
+        case .on:
+            let s = under(at.x)
+            if held != s { if held != nil { tap(.light) }; held = s }
+            guard abs(at.x - from.x) > 8 || pull != nil else { return }
+            let x = min(w * CGFloat(last) + 5, max(-5, at.x - Self.edge - w / 2))
+            withAnimation(.interactiveSpring(duration: 0.18)) { pull = x }
+        case .up, .cut:
+            held = nil
+            withAnimation(calm ? nil : .spring(duration: 0.36, bounce: 0.24)) { pull = nil }
+            // النظام قطع اللمسة وإصبعك لم يتحرك: لمستك وصلت
+            if p == .cut, hypot(at.x - from.x, at.y - from.y) > 12 { return }
+            if at.y > -60, at.y < Self.high + 60 { pick(under(at.x)) }
+        }
     }
     private func pick(_ s: Stage.Side) {
         guard s != stage.side else { return }
@@ -158,6 +155,30 @@ struct TabBar: View {
         hops[s, default: 0] += 1
         stage.go(s)
     }
+}
+
+/// لمسات الشريط كما هي من النظام: لا تنافسها إشارات الخريطة تحته
+private struct Pad: UIViewRepresentable {
+    enum Phase { case on, up, cut }
+    let hear: (Phase, CGPoint, CGPoint) -> Void
+    final class Plate: UIView {
+        var hear: ((Phase, CGPoint, CGPoint) -> Void)?
+        private var from = CGPoint.zero
+        private func say(_ p: Phase, _ t: Set<UITouch>) { if let t = t.first { hear?(p, t.location(in: self), from) } }
+        override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { from = t.first?.location(in: self) ?? .zero; say(.on, t) }
+        override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) { say(.on, t) }
+        override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { say(.up, t) }
+        override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { say(.cut, t) }
+    }
+    func makeUIView(context: Context) -> Plate {
+        let v = Plate()
+        v.backgroundColor = .clear
+        v.isMultipleTouchEnabled = false
+        v.isAccessibilityElement = false
+        v.hear = hear
+        return v
+    }
+    func updateUIView(_ v: Plate, context: Context) { v.hear = hear }
 }
 
 /// زجاج النظام السائل، ومادته الأقدم قبله

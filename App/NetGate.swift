@@ -239,14 +239,14 @@ struct NetGate: View {
     private func enter() async {
         load.begin()
         try? await Task.sleep(for: .milliseconds(20))
-        withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.50, bounce: 0)) { open = true }
+        withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.50, bounce: 0), completionCriteria: .logicallyComplete) { open = true } completion: { Stage.shared.covered() }
         // الصفحة تبدأ والمشهد ينفتح: تجهيزها خارج التطبيق نفسه، فلا تتعثر الحركة
         try? await Task.sleep(for: .milliseconds(60))
         guard !going else { return }
         born = true
         try? await Task.sleep(for: .seconds(calm ? 0.4 : 1.15))
         long = true
-        try? await Task.sleep(for: .seconds(32))
+        try? await Task.sleep(for: .seconds(80))         // لم تجهز: الخريطة نفسها تقول ما عندها
         ready = true
     }
     private func reveal() {
@@ -284,12 +284,25 @@ final class NetLoad: ObservableObject {
         done = 0.03
         word = L("الأرض والثلج")
         withAnimation(.easeOut(duration: 1.1)) { done = 0.38 }
+        creep()
     }
+    /// بين خطوة وخطوة لا تقف الحافلة: تزحف على مهل، ولا تسبق ما جهز فعلًا بكثير
+    private func creep() {
+        slow?.cancel()
+        slow = Task {
+            try? await Task.sleep(for: .seconds(1.0))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 16)) { done = min(0.94, done + 0.13) }
+        }
+    }
+    private var slow: Task<Void, Never>?
     func stage(_ n: Int) {
         word = n < 2 ? L("الأرض والثلج") : n < 3 ? L("البيوت والشوارع") : L("الحافلات والقطارات")
         withAnimation(.easeOut(duration: 0.7)) { done = max(done, [0.38, 0.52, 0.70, 0.86][min(3, max(0, n))]) }
+        creep()
     }
     func finish() {
+        slow?.cancel()
         word = L("الحافلات والقطارات")
         withAnimation(.easeIn(duration: 0.26)) { done = 1 }
     }

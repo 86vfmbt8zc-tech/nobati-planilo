@@ -12,6 +12,7 @@ final class WalletUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: z)))
         sleep(1)
     }
+    private func press(_ e: XCUIElement) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     private var detail: Bool { app.descendants(matching: .any)["grabber"].exists }
     /// بصمة الوجه تعمل وحدها، ثم تظهر «اسحب للأعلى» فنفتح
     private func unlock() {
@@ -1076,7 +1077,7 @@ final class WalletUITests: XCTestCase {
             XCTAssertTrue(door.waitForExistence(timeout: 40))
             sleep(3)
             if i == 0 { shot("300-net-home") }
-            for _ in 0..<5 where !app.webViews.firstMatch.exists { door.tap(); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
+            for _ in 0..<5 where !app.webViews.firstMatch.exists { press(door); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
             XCTAssertTrue(app.webViews.firstMatch.exists)
             if i == 0 { for k in 0..<4 { sleep(k == 0 ? 0 : 4); shot("302-net-open\(k)") } }
             sleep(i == 0 ? 30 : 44)
@@ -1101,7 +1102,7 @@ final class WalletUITests: XCTestCase {
         open("-trip", "-dark")
         XCTAssertTrue(door.waitForExistence(timeout: 40))
         sleep(3)
-        for _ in 0..<5 where !app.webViews.firstMatch.exists { door.tap(); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
+        for _ in 0..<5 where !app.webViews.firstMatch.exists { press(door); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
         sleep(45)
         shot("329-net-plain")
         // اللوحة السفلية تُسحب إلى أعلى فيظهر كل ما على الطريق، والطقس من زره
@@ -1117,11 +1118,11 @@ final class WalletUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.096)).tap()
         sleep(3)
         // المحفظة من خانتها، والخريطة تُغلق
-        app.buttons["tab-wallet"].tap()
+        press(app.buttons["tab-wallet"])
         sleep(2)
         XCTAssertFalse(app.webViews.firstMatch.exists)
         shot("330-net-back")
-        door.tap()
+        press(door)
         for k in 0..<3 { sleep(k == 0 ? 2 : 5); shot("33\(k + 1)-net-again") }
         // الغلاف نفسه
         open("-door")
@@ -1136,18 +1137,26 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(net.waitForExistence(timeout: 60))
         sleep(6)
         shot("400-empty")
-        net.tap()
+        press(net)
         for k in 0..<7 { shot("401-in\(k)"); usleep(200_000) }
         XCTAssertTrue(web.waitForExistence(timeout: 30))
-        sleep(40)
+        for _ in 0..<30 where !app.webViews.buttons.firstMatch.exists { sleep(2) }
+        sleep(20)
         shot("402-net")
         XCTAssertFalse(app.buttons["add"].exists)
-        wallet.tap()
+        press(wallet)
         for k in 0..<3 { shot("403-out\(k)"); usleep(150_000) }
         sleep(2)
         shot("404-back")
         XCTAssertFalse(web.exists)
         XCTAssertTrue(app.buttons["add"].exists)
+        // وبالسحب: العدسة تتبع الإصبع
+        let a = wallet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), b = net.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(web.waitForExistence(timeout: 30))
+        press(wallet)
+        sleep(3)
+        XCTAssertFalse(web.exists)
         // كل جواز بغلاف بلده
         for (i, l) in ["SA,IT,JP,BR", "DZ,FR,MA,CA,TN", "AE,DE,EG,GB,EG"].enumerated() {
             open("-cards", "-pass=" + l, i == 1 ? "-dark" : "-light")
