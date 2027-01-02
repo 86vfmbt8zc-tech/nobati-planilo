@@ -1618,3 +1618,6 @@
 "سجل الحارس" = "Registro del guardiano";
 "انتبه أكثر إذا سمعت أحدًا قريبًا" = "Attento di più se sente qualcuno vicino";
 "والميكروفون ينتبه إلى كلام أو خطوات أو باب قريب، ولا يسجّل شيئًا." = "Il microfono nota voci, passi o una porta vicina e non registra nulla.";
+"رصيف" = "Binario";
+"موقف" = "Fermata";
+"تغيّر الرصيف" = "Binario cambiato";

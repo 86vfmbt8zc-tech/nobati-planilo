@@ -1618,3 +1618,6 @@
 "سجل الحارس" = "Guard log";
 "انتبه أكثر إذا سمعت أحدًا قريبًا" = "Watch closer when it hears someone near";
 "والميكروفون ينتبه إلى كلام أو خطوات أو باب قريب، ولا يسجّل شيئًا." = "The microphone notices speech, footsteps or a door nearby, and records nothing.";
+"رصيف" = "Platform";
+"موقف" = "Stop";
+"تغيّر الرصيف" = "Platform changed";
