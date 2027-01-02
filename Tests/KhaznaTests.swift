@@ -1,4 +1,5 @@
 import PDFKit
+import WebKit
 import XCTest
 @testable import Khazna
 
@@ -20,7 +21,7 @@ final class KhaznaTests: XCTestCase {
     /// بطاقة المواصلات: غلافها، وقراءتها من صورتها، وشريحتها، وصفحتها المرسومة
     /// الخريطة: ملفاتها كلها في التطبيق، وكلماتها مترجمة
     @MainActor func testNet() throws {
-        for (n, e, least) in [("net", "html", 9_000), ("net", "js", 500_000), ("lines", "json", 400_000), ("town", "bin", 12_000_000), ("relief", "bin", 6_000_000), ("photo", "bin", 4_000_000), ("plain", "bin", 3_000_000), ("places", "json", 40_000)] {
+        for (n, e, least) in [("net", "html", 9_000), ("net", "js", 500_000), ("lines", "json", 400_000), ("town", "bin", 12_000_000), ("relief", "bin", 6_000_000), ("relief2", "bin", 900_000), ("snowwork", "js", 9_000), ("tile", "js", 200), ("photo", "bin", 4_000_000), ("plain", "bin", 3_000_000), ("places", "json", 40_000)] {
             let u = try XCTUnwrap(Bundle.main.url(forResource: n, withExtension: e), n)
             XCTAssertGreaterThan(try Data(contentsOf: u).count, least, n)
         }
@@ -30,6 +31,23 @@ final class KhaznaTests: XCTestCase {
         XCTAssertGreaterThan(NetMap.words.count, 60)
         for g in ["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"] { XCTAssertNotNil(UIImage(contentsOfFile: try XCTUnwrap(Bundle.main.path(forResource: "gown-\(g)", ofType: "webp"), g)), g) }
         for g in ["wax", "gold", "dot", "paper", "board", "ice"] { for k in ["tap", "sel", "open", "done"] { XCTAssertNotNil(Bundle.main.url(forResource: "gown-\(g)-\(k)", withExtension: "m4a"), g + k) } }
+    }
+    /// خيوط الخريطة تعمل داخل التطبيق نفسه: تقرأ ملفًا من ملفاته وتفكّ صورة وحدها
+    @MainActor func testNetThreads() async throws {
+        let c = WKWebViewConfiguration()
+        c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
+        let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 200, height: 300), configuration: c)
+        v.load(URLRequest(url: URL(string: NetDesk.name + "://app/gown.css")!))
+        for _ in 0..<80 where v.isLoading || v.url == nil { try await Task.sleep(for: .milliseconds(100)) }
+        let r = try await v.callAsyncJavaScript("""
+        const ask = (f, m) => new Promise(g => { const w = new Worker(f); w.onerror = e => g('bad ' + (e.message || '')); w.onmessage = ({ data: d }) => { if ('hi' in d && m) { w.postMessage(m); m = null } else g(d.im ? 'im ' + d.im.width : JSON.stringify(d).slice(0, 80)) }; w.postMessage({}); setTimeout(() => g('slow'), 15000) })
+        return [await ask('tile.js', { id: 1, u: new URL('gown-ice.webp', location.href).href }), await new Promise(g => { const w = new Worker('snowwork.js'); w.onerror = e => g('bad ' + (e.message || '')); setTimeout(() => g('up'), 2500) })]
+        """, arguments: [:], in: nil, contentWorld: .page) as? [String]
+        XCTAssertTrue(r?.first?.hasPrefix("im ") == true, "\(r ?? [])")
+        XCTAssertEqual(r?.last, "up")
+        // مفتاح ١٢٠ إطارًا ما زال بهذا الاسم
+        let l = WKPreferences.perform(NSSelectorFromString("_features"))?.takeUnretainedValue() as? [NSObject] ?? []
+        XCTAssertTrue(l.contains { $0.perform(NSSelectorFromString("key"))?.takeUnretainedValue() as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }, "\(l.count)")
     }
     @MainActor func testTransit() throws {
         var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000")

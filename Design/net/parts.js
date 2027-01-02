@@ -12,9 +12,9 @@ const std = o => new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0, 
 export const mats = {}, see = { uAim: { value: new V3() }, uEye: { value: new V3(0, 1, 1) }, uCut: { value: 0 }, uFlat: { value: 0 }, uPl: { value: 0 } }
 // ————— الثلج: خريطتان له، واحدة دقيقة للوادي وواحدة واسعة للجبال، يقرؤها كل ما في المشهد
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 2, 2, THREE.RedFormat); t.needsUpdate = true; return t }
-export const snow = { uS1: { value: blank() }, uS2: { value: blank() }, uB1: { value: new THREE.Vector4(-7200, -9300, 1 / 23400, 1 / 13800) }, uB2: { value: new THREE.Vector4(-22600, -25000, 1 / 52800, 1 / 49000) }, uW: { value: 0 }, uDeep: { value: .16 } }
+export const snow = { uS1: { value: blank() }, uS2: { value: blank() }, uB1: { value: new THREE.Vector4(-9400, -9300, 1 / 55200, 1 / 25400) }, uB2: { value: new THREE.Vector4(-22600, -25000, 1 / 52800, 1 / 49000) }, uW: { value: 0 }, uDeep: { value: .16 } }
 export const SNOW = `uniform sampler2D uS1, uS2; uniform vec4 uB1, uB2; uniform float uW, uDeep;
-  float snowAt(vec2 p) { vec2 a = (p - uB1.xy) * uB1.zw, b = (p - uB2.xy) * uB2.zw, e = min(a, 1. - a); return mix(texture2D(uS2, b).r, texture2D(uS1, a).r, smoothstep(0., .04, min(e.x, e.y))) * uW; }`
+  float snowAt(vec2 p) { vec2 a = (p - uB1.xy) * uB1.zw, b = (p - uB2.xy) * uB2.zw, e = min(a, 1. - a); return mix(texture2D(uS2, b).r, texture2D(uS1, a).r, smoothstep(0., .03, min(e.x, e.y)) * (1. - smoothstep(3100., 3600., p.x) * smoothstep(4000., 4500., p.y))) * uW; }`
 // الصورة الجوية حول العين
 export const photo = { uPh: { value: blank() }, uPc: { value: new V3(0, 0, .001) }, uPk: { value: 0 } }
 /// الطريق تحت الثلج: إسفلت مبلول بلون الصورة، وخطّا العجلات أنظف من وسطه

@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 import rasterio.features as rf
 from rasterio.transform import from_origin
 import haus
-from grenz import hier, E0, N1
+from grenz import hier, E0, N1, SUD
 from haus import xz, plane, load, LA0, LO0, KX, KY, U, I
 CELL = 400; OUT, HO, SO = sys.argv[1:4]; Q = 80; Y = 20; quick = '-q' in sys.argv; rng = np.random.default_rng(3)
 H = pickle.load(open(HO, 'rb')); B = pickle.load(open(SO, 'rb')); cells = collections.defaultdict(lambda: dict(h=[], s=[], t=[], r=[], l=[], p=[]))
@@ -126,6 +126,8 @@ if not quick:
     W = np.vstack([np.column_stack([np.interp(u, l, q[:, 0]), np.interp(u, l, q[:, 1])]) for q in W for l in [np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]] for u in [np.arange(0, l[-1], 25.)]]); KD = cKDTree(W); d = KD.query(w, distance_upper_bound=900)[0]; ok = (d < 780) & hier(w[:, 0], w[:, 1]); i, j, w, d, e, n = i[ok], j[ok], w[ok], d[ok], e[ok], n[ok]
     big = (sm == nd.maximum_filter(sm, size=5))[i, j]; big7 = (sm == nd.maximum_filter(sm, size=7))[i, j]; w5 = wood[i, j]; r = rng.random(len(i)); take = np.where(w5 > 0, np.where(d < 160, big, np.where(d < 400, big7 | (big & (r < .3)), big7)), np.where(d < 450, True, big)); i, j, w, d, e, n, w5, r = [v[take] for v in (i, j, w, d, e, n, w5, r)]
     lum = haus.colours(e, n); l = lum.sum(1) / 3; h = up[i, j]; known = np.isfinite(l); pine = np.where(known, (l < 78) & (h > 6) & (w5 != 2), np.where(w5 == 1, r < .72, (h > 17) & (r < .5))); pine &= w5 != 2
+    # فوق ١١٥٠ مترًا غابة صنوبر وتنّوب
+    alt = np.nan_to_num(np.asarray(T25[i, j])) if SUD else np.zeros(len(i)); pine |= (alt > 1150) & (r < .93)
     for (x, z), h_, p, r_ in zip(w, h, pine, r):
         x += (r_ - .5) * 1.1; z += (r_ * 7 % 1 - .5) * 1.1; c = ck(x, z); cells[c]['t'] += [i16((x - c[0] * CELL) * Q), i16((z - c[1] * CELL) * Q), int(p) << 12 | i16(h_ * 10)]
     tn = len(w); TK = cKDTree(w); add = 0

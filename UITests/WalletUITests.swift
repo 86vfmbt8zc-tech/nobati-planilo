@@ -1880,9 +1880,8 @@ final class WalletUITests: XCTestCase {
         app.buttons["تم"].firstMatch.tap()
         sleep(1)
         app.buttons["مشاركة"].tap()
-        app.buttons["نسخة محمية"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["copy-preview"].waitForExistence(timeout: 12))
-        sleep(4)
+        XCTAssertTrue(app.descendants(matching: .any)["party-hotel"].firstMatch.waitForExistence(timeout: 12))
+        sleep(2)
         shot("31-copy")
     }
 

@@ -1,3 +1,4 @@
-KhaznaTests/KhaznaTests/testFolkAndTries
 KhaznaTests/KhaznaTests/testNet
+KhaznaTests/KhaznaTests/testNetThreads
 KhaznaUITests/WalletUITests/test3Settings
+KhaznaUITests/WalletUITests/test9Net

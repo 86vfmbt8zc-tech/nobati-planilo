@@ -129,6 +129,24 @@ struct NetMap: View {
             "تطير الآن، مباشر": L("تطير الآن، مباشر"),
             "ثم %1$@ مشيًا إلى %2$@": L("ثم %1$@ مشيًا إلى %2$@"),
             "جرّار": L("جرّار"),
+            "تلفريك": L("تلفريك"),
+            "كبائن معلّقة": L("كبائن معلّقة"),
+            "مقاعد معلّقة": L("مقاعد معلّقة"),
+            "سلّات معلّقة": L("سلّات معلّقة"),
+            "جرّار تزلج": L("جرّار تزلج"),
+            "سير متحرك": L("سير متحرك"),
+            "تلفريك ورياضة": L("تلفريك ورياضة"),
+            "يعمل": L("يعمل"),
+            "يعمل هذه الأيام": L("يعمل هذه الأيام"),
+            "متوقف هذه الأيام": L("متوقف هذه الأيام"),
+            "متوقف": L("متوقف"),
+            "لا نعرف حالته الآن": L("لا نعرف حالته الآن"),
+            "متر طوله": L("متر طوله"),
+            "متر يصعدها": L("متر يصعدها"),
+            "على المقعد": L("على المقعد"),
+            "في العربة": L("في العربة"),
+            "حالته من الخدمة السياحية الرسمية، وآخر تغيير فيها %@.": L("حالته من الخدمة السياحية الرسمية، وآخر تغيير فيها %@."),
+            "ساعات عمله غير منشورة، فاسأل قبل أن تذهب. حركة العربات للعرض.": L("ساعات عمله غير منشورة، فاسأل قبل أن تذهب. حركة العربات للعرض."),
             "حديقة": L("حديقة"),
             "حركة للعرض على شوارع الوادي. أماكن هذه السيارات لا ينشرها أحد.": L("حركة للعرض على شوارع الوادي. أماكن هذه السيارات لا ينشرها أحد."),
             "حلاق": L("حلاق"),
@@ -136,7 +154,6 @@ struct NetMap: View {
             "دراجات": L("دراجات"),
             "دورة مياه": L("دورة مياه"),
             "رياضة": L("رياضة"),
-            "رياضة ولعب": L("رياضة ولعب"),
             "سوبرماركت": L("سوبرماركت"),
             "سيارات مشتركة": L("سيارات مشتركة"),
             "سيارة": L("سيارة"),
@@ -451,7 +468,7 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 
 /// الطقس: توقعات أربع بلدات ثابتة، فلا يخرج مكانك من الهاتف. وآخر خريطة ثلج محفوظة لتظهر فورًا وبلا إنترنت
 @MainActor enum NetSnow {
-    static let towns: [(Double, Double)] = [(46.62, 10.59), (46.69, 10.55), (46.62, 10.70), (46.63, 10.77), (46.65, 11.00), (46.67, 11.16)]
+    static let towns: [(Double, Double)] = [(46.62, 10.59), (46.69, 10.55), (46.62, 10.70), (46.63, 10.77), (46.65, 11.00), (46.67, 11.16), (46.52, 10.59), (46.55, 10.51)]
     private static var fresh: [Int: (Date, Data)] = [:]
     private static var file: URL? { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("net-snow.json") }
 
@@ -478,10 +495,10 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 }
 
 /// الصفحة تطلب ملفاتها منا، والصور الجوية نجلبها لها ونحفظها، فلا تنزل مرتين
-private final class NetDesk: NSObject, WKURLSchemeHandler {
+final class NetDesk: NSObject, WKURLSchemeHandler {
     static let name = "khazna-net"
     static let home = URL(string: name + "://app/net.html")!
-    private static let own = Set(["net.html", "net.js", "lines.json", "town.bin", "relief.bin", "photo.bin", "plain.bin", "places.json", "gown.css"]
+    private static let own = Set(["net.html", "net.js", "snowwork.js", "tile.js", "lines.json", "town.bin", "relief.bin", "relief2.bin", "photo.bin", "plain.bin", "places.json", "gown.css"]
         + ["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"].map { "gown-\($0).webp" })
     /// مواقع المروحيات من بثّ مفتوح، بلا مكانك: مركز الوادي وحده
     private static let air = ["https://api.adsb.lol/v2/point/46.65/10.65/30", "https://opendata.adsb.fi/api/v2/lat/46.65/lon/10.65/dist/30"].compactMap { URL(string: $0) }
@@ -635,16 +652,27 @@ private struct NetWeb: UIViewRepresentable {
         }
         return Self.build(h)
     }
+    /// صفحات الويب تقف عند ٦٠ إطارًا حتى على شاشة ١٢٠. نرفع هذا الحد حيث يسمح النظام، وإلا بقي كما هو
+    private static func quick(_ p: WKPreferences) {
+        let all = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:"), key = NSSelectorFromString("key")
+        guard UIScreen.main.maximumFramesPerSecond > 60, WKPreferences.responds(to: all), p.responds(to: set),
+              let l = WKPreferences.perform(all)?.takeUnretainedValue() as? [NSObject],
+              let f = l.first(where: { $0.responds(to: key) && $0.perform(key)?.takeUnretainedValue() as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }),
+              let m = p.method(for: set) else { return }
+        typealias Set_ = @convention(c) (NSObject, Selector, ObjCBool, NSObject) -> Void
+        unsafeBitCast(m, to: Set_.self)(p, set, false, f)
+    }
     private static func build(_ h: Hand) -> WKWebView {
         Kept.drop()
         _ = Kept.ear_
         let c = WKWebViewConfiguration(), tongue = Lingo.code + "\(phoneUsesArabicDigits)", ear = Weak(h)
         c.websiteDataStore = .nonPersistent()
+        quick(c.preferences)
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         c.userContentController.add(ear, name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59, near = NetPlace.last.map { ",spot:[\($0.latitude),\($0.longitude)]" } ?? ""
         let clock = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "", words = (try? JSONEncoder().encode(NetMap.words)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),lang:'\(Lingo.locale.identifier.replacingOccurrences(of: "_", with: "-"))',arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let v = WKWebView(frame: .zero, configuration: c), night = UIColor(red: 16 / 255, green: 26 / 255, blue: 38 / 255, alpha: 1)
         v.isOpaque = false; v.backgroundColor = night; v.scrollView.backgroundColor = night
         v.scrollView.isScrollEnabled = false; v.scrollView.contentInsetAdjustmentBehavior = .never

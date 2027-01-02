@@ -1,0 +1,1 @@
+onmessage=async({data:{id:t,u:i,b:a}})=>{if(!t)return postMessage({hi:typeof createImageBitmap=="function"});let e=null;try{const n=a?new Blob([a],{type:"image/webp"}):await fetch(i).then(s=>s.ok?s.blob():null);n&&(e=await createImageBitmap(n))}catch{}postMessage({id:t,im:e},e?[e]:[])};

@@ -1,0 +1,2 @@
+// خيط الصور: يجلب صور الأرض ويفكّها وحده، فلا يتعثر إصبعك حين تصل صورة
+onmessage = async ({ data: { id, u, b } }) => { if (!id) return postMessage({ hi: typeof createImageBitmap === 'function' }); let im = null; try { const q = b ? new Blob([b], { type: 'image/webp' }) : await fetch(u).then(r => r.ok ? r.blob() : null); if (q) im = await createImageBitmap(q) } catch {} postMessage({ id, im }, im ? [im] : []) }
