@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.133",
-   "date": "2027-01-02T10:59:37Z",
-   "size": 141450614,
-   "sha256": "9ee8fbf7a70d5f7d9ed185f92c60338b477235d8baf3c96baba9928b355b39e3",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-133/Khazna.ipa",
+   "version": "1.137",
+   "date": "2027-01-02T13:13:28Z",
+   "size": 149809074,
+   "sha256": "436ac2e32d8b58095d55b2e3ab5ff28a7b27e7f504f6419590b75a37a763a9c1",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-137/Khazna.ipa",
    "notes": {
-    "ar": "المواصلات أسرع وبلا توقف، و١٢٠ إطارًا، وتلفريك سولدا وترافوي وحالته"
+    "ar": "غلاف لكل جواز من بلده (58 بلدًا) ولا يتغيّر، وخانتان أسفل الشاشة: المحفظة والمواصلات، ومدخل جديد للمواصلات"
    }
   },
   {
