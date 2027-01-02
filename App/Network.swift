@@ -578,6 +578,20 @@ final class NetDesk: NSObject, WKURLSchemeHandler {
     }
 }
 
+/// صفحات الويب تقف عند ٦٠ إطارًا حتى على شاشة ١٢٠. نرفع هذا الحد حيث يسمح النظام، وإلا بقي كما هو
+@MainActor enum NetPace {
+    @discardableResult static func quick(_ p: WKPreferences) -> Bool {
+        let all = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:"), key = NSSelectorFromString("key")
+        guard WKPreferences.responds(to: all), p.responds(to: set),
+              let l = WKPreferences.perform(all)?.takeUnretainedValue() as? [NSObject],
+              let f = l.first(where: { $0.responds(to: key) && $0.perform(key)?.takeUnretainedValue() as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }),
+              let m = p.method(for: set) else { return false }
+        typealias Switch = @convention(c) (NSObject, Selector, ObjCBool, NSObject) -> Void
+        unsafeBitCast(m, to: Switch.self)(p, set, false, f)
+        return true
+    }
+}
+
 private struct NetWeb: UIViewRepresentable {
     let spot: CLLocationCoordinate2D?
     let way: Double?
@@ -652,22 +666,12 @@ private struct NetWeb: UIViewRepresentable {
         }
         return Self.build(h)
     }
-    /// صفحات الويب تقف عند ٦٠ إطارًا حتى على شاشة ١٢٠. نرفع هذا الحد حيث يسمح النظام، وإلا بقي كما هو
-    private static func quick(_ p: WKPreferences) {
-        let all = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:"), key = NSSelectorFromString("key")
-        guard UIScreen.main.maximumFramesPerSecond > 60, WKPreferences.responds(to: all), p.responds(to: set),
-              let l = WKPreferences.perform(all)?.takeUnretainedValue() as? [NSObject],
-              let f = l.first(where: { $0.responds(to: key) && $0.perform(key)?.takeUnretainedValue() as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }),
-              let m = p.method(for: set) else { return }
-        typealias Set_ = @convention(c) (NSObject, Selector, ObjCBool, NSObject) -> Void
-        unsafeBitCast(m, to: Set_.self)(p, set, false, f)
-    }
     private static func build(_ h: Hand) -> WKWebView {
         Kept.drop()
         _ = Kept.ear_
         let c = WKWebViewConfiguration(), tongue = Lingo.code + "\(phoneUsesArabicDigits)", ear = Weak(h)
         c.websiteDataStore = .nonPersistent()
-        quick(c.preferences)
+        if UIScreen.main.maximumFramesPerSecond > 60 { NetPace.quick(c.preferences) }
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         c.userContentController.add(ear, name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59, near = NetPlace.last.map { ",spot:[\($0.latitude),\($0.longitude)]" } ?? ""

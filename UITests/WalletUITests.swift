@@ -1088,7 +1088,7 @@ final class WalletUITests: XCTestCase {
         let web = app.webViews.firstMatch
         for (i, g) in ["الشمع", "الكنوز", "النقطة الحية", "الورق المقصوص", "لوحة المحطة", "الجليد"].enumerated() {
             if !web.buttons[g].firstMatch.isHittable { web.buttons["شكل الخريطة"].firstMatch.tap(); sleep(3) }
-            if !web.buttons[g].firstMatch.isHittable { web.buttons["الكنوز"].firstMatch.swipeRight(); sleep(2) }
+            if !web.buttons[g].firstMatch.isHittable, let near = ["النقطة الحية", "الكنوز", "الشمع", "الورق المقصوص"].map({ web.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) { near.swipeRight(); sleep(2) }
             guard web.buttons[g].firstMatch.exists else { XCTFail(g); continue }
             web.buttons[g].firstMatch.tap()
             sleep(3)

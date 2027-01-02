@@ -32,22 +32,30 @@ final class KhaznaTests: XCTestCase {
         for g in ["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"] { XCTAssertNotNil(UIImage(contentsOfFile: try XCTUnwrap(Bundle.main.path(forResource: "gown-\(g)", ofType: "webp"), g)), g) }
         for g in ["wax", "gold", "dot", "paper", "board", "ice"] { for k in ["tap", "sel", "open", "done"] { XCTAssertNotNil(Bundle.main.url(forResource: "gown-\(g)-\(k)", withExtension: "m4a"), g + k) } }
     }
-    /// خيوط الخريطة تعمل داخل التطبيق نفسه: تقرأ ملفًا من ملفاته وتفكّ صورة وحدها
-    @MainActor func testNetThreads() async throws {
+    /// خيوط الخريطة تعمل داخل التطبيق نفسه: تقرأ ملفًا من ملفاته وتفكّ صورة وحدها. ومعها حدّ ١٢٠ إطارًا
+    @MainActor func testNetThreads() throws {
         let c = WKWebViewConfiguration()
+        XCTAssertTrue(NetPace.quick(c.preferences))
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 200, height: 300), configuration: c)
         v.load(URLRequest(url: URL(string: NetDesk.name + "://app/gown.css")!))
-        for _ in 0..<80 where v.isLoading || v.url == nil { try await Task.sleep(for: .milliseconds(100)) }
-        let r = try await v.callAsyncJavaScript("""
-        const ask = (f, m) => new Promise(g => { const w = new Worker(f); w.onerror = e => g('bad ' + (e.message || '')); w.onmessage = ({ data: d }) => { if ('hi' in d && m) { w.postMessage(m); m = null } else g(d.im ? 'im ' + d.im.width : JSON.stringify(d).slice(0, 80)) }; w.postMessage({}); setTimeout(() => g('slow'), 15000) })
-        return [await ask('tile.js', { id: 1, u: new URL('gown-ice.webp', location.href).href }), await new Promise(g => { const w = new Worker('snowwork.js'); w.onerror = e => g('bad ' + (e.message || '')); setTimeout(() => g('up'), 2500) })]
-        """, arguments: [:], in: nil, contentWorld: .page) as? [String]
-        XCTAssertTrue(r?.first?.hasPrefix("im ") == true, "\(r ?? [])")
-        XCTAssertEqual(r?.last, "up")
-        // مفتاح ١٢٠ إطارًا ما زال بهذا الاسم
-        let l = WKPreferences.perform(NSSelectorFromString("_features"))?.takeUnretainedValue() as? [NSObject] ?? []
-        XCTAssertTrue(l.contains { $0.perform(NSSelectorFromString("key"))?.takeUnretainedValue() as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }, "\(l.count)")
+        let up = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { !v.isLoading && v.url != nil } }, evaluatedWith: nil)
+        wait(for: [up], timeout: 20)
+        let end = expectation(description: "خيوط")
+        var said = ""
+        v.callAsyncJavaScript("""
+        const a = await new Promise(g => { const w = new Worker('tile.js'); w.onerror = e => g('bad ' + (e.message || '')); w.onmessage = ({ data: d }) => 'hi' in d ? w.postMessage({ id: 1, u: new URL('gown-ice.webp', location.href).href }) : g(d.im ? 'im' : 'none'); w.postMessage({}); setTimeout(() => g('slow'), 15000) });
+        const b = await new Promise(g => { const w = new Worker('snowwork.js'); w.onerror = e => g('bad ' + (e.message || '')); setTimeout(() => g('up'), 2500) });
+        return a + ' ' + b
+        """, arguments: [:], in: nil, in: .page) { r in
+            switch r {
+            case .success(let x): said = x as? String ?? "nil"
+            case .failure(let e): said = String(describing: e).replacingOccurrences(of: "\n", with: " ")
+            }
+            end.fulfill()
+        }
+        wait(for: [end], timeout: 40)
+        XCTAssertEqual(said, "im up")
     }
     @MainActor func testTransit() throws {
         var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000")
