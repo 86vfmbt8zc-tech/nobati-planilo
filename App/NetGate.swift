@@ -116,7 +116,7 @@ private struct Firs: View {
 private struct Flakes: View {
     let hue: NetHues
     var body: some View {
-        TimelineView(.animation) { t in
+        TimelineView(.animation(minimumInterval: 1.0 / 60)) { t in
             Canvas { g, s in
                 let now = t.date.timeIntervalSinceReferenceDate, c = NetHues.color(hue.peak)
                 for i in 0..<38 {

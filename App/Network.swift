@@ -27,7 +27,10 @@ struct NetMap: View {
             if !ready { ProgressView().controlSize(.large).tint(.white) }
         }
         .preference(key: PageReady.self, value: ready)
-        .onAppear { here.start(); UIApplication.shared.isIdleTimerDisabled = true }
+        // الشاشة تبقى مضاءة وأنت تتابع رحلة فقط. غير ذلك تنطفئ كعادتها، فلا ترسم الخريطة لأحد
+        .onAppear { here.start(); UIApplication.shared.isIdleTimerDisabled = RideDesk.riding }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: RunLoop.main)) { _ in NetWeb.heat() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in NetWeb.heat() }
         .onDisappear { here.stop(); UIApplication.shared.isIdleTimerDisabled = false }
         .sheet(isPresented: $shop) { NetShop(url: Self.store).ignoresSafeArea() }
         .sheet(isPresented: $adding) { AddView() }
@@ -45,7 +48,7 @@ struct NetMap: View {
         if let p = o["prefs"] as? String { NetMap.keep(p) }
         if let s = o["snow"] as? String { NetSnow.keep(s) }
         if let t = o["trail"] as? [String: Any] { RideDesk.shared.trail(t) }
-        if let r = o["ride"] { RideDesk.shared.hear(r as? [String: Any]) }
+        if let r = o["ride"] { RideDesk.shared.hear(r as? [String: Any]); UIApplication.shared.isIdleTimerDisabled = RideDesk.riding }
     }
 
     /// شكل الخريطة والمحطات المفضلة كما تركتها
@@ -379,6 +382,7 @@ final class RideDesk {
     private var follow: Task<Void, Never>?
     /// آخر ما قالته الخريطة عن الرحلة، وطريقها. على الهاتف وحده
     private static let ride = "ride.now", path = "ride.trail"
+    static var riding: Bool { UserDefaults.standard.data(forKey: ride) != nil }
 
     func trail(_ o: [String: Any]) {
         guard JSONSerialization.isValidJSONObject(o), let d = try? JSONSerialization.data(withJSONObject: o), d.count < 200_000 else { return }
@@ -530,7 +534,8 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
         let m = CLLocationManager()
         m.delegate = self
         m.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        m.headingFilter = 4
+        m.headingFilter = 5
+        m.distanceFilter = 6
         mgr = m
         if allowed(m) { go(m) }
     }
@@ -683,15 +688,10 @@ final class NetDesk: NSObject, WKURLSchemeHandler {
         return true
     }
 
-    @discardableResult static func quick(_ p: WKPreferences) -> Bool {
-        let all = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:"), key = NSSelectorFromString("key")
-        guard WKPreferences.responds(to: all), p.responds(to: set),
-              let l = WKPreferences.perform(all)?.takeUnretainedValue() as? [NSObject],
-              let f = l.first(where: { $0.responds(to: key) && $0.perform(key)?.takeUnretainedValue() as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }),
-              let m = p.method(for: set) else { return false }
-        typealias Switch = @convention(c) (NSObject, Selector, ObjCBool, NSObject) -> Void
-        unsafeBitCast(m, to: Switch.self)(p, set, false, f)
-        return true
+    /// كم سخن الهاتف: من صفر بارد إلى ثلاثة حار جدًا. وتوفير الطاقة درجة أولى
+    static var heat: Int {
+        let p = ProcessInfo.processInfo
+        return max([.nominal: 0, .fair: 1, .serious: 2, .critical: 3][p.thermalState] ?? 0, p.isLowPowerModeEnabled ? 1 : 0)
     }
 }
 
@@ -746,18 +746,19 @@ private struct NetWeb: UIViewRepresentable {
     /// انفرجت المقدمة: الكاميرا تبدأ نزولها
     static func enter() { Kept.view?.evaluateJavaScript("window.Net&&Net.enter()") }
     static func rest() { Kept.view?.evaluateJavaScript("window.Net&&Net.rest()") }
+    /// سخن الهاتف أو برد: الخريطة ترسم أقل أو ترجع كما كانت
+    static func heat() { Kept.view?.evaluateJavaScript("window.Net&&Net.heat(\(NetPace.heat))") }
     private static func build(_ h: Hand) -> WKWebView {
         Kept.drop()
         _ = Kept.ear_
         let c = WKWebViewConfiguration(), tongue = Lingo.code + "\(phoneUsesArabicDigits)", ear = Weak(h)
         c.websiteDataStore = .nonPersistent()
-        if UIScreen.main.maximumFramesPerSecond > 60 { NetPace.quick(c.preferences) }
         NetPace.glass(c.preferences)
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         c.userContentController.add(ear, name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59, near = NetPlace.last.map { ",spot:[\($0.latitude),\($0.longitude)]" } ?? ""
         let clock = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "", words = (try? JSONEncoder().encode(NetMap.words)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),lang:'\(Lingo.locale.identifier.replacingOccurrences(of: "_", with: "-"))',arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,gate:true,foot:\(Int(h.parent.foot)),prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        c.userContentController.addUserScript(WKUserScript(source: "window.NET={heat:\(NetPace.heat),words:\(words),lang:'\(Lingo.locale.identifier.replacingOccurrences(of: "_", with: "-"))',arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,gate:true,foot:\(Int(h.parent.foot)),prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let v = WKWebView(frame: .zero, configuration: c), night = UIColor(red: 16 / 255, green: 26 / 255, blue: 38 / 255, alpha: 1)
         v.isOpaque = false; v.backgroundColor = night; v.scrollView.backgroundColor = night
         v.scrollView.isScrollEnabled = false; v.scrollView.contentInsetAdjustmentBehavior = .never
@@ -803,7 +804,7 @@ private struct NetWeb: UIViewRepresentable {
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             guard let o = m.body as? [String: Any] else { return }
             if let n = o["stage"] as? Int { NetLoad.shared.stage(n) }
-            if o["ready"] != nil { up = true; parent.ready = true; tell() }
+            if o["ready"] != nil { up = true; parent.ready = true; tell(); NetWeb.heat() }
             parent.said(o)
         }
         /// إمالة الهاتف تلمّع الذهب والجليد وتحرّك طبقات الورق. لا تخرج من الصفحة

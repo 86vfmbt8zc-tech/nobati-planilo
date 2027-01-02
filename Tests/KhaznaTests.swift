@@ -35,7 +35,6 @@ final class KhaznaTests: XCTestCase {
     /// خيوط الخريطة تعمل داخل التطبيق نفسه: تقرأ ملفًا من ملفاته وتفكّ صورة وحدها. ومعها حدّ ١٢٠ إطارًا
     @MainActor func testNetThreads() throws {
         let c = WKWebViewConfiguration()
-        XCTAssertTrue(NetPace.quick(c.preferences))
         if #available(iOS 26.0, *) { XCTAssertTrue(NetPace.glass(c.preferences)) }
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 200, height: 300), configuration: c)
