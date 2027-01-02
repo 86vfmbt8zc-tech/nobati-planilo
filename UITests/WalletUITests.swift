@@ -1140,8 +1140,7 @@ final class WalletUITests: XCTestCase {
         press(net)
         for k in 0..<7 { shot("401-in\(k)"); usleep(200_000) }
         XCTAssertTrue(web.waitForExistence(timeout: 30))
-        for _ in 0..<30 where !app.webViews.buttons.firstMatch.exists { sleep(2) }
-        sleep(20)
+        sleep(55)
         shot("402-net")
         XCTAssertFalse(app.buttons["add"].exists)
         press(wallet)
@@ -1157,7 +1156,12 @@ final class WalletUITests: XCTestCase {
         press(wallet)
         sleep(3)
         XCTAssertFalse(web.exists)
-        // كل جواز بغلاف بلده
+        shot("405-dragged")
+    }
+
+    /// كل جواز بغلاف بلده
+    func test9Passes() {
+        let net = app.buttons["tab-net"]
         for (i, l) in ["SA,IT,JP,BR", "DZ,FR,MA,CA,TN", "AE,DE,EG,GB,EG"].enumerated() {
             open("-cards", "-pass=" + l, i == 1 ? "-dark" : "-light")
             XCTAssertTrue(app.buttons["card-passport"].firstMatch.waitForExistence(timeout: 40))

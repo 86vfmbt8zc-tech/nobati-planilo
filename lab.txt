@@ -1,6 +1,2 @@
-KhaznaTests/KhaznaTests/testPassportCovers
-KhaznaTests/KhaznaTests/testRideAlone
-KhaznaTests/KhaznaTests/testNamesOfCountries
-KhaznaTests/KhaznaTests/testNetThreads
-KhaznaTests/KhaznaTests/testNet
+KhaznaUITests/WalletUITests/test9Passes
 KhaznaUITests/WalletUITests/test9Tabs
