@@ -9,3 +9,4 @@
 "NSMotionUsageDescription" = "Para saber pela pressão do ar quando o avião decola e começa a descer, e acompanhar seu voo sem internet.";
 "NSAlarmKitUsageDescription" = "Para que o alarme de viagem acorde você na hora, mesmo com o telefone no silencioso.";
 "NFCReaderUsageDescription" = "Para reconhecer seu cartão de transporte quando você o aproxima do telefone e abri-lo.";
+"NSMicrophoneUsageDescription" = "Para o guarda saber se há alguém por perto quando você mostra um documento pessoal. Nenhum som é gravado ou enviado.";

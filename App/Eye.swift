@@ -25,7 +25,9 @@ final class Eye {
     private let faces = VNDetectFaceRectanglesRequest(), farFaces = VNDetectFaceRectanglesRequest(), bodies = VNDetectHumanRectanglesRequest()
     private let thing = VNClassifyImageRequest(), farThing = VNClassifyImageRequest()
     private var turn = 0, step = 0, tile = 0, aim = 0
-    private var owner: CGRect?          // وجهك: الأكبر
+    private(set) var owner: CGRect?          // وجهك: الأكبر
+    private(set) var lifted: CGRect?         // يدان مرفوعتان أمام وجه غيرك: هكذا يُمسك الهاتف للتصوير
+    private let pose = VNDetectHumanBodyPoseRequest()
     private var spots: [CGRect] = []    // حول كل شخص غيرك
     private var hot: CGRect?            // هنا رأينا شيئًا، فنرجع إليه أولًا
 
@@ -51,6 +53,8 @@ final class Eye {
         let name = turn % 3 == 0, people = turn % 5 == 1
         if name { all.append(thing) }
         if people { all.append(bodies) }
+        let arms = turn % 8 == 3
+        if arms { all.append(pose) }
         try? h.perform(all)
         var hits = Self.phones(near) + (name ? Self.things(thing) : [])
         let l = (faces.results ?? []).filter { $0.confidence > 0.4 }.sorted { $0.boundingBox.width > $1.boundingBox.width }
@@ -58,6 +62,7 @@ final class Eye {
         owner = l.first.flatMap { $0.boundingBox.width >= 0.09 ? $0.boundingBox : nil }
         let others = owner == nil ? l : Array(l.dropFirst())
         for f in others { if let p = Self.person(f, f.boundingBox) { hits.append(p) } }
+        if arms { lifted = (pose.results ?? []).lazy.compactMap { [owner] in Self.raised($0, not: owner) }.first }
         if people {
             var l: [CGRect] = []
             for o in bodies.results ?? [] where o.confidence > 0.35 {
@@ -72,12 +77,13 @@ final class Eye {
     }
 
     /// المكبّرة: جزء واحد من الصورة بكل دقتها
-    func zoom(_ h: VNImageRequestHandler) -> [Hit] {
+    /// to: تحرك شيء هنا، فنبدأ به
+    func zoom(_ h: VNImageRequestHandler, to z: CGRect? = nil) -> [Hit] {
         guard let far else { return [] }
         step += 1
         // مرة حيث رأينا هاتفًا أو حول شخص، ومرة نمسح بقية الصورة
         let r: CGRect
-        if step % 2 == 0, let hot { r = hot } else if step % 2 == 0, !spots.isEmpty { aim += 1; r = spots[aim % spots.count] } else { tile += 1; r = Self.sweep[tile % Self.sweep.count] }
+        if let z, step % 3 != 0 { r = z } else if step % 2 == 0, let hot { r = hot } else if step % 2 == 0, !spots.isEmpty { aim += 1; r = spots[aim % spots.count] } else { tile += 1; r = Self.sweep[tile % Self.sweep.count] }
         far.regionOfInterest = r
         farFaces.regionOfInterest = r
         var all: [VNRequest] = [far, farFaces]
@@ -95,6 +101,17 @@ final class Eye {
         return hits
     }
 
+    /// معصم قريب من الوجه وأعلى من الكتف بقليل أو عنده: شخص يرفع شيئًا أمام عينه
+    private static func raised(_ b: VNHumanBodyPoseObservation, not me: CGRect?) -> CGRect? {
+        guard let q = try? b.recognizedPoints(.all), let n = q[.neck] ?? q[.nose], n.confidence > 0.3, let a = q[.leftShoulder], let c = q[.rightShoulder], a.confidence > 0.25, c.confidence > 0.25 else { return nil }
+        if let me, me.insetBy(dx: -me.width * 0.4, dy: -me.height * 0.6).contains(n.location) { return nil }
+        let wide = max(0.03, hypot(a.location.x - c.location.x, a.location.y - c.location.y))
+        for k in [VNHumanBodyPoseObservation.JointName.leftWrist, .rightWrist] {
+            guard let w = q[k], w.confidence > 0.3, w.location.y > n.location.y - wide * 0.55, hypot(w.location.x - n.location.x, w.location.y - n.location.y) < wide * 1.7 else { continue }
+            return square(CGPoint(x: (w.location.x + n.location.x) / 2, y: w.location.y), max(0.2, wide * 2))
+        }
+        return nil
+    }
     /// مربع حول نقطة، لا يخرج من الصورة. الصورة ثلاثة على أربعة
     private static func square(_ c: CGPoint, _ side: CGFloat) -> CGRect {
         let w = min(1, side), t = min(1, w * 0.75)

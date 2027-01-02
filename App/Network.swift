@@ -733,7 +733,7 @@ enum NetVoice {
             ready[f]?.volume = n == "sel" ? 0.3 : 0.5
         }
         let s = AVAudioSession.sharedInstance()
-        if s.category != .ambient { try? s.setCategory(.ambient) }
+        if !Ear.on, s.category != .ambient { try? s.setCategory(.ambient) }
         ready[f]?.currentTime = 0
         ready[f]?.play()
     }

@@ -9,3 +9,4 @@
 "NSMotionUsageDescription" = "Um am Luftdruck zu erkennen, wann das Flugzeug startet und zu sinken beginnt, und deinem Flug offline zu folgen.";
 "NSAlarmKitUsageDescription" = "Damit dich der Reisewecker pünktlich weckt, auch wenn das Telefon lautlos ist.";
 "NFCReaderUsageDescription" = "Um deine Fahrkarte zu erkennen, wenn du sie ans Telefon hältst, und sie zu öffnen.";
+"NSMicrophoneUsageDescription" = "Damit der Wächter merkt, ob jemand in der Nähe ist, wenn du ein persönliches Dokument zeigst. Es wird kein Ton aufgenommen oder gesendet.";

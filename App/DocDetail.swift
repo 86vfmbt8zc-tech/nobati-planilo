@@ -20,7 +20,7 @@ struct DocDetail: View {
 
     /// مقفلة، ثم بصمة الوجه، ثم علامة النجاح، ثم تنتظر سحبك، ثم مفتوحة
     private enum Step { case shut, asking, done, ready, open }
-    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio, lost, ride; var id: String { rawValue } }
+    private enum Extra: String, Identifiable { case code, copy, trip, renewal, adjust, bag, wallet, studio, lost, ride, sentry; var id: String { rawValue } }
     /// التذكرة تُفتح على تصميمها، لا على صورة الملف
     private var isTicket: Bool { doc.drawn }
     /// القطار والطائرة في مكان واحد، تقلّب بينهما
@@ -128,6 +128,7 @@ struct DocDetail: View {
         .sheet(item: $extra) { e in
             Group { switch e {
             case .code: CodeSheet(doc: doc)
+            case .sentry: NavigationStack { GuardPage().toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("تم")) { extra = nil } } } }
             case .copy: SharePage(doc: doc)
             case .trip: TripView(id: Trips.host(doc, vault.docs)?.doc.id ?? doc.id)
             case .wallet: if let f = doc.nextFlight { WalletGuide(doc: doc, flight: f) }
@@ -143,14 +144,14 @@ struct DocDetail: View {
             .grown(from: e.rawValue, in: doors)
         }
         .onChange(of: vault.edits[doc.id]) { _, _ in Task { await reload() } }
-        .onChange(of: settled) { _, on in if on, doc.sensitive { veiled = shield && Shield.wanted; Task { await look.start(ask: true) } } else { veiled = false; look.stop() } }
+        .onChange(of: settled) { _, on in if on, doc.sensitive { veiled = shield && Shield.wanted; if doc.guarded { Task { await look.start(ask: true) } } } else { veiled = false; look.stop() } }
         .onChange(of: shield) { _, on in veiled = settled && doc.sensitive && on && Shield.wanted }
         .onDisappear { look.stop() }
         // رجعت من الشاشة الكاملة: ما سمحت به فيها انتهى
         .onReceive(HandOver.shared.$on.dropFirst()) { on in
             guard !on else { return }
             look.stop()
-            if isOpen, doc.sensitive { Task { await look.start(ask: false) } }
+            if isOpen, doc.guarded { Task { await look.start(ask: false) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in if veiled { warn(L("لم تظهر الوثيقة في لقطة الشاشة")) } }
         .overlay(alignment: .top) { if let caught { Notch(text: caught).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity)) } }
@@ -211,7 +212,7 @@ struct DocDetail: View {
         gleam += 1
         Foley.warm(Foley.stuff(doc))
         Foley.listen()
-        if doc.sensitive { look.warm() }
+        if doc.guarded { look.warm() }
         // المقفلة تطلب بصمة الوجه وحدها، ثم تنتظر أن تسحبها
         if doc.sensitive { await ask() } else {
             step = .done
@@ -282,7 +283,7 @@ struct DocDetail: View {
         let known = Door.shared.trusted, answer: FaceGate.Answer = await Door.shared.used() || known ? .ok : FaceGate.ask(L("لفتح «%@»", doc.name))
         switch answer {
         case .ok:
-            Task { await look.start(ask: false) }          // ينظر قبل أن تنفتح، فلا تفوته أول لحظة
+            if doc.guarded { Task { await look.start(ask: false) } }          // ينظر قبل أن تنفتح، فلا تفوته أول لحظة
             withAnimation(.spring(duration: 0.3)) { step = .done }
             Task { if rides { strike() } else { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) } }       // مع اكتمال علامة النجاح
             // الصفحات تُقرأ أثناء علامة النجاح، فتنفتح مع إصبعك بلا انتظار
@@ -365,6 +366,7 @@ struct DocDetail: View {
     /// لا زر إغلاق ولا خط: تسحب البطاقة إلى الأسفل فترجع إلى مكانها
     private var topBar: some View {
         HStack {
+            if isOpen, settled, doc.guarded, Lookout.wanted, !Lookout.blocked { GuardMark { extra = .sentry }.transition(.opacity) }
             Spacer()
             if isOpen {
                 Menu {
@@ -464,7 +466,7 @@ struct DocDetail: View {
     private func preview() { fill(guest: false) }
     private func fill(guest: Bool) {
         tap()
-        if !HandOver.shared.start(pages, file: vault.url(doc), at: page, veiled: doc.sensitive && shield && Shield.wanted, guest: guest) { stuck = true }
+        if !HandOver.shared.start(pages, file: vault.url(doc), at: page, veiled: doc.sensitive && shield && Shield.wanted, guest: guest, watched: doc.guarded) { stuck = true }
     }
     private func warn(_ t: String) {
         haptic(.warning)

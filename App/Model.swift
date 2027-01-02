@@ -94,6 +94,8 @@ struct Doc: Codable, Identifiable, Hashable {
     var country = ""
     var expiry: Date?
     var sensitive = true
+    /// ورقة شخصية مقفلة: هذه وحدها يحرسها الحارس. التذاكر والحجوزات والمواصلات وأوراق السيارة لا
+    var guarded: Bool { sensitive && !kind.travels && ![.transit, .car].contains(kind) }
     var tint: [Double]?             // لون الغلاف إذا اخترته أو قرأناه من صورة الغلاف
     var hasCover = false            // صورة الغلاف الحقيقي
     var contactName: String?

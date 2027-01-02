@@ -1606,3 +1606,15 @@
 "أنت هنا الآن" = "You are here now";
 "اضغط مطوّلًا لتغييره" = "Press and hold to change it";
 "لا رحلة قريبة" = "No trip soon";
+"الحارس منتبه" = "Guard alert";
+"الحارس يراقب" = "Guard watching";
+"نظرة في الثانية" = "looks per second";
+"ميلي ثانية للنظرة" = "ms per look";
+"لم يغطِّ شيئًا بعد" = "Nothing covered yet";
+"سمحت له" = "you allowed it";
+"ليس صحيحًا" = "Not right";
+"قل له «ليس صحيحًا» حين يخطئ، فيتعلم على هاتفك. لا يحفظ صورة ولا صوتًا، ولا يرسل شيئًا." = "Tell it “Not right” when it is wrong, and it learns on your phone. It keeps no picture or sound, and sends nothing.";
+"امسح السجل" = "Clear the log";
+"سجل الحارس" = "Guard log";
+"انتبه أكثر إذا سمعت أحدًا قريبًا" = "Watch closer when it hears someone near";
+"والميكروفون ينتبه إلى كلام أو خطوات أو باب قريب، ولا يسجّل شيئًا." = "The microphone notices speech, footsteps or a door nearby, and records nothing.";

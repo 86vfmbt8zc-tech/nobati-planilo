@@ -27,6 +27,17 @@ MORE = {
 NFC = {'en': 'To recognise your transport card when you hold it near your phone, and open it for you.', 'fr': 'Pour reconnaître votre carte de transport quand vous l’approchez du téléphone, et vous l’ouvrir.', 'it': 'Per riconoscere la tua tessera dei trasporti quando la avvicini al telefono, e aprirla.', 'de': 'Um deine Fahrkarte zu erkennen, wenn du sie ans Telefon hältst, und sie zu öffnen.', 'es': 'Para reconocer tu tarjeta de transporte cuando la acercas al teléfono y abrirla.', 'tr': 'Ulaşım kartını telefonuna yaklaştırdığında tanımak ve açmak için.', 'pt': 'Para reconhecer seu cartão de transporte quando você o aproxima do telefone e abri-lo.', 'ru': 'Чтобы узнавать ваш проездной, когда вы подносите его к телефону, и открывать его.', 'zh-Hans': '用于在你将交通卡靠近手机时识别并为你打开。'}
 Q = lambda s: '"' + s.replace('\\n', '\n').replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Resources', 'Lang')
+MIC = {
+    'en': 'So the guard knows if someone is near while you show a personal document. No sound is recorded or sent.',
+    'it': 'Così il guardiano sa se c’è qualcuno vicino mentre mostri un documento personale. Nessun suono viene registrato o inviato.',
+    'fr': 'Pour que le gardien sache si quelqu’un est proche quand vous affichez un document personnel. Aucun son n’est enregistré ni envoyé.',
+    'de': 'Damit der Wächter merkt, ob jemand in der Nähe ist, wenn du ein persönliches Dokument zeigst. Es wird kein Ton aufgenommen oder gesendet.',
+    'es': 'Para que el guardián sepa si hay alguien cerca cuando muestras un documento personal. No se graba ni se envía ningún sonido.',
+    'tr': 'Kişisel bir belgeyi gösterirken yakında biri olup olmadığını bekçinin bilmesi için. Hiçbir ses kaydedilmez veya gönderilmez.',
+    'pt': 'Para o guarda saber se há alguém por perto quando você mostra um documento pessoal. Nenhum som é gravado ou enviado.',
+    'ru': 'Чтобы сторож знал, есть ли кто-то рядом, когда открыт личный документ. Звук не записывается и не отправляется.',
+    'zh-Hans': '让守卫在你展示个人文件时知道附近是否有人。不会录音，也不会发送任何声音。',
+}
 def put(c, name, rows):
     d = os.path.join(ROOT, c + '.lproj'); os.makedirs(d, exist_ok=True); open(os.path.join(d, name), 'w').write(''.join(f'{Q(a)} = {Q(b)};\n' for a, b in rows))
 if __name__ == '__main__':
@@ -37,4 +48,4 @@ if __name__ == '__main__':
         if not os.path.exists(f): f = os.path.join(sys.argv[2], 'en.tsv'); print(c, 'missing, English for now')
         t = dict(x.rstrip('\n').split('\t') for x in open(f) if x.strip()); assert len(t) == len(keys), (c, len(t))
         put(c, 'Localizable.strings', [(k, t[str(i)].replace('␣', ' ')) for i, k in enumerate(keys)])
-        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة', 'افتح بطاقة المواصلات', 'NSMotionUsageDescription', 'NSAlarmKitUsageDescription', 'NFCReaderUsageDescription'), ('Khazna',) + p[:2] + (p[2] + MORE[c][2], p[3] + MORE[c][2]) + (t['623'], t['13'], t['1314']) + MORE[c][:2] + (NFC[c],))))
+        put(c, 'InfoPlist.strings', list(zip(('CFBundleDisplayName', 'NSFaceIDUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'افتح الجواز', 'أضف وثيقة', 'افتح بطاقة المواصلات', 'NSMotionUsageDescription', 'NSAlarmKitUsageDescription', 'NFCReaderUsageDescription', 'NSMicrophoneUsageDescription'), ('Khazna',) + p[:2] + (p[2] + MORE[c][2], p[3] + MORE[c][2]) + (t['623'], t['13'], t['1314']) + MORE[c][:2] + (NFC[c], MIC[c]))))

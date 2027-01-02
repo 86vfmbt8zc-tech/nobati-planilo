@@ -22,7 +22,7 @@ final class Lookout: ObservableObject {
     private var okLens = false, okPeople = false        // سمحت أنت، حتى تُغلق الوثيقة
     /// الهاتف في يد موظف: من حوله ينظرون معه، فلا نحرس إلا من التصوير
     var guest = false { didSet { if guest != oldValue { show(easing: 0.4) } } }
-    private var watch: Watch?
+    private var watch: Watch?, ear: Ear?
     private var turn = 0
 
     /// العين تُحمَّل قبل أن تحتاجها، فأول نظرة لا تنتظر
@@ -45,12 +45,24 @@ final class Lookout: ObservableObject {
         let w = Watch(people: UserDefaults.standard.object(forKey: Self.people) as? Bool ?? true) { l in DispatchQueue.main.async { MainActor.assumeIsolated { Lookout.shared.hear(l, t) } } }
         watch = w
         w.run()
+        // الأذن بعد العين: إذنها يُطلب مرة، ومن يرفضه يبقى له حارس ينظر
+        guard Ear.wanted else { return }
+        if ask, AVAudioApplication.shared.recordPermission == .undetermined { await FaceGate.quiet { _ = await AVAudioApplication.requestRecordPermission() } }
+        guard Ear.allowed, t == turn, ear == nil, watch === w else { return }
+        let e = Ear { w.listen() }
+        ear = e
+        e.run()
     }
 
     func stop() {
         turn += 1
         watch?.halt()
         watch = nil
+        ear?.halt()
+        ear = nil
+        if seen != nil { Diary.shared.gone(ok: false) }
+        Diary.shared.pace = 0
+        Diary.shared.alert = false
         okLens = false
         okPeople = false
         sight = Around()
@@ -63,6 +75,7 @@ final class Lookout: ObservableObject {
 
     /// أنت راضٍ. من سمحت له بالنظر لا يفتح الباب لهاتف يصوّر
     func trust() {
+        Diary.shared.gone(ok: true)
         if seen == .person { okPeople = true } else { okLens = true }
         show(easing: 0.35)
     }
@@ -76,12 +89,13 @@ final class Lookout: ObservableObject {
     private func show(easing d: Double) {
         let l = !okLens && sight.lens != nil ? sight.lens : !okPeople && !guest && sight.person ? .person : nil
         guard l != seen else { return }
-        if l == nil { withAnimation(.easeInOut(duration: d)) { seen = nil } } else {
+        if l == nil { Diary.shared.gone(ok: false); withAnimation(.easeInOut(duration: d)) { seen = nil } } else {
             let first = seen == nil
             var now = Transaction()
             now.disablesAnimations = true
             withTransaction(now) { seen = l }
             if first { haptic(.warning) }
+            if first, let l { Diary.shared.saw(l) }
         }
     }
 }
@@ -99,7 +113,9 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
     private let tell: @Sendable (Around) -> Void
     private let people: Bool
     private var last = 0.0, cost = 0.02
-    private var judge = Judge()
+    private var judge = Judge(), stir = Stir()
+    private var heard = -9.0, moved = -9.0, met = -9.0, zone: CGRect?      // آخر صوت قريب، وحركة، وشخص غيرك
+    private var looks = 0, since = 0.0, wary = false
     private let shrink = Shrink()
 
     init(people: Bool, _ tell: @escaping @Sendable (Around) -> Void) { self.people = people; self.tell = tell }
@@ -157,10 +173,11 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             if (try? d.lockForConfiguration()) != nil {
                 if let f = best?.1 { d.activeFormat = f }
                 d.videoZoomFactor = d.minAvailableVideoZoomFactor
-                // ثلاثون صورة في الثانية حتى في الظلام، فلا تطول اللحظة بين صورتين
+                // ستون صورة في الثانية إن استطاع الهاتف، وإلا ثلاثون، حتى في الظلام: فلا تطول اللحظة بين صورتين
+                let quick: Int32 = d.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 60 }) ? 60 : 30
                 if d.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) {
-                    d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
-                    d.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+                    d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: quick)
+                    d.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: quick)
                 }
                 d.unlockForConfiguration()
             }
@@ -202,18 +219,39 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
         last = now
         let way: CGImagePropertyOrientation = CVPixelBufferGetHeight(p) > CVPixelBufferGetWidth(p) ? .up : .right
         // القريب أولًا، ونغطي قبل أن نبحث عن البعيد
-        say(eye.glance(VNImageRequestHandler(cvPixelBuffer: shrink.half(p) ?? p, orientation: way)))
+        let small = shrink.half(p) ?? p
+        say(eye.glance(VNImageRequestHandler(cvPixelBuffer: small, orientation: way)))
+        // من تحرك أمامك: إليه تذهب المكبّرة في هذه الصورة نفسها
+        if way == .up, let g = Stir.grid(small), let z = stir.feel(g, me: eye.owner, at: now) { zone = z; moved = now } else if now - moved > 0.35 { zone = nil }
+        if eye.lifted != nil { moved = now }
         // وما بقي من وقت الصورة للتكبير: مرة على الأقل، ومرتان أو ثلاث على الهواتف السريعة
         let full = VNImageRequestHandler(cvPixelBuffer: p, orientation: way)
         for n in 0..<3 {
             let t = CACurrentMediaTime()
             if n > 0, heat != .nominal || t - now + cost > 0.031 { break }
-            say(eye.zoom(full))
+            say(eye.zoom(full, to: n == 0 ? eye.lifted ?? zone : nil))
             cost += (CACurrentMediaTime() - t - cost) * 0.2
         }
+        report(now)
+    }
+    /// صوت قريب: نشكّ أسرع في الثواني القادمة
+    func listen() { Self.line.async { [self] in heard = CACurrentMediaTime() } }
+    /// من صفر إلى واحد: كم سببًا عندنا لننتبه الآن
+    private func worry(_ t: Double) -> Float { min(1, (t - heard < 4 ? 0.45 : 0) + (t - moved < 1.2 ? 0.3 : 0) + (t - met < 3 ? 0.4 : 0)) }
+    /// مرة في الثانية: كم نظرنا، وهل نحن منتبهون
+    private func report(_ t: Double) {
+        looks += 1
+        let w = worry(t) >= 0.4
+        guard t - since >= 1 || w != wary else { return }
+        let n = t - since >= 1 ? Int((Double(looks) / (t - since)).rounded()) : nil, c = CACurrentMediaTime() - t
+        if n != nil { looks = 0; since = t }
+        wary = w
+        DispatchQueue.main.async { MainActor.assumeIsolated { let d = Diary.shared; if let n, n < 200 { d.pace = n; d.cost = c }; if d.alert != w { d.alert = w } } }
     }
     private func say(_ l: [Eye.Hit]) {
-        if let s = judge.take(people ? l : l.filter { $0.lens != .person }, at: CACurrentMediaTime()) { tell(s) }
+        let t = CACurrentMediaTime()
+        if l.contains(where: { $0.lens == .person }) { met = t }
+        if let s = judge.take(people ? l : l.filter { $0.lens != .person }, at: t, worry: worry(t)) { tell(s) }
     }
 
     /// صورة مصغّرة للنظرة السريعة، تصنعها شريحة الفيديو نفسها
@@ -241,16 +279,22 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
         private var now = Around()
         private var doubt = -9.0        // آخر مرة رأينا فيها شيئًا غير واضح
         private var last = -9.0         // آخر مرة رأينا فيها آلة تصوير
+        private var hints: [Double] = []      // نظرات ضعيفة متتابعة
         private var came: Double?, left = -9.0, distant = false     // متى جاء الشخص، ومتى رأيناه آخر مرة، وهل هو بعيد
 
         /// يرجع الحال فقط حين يتغير
-        mutating func take(_ all: [Eye.Hit], at t: Double) -> Around? {
+        /// worry: كم ننتبه. من سمع أو رأى حركة يكفيه شك أقل
+        mutating func take(_ all: [Eye.Hit], at t: Double, worry w: Float = 0) -> Around? {
             let was = now, l = all.filter { $0.lens != .person }.sorted { $0.sure > $1.sure }
-            let clear = l.first { $0.sure >= ($0.lens == .phone ? 0.5 : 0.6) }, faint = l.first { $0.sure >= ($0.lens == .phone ? 0.28 : 0.4) }
+            let clear = l.first { $0.sure >= ($0.lens == .phone ? 0.5 : 0.6) - 0.14 * w + Habit.ease($0.lens) }, faint = l.first { $0.sure >= ($0.lens == .phone ? 0.28 : 0.4) - 0.06 * w + Habit.ease($0.lens) }
             // المشكوك فيه يحتاج نظرتين في نصف ثانية. وهو مغطى يكفي الشك ليبقى مغطى
             let again = faint != nil && t - doubt < 0.5
             if faint != nil { doubt = t }
-            if let h = clear ?? (again || now.lens != nil ? faint : nil) {
+            // ثلاث إشارات ضعيفة في أقل من نصف ثانية، ونحن منتبهون: لا ننتظر الرابعة
+            let hint = w >= 0.4 ? l.first { $0.sure >= ($0.lens == .phone ? 0.17 : 0.3) + Habit.ease($0.lens) } : nil
+            hints.removeAll { t - $0 > 0.45 }
+            if hint != nil { hints.append(t) }
+            if let h = clear ?? (again || now.lens != nil ? faint : nil) ?? (hints.count >= 3 ? hint : nil) {
                 last = t
                 if now.lens == nil { now.lens = h.lens }
             } else if t - last > Self.stay { now.lens = nil }
@@ -260,7 +304,7 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
                 left = t
                 if came == nil { came = t; distant = true }
                 if p.contains(where: { !$0.far }) { distant = false }
-                if t - (came ?? t) >= (distant ? 0.6 : 0.25) { now.person = true }
+                if t - (came ?? t) >= (distant ? 0.6 : 0.25) * (w >= 0.4 ? 0.55 : 1) { now.person = true }
             } else if t - left > (now.person ? Self.stay : distant ? 0.8 : 0.2) { came = nil; now.person = false }
             return now == was ? nil : now
         }

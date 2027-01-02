@@ -9,3 +9,4 @@
 "NSMotionUsageDescription" = "用于通过气压判断飞机何时起飞和开始下降，离线跟踪你的航班。";
 "NSAlarmKitUsageDescription" = "让出行闹钟准时叫醒你，即使手机处于静音状态。";
 "NFCReaderUsageDescription" = "用于在你将交通卡靠近手机时识别并为你打开。";
+"NSMicrophoneUsageDescription" = "让守卫在你展示个人文件时知道附近是否有人。不会录音，也不会发送任何声音。";

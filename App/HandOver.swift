@@ -20,13 +20,13 @@ final class HandOver: ObservableObject {
     private(set) var free = false           // وثيقة وصلتك للقراءة: تغلقها بلا بصمة
 
     /// لا يبدأ بلا رمز دخول في الهاتف، وإلا لم يستطع أحد الخروج. guest: الهاتف في يد غيرك
-    func start(_ l: [UIImage], file: URL, at page: Int = 0, veiled: Bool, guest: Bool) -> Bool {
+    func start(_ l: [UIImage], file: URL, at page: Int = 0, veiled: Bool, guest: Bool, watched: Bool = true) -> Bool {
         guard !on, !l.isEmpty, FaceGate.ready else { return false }
         pages = l
         first = min(max(0, page), l.count - 1)
         self.veiled = veiled
         Lookout.shared.guest = guest
-        Task { await Lookout.shared.start(ask: true) }
+        if watched { Task { await Lookout.shared.start(ask: true) } }
         show()
         shine(true)
         // صفحات أدق، فمن يقرأ الرقم يكبّرها

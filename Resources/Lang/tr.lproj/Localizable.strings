@@ -1606,3 +1606,15 @@
 "أنت هنا الآن" = "Şu an buradasınız";
 "اضغط مطوّلًا لتغييره" = "Değiştirmek için basılı tutun";
 "لا رحلة قريبة" = "Yakında sefer yok";
+"الحارس منتبه" = "Bekçi tetikte";
+"الحارس يراقب" = "Bekçi izliyor";
+"نظرة في الثانية" = "saniyede bakış";
+"ميلي ثانية للنظرة" = "bakış başına ms";
+"لم يغطِّ شيئًا بعد" = "Henüz bir şey kapatmadı";
+"سمحت له" = "izin verdiniz";
+"ليس صحيحًا" = "Doğru değil";
+"قل له «ليس صحيحًا» حين يخطئ، فيتعلم على هاتفك. لا يحفظ صورة ولا صوتًا، ولا يرسل شيئًا." = "Yanıldığında «Doğru değil» deyin, telefonunuzda öğrenir. Görüntü veya ses saklamaz, hiçbir şey göndermez.";
+"امسح السجل" = "Günlüğü temizle";
+"سجل الحارس" = "Bekçi günlüğü";
+"انتبه أكثر إذا سمعت أحدًا قريبًا" = "Yakında birini duyunca daha dikkatli olsun";
+"والميكروفون ينتبه إلى كلام أو خطوات أو باب قريب، ولا يسجّل شيئًا." = "Mikrofon yakındaki konuşmayı, ayak sesini veya kapıyı fark eder, hiçbir şey kaydetmez.";

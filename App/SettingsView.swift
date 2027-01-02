@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage(Door.slot) private var minutes = 15
     @AppStorage(Lookout.slot) private var lookout = true
     @AppStorage(Lookout.people) private var peek = true
+    @AppStorage(Ear.slot) private var hears = true
     @AppStorage(Foley.slot) private var foley = true
     @AppStorage(Gilded.slot) private var gilded = true
     @State private var exporting = false
@@ -155,8 +156,13 @@ struct SettingsView: View {
                 rule
                 Toggle(isOn: $peek) { HStack(spacing: 13) { PortalBadge(icon: "eye"); Text(L("نبّهني إذا نظر شخص معي")) } }
                     .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("peek")
+                rule
+                Toggle(isOn: $hears) { HStack(spacing: 13) { PortalBadge(icon: "ear"); Text(L("انتبه أكثر إذا سمعت أحدًا قريبًا")) } }
+                    .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("ear")
+                rule
+                NavigationLink { GuardPage() } label: { PortalRow(icon: "list.bullet.rectangle", title: L("سجل الحارس")) { PortalMore() } }.accessibilityIdentifier("guard-log")
             }
-        } note: { lookout && Lookout.blocked ? L("اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك.") : L("الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا أو شخص ينظر معك، ولا تحفظ صورة.") }
+        } note: { lookout && Lookout.blocked ? L("اسمح لخزنة بالكاميرا من إعدادات الهاتف، وإلا فلن ترى من يصوّرك.") : L("الكاميرا الأمامية تعمل فقط ووثيقة مقفلة مفتوحة أمامك. تبحث عن هاتف أو كاميرا أو شخص ينظر معك، ولا تحفظ صورة.") + (hears ? " " + L("والميكروفون ينتبه إلى كلام أو خطوات أو باب قريب، ولا يسجّل شيئًا.") : "") }
     }
     private var habits: some View {
         group {

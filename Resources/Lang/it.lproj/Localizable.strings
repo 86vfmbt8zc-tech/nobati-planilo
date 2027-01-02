@@ -1606,3 +1606,15 @@
 "أنت هنا الآن" = "Sei qui";
 "اضغط مطوّلًا لتغييره" = "Tieni premuto per cambiarlo";
 "لا رحلة قريبة" = "Nessuna corsa a breve";
+"الحارس منتبه" = "Guardiano all'erta";
+"الحارس يراقب" = "Il guardiano osserva";
+"نظرة في الثانية" = "sguardi al secondo";
+"ميلي ثانية للنظرة" = "ms per sguardo";
+"لم يغطِّ شيئًا بعد" = "Ancora nulla coperto";
+"سمحت له" = "l'hai permesso";
+"ليس صحيحًا" = "Non è giusto";
+"قل له «ليس صحيحًا» حين يخطئ، فيتعلم على هاتفك. لا يحفظ صورة ولا صوتًا، ولا يرسل شيئًا." = "Digli «Non è giusto» quando sbaglia e impara sul tuo telefono. Non conserva immagini né suoni e non invia nulla.";
+"امسح السجل" = "Cancella il registro";
+"سجل الحارس" = "Registro del guardiano";
+"انتبه أكثر إذا سمعت أحدًا قريبًا" = "Attento di più se sente qualcuno vicino";
+"والميكروفون ينتبه إلى كلام أو خطوات أو باب قريب، ولا يسجّل شيئًا." = "Il microfono nota voci, passi o una porta vicina e non registra nulla.";

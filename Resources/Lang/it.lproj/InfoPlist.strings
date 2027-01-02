@@ -9,3 +9,4 @@
 "NSMotionUsageDescription" = "Per capire dalla pressione dell’aria quando l’aereo decolla e inizia a scendere, e seguire il volo senza internet.";
 "NSAlarmKitUsageDescription" = "Perché la sveglia di viaggio suoni in orario, anche con il telefono silenzioso.";
 "NFCReaderUsageDescription" = "Per riconoscere la tua tessera dei trasporti quando la avvicini al telefono, e aprirla.";
+"NSMicrophoneUsageDescription" = "Così il guardiano sa se c’è qualcuno vicino mentre mostri un documento personale. Nessun suono viene registrato o inviato.";

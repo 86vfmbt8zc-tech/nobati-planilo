@@ -54,6 +54,7 @@ import SwiftUI
     }
     /// أي شيء آخر قد يبدّل نوع الجلسة، فنعيدها في كل مرة إلى النوع الذي يكتمه الهاتف
     private static func obey() {
+        guard !Ear.on else { return }
         let s = AVAudioSession.sharedInstance()
         if s.category != .ambient { try? s.setCategory(.ambient) }
     }

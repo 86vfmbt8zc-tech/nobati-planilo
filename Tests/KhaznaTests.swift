@@ -193,6 +193,39 @@ final class KhaznaTests: XCTestCase {
         XCTAssertNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 22))
         XCTAssertNotNil(j.take([Eye.Hit(lens: .phone, sure: 0.3)], at: 22.03))
         XCTAssertNotNil(Bundle.main.url(forResource: "Phones", withExtension: "mlmodelc"))
+        // منتبه: إشارة أضعف تكفي، وثلاث خافتة في أقل من نصف ثانية تكفي. وغير منتبه: لا تكفي أبدًا
+        var k = Watch.Judge()
+        for i in 0..<20 { XCTAssertNil(k.take([Eye.Hit(lens: .phone, sure: 0.2)], at: Double(i) * 0.03)) }
+        k = Watch.Judge()
+        XCTAssertEqual(k.take([Eye.Hit(lens: .phone, sure: 0.45)], at: 0, worry: 0.6)?.lens, .phone)
+        k = Watch.Judge()
+        XCTAssertNil(k.take([Eye.Hit(lens: .phone, sure: 0.2)], at: 0, worry: 0.45))
+        XCTAssertNil(k.take([Eye.Hit(lens: .phone, sure: 0.2)], at: 0.03, worry: 0.45))
+        XCTAssertEqual(k.take([Eye.Hit(lens: .phone, sure: 0.2)], at: 0.06, worry: 0.45)?.lens, .phone)
+        // هاتف يرتفع في زاوية الصورة ويدك تهتز: نعرف أين، ولا تخدعنا الهزة وحدها ولا وجهك
+        let w = Stir.w, h = Stir.h
+        func scene(_ dx: Int, _ dy: Int, _ box: (Int, Int)?) -> [Float] {
+            (0..<(w * h)).map { i in
+                let x = i % w, y = i / w
+                if let (a, b) = box, (a..<(a + 9)).contains(x), (b..<(b + 11)).contains(y) { return 2.2 }
+                return Float(sin(Double(x + dx) * 0.9) + cos(Double(y + dy) * 0.7)) * 0.7
+            }
+        }
+        var m = Stir()
+        XCTAssertNil(m.feel(scene(0, 0, nil), me: nil, at: 0))
+        XCTAssertNil(m.feel(scene(2, 1, nil), me: nil, at: 0.1))
+        let z = m.feel(scene(1, 1, (22, 8)), me: nil, at: 0.2)
+        XCTAssertNotNil(z)
+        if let z { XCTAssertTrue(z.contains(CGPoint(x: 26.0 / Double(w), y: 1 - 13.0 / Double(h)))) }
+        XCTAssertNil(m.feel(scene(1, 1, (8, 8)), me: CGRect(x: 0.1, y: 0.5, width: 0.75, height: 0.4), at: 0.3))
+        var t = Doc(kind: .ticket, holder: "سليم المثال")
+        t.sensitive = true
+        XCTAssertFalse(t.guarded)
+        XCTAssertTrue(Doc(kind: .passport, holder: "سليم المثال").guarded)
+        Habit.wrong(.camera); XCTAssertGreaterThan(Habit.ease(.camera), 0.03)
+        for _ in 0..<20 { Habit.wrong(.camera) }
+        XCTAssertLessThanOrEqual(Habit.ease(.camera), Float(Habit.most) + 0.001)
+        UserDefaults.standard.removeObject(forKey: "guard-camera")
         XCTAssertTrue(Shield.works)
     }
 
