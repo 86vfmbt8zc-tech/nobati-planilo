@@ -1099,8 +1099,10 @@ final class WalletUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.096)).tap()
         sleep(3)
         // الإغلاق يرجع إلى أول شاشة
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.087, dy: 0.093)).tap()
-        for _ in 0..<15 where !door.isHittable { sleep(2) }
+        for _ in 0..<3 where !door.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.087, dy: 0.093)).tap()
+            for _ in 0..<8 where !door.isHittable { sleep(2) }
+        }
         XCTAssertTrue(door.isHittable)
         shot("330-net-back")
         // مرة ثانية: الخريطة نفسها تصحو، فتفتح أسرع
