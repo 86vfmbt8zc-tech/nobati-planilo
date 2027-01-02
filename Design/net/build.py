@@ -58,7 +58,7 @@ def snap(P, k):
 k = K0; rail = set(k[k.route_short_name == 'REG'].shape_id)
 ways, index = [], {}
 for s, g in sh.sort_values(['shape_id', 'q']).groupby('shape_id'):
-    P = np.column_stack([g.shape_pt_lon.astype(float) * KX, g.shape_pt_lat.astype(float) * KY]); P = P[np.r_[True, np.hypot(*np.diff(P, axis=0).T) > .5]]; P = snap(P, int(s in rail)); xx, zz = P[:, 0] - LO0 * KX, LA0 * KY - P[:, 1]; out = (xx < -8200) | (xx > 46500) | (zz < -10300) | (zz > 5500); P = simple(P, .35) if not out.any() else np.vstack([q for a, b in zip(np.r_[0, np.flatnonzero(np.diff(out.astype(int))) + 1], np.r_[np.flatnonzero(np.diff(out.astype(int))) + 1, len(out)]) for q in [simple(P[a:b], 9. if out[a] else .35)]]) # خارج الخريطة يكفي شكل الطريق
+    P = np.column_stack([g.shape_pt_lon.astype(float) * KX, g.shape_pt_lat.astype(float) * KY]); P = P[np.r_[True, np.hypot(*np.diff(P, axis=0).T) > .5]]; P = snap(P, int(s in rail)); xx, zz = P[:, 0] - LO0 * KX, LA0 * KY - P[:, 1]; out = ((xx < -8200) | (xx > 46500) | (zz < -10300) | (zz > 5500)) & ((xx < -10200) | (xx > 4200) | (zz < 3500) | (zz > 16600)); P = simple(P, .35) if not out.any() else np.vstack([q for a, b in zip(np.r_[0, np.flatnonzero(np.diff(out.astype(int))) + 1], np.r_[np.flatnonzero(np.diff(out.astype(int))) + 1, len(out)]) for q in [simple(P[a:b], 9. if out[a] else .35)]]) # خارج الخريطة يكفي شكل الطريق
     key = tuple(np.round(P).astype(int).ravel())
     if key not in index: index[key] = len(ways); ways.append(P)
     index[s] = index[key]

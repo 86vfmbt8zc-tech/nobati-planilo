@@ -51,6 +51,8 @@ struct NetMap: View {
         guard p.utf8.count < 60_000, let d = p.data(using: .utf8), (try? JSONSerialization.jsonObject(with: d)) is [String: Any] else { return }
         UserDefaults.standard.set(p, forKey: "net.prefs")
     }
+    /// لباس الأزرار والبطاقات الذي اخترته
+    static var gown: String { (UserDefaults.standard.string(forKey: "net.prefs")?.data(using: .utf8)).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }?["gown"] as? String ?? "none" }
     static var kept: String {
         guard let d = UserDefaults.standard.string(forKey: "net.prefs")?.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let j = try? JSONSerialization.data(withJSONObject: o) else { return "{}" }
         return String(decoding: j, as: UTF8.self).replacingOccurrences(of: "\u{2028}", with: "").replacingOccurrences(of: "\u{2029}", with: "")
@@ -580,6 +582,15 @@ final class NetDesk: NSObject, WKURLSchemeHandler {
 
 /// صفحات الويب تقف عند ٦٠ إطارًا حتى على شاشة ١٢٠. نرفع هذا الحد حيث يسمح النظام، وإلا بقي كما هو
 @MainActor enum NetPace {
+    /// زجاج النظام نفسه داخل الصفحة، من iOS 26. وإن لم يعرفه النظام بقي الزجاج المرسوم في الصفحة
+    @discardableResult static func glass(_ p: WKPreferences) -> Bool {
+        let set = NSSelectorFromString("_setUseSystemAppearance:")
+        guard #available(iOS 26.0, *), p.responds(to: set), let m = p.method(for: set) else { return false }
+        typealias Switch = @convention(c) (NSObject, Selector, ObjCBool) -> Void
+        unsafeBitCast(m, to: Switch.self)(p, set, true)
+        return true
+    }
+
     @discardableResult static func quick(_ p: WKPreferences) -> Bool {
         let all = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:"), key = NSSelectorFromString("key")
         guard WKPreferences.responds(to: all), p.responds(to: set),
@@ -666,17 +677,20 @@ private struct NetWeb: UIViewRepresentable {
         }
         return Self.build(h)
     }
+    /// انفرجت المقدمة: الكاميرا تبدأ نزولها
+    static func enter() { Kept.view?.evaluateJavaScript("window.Net&&Net.enter()") }
     private static func build(_ h: Hand) -> WKWebView {
         Kept.drop()
         _ = Kept.ear_
         let c = WKWebViewConfiguration(), tongue = Lingo.code + "\(phoneUsesArabicDigits)", ear = Weak(h)
         c.websiteDataStore = .nonPersistent()
         if UIScreen.main.maximumFramesPerSecond > 60 { NetPace.quick(c.preferences) }
+        NetPace.glass(c.preferences)
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         c.userContentController.add(ear, name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59, near = NetPlace.last.map { ",spot:[\($0.latitude),\($0.longitude)]" } ?? ""
         let clock = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "", words = (try? JSONEncoder().encode(NetMap.words)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),lang:'\(Lingo.locale.identifier.replacingOccurrences(of: "_", with: "-"))',arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),lang:'\(Lingo.locale.identifier.replacingOccurrences(of: "_", with: "-"))',arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,gate:true,prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let v = WKWebView(frame: .zero, configuration: c), night = UIColor(red: 16 / 255, green: 26 / 255, blue: 38 / 255, alpha: 1)
         v.isOpaque = false; v.backgroundColor = night; v.scrollView.backgroundColor = night
         v.scrollView.isScrollEnabled = false; v.scrollView.contentInsetAdjustmentBehavior = .never
@@ -723,6 +737,7 @@ private struct NetWeb: UIViewRepresentable {
         }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             guard let o = m.body as? [String: Any] else { return }
+            if let n = o["stage"] as? Int { NetLoad.shared.stage(n) }
             if o["ready"] != nil { up = true; if let w = warmed { warmed = nil; w() } else { parent.ready = true; tell() } }
             parent.said(o)
         }
@@ -821,7 +836,7 @@ struct NetDoor: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("door-net")
-        .fullScreenCover(isPresented: $open) { Grow(from: spot, patience: 30, alive: true, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
+        .fullScreenCover(isPresented: $open) { NetGate(from: spot, done: { open = false }) { art }.presentationBackground(.clear) }
         // والمربع أمامك: الخريطة تجهز خلف الشاشة، فتفتح حيّة من أول لحظة
         .task(id: scene) { guard scene == .active, !open else { return }; try? await Task.sleep(for: .seconds(1.6)); if !Task.isCancelled, !open { NetWeb.warm() } }
     }

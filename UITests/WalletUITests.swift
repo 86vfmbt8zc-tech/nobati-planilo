@@ -1078,7 +1078,7 @@ final class WalletUITests: XCTestCase {
             if i == 0 { shot("300-net-home") }
             for _ in 0..<5 where !app.webViews.firstMatch.exists { door.tap(); _ = app.webViews.firstMatch.waitForExistence(timeout: 9) }
             XCTAssertTrue(app.webViews.firstMatch.exists)
-            if i == 0 { for k in 0..<4 { sleep(5); shot("302-net-open\(k)") } }
+            if i == 0 { for k in 0..<4 { sleep(k == 0 ? 0 : 4); shot("302-net-open\(k)") } }
             sleep(i == 0 ? 30 : 44)
             shot("31\(i)-net-" + s.prefix(while: { $0 != "@" }))
             sleep(4)

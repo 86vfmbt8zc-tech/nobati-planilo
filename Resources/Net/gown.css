@@ -11,7 +11,7 @@
 body[data-gown]{--kf:"K",-apple-system,system-ui,sans-serif}
 [data-gown] h2,[data-gown] #ct,[data-gown] #search>span:nth-of-type(2),[data-gown] #wd{font-family:var(--kf);font-weight:400}
 [data-gown] h2{font-size:27px}[data-gown] #ct{font-size:31px}[data-gown] #search>span:nth-of-type(2){font-size:25px}[data-gown] #wd{font-size:27px}
-[data-gown] .glass{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-gown] .glass{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none} /* زجاج النظام للشكل العادي وحده: في أول الصفحة net.html */
 [data-gown] #dock,[data-gown] .sheet,[data-gown] #mini,[data-gown] #toast,[data-gown] #cams,[data-gown] #sky{isolation:isolate}
 [data-gown] #dock::before,[data-gown] .sheet::before,[data-gown] #mini::before,[data-gown] #toast::before,[data-gown] #cams::before,[data-gown] #sky::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none}
 [data-gown] #dock{overflow:visible}[data-gown] #rl{border-radius:0 0 24px 24px}

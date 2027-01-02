@@ -21,7 +21,7 @@ final class KhaznaTests: XCTestCase {
     /// بطاقة المواصلات: غلافها، وقراءتها من صورتها، وشريحتها، وصفحتها المرسومة
     /// الخريطة: ملفاتها كلها في التطبيق، وكلماتها مترجمة
     @MainActor func testNet() throws {
-        for (n, e, least) in [("net", "html", 9_000), ("net", "js", 500_000), ("lines", "json", 400_000), ("town", "bin", 12_000_000), ("relief", "bin", 6_000_000), ("relief2", "bin", 900_000), ("snowwork", "js", 9_000), ("tile", "js", 200), ("photo", "bin", 4_000_000), ("plain", "bin", 3_000_000), ("places", "json", 40_000)] {
+        for (n, e, least) in [("net", "html", 9_000), ("net", "js", 500_000), ("lines", "json", 400_000), ("town", "bin", 12_000_000), ("relief", "bin", 6_000_000), ("relief2", "bin", 900_000), ("snowwork", "js", 9_000), ("tile", "js", 200), ("gown", "css", 9_000), ("photo", "bin", 4_000_000), ("plain", "bin", 3_000_000), ("places", "json", 40_000)] {
             let u = try XCTUnwrap(Bundle.main.url(forResource: n, withExtension: e), n)
             XCTAssertGreaterThan(try Data(contentsOf: u).count, least, n)
         }
@@ -36,6 +36,7 @@ final class KhaznaTests: XCTestCase {
     @MainActor func testNetThreads() throws {
         let c = WKWebViewConfiguration()
         XCTAssertTrue(NetPace.quick(c.preferences))
+        if #available(iOS 26.0, *) { XCTAssertTrue(NetPace.glass(c.preferences)) }
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 200, height: 300), configuration: c)
         v.load(URLRequest(url: URL(string: NetDesk.name + "://app/gown.css")!))
@@ -46,7 +47,7 @@ final class KhaznaTests: XCTestCase {
         v.callAsyncJavaScript("""
         const a = await new Promise(g => { const w = new Worker('tile.js'); w.onerror = e => g('bad ' + (e.message || '')); w.onmessage = ({ data: d }) => 'hi' in d ? w.postMessage({ id: 1, u: new URL('gown-ice.webp', location.href).href }) : g(d.im ? 'im' : 'none'); w.postMessage({}); setTimeout(() => g('slow'), 15000) });
         const b = await new Promise(g => { const w = new Worker('snowwork.js'); w.onerror = e => g('bad ' + (e.message || '')); setTimeout(() => g('up'), 2500) });
-        return a + ' ' + b
+        return a + ' ' + b + ' ' + CSS.supports('-apple-visual-effect', '-apple-system-glass-material')
         """, arguments: [:], in: nil, in: .page) { r in
             switch r {
             case .success(let x): said = x as? String ?? "nil"
@@ -55,7 +56,7 @@ final class KhaznaTests: XCTestCase {
             end.fulfill()
         }
         wait(for: [end], timeout: 40)
-        XCTAssertEqual(said, "im up")
+        if #available(iOS 26.0, *) { XCTAssertEqual(said, "im up true") } else { XCTAssertEqual(said, "im up false") }
     }
     @MainActor func testTransit() throws {
         var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000")

@@ -71,6 +71,29 @@ button,.place{transition:transform .45s var(--sp),background-color .2s}button:ac
 .safe{display:flex;gap:12px;align-items:flex-start;font-size:16px;line-height:1.55;color:rgb(var(--i)/.7);margin:14px 0 18px}.safe svg{width:25px;height:25px;flex:none;margin-top:1px;color:var(--ok)}
 body:not(.up) #close,body:not(.up) #side,body:not(.up) #sky{opacity:0}body:not(.up) #close,body:not(.up) #sky{transform:scale(.6)}body:not(.up) #dock{transform:translateY(calc(100% + 50px))}
 @media (prefers-reduced-motion:reduce){.sheet,#dock,#mini,#side,button{transition-duration:.01s!important}#live i,.me s,.pin i,.av i,.st i{animation:none}}
+/* ————— العادي: زجاج سائل. زجاج النظام نفسه حيث يعرفه، وإلا زجاج مرسوم: شفاف، وحافته تلتقط الضوء */
+body:not([data-gown]){--g:rgb(var(--p)/.42);--rim:inset 0 0 0 .5px rgb(255 255 255/.28),inset 1.2px 1.6px 1.2px -1px rgb(255 255 255/.95),inset -1.2px -1.6px 1.2px -1px rgb(255 255 255/.6),inset 0 14px 22px -18px rgb(255 255 255/.75),inset 0 -12px 20px -18px rgb(255 255 255/.4)}
+body:not([data-gown]) .glass{background:var(--g);-webkit-backdrop-filter:blur(11px) saturate(1.9) brightness(1.04);backdrop-filter:blur(11px) saturate(1.9) brightness(1.04);box-shadow:var(--rim),0 8px 30px rgb(0 0 0/.24)}
+body:not([data-gown]) .round,body:not([data-gown]) #sky{--g:rgb(var(--p)/.26)}body:not([data-gown]) #pick{--g:rgb(var(--p)/.66)}
+@supports (-apple-visual-effect:-apple-system-glass-material){
+body:not([data-gown]) .glass{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;-apple-visual-effect:-apple-system-glass-material}
+body:not([data-gown]) .sheet,body:not([data-gown]) #dock{background:rgb(var(--p)/.22)}body:not([data-gown]) #pick{background:rgb(var(--p)/.5)}}
+/* كل ما في البطاقة حبّات: دائرية الأطراف، تضيء من فوق */
+body:not([data-gown]) .sheet,body:not([data-gown]) #dock{border-radius:42px}body:not([data-gown]) #mini{border-radius:36px}
+body:not([data-gown]) .round,body:not([data-gown]) #sky{height:52px}body:not([data-gown]) .round{width:52px;border-radius:26px}body:not([data-gown]) #sky{border-radius:26px}
+body:not([data-gown]) :where(.btn,.x,.pill,.reach,.box,.seg,.facts div,.veh.me_),body:not([data-gown]) #two button,body:not([data-gown]) #q{background:rgb(var(--i)/.1);box-shadow:inset 0 .5px 0 rgb(255 255 255/.5),inset 0 0 0 .5px rgb(255 255 255/.16)}
+body:not([data-gown]) :is(.btn,.pill,.seg,.seg button,.num,.b),body:not([data-gown]) #q{border-radius:999px}body:not([data-gown]) :is(.reach,.facts div),body:not([data-gown]) #two button{border-radius:26px}body:not([data-gown]) #two .pic{border-radius:18px}body:not([data-gown]) .b.sel{border-radius:999px}
+body:not([data-gown]) :is(.act,.show_),body:not([data-gown]) #rideb:not(.going){background:linear-gradient(rgb(255 255 255/.26),rgb(255 255 255/0) 52%) var(--act);background-blend-mode:screen;box-shadow:inset 0 1px 1px rgb(255 255 255/.75),inset 0 -1px 1px rgb(255 255 255/.25),0 6px 18px color-mix(in srgb,var(--act) 42%,transparent)}
+body:not([data-gown]) .pill.on,body:not([data-gown]) .seg .on{background:rgb(var(--i)/.9);color:rgb(var(--p));box-shadow:inset 0 1px 1px rgb(255 255 255/.5),0 3px 10px rgb(0 0 0/.2)}
+/* ما على الخريطة من الزجاج نفسه، بلا ضباب: عشرات الشارات لا تثقلها */
+body:not([data-gown]) .b,body:not([data-gown]) .av{box-shadow:inset 0 1px 1px rgb(255 255 255/.8),inset 0 -1px 1px rgb(255 255 255/.3),0 0 0 1.5px rgb(255 255 255/.85),0 5px 14px rgb(0 0 0/.34)}body:not([data-gown]) .num{box-shadow:inset 0 1px 1px rgb(255 255 255/.7),inset 0 -1px 1px rgb(255 255 255/.22)}
+body:not([data-gown]) .st span{background:linear-gradient(rgb(255 255 255/.94),rgb(238 245 255/.8));border-radius:999px;padding:4px 11px;box-shadow:inset 0 1px 1px #fff,0 0 0 .5px rgb(13 20 36/.12),0 4px 12px rgb(0 0 0/.24)}
+body:not([data-gown]) .pin i{box-shadow:inset 0 1px 1px rgb(255 255 255/.75),0 0 0 1.5px rgb(255 255 255/.92),0 3px 9px rgb(0 0 0/.34)}
+/* الزجاج يكبر تحت الإصبع ويضيء، ثم يرجع كقطرة */
+body:not([data-gown]) .round,body:not([data-gown]) #sky{transition:opacity .3s,transform .6s var(--pop),bottom .46s var(--sp),filter .4s}body:not([data-gown]) .round:active,body:not([data-gown]) #sky:active{transform:scale(1.16);filter:brightness(1.18);transition:transform .16s ease-out,filter .1s}
+body:not([data-gown]) :is(.btn,.pill,.x,#two button,.reach):active{transform:scale(1.035);filter:brightness(1.14);transition:transform .14s ease-out,filter .1s}
+@media (prefers-reduced-transparency:reduce){body:not([data-gown]) .glass{background:rgb(var(--p)/.96);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast:more){body:not([data-gown]) .glass{background:rgb(var(--p)/.97)!important;box-shadow:0 0 0 1.5px rgb(var(--i)/.5)}}
 </style><link rel="stylesheet" href="gown.css"></head><body><div id="gl"></div><div id="mist"><i></i><i></i><i></i><i></i></div><div id="tags" aria-hidden="true"></div><div id="veil"></div>
 <button id="sky" class="glass none" aria-label="الطقس"><i></i><span></span></button>
 <button id="close" class="glass round" aria-label="أغلق"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 4l10 10M14 4L4 14"/></svg></button>
