@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.124",
-   "date": "2027-01-02T05:07:31Z",
-   "size": 106473872,
-   "sha256": "5ad854e0f5d5cc1c4b7e09ae7cf92215dbe5a3469f1e7078b01b62d1021011f4",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-124/Khazna.ipa",
+   "version": "1.127",
+   "date": "2027-01-02T06:56:51Z",
+   "size": 137083319,
+   "sha256": "fba8be91800bde7b3d785a59943c31deeffcdedf5ceaaa51fd24a8068aaae285",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-127/Khazna.ipa",
    "notes": {
-    "ar": "الخريطة تفتح والشمال إلى أعلى مع بوصلة، ودخول جديد من فوق السحاب، والقطار في مكانه الصحيح، ولا مركبة تدخل في أخرى، وبصمة الوجه مرة كل ربع ساعة، والستار يبقى أطول"
+    "ar": "الوادي كله إلى ميرانو: مبانٍ بأسقفها الحقيقية، وأرض وثلج بالتفصيل، وكم نزل وكم ذاب بالساعة"
    }
   },
   {
