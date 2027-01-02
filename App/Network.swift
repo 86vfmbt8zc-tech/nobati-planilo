@@ -478,8 +478,8 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 private final class NetDesk: NSObject, WKURLSchemeHandler {
     static let name = "khazna-net"
     static let home = URL(string: name + "://app/net.html")!
-    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.bin", "relief.bin", "photo.bin", "plain.bin", "places.json", "gown.css"]
-        .union(["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"].map { "gown-\($0).webp" })
+    private static let own = Set(["net.html", "net.js", "lines.json", "town.bin", "relief.bin", "photo.bin", "plain.bin", "places.json", "gown.css"]
+        + ["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"].map { "gown-\($0).webp" })
     /// مواقع المروحيات من بثّ مفتوح، بلا مكانك: مركز الوادي وحده
     private static let air = ["https://api.adsb.lol/v2/point/46.65/10.65/30", "https://opendata.adsb.fi/api/v2/lat/46.65/lon/10.65/dist/30"].compactMap { URL(string: $0) }
     private static let fresh: URLSession = {
