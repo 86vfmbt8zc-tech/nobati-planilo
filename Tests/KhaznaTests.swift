@@ -28,6 +28,8 @@ final class KhaznaTests: XCTestCase {
         XCTAssertGreaterThan((j["trips"] as? [Any])?.count ?? 0, 300)
         for n in ["NetDoor", "RideBus", "RideTrain"] { XCTAssertNotNil(UIImage(named: n), n) }
         XCTAssertGreaterThan(NetMap.words.count, 60)
+        for g in ["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"] { XCTAssertNotNil(UIImage(contentsOfFile: try XCTUnwrap(Bundle.main.path(forResource: "gown-\(g)", ofType: "webp"), g)), g) }
+        for g in ["wax", "gold", "dot", "paper", "board", "ice"] { for k in ["tap", "sel", "open", "done"] { XCTAssertNotNil(Bundle.main.url(forResource: "gown-\(g)-\(k)", withExtension: "m4a"), g + k) } }
     }
     @MainActor func testTransit() throws {
         var d = Doc(kind: .transit, holder: "سليم المثال", number: "0000 0000")

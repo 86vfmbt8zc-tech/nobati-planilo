@@ -1,11 +1,12 @@
 import ActivityKit
+import AVFoundation
 import CoreLocation
 import SafariServices
 import SwiftUI
 import UserNotifications
 import WebKit
 
-/// الحافلات والقطارات كما هي الآن، على مجسّم للوادي من براتو وماليس إلى سيلاندرو.
+/// الحافلات والقطارات كما هي الآن، على مجسّم للوادي من ماليس وبراتو إلى ميرانو.
 /// الجدول من شركة النقل (رخصة حرة)، ومواقع الحافلات من بثّها المباشر، والصور الجوية من مقاطعة بولزانو، والشوارع والبنايات من خريطة الشارع المفتوحة
 struct NetMap: View {
     @Environment(\.dismiss) private var dismiss
@@ -32,7 +33,7 @@ struct NetMap: View {
     }
 
     private func hear(_ o: [String: Any]) {
-        if let t = o["tap"] { NetTouch.play(t as? String) }
+        if let t = o["tap"] { NetTouch.play(t as? String); if let g = o["gown"] as? String { NetVoice.play(g, t as? String) } }
         if o["close"] != nil {
             if let shot = o["shot"] as? String { NetShot.shared.take(shot) }
             if let leave { leave() } else { dismiss() }
@@ -297,6 +298,24 @@ struct NetMap: View {
             "متأخرة %@ دقائق": L("متأخرة %@ دقائق"),
         "أمس": L("أمس"),
         "بين %@": L("بين %@"),
+        "المنزل": L("المنزل"),
+        "العمل": L("العمل"),
+        "أين منزلك؟": L("أين منزلك؟"),
+        "أين عملك؟": L("أين عملك؟"),
+        "اختره مرة واحدة": L("اختره مرة واحدة"),
+        "أنت هنا الآن": L("أنت هنا الآن"),
+        "اضغط مطوّلًا لتغييره": L("اضغط مطوّلًا لتغييره"),
+        "لا رحلة قريبة": L("لا رحلة قريبة"),
+        "شكل الأزرار والبطاقات": L("شكل الأزرار والبطاقات"),
+        "الخريطة": L("الخريطة"),
+        "صوت اللمس": L("صوت اللمس"),
+        "العادي": L("العادي"),
+        "الشمع": L("الشمع"),
+        "الكنوز": L("الكنوز"),
+        "النقطة الحية": L("النقطة الحية"),
+        "الورق المقصوص": L("الورق المقصوص"),
+        "لوحة المحطة": L("لوحة المحطة"),
+        "الجليد": L("الجليد"),
         "ثلج قليل": L("ثلج قليل"),
         "ثلج كثير": L("ثلج كثير"),
         "ذاب": L("ذاب"),
@@ -459,7 +478,8 @@ final class NetPlace: NSObject, ObservableObject, CLLocationManagerDelegate {
 private final class NetDesk: NSObject, WKURLSchemeHandler {
     static let name = "khazna-net"
     static let home = URL(string: name + "://app/net.html")!
-    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.bin", "relief.bin", "photo.bin", "plain.bin", "places.json"]
+    private static let own: Set<String> = ["net.html", "net.js", "lines.json", "town.bin", "relief.bin", "photo.bin", "plain.bin", "places.json", "gown.css"]
+        .union(["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"].map { "gown-\($0).webp" })
     /// مواقع المروحيات من بثّ مفتوح، بلا مكانك: مركز الوادي وحده
     private static let air = ["https://api.adsb.lol/v2/point/46.65/10.65/30", "https://opendata.adsb.fi/api/v2/lat/46.65/lon/10.65/dist/30"].compactMap { URL(string: $0) }
     private static let fresh: URLSession = {
@@ -524,7 +544,7 @@ private final class NetDesk: NSObject, WKURLSchemeHandler {
         }
         guard let f = p.first, p.count == 1, Self.own.contains(f) else { give(t, u, nil, "text/plain"); return }
         let d = Bundle.main.url(forResource: (f as NSString).deletingPathExtension, withExtension: (f as NSString).pathExtension).flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
-        let kinds = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json"]
+        let kinds = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json", "css": "text/css; charset=utf-8", "webp": "image/webp"]
         give(t, u, d, kinds[(f as NSString).pathExtension] ?? "application/octet-stream")
     }
     func webView(_ v: WKWebView, stop t: WKURLSchemeTask) { jobs.removeValue(forKey: ObjectIdentifier(t as AnyObject))?.cancel() }
@@ -595,6 +615,7 @@ private struct NetWeb: UIViewRepresentable {
             v.accessibilityElementsHidden = false
             ear.to = h
             v.navigationDelegate = h
+            v.uiDelegate = h
             h.view = v
             return v
         }
@@ -602,6 +623,7 @@ private struct NetWeb: UIViewRepresentable {
             Kept.nap?.cancel()
             ear.to = h
             v.navigationDelegate = h
+            v.uiDelegate = h
             h.view = v
             v.isUserInteractionEnabled = true
             v.accessibilityElementsHidden = false
@@ -624,6 +646,7 @@ private struct NetWeb: UIViewRepresentable {
         v.isOpaque = false; v.backgroundColor = night; v.scrollView.backgroundColor = night
         v.scrollView.isScrollEnabled = false; v.scrollView.contentInsetAdjustmentBehavior = .never
         v.navigationDelegate = h
+            v.uiDelegate = h
         h.view = v
         v.load(URLRequest(url: NetDesk.home))
         Kept.view = v
@@ -646,7 +669,7 @@ private struct NetWeb: UIViewRepresentable {
     }
 
     @MainActor
-    final class Hand: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    final class Hand: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var parent: NetWeb
         weak var view: WKWebView?
         private var up = false
@@ -668,6 +691,8 @@ private struct NetWeb: UIViewRepresentable {
             if o["ready"] != nil { up = true; if let w = warmed { warmed = nil; w() } else { parent.ready = true; tell() } }
             parent.said(o)
         }
+        /// إمالة الهاتف تلمّع الذهب والجليد وتحرّك طبقات الورق. لا تخرج من الصفحة
+        func webView(_ v: WKWebView, requestDeviceOrientationAndMotionPermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.grant) }
         /// أغلق النظام الصفحة ليوفّر الذاكرة ونحن في الخلفية
         func webViewWebContentProcessDidTerminate(_ v: WKWebView) { if v.superview == nil { Kept.drop(); return }; up = false; told = nil; faced = nil; v.load(URLRequest(url: NetDesk.home)) }
     }
@@ -690,6 +715,27 @@ enum NetTouch {
         case "done": end.notificationOccurred(.success)
         default: light.impactOccurred()
         }
+    }
+}
+
+/// صوت كل شكل من أشكال الخريطة: شمع، وذهب، وقطرة، وورق، ولوحة محطة، وجليد. يسكت مع كتم الهاتف ولا يوقف ما تسمعه
+@MainActor
+enum NetVoice {
+    private static let gowns: Set<String> = ["wax", "gold", "dot", "paper", "board", "ice"]
+    private static var ready: [String: AVAudioPlayer] = [:]
+    static func play(_ g: String, _ k: String?) {
+        guard gowns.contains(g) else { return }
+        let n = switch k { case "sel": "sel"; case "soft", "open": "open"; case "done": "done"; case "rigid": "sel"; default: "tap" }
+        let f = "gown-\(g)-\(n)"
+        if ready[f] == nil {
+            if ready.keys.first(where: { !$0.hasPrefix("gown-\(g)-") }) != nil { ready = [:] }
+            ready[f] = Bundle.main.url(forResource: f, withExtension: "m4a").flatMap { try? AVAudioPlayer(contentsOf: $0) }
+            ready[f]?.volume = n == "sel" ? 0.3 : 0.5
+        }
+        let s = AVAudioSession.sharedInstance()
+        if s.category != .ambient { try? s.setCategory(.ambient) }
+        ready[f]?.currentTime = 0
+        ready[f]?.play()
     }
 }
 

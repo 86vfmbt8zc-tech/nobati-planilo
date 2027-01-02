@@ -1066,6 +1066,19 @@ final class WalletUITests: XCTestCase {
             sleep(4)
             shot("32\(i)-net-" + s.prefix(while: { $0 != "@" }))
         }
+        // الأشكال السبعة: من لوحة الطبقات، وصورة لكل واحد وهو ملبوس، واللوحة نفسها
+        let web = app.webViews.firstMatch
+        for (i, g) in ["الشمع", "الكنوز", "النقطة الحية", "الورق المقصوص", "لوحة المحطة", "الجليد"].enumerated() {
+            if !web.buttons[g].firstMatch.isHittable { web.buttons["شكل الخريطة"].firstMatch.tap(); sleep(3) }
+            if !web.buttons[g].firstMatch.isHittable { web.buttons["الكنوز"].firstMatch.swipeRight(); sleep(2) }
+            guard web.buttons[g].firstMatch.exists else { XCTFail(g); continue }
+            web.buttons[g].firstMatch.tap()
+            sleep(3)
+            if i % 3 == 0 { shot("35\(i)-net-panel") }
+            web.buttons["شكل الخريطة"].firstMatch.tap()
+            sleep(3)
+            shot("36\(i)-net-look")
+        }
         // كما يفتحها هو: بلا مشهد، ثم إغلاق، ثم مرة ثانية
         open("-trip", "-dark")
         XCTAssertTrue(door.waitForExistence(timeout: 40))
