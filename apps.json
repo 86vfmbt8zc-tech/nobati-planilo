@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.120",
-   "date": "2027-01-01T22:25:42Z",
-   "size": 106376501,
-   "sha256": "5e1e3df37413683fbff0af0ccaad5601a3e7c84864f886aef29ce2ae5cf43c9f",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-120/Khazna.ipa",
+   "version": "1.122",
+   "date": "2027-01-02T00:21:45Z",
+   "size": 106449489,
+   "sha256": "744de4ab5f4358354eefc158bfa09dc803ff59fe947b788dcc05ccbfd1cd6502",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-122/Khazna.ipa",
    "notes": {
-    "ar": "أماكن الوادي وكل خطوطه، الحافلة والقطار بشكلهما الحقيقي، أرض أوضح، واجهة أبسط، وغلاف جديد"
+    "ar": "ثلج حقيقي على الأرض، والطقس والتأخير، وأرض أوضح بصورتها الحقيقية، وشكل جديد يُسحب من أي مكان"
    }
   },
   {
