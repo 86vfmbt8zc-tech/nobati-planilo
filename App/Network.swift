@@ -603,6 +603,9 @@ final class NetDesk: NSObject, WKURLSchemeHandler {
     }
 }
 
+/// المقدمة تقول للصفحة إنها انفرجت
+@MainActor enum NetCue { static func enter() { NetWeb.enter() } }
+
 private struct NetWeb: UIViewRepresentable {
     let spot: CLLocationCoordinate2D?
     let way: Double?

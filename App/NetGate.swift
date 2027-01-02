@@ -270,7 +270,7 @@ struct NetGate<Art: View>: View {
         Task {
             try? await Task.sleep(for: .seconds(calm ? 0 : 0.20))   // الحافلة تبلغ الجبال
             guard !going, !go else { return }
-            NetWeb.enter()
+            NetCue.enter()
             go = true
             tap(.soft)
             try? await Task.sleep(for: .seconds(0.85))
