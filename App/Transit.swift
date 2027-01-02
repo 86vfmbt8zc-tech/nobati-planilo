@@ -98,12 +98,11 @@ struct TransitPanel: View {
     @State private var note: String?
     @State private var busy = false
     @State private var paying = false
-    @State private var map = false
 
     var body: some View {
         let p = doc.ride, known = doc.pass != nil && (!p.tyrol || doc.pass?.kind.isEmpty == false)
         return VStack(spacing: 0) {
-            if p.tyrol { stop("bus.fill", L("أين حافلتك الآن"), L("الحافلات والقطارات تتحرك أمامك على الخريطة"), "ride-net", first: true) { map = true } }
+            if p.tyrol { stop("bus.fill", L("أين حافلتك الآن"), L("الحافلات والقطارات تتحرك أمامك على الخريطة"), "ride-net", first: true) { Stage.shared.go(.net) } }
             if p.tyrol { stop("checkmark", L("أكّد رحلتك من هاتفك"), L("في تطبيق الشبكة الرسمي، ولا تحتاج أن تُخرج البطاقة"), "ride-confirm") { openURL(Tram.app) } }
             if p.tyrol { stop("iphone.gen3.radiowaves.left.and.right", L("ادفع بتقريب هاتفك"), L("في حافلات المدينة، ببطاقتك البنكية من المحفظة"), "ride-pay") { paying = true } }
             stop("wave.3.right", L("افتحها بتقريبها"), L("قرّب البطاقة من هاتفك فتظهر هنا، بلا أن تبحث عنها"), "ride-guide", first: !p.tyrol, last: !p.tyrol && !Chip.ready, run: guide)
@@ -120,7 +119,6 @@ struct TransitPanel: View {
             Button(L("افتح المحفظة")) { if let u = URL(string: "shoebox://") { openURL(u) } }
             Button(L("إلغاء"), role: .cancel) {}
         } message: { Text(L("يعمل في الحافلات التي على بابها ملصق «tap&go». قرّب هاتفك من الجهاز حين تصعد، ثم مرة ثانية قبل أن تنزل، وإلا قد يُحسب عليك الطريق إلى آخر الخط. المال من بطاقتك البنكية، لا من بطاقة المواصلات.")) }
-        .fullScreenCover(isPresented: $map) { NetMap() }
         .accessibilityElement(children: .contain).accessibilityIdentifier("ride")
     }
 

@@ -1136,6 +1136,7 @@ struct PagePeek: View {
     var round = CardFace.corner
     @State private var page: UIImage?
     private static var kept: [String: UIImage] = [:]
+    static func drop() { kept = [:] }
     private var key: String { doc.id.uuidString + "\(Vault.shared.edits[doc.id] ?? 0)" }
     var body: some View {
         let im = page ?? Self.kept[key]

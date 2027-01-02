@@ -8,6 +8,8 @@ struct WalletView: View {
     @ObservedObject private var copy = AutoCopy.shared
     @ObservedObject private var hand = HandOver.shared
     @Environment(\.scenePhase) private var phase
+    /// ما يأخذه شريط الخانتين من أسفل الشاشة
+    @Environment(\.foot) private var foot
 
     private struct Shown: Equatable { var id: UUID; var from: CGRect; var lift: CGFloat = 0; var page = 0; var word = ""; var token = UUID() }
     private enum Sheet: Identifiable {
@@ -105,6 +107,9 @@ struct WalletView: View {
         .onChange(of: hand.on) { _, on in if !on { Task { await door.come() }; follow() } }
         .onChange(of: door.shut) { _, s in if !s { follow() } }
         .onChange(of: phase) { _, p in guardScreen(p) }
+        // وثيقة مفتوحة: الشاشة كلها لها، والشريط ينزل
+        .onChange(of: shown != nil || hand.on, initial: true) { _, v in Stage.shared.bare = v }
+        .onDisappear { Stage.shared.bare = false }
         .task(id: phase) { if phase == .active { await inbox.scan(force: false) } }
         .alert(L("خزنة"), isPresented: Binding(get: { vault.problem != nil }, set: { if !$0 { vault.problem = nil } })) {
             Button(L("حسنًا")) {}
@@ -171,8 +176,6 @@ struct WalletView: View {
                         if let u = FlightDay.shared.current(t)?.with(vault.docs) { TravelDoors(up: u, home: true) }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
-                } else if vault.docs.contains(where: { $0.kind == .transit }) {
-                    NetDoor(high: 104).padding(.horizontal, 16).padding(.bottom, 14).opacity(piled ? 0 : 1)
                 }
                 if let f = inbox.fresh(vault.docs).first {
                     MailBar(found: f, pass: vault.docs.contains { $0.same(as: f.doc) }, more: inbox.fresh(vault.docs).count - 1, open: { sheet = .mail }, hide: { withAnimation { inbox.hide(f) } })
@@ -203,7 +206,7 @@ struct WalletView: View {
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("wallet")) } action: { deck.rect = $0 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, ride == nil ? 14 : 24)
+                .padding(.bottom, ride == nil ? 14 + foot : 24)
                 // آخر القائمة: تجدها حين تنزل، وتختفي مع الصفحة حين تصعد إلى وثائقك
                 if let r = ride {
                     RideCard(doc: r, out: shown?.id == r.id, away: piled || !risen, turning: rideSeen && shown == nil && sheet == nil && phase == .active) { show(r) }
@@ -212,7 +215,7 @@ struct WalletView: View {
                             rideSeen = seen
                             if !seen, shown == nil { Rota.shared.next() }        // في كل نزول إليها غلاف آخر
                         }
-                        .padding(.horizontal, 16).padding(.bottom, 14)
+                        .padding(.horizontal, 16).padding(.bottom, 14 + foot)
                 }
             }
         }
@@ -254,7 +257,7 @@ struct WalletView: View {
         let level = CGFloat(min(all.count - i - 2, 2))
         return (slot(i + 1, all, 0) - slot(i, all, 0), size.height + bottom - 72 - level * 11)
     }
-    private var edge: CGFloat { ride == nil ? 14 : tall + 38 }
+    private var edge: CGFloat { foot + (ride == nil ? 14 : tall + 38) }
     /// ارتفاع البطاقة رقم i. كومة السفر تلتصق بأسفل الشاشة ما دام فيها متسع، وإلا تأتي بعد الوثائق بفراغ
     private func slot(_ i: Int, _ all: [Doc], _ pull: CGFloat) -> CGFloat {
         guard i > 0 else { return 0 }
@@ -368,7 +371,7 @@ struct WalletView: View {
                 Button(L("وثيقة أخرى")) { sheet = .add(nil) }.frame(minHeight: 44)
                 Button(L("استرجع من نسخة احتياطية")) { sheet = .restore }.frame(minHeight: 44)
             }
-            .padding(.horizontal, 16).padding(.bottom, 12)
+            .padding(.horizontal, 16).padding(.bottom, 12 + foot)
         }
     }
 
@@ -411,6 +414,7 @@ struct WalletView: View {
             if let d = vault.docs.first(where: { $0.id == id }) { jump(d) }
         case .trip(let id):
             if vault.docs.contains(where: { $0.id == id }) { hide(false); sheet = .trip(id) }
+        case .net: Stage.shared.go(.net)
         case .add: sheet = .add(nil)
         case .file(let u): sheet = .file(u)
         case .link(let u): LinkView.waiting = u; sheet = .link(u)

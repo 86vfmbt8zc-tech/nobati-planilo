@@ -28,6 +28,7 @@ struct KhaznaApp: App {
         // khazna://link?https://… من اختصار أو من تطبيق آخر
         if u.host == "link", let l = u.query(percentEncoded: false).flatMap(Links.first) { router.target = .link(l); return }
         if u.host == "transit" { router.target = .transit; return }
+        if u.host == "net" { router.target = .net; return }
         let id = UUID(uuidString: u.lastPathComponent)
         if u.host == "trip", let id { router.target = .trip(id) } else if u.host == "doc", let id { router.target = .doc(id) } else if u.host != "home" { router.target = u.host == "add" ? .add : .passport }
     }
@@ -47,7 +48,7 @@ private struct Root: View {
             if tamper != nil {
                 TamperBlock()
             } else {
-                WalletView()
+                Tabs()
                     .onAppear { HandOver.shared.resume() }
                     .onOpenURL(perform: open)
                     .onContinueUserActivity(CSSearchableItemActionType) { a in

@@ -4,8 +4,13 @@ extension Doc {
     var color: Color { Color(red: rgb[0], green: rgb[1], blue: rgb[2]) }
     /// بلد أشكالها: جواز لم يُكتب بلده غلافه تونسي، فأشكاله كذلك
     var foil: Nation? { nation ?? (bundledCover == nil ? nil : Nation.named("تونس")) }
-    /// غلاف الجواز التونسي المرفق مع التطبيق، ما لم تضع صورة غلافك
-    var bundledCover: String? { kind == .passport && (country.trimmingCharacters(in: .whitespaces).isEmpty || Nation.named(country)?.id == "TN" || country.contains("تونس")) ? "TunisiaPassport" : nil }
+    /// غلاف الجواز من بلده وحده: لا صورة تحلّ محله، ولا شكل ولا لون. فارغ: بلد لم نرسم جوازه بعد
+    var bundledCover: String? {
+        guard kind == .passport else { return nil }
+        let n = Nation.named(country)
+        if let j = n?.jacket { return j }
+        return country.trimmingCharacters(in: .whitespaces).isEmpty || n?.id == "TN" || country.contains("تونس") ? "TunisiaPassport" : nil
+    }
 }
 
 /// زخرفة الوثائق: خطوط متداخلة مثل التي تُطبع على أوراق الهوية
@@ -48,6 +53,7 @@ struct CardFace: View, Equatable {
             .aspectRatio(CardFace.ratio, contentMode: .fit)
             .overlay { art }
             .overlay(alignment: .top) { warning }
+            .overlay { whose }
             .clipShape(RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: CardFace.corner, style: .continuous)
@@ -68,7 +74,7 @@ struct CardFace: View, Equatable {
     @ViewBuilder private var art: some View {
         if guise != .seal {
             GuiseFace(doc: doc, guise: guise, twin: twin)
-        } else if let cover {
+        } else if let cover, doc.kind != .passport {
             Image(uiImage: cover).resizable().scaledToFill()
         } else if doc.drawn {
             TicketFace(doc: doc, twin: twin)
@@ -109,6 +115,16 @@ struct CardFace: View, Equatable {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 17)
             }
+        }
+    }
+
+    /// جوازان من بلد واحد: اسم صاحب كل واحد تحت النجوم، في الجزء الظاهر من الكومة
+    @ViewBuilder private var whose: some View {
+        if twin, doc.kind == .passport, doc.bundledCover != nil {
+            Text(doc.holder).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.gilt).lineLimit(1)
+                .padding(.top, 44).padding(.trailing, 15).padding(.leading, 190)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .environment(\.layoutDirection, .leftToRight)
         }
     }
 

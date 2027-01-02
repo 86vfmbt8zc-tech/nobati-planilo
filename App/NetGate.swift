@@ -1,6 +1,6 @@
 import SwiftUI
 
-// الدخول إلى المواصلات: المربع ينفتح على الوادي كما يُرى من فوق براتو، بجباله الحقيقية،
+// الدخول إلى المواصلات: خانتها في الشريط تنفتح على الوادي كما يُرى من فوق براتو، بجباله الحقيقية،
 // والطريق يمتد بقدر ما جهز من الخريطة، ثم تنفرج الجبال وننزل بينها إلى مكانك
 
 /// ألوان المقدمة، على لباس الخريطة نفسه
@@ -191,24 +191,23 @@ struct NetIntro: View {
     }
 }
 
-/// الباب: المربع يكبر من مكانه ويصير المشهد، والخريطة تجهز خلفه، ثم تنفرج الجبال عنها. وعند الخروج ترجع صورتها إلى مربعها
-struct NetGate<Art: View>: View {
+/// الدخول: المشهد يكبر من خانته في الشريط حتى يملأ الشاشة، والخريطة تجهز خلفه، ثم تنفرج الجبال عنها.
+/// وحين ترجع إلى المحفظة تقف الخريطة من أول لحظة، وتذوب، ثم تُغلق
+struct NetGate: View {
     let from: CGRect
-    let done: () -> Void
-    @ViewBuilder let art: Art
+    let foot: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.colorScheme) private var scheme
     @ObservedObject private var load = NetLoad.shared
+    @ObservedObject private var stage = Stage.shared
     @State private var open = false         // المشهد يملأ الشاشة
     @State private var born = false         // الخريطة بدأت خلفه
     @State private var ready = false
     @State private var long = false         // مضى أقل وقت للمقدمة
     @State private var go = false           // انفرجت الجبال
     @State private var clear = false        // ذهب المشهد كله
-    @State private var late = false         // طال الانتظار: زر يخرجك
     @State private var going = false
-    @State private var shot = false         // صورة الخريطة فوقها، لنطويها
 
     var body: some View {
         GeometryReader { g in
@@ -216,25 +215,17 @@ struct NetGate<Art: View>: View {
             let all = CGSize(width: g.size.width + i.leading + i.trailing, height: g.size.height + i.top + i.bottom)
             let r = open ? CGRect(origin: .zero, size: all) : from
             ZStack(alignment: .topLeading) {
-                Color.black.opacity(open && !going ? 0.5 : 0).ignoresSafeArea()
                 if born {
-                    NetMap().environment(\.leave, leave).environment(\.layoutDirection, Lingo.flow)
-                        .opacity(go && !shot ? 1 : 0.001).allowsHitTesting(go && !going)
+                    NetMap(foot: foot).environment(\.leave, { Stage.shared.go(.wallet) }).environment(\.layoutDirection, Lingo.flow)
+                        .opacity(go && !going ? 1 : 0.001).scaleEffect(going && !calm ? 0.94 : 1).allowsHitTesting(go && !going)
                         .onPreferenceChange(PageReady.self) { v in if v { ready = true } }
                 }
                 if !clear {
                     NetIntro(hue: .of(NetMap.gown, dark: scheme == .dark), done: load.done, word: load.word, go: go, wide: open)
                         .frame(width: all.width, height: all.height)
-                        .mask(alignment: .topLeading) { RoundedRectangle(cornerRadius: open ? 0 : 20, style: .continuous).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY) }
-                        .overlay(alignment: .topLeading) { tile(r, all).opacity(open ? 0 : 1).animation(.easeOut(duration: 0.22), value: open) }
+                        .mask(alignment: .topLeading) { RoundedRectangle(cornerRadius: open ? 0 : 26, style: .continuous).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY) }
+                        .opacity(open ? 1 : 0)
                         .ignoresSafeArea().allowsHitTesting(false)
-                }
-                if going { tile(r, all).opacity(shot ? 1 : 0).ignoresSafeArea().allowsHitTesting(false) }
-                if late, !go, !going {
-                    Button { leave() } label: {
-                        Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white).frame(width: 48, height: 48).background(.black.opacity(0.35), in: Circle())
-                    }
-                    .padding(.leading, 14).padding(.top, 8).transition(.opacity).accessibilityLabel(Text(L("إغلاق")))
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
@@ -242,26 +233,20 @@ struct NetGate<Art: View>: View {
         .task { await enter() }
         .onChange(of: ready) { _, _ in reveal() }
         .onChange(of: long) { _, _ in reveal() }
-    }
-
-    private func tile(_ r: CGRect, _ all: CGSize) -> some View {
-        art.frame(width: all.width, height: all.height)
-            .scaleEffect(max(r.width / max(1, all.width), r.height / max(1, all.height)))
-            .frame(width: r.width, height: r.height)
-            .clipShape(RoundedRectangle(cornerRadius: open ? 0 : 20, style: .continuous))
-            .offset(x: r.minX, y: r.minY)
+        .onChange(of: stage.side) { _, s in if s == .wallet { leave() } }
     }
 
     private func enter() async {
         load.begin()
-        born = true
         try? await Task.sleep(for: .milliseconds(20))
-        withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.52, bounce: 0)) { open = true }
+        withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.50, bounce: 0)) { open = true }
+        // الصفحة تبدأ والمشهد ينفتح: تجهيزها خارج التطبيق نفسه، فلا تتعثر الحركة
+        try? await Task.sleep(for: .milliseconds(60))
+        guard !going else { return }
+        born = true
         try? await Task.sleep(for: .seconds(calm ? 0.4 : 1.15))
         long = true
-        try? await Task.sleep(for: .seconds(2.6))
-        if !go { withAnimation(.easeOut(duration: 0.25)) { late = true } }
-        try? await Task.sleep(for: .seconds(30))
+        try? await Task.sleep(for: .seconds(32))
         ready = true
     }
     private func reveal() {
@@ -279,17 +264,11 @@ struct NetGate<Art: View>: View {
     }
     private func leave() {
         guard !going else { return }
-        going = true
+        NetCue.rest()
+        withAnimation(calm ? .easeOut(duration: 0.15) : .easeOut(duration: 0.26)) { going = true; if !clear { open = false } }
         Task {
-            try? await Task.sleep(for: .milliseconds(20))
-            withAnimation(.easeOut(duration: 0.14)) { shot = true }
-            try? await Task.sleep(for: .seconds(0.14))
-            clear = true
-            withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.08)) { open = false }
-            try? await Task.sleep(for: .seconds(calm ? 0.2 : 0.37))
-            var t = Transaction()
-            t.disablesAnimations = true
-            withTransaction(t) { done() }
+            try? await Task.sleep(for: .seconds(0.32))
+            Stage.shared.slept()
         }
     }
 }

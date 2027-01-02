@@ -27,6 +27,8 @@ final class Lookout: ObservableObject {
 
     /// العين تُحمَّل قبل أن تحتاجها، فأول نظرة لا تنتظر
     func warm() { if !Demo.on, Self.wanted, Self.allowed { Watch.wake() } }
+    /// نامت المحفظة: العين تترك ذاكرتها، وترجع معها
+    func cool() { stop(); Watch.sleep() }
 
     /// ask: الوثيقة مفتوحة أمامك، فيمكن أن نطلب إذن الكاميرا أول مرة. وإلا نبدأ بصمت قبل أن تنفتح
     func start(ask: Bool) async {
@@ -131,6 +133,8 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             eye = e
         }
     }
+
+    static func sleep() { line.async { eye = nil } }
 
     /// أوسع كاميرا أمامية في هذا الهاتف، وأوسع صورها، ثم أدقها
     private static func widest() -> (AVCaptureDevice, AVCaptureDevice.Format)? {

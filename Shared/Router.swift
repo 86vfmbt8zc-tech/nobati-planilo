@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class Router: ObservableObject {
     static let shared = Router()
-    enum Target: Equatable { case passport, transit, doc(UUID), trip(UUID), add, file(URL), link(URL) }
+    enum Target: Equatable { case passport, transit, net, doc(UUID), trip(UUID), add, file(URL), link(URL) }
     @Published var target: Target?
 }
 

@@ -8,6 +8,8 @@ import { Relief } from './relief.js'
 const $ = i => document.getElementById(i), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * t * (t * (t * 6 - 15) + 10)
 const LA0 = 46.6262, LO0 = 10.6005, KX = 111320 * Math.cos(LA0 * Math.PI / 180), KY = 111132
 export const toXZ = (la, lo) => [(lo - LO0) * KX, -(la - LA0) * KY]
+/// من أمتار الخريطة إلى خط العرض والطول
+export const toLL = (x, z) => [LA0 - z / KY, LO0 + x / KX]
 const BASE = window.NET_BASE || '', say = (o) => { if (o.tap && say.gown) o.gown = say.gown; try { window.webkit.messageHandlers.khazna.postMessage(o) } catch { window.NET_SAID?.(o) } }
 const get = async (n, k) => { const r = await fetch(BASE + n); return r[k]() }
 

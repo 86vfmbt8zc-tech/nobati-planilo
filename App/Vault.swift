@@ -221,7 +221,7 @@ final class Vault: ObservableObject {
         if let j = try? PropertyListEncoder().encode(all) { try? j.write(to: passesURL(d), options: [.atomic, .completeFileProtection]) }
     }
     func origin(_ d: Doc) -> Data? { (d.looks == nil ? nil : try? Data(contentsOf: originURL(d))) ?? (try? Data(contentsOf: url(d))) }
-    func cover(_ d: Doc) -> UIImage? { d.hasCover ? UIImage(contentsOfFile: coverURL(d).path) : nil }
+    func cover(_ d: Doc) -> UIImage? { d.hasCover && d.kind != .passport ? UIImage(contentsOfFile: coverURL(d).path) : nil }
     func fileExists(_ d: Doc) -> Bool { FileManager.default.fileExists(atPath: url(d).path) }
 
     // MARK: التعديل
@@ -253,7 +253,7 @@ final class Vault: ObservableObject {
                 try fm.moveItem(at: o, to: dest)
                 try? fm.setAttributes([.protectionKey: new.sensitive ? FileProtectionType.complete : .completeUntilFirstUserAuthentication], ofItemAtPath: dest.path)
             }
-            if let cover, let j = cover.jpegData(compressionQuality: 0.86) {
+            if let cover, new.kind != .passport, let j = cover.jpegData(compressionQuality: 0.86) {
                 try j.write(to: coverURL(new), options: [.atomic, .completeFileProtection])
                 new.hasCover = true
             } else if !new.hasCover {

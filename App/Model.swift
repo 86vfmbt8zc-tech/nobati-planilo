@@ -146,7 +146,7 @@ struct Doc: Codable, Identifiable, Hashable {
         if kind == .ticket, let f = flights?.first, !f.from.isEmpty, !f.to.isEmpty { return L("من %1$@ إلى %2$@", f.fromCity, f.toCity) }
         return formal
     }
-    var rgb: [Double] { tint ?? tone }
+    var rgb: [Double] { kind == .passport ? tone : tint ?? tone }
 
     var daysLeft: Int? {
         guard let e = expiry else { return nil }

@@ -13,6 +13,7 @@ struct Reading: Equatable {
     var title = ""
     var start: Date?            // الدخول إلى الفندق، أو انطلاق القطار
     var place = ""
+    var stamped = false         // بلد الجواز من سطوره المقروءة، لا من التخمين
     var isEmpty: Bool { holder.isEmpty && number.isEmpty && expiry == nil && flights.isEmpty && rail == nil }
 }
 

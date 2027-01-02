@@ -9,6 +9,8 @@ import WebKit
 /// الحافلات والقطارات كما هي الآن، على مجسّم للوادي من ماليس وبراتو إلى ميرانو.
 /// الجدول من شركة النقل (رخصة حرة)، ومواقع الحافلات من بثّها المباشر، والصور الجوية من مقاطعة بولزانو، والشوارع والبنايات من خريطة الشارع المفتوحة
 struct NetMap: View {
+    /// كم تبتعد لوحاتها عن أسفل الشاشة: تحتها شريط الخانتين
+    var foot: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.leave) private var leave
     @StateObject private var here = NetPlace()
@@ -21,7 +23,7 @@ struct NetMap: View {
     var body: some View {
         ZStack {
             Color(red: 16 / 255, green: 26 / 255, blue: 38 / 255).ignoresSafeArea()
-            NetWeb(spot: here.spot, way: here.way, asked: here.asked, ready: $ready, said: hear).opacity(ready ? 1 : 0).ignoresSafeArea()
+            NetWeb(foot: foot, spot: here.spot, way: here.way, asked: here.asked, ready: $ready, said: hear).opacity(ready ? 1 : 0).ignoresSafeArea()
             if !ready { ProgressView().controlSize(.large).tint(.white) }
         }
         .preference(key: PageReady.self, value: ready)
@@ -35,7 +37,6 @@ struct NetMap: View {
     private func hear(_ o: [String: Any]) {
         if let t = o["tap"] { NetTouch.play(t as? String); if let g = o["gown"] as? String { NetVoice.play(g, t as? String) } }
         if o["close"] != nil {
-            if let shot = o["shot"] as? String { NetShot.shared.take(shot) }
             if let leave { leave() } else { dismiss() }
         }
         if o["buy"] != nil { shop = true }
@@ -43,6 +44,7 @@ struct NetMap: View {
         if o["locate"] != nil { here.ask() }
         if let p = o["prefs"] as? String { NetMap.keep(p) }
         if let s = o["snow"] as? String { NetSnow.keep(s) }
+        if let t = o["trail"] as? [String: Any] { RideDesk.shared.trail(t) }
         if let r = o["ride"] { RideDesk.shared.hear(r as? [String: Any]) }
     }
 
@@ -374,8 +376,98 @@ final class RideDesk {
     static let shared = RideDesk()
     private typealias A = Activity<RideActivity>
     private var last: Task<Void, Never>?
+    private var follow: Task<Void, Never>?
+    /// آخر ما قالته الخريطة عن الرحلة، وطريقها. على الهاتف وحده
+    private static let ride = "ride.now", path = "ride.trail"
+
+    func trail(_ o: [String: Any]) {
+        guard JSONSerialization.isValidJSONObject(o), let d = try? JSONSerialization.data(withJSONObject: o), d.count < 200_000 else { return }
+        UserDefaults.standard.set(d, forKey: Self.path)
+    }
+    private static func kept(_ k: String) -> [String: Any]? { UserDefaults.standard.data(forKey: k).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } }
+
+    /// الخريطة مقفلة وأنت تتابع رحلة: نسأل عنها وحدها كل نصف دقيقة، فتبقى الجزيرة صادقة وأنت في المحفظة
+    func alone(_ on: Bool) {
+        follow?.cancel()
+        follow = nil
+        guard on, !Demo.on else { return }
+        follow = Task {
+            while !Task.isCancelled, var o = Self.kept(Self.ride), let now = Ride(o) {
+                if let t = Self.kept(Self.path).flatMap(Trail.init), let late = await t.late(o["efa"] as? String ?? ""), !Task.isCancelled {
+                    let at = t.plan + late
+                    if abs(at - now.goal.timeIntervalSince1970) > 20 {
+                        o["at"] = at
+                        o["late"] = Int((late / 60).rounded())
+                        hear(o)
+                    }
+                }
+                try? await Task.sleep(for: .seconds(30))
+            }
+            if !Task.isCancelled, Self.kept(Self.ride) != nil { hear(nil) }
+        }
+    }
+
+    /// طريق الرحلة ومواعيدها: مكان الحافلة عليه يقول كم تأخرت. والقطار تقوله محطته
+    struct Trail: Sendable {
+        let trip: String, zero: Double, plan: Double, stop: String
+        let way: [[Double]]                     // خط العرض والطول والموعد
+        init?(_ o: [String: Any]) {
+            guard let t = o["trip"] as? String, let z = o["zero"] as? Double, let p = o["plan"] as? Double, let w = o["way"] as? [[Double]], w.allSatisfy({ $0.count == 3 }) else { return nil }
+            trip = t; zero = z; plan = p; way = w; stop = o["stop"] as? String ?? ""
+        }
+        private static let feed = URL(string: "https://gtfs.api.opendatahub.com/v1/realtime/sta-time-tables/vehicle-positions")!
+        private static let net: URLSession = {
+            let c = URLSessionConfiguration.ephemeral
+            c.urlCache = nil
+            c.httpCookieStorage = nil
+            c.timeoutIntervalForRequest = 10
+            return URLSession(configuration: c)
+        }()
+        /// كم ثانية تأخرت. فارغ: لا خبر عنها الآن
+        func late(_ efa: String) async -> Double? {
+            if efa.hasPrefix("XML_TRIPSTOPTIMES_REQUEST?"), let u = URL(string: "https://efa.sta.bz.it/apb/" + efa) {
+                guard let (d, _) = try? await Self.net.data(from: u), let at = arrival(d) else { return nil }
+                return at - plan
+            }
+            guard let (d, _) = try? await Self.net.data(from: Self.feed) else { return nil }
+            return late(at: d)
+        }
+        func late(at d: Data) -> Double? {
+            guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let l = o["entity"] as? [[String: Any]] else { return nil }
+            for e in l {
+                guard let v = e["vehicle"] as? [String: Any], (v["trip"] as? [String: Any])?["trip_id"] as? String == trip,
+                      let p = v["position"] as? [String: Any], let la = p["latitude"] as? Double, let lo = p["longitude"] as? Double,
+                      let t = (v["timestamp"] as? Double) ?? (v["timestamp"] as? String).flatMap(Double.init) else { continue }
+                return late(la, lo, t - zero)
+            }
+            return nil
+        }
+        /// أقرب نقطة من طريقها إلى مكانها. وإن مرّ الطريق بالمكان مرتين فالأقرب إلى موعدها
+        func late(_ la: Double, _ lo: Double, _ now: Double) -> Double? {
+            let wide = cos(la * .pi / 180) * 111_320
+            var best = Double.infinity, got: Double?
+            for w in way {
+                let d = hypot((w[0] - la) * 111_132, (w[1] - lo) * wide)
+                guard d < 300 else { continue }
+                let c = d + abs(now - w[2]) * 0.05
+                if c < best { best = c; got = now - w[2] }
+            }
+            return got.map { min(7200, max(-300, $0)) }
+        }
+        func arrival(_ d: Data) -> Double? {
+            guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let l = (o["leg"] as? [String: Any])?["stopSequence"] as? [[String: Any]] else { return nil }
+            for s in l {
+                var at: [String: Any]? = s, here = false
+                while let p = at { if let i = p["id"] as? String, i == stop || i.hasPrefix(stop + ":") { here = true; break }; at = p["parent"] as? [String: Any] }
+                if here, let t = s["arrivalTimeEstimated"] as? String { return ISO8601DateFormatter().date(from: t)?.timeIntervalSince1970 }
+            }
+            return nil
+        }
+    }
 
     func hear(_ o: [String: Any]?) {
+        // من الرحلة ما يكفي لنكملها وحدنا
+        if let o, JSONSerialization.isValidJSONObject(o) { UserDefaults.standard.set(try? JSONSerialization.data(withJSONObject: o), forKey: Self.ride) } else { [Self.ride, Self.path].forEach(UserDefaults.standard.removeObject(forKey:)) }
         let before = last
         last = Task { await before?.value; if let o, let r = Ride(o) { await show(r) } else { await stop() } }
     }
@@ -603,70 +695,41 @@ final class NetDesk: NSObject, WKURLSchemeHandler {
     }
 }
 
-/// المقدمة تقول للصفحة إنها انفرجت
-@MainActor enum NetCue { static func enter() { NetWeb.enter() } }
+/// المقدمة تقول للصفحة إنها انفرجت، والشريط يقول لها أن تقف
+@MainActor enum NetCue {
+    static func enter() { NetWeb.enter() }
+    /// تقف في مكانها: لا رسم ولا حساب
+    static func rest() { NetWeb.rest() }
+}
 
 private struct NetWeb: UIViewRepresentable {
+    let foot: CGFloat
     let spot: CLLocationCoordinate2D?
     let way: Double?
     let asked: Bool
     @Binding var ready: Bool
     let said: ([String: Any]) -> Void
 
-    /// الخريطة تبقى نائمة بعد إغلاقها، فتفتح المرة التالية في لحظتها. ويرميها النظام إن احتاج الذاكرة
+    /// حين ترجع إلى المحفظة تقف الخريطة في لحظتها، ثم تُغلق وتترك ذاكرتها. والمهلة القصيرة لمن رجع إليها فورًا
     @MainActor private final class Kept {
         static var view: WKWebView?
         static var ear: Weak?
         static var nap: Task<Void, Never>?
         static var tongue = ""
-        static var stage: Hand?         // يسمع الصفحة وهي تجهز وراء الشاشة
         /// ضاقت ذاكرة الهاتف والخريطة ليست أمامك: نتركها
-        static let ear_: NSObjectProtocol = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { if view?.window == nil || stage != nil { drop() } } }
-        static func drop() { if let v = view, stage != nil { v.removeFromSuperview() }; view = nil; ear = nil; stage = nil; nap?.cancel(); nap = nil }
+        static let ear_: NSObjectProtocol = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { if view?.window == nil { drop() } } }
+        static func drop() { view = nil; ear = nil; nap?.cancel(); nap = nil }
+        static func sleep() { nap?.cancel(); nap = Task { try? await Task.sleep(for: .seconds(12)); if !Task.isCancelled { drop() } } }
     }
-    /// نجهّز الخريطة قبل أن تُطلب: في النافذة نفسها خلف كل شيء، وتنام حين تكتمل
-    static func warm() {
-        guard Kept.view == nil, trial.isEmpty, !Demo.on, ProcessInfo.processInfo.physicalMemory > 5_000_000_000, !ProcessInfo.processInfo.isLowPowerModeEnabled, ProcessInfo.processInfo.thermalState.rawValue < 2,
-              let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
-        let h = Hand(NetWeb(spot: nil, way: nil, asked: false, ready: .constant(false), said: { o in if let p = o["prefs"] as? String { NetMap.keep(p) }; if let s = o["snow"] as? String { NetSnow.keep(s) } }))
-        let v = build(h)
-        Kept.stage = h
-        h.warmed = { [weak v] in
-            v?.evaluateJavaScript("Net.rest()")
-            Kept.stage = nil
-            if v?.superview === w { v?.removeFromSuperview() }
-            Kept.nap?.cancel()
-            Kept.nap = Task { try? await Task.sleep(for: .seconds(600)); if !Task.isCancelled { Kept.drop() } }
-        }
-        v.frame = w.bounds
-        v.isUserInteractionEnabled = false
-        v.accessibilityElementsHidden = true
-        w.insertSubview(v, at: 0)
-    }
-
     static func dismantleUIView(_ v: WKWebView, coordinator h: Hand) {
         guard h.live, v === Kept.view else { return }
         v.evaluateJavaScript("Net.rest()")
-        Kept.nap?.cancel()
-        Kept.nap = Task { try? await Task.sleep(for: .seconds(600)); if !Task.isCancelled { Kept.drop() } }
+        Kept.sleep()
     }
 
     func makeCoordinator() -> Hand { Hand(self) }
     func makeUIView(context: Context) -> WKWebView {
         let h = context.coordinator, tongue = Lingo.code + "\(phoneUsesArabicDigits)"
-        // ما زالت تجهز خلف الشاشة: نأخذها كما هي وتكمل أمامك
-        if let v = Kept.view, let ear = Kept.ear, let s = Kept.stage, Kept.tongue == tongue, Self.trial.isEmpty {
-            s.warmed = nil
-            Kept.stage = nil
-            v.removeFromSuperview()
-            v.isUserInteractionEnabled = true
-            v.accessibilityElementsHidden = false
-            ear.to = h
-            v.navigationDelegate = h
-            v.uiDelegate = h
-            h.view = v
-            return v
-        }
         if let v = Kept.view, let ear = Kept.ear, v.superview == nil, Kept.tongue == tongue, Self.trial.isEmpty {
             Kept.nap?.cancel()
             ear.to = h
@@ -682,6 +745,7 @@ private struct NetWeb: UIViewRepresentable {
     }
     /// انفرجت المقدمة: الكاميرا تبدأ نزولها
     static func enter() { Kept.view?.evaluateJavaScript("window.Net&&Net.enter()") }
+    static func rest() { Kept.view?.evaluateJavaScript("window.Net&&Net.rest()") }
     private static func build(_ h: Hand) -> WKWebView {
         Kept.drop()
         _ = Kept.ear_
@@ -693,7 +757,7 @@ private struct NetWeb: UIViewRepresentable {
         c.userContentController.add(ear, name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59, near = NetPlace.last.map { ",spot:[\($0.latitude),\($0.longitude)]" } ?? ""
         let clock = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "", words = (try? JSONEncoder().encode(NetMap.words)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),lang:'\(Lingo.locale.identifier.replacingOccurrences(of: "_", with: "-"))',arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,gate:true,prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),lang:'\(Lingo.locale.identifier.replacingOccurrences(of: "_", with: "-"))',arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,gate:true,foot:\(Int(h.parent.foot)),prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let v = WKWebView(frame: .zero, configuration: c), night = UIColor(red: 16 / 255, green: 26 / 255, blue: 38 / 255, alpha: 1)
         v.isOpaque = false; v.backgroundColor = night; v.scrollView.backgroundColor = night
         v.scrollView.isScrollEnabled = false; v.scrollView.contentInsetAdjustmentBehavior = .never
@@ -728,8 +792,6 @@ private struct NetWeb: UIViewRepresentable {
         var live: Bool { up }
         private var told: CLLocationCoordinate2D?
         private var faced: Double?
-        /// جهزت الصفحة وهي خلف الشاشة
-        var warmed: (() -> Void)?
         init(_ p: NetWeb) { parent = p }
 
         func tell() {
@@ -741,7 +803,7 @@ private struct NetWeb: UIViewRepresentable {
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             guard let o = m.body as? [String: Any] else { return }
             if let n = o["stage"] as? Int { NetLoad.shared.stage(n) }
-            if o["ready"] != nil { up = true; if let w = warmed { warmed = nil; w() } else { parent.ready = true; tell() } }
+            if o["ready"] != nil { up = true; parent.ready = true; tell() }
             parent.said(o)
         }
         /// إمالة الهاتف تلمّع الذهب والجليد وتحرّك طبقات الورق. لا تخرج من الصفحة
@@ -790,59 +852,4 @@ enum NetVoice {
         ready[f]?.currentTime = 0
         ready[f]?.play()
     }
-}
-
-/// آخر ما رأيته في الخريطة: صورة بلا أسماء ولا نقطة مكانك، على هاتفك وحده. منها يكبر الباب وإليها يرجع
-@MainActor
-final class NetShot: ObservableObject {
-    static let shared = NetShot()
-    @Published private(set) var image: UIImage?
-    private static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("net-shot.jpg")
-    private init() { image = Self.file.flatMap { try? Data(contentsOf: $0) }.flatMap(UIImage.init(data:)) }
-    func take(_ s: String) {
-        guard s.utf8.count < 4_000_000, s.hasPrefix("data:image/jpeg;base64,"), let d = Data(base64Encoded: String(s.dropFirst(23))), let i = UIImage(data: d), i.size.width > 200 else { return }
-        image = i
-        if let f = Self.file { try? d.write(to: f, options: [.atomic, .completeFileProtection]) }
-    }
-}
-
-/// مربع المواصلات في أول شاشة: يكبر فيصير الخريطة
-struct NetDoor: View {
-    var high: CGFloat = 96
-    @State private var open = false
-    @State private var spot = CGRect.zero
-    @Environment(\.scenePhase) private var scene
-
-    var body: some View {
-        Button {
-            tap(.light)
-            var t = Transaction()
-            t.disablesAnimations = true
-            withTransaction(t) { open = true }
-        } label: {
-            Color.clear.frame(height: high).frame(maxWidth: .infinity)
-                .overlay { art }
-                .overlay { LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: Color(red: 0.03, green: 0.07, blue: 0.16).opacity(0.93), location: 0.92)], startPoint: .top, endPoint: .bottom) }
-                .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(L("المواصلات")).font(.subheadline.weight(.bold)).foregroundStyle(.white)
-                        Text(L("أين حافلتك الآن")).font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.86)).lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                    .padding(.horizontal, 11).padding(.bottom, 9)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.7) }
-                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .buttonStyle(Squeeze(by: 0.95))
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot = $0 }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("door-net")
-        .fullScreenCover(isPresented: $open) { NetGate(from: spot, done: { open = false }) { art }.presentationBackground(.clear) }
-        // والمربع أمامك: الخريطة تجهز خلف الشاشة، فتفتح حيّة من أول لحظة
-        .task(id: scene) { guard scene == .active, !open else { return }; try? await Task.sleep(for: .seconds(1.6)); if !Task.isCancelled, !open { NetWeb.warm() } }
-    }
-    @ObservedObject private var shot = NetShot.shared
-    @ViewBuilder private var art: some View { if let i = shot.image { Image(uiImage: i).resizable().scaledToFill() } else { Image("NetDoor").resizable().scaledToFill() } }
 }

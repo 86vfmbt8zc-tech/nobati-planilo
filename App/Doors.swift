@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// أبواب السفر الظاهرة من أول شاشة: المواصلات، وطريقك في المطار، والطائرة فوق الأرض. كل واحد بلمسة
+/// بابا السفر الظاهران من أول شاشة: طريقك في المطار، والطائرة فوق الأرض. كل واحد بلمسة
 struct TravelDoors: View {
     let up: Upcoming
-    /// في أول شاشة: المواصلات معها. التذاكر نفسها في القائمة تحتها
+    /// في أول شاشة. التذاكر نفسها في القائمة تحتها
     var home = false
     var high: CGFloat = 96
     @ObservedObject private var day = FlightDay.shared
@@ -18,7 +18,6 @@ struct TravelDoors: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if home { NetDoor(high: high) }
             if Terminal.has(up.flight.from), up.flight.depart.map({ $0 > Date() }) ?? true, !air {
                 tile(L("المطار"), state.gate.isEmpty ? L("طريقك إلى البوابة") : L("البوابة %@", ltr(digits(state.gate))), home ? "door-airport" : "airport-map") { go(.airport) } art: { hall }
             }

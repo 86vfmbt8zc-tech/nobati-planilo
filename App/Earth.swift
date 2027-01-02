@@ -219,6 +219,7 @@ struct EarthShot: View {
     }
 
     private static var kept: [String: UIImage] = [:]
+    static func drop() { kept = [:] }
     private static func key(_ w: Airway, _ z: CGSize, _ foot: CGFloat) -> String { "\(w.a) \(w.b) \(Int(z.width))x\(Int(z.height)) \(Int(foot))" }
     private func load(_ z: CGSize) async {
         if let p = Self.kept[Self.key(way, z, foot)] { picture = p; return }

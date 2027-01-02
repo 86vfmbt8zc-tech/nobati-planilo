@@ -146,14 +146,14 @@ private struct ReadCard: View {
 struct RideIsland: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RideActivity.self) { c in
-            RideCard(a: c.attributes, s: c.state, done: c.isStale).padding(16).activityBackgroundTint(Color(red: 0.07, green: 0.1, blue: 0.15)).activitySystemActionForegroundColor(.white).widgetURL(URL(string: "khazna://home"))
+            RideCard(a: c.attributes, s: c.state, done: c.isStale).padding(16).activityBackgroundTint(Color(red: 0.07, green: 0.1, blue: 0.15)).activitySystemActionForegroundColor(.white).widgetURL(URL(string: "khazna://net"))
         } dynamicIsland: { c in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) { RideCard(a: c.attributes, s: c.state, done: c.isStale).padding(.horizontal, 8).padding(.bottom, 6) }
             } compactLeading: { RideMark(a: c.attributes, size: 13).padding(.leading, 3) } compactTrailing: {
                 RideCount(goal: c.state.goal, done: c.isStale).font(.system(size: 14, weight: .semibold)).frame(maxWidth: 54).padding(.trailing, 3)
             } minimal: { RideMark(a: c.attributes, size: 11) }
-            .widgetURL(URL(string: "khazna://home")).keylineTint(RideMark.ink(c.attributes.color))
+            .widgetURL(URL(string: "khazna://net")).keylineTint(RideMark.ink(c.attributes.color))
         }
     }
 }

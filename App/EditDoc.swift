@@ -32,6 +32,7 @@ struct EditDoc: View {
     @State private var auto = ""                // الاسم كما جاء من اسم الملف، أو كما كان
     @State private var studio = false
     @State private var chosen = false           // اخترت النوع أو الدولة بيدك
+    @State private var stamped = false          // بلد الجواز من سطوره المقروءة: غلافه منه، ولا يتغيّر
     @State private var flights: [Flight] = []
     @State private var rail: Rail?
 
@@ -76,7 +77,7 @@ struct EditDoc: View {
                         if !known.isEmpty { Menu { ForEach(known, id: \.self) { n in Button(n) { doc.holder = n } } } label: { Image(systemName: "person.2.fill") }.accessibilityLabel(L("شخص محفوظ")).accessibilityIdentifier("known") }
                     }
                     TextField(doc.kind == .ticket || doc.kind == .hotel ? L("رقم الحجز") : L("الرقم"), text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters)
-                    if Nation.kinds.contains(doc.kind) { nationPicker }
+                    if doc.kind == .passport, stamped, let n = Nation.named(doc.country) { issuer(n) } else if Nation.kinds.contains(doc.kind) { nationPicker }
                     if doc.kind != .ticket { Toggle(doc.kind == .hotel ? L("له تاريخ مغادرة") : L("لها تاريخ انتهاء"), isOn: $hasExpiry.animation()) }
                     if hasExpiry, doc.kind != .ticket {
                         DatePicker(L("تنتهي في"), selection: $expiry, displayedComponents: .date)
@@ -128,6 +129,18 @@ struct EditDoc: View {
         .task { await begin() }
     }
 
+    /// قرأناها من الجواز نفسه
+    private func issuer(_ n: Nation) -> some View {
+        HStack(spacing: 10) {
+            Text(L("الدولة"))
+            Spacer()
+            FlagBadge(nation: n, size: 24)
+            Text(n.label).foregroundStyle(.secondary)
+            Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.tertiary)
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("nation-fixed")
+    }
+
     private var nationPicker: some View {
         Picker(L("الدولة"), selection: Binding(get: { Nation.named(doc.country)?.name ?? doc.country }, set: { doc.country = $0; chosen = true })) {
             Text(L("غير محددة")).tag("")
@@ -169,6 +182,7 @@ struct EditDoc: View {
         rail = doc.rail
         if !isNew {
             cover = vault.cover(doc)
+            if doc.kind == .passport, doc.known != Origin.hand, let m = MRZ.parse(vault.text[doc.id] ?? []), let n = Nation.named(m.country) { stamped = n == Nation.named(doc.country) }
             let u = vault.url(doc)
             thumbs = await Task.detached { Paper.images(u, limit: 30, side: 400) }.value
             photo = await Task.detached { (try? Data(contentsOf: u)).map { Paper.text($0).isEmpty } ?? false }.value && !thumbs.isEmpty
@@ -308,7 +322,7 @@ struct EditDoc: View {
             if isNew, doc.kind == .other, let k = r.kind { doc.kind = k; doc.sensitive = k.sensitive }
             if doc.holder.isEmpty { doc.holder = r.holder }
             if doc.number.isEmpty { doc.number = r.number }
-            if doc.country.isEmpty { doc.country = r.country }
+            if r.stamped, doc.kind == .passport, let n = Nation.named(r.country) { doc.country = n.name; stamped = true; chosen = false } else if doc.country.isEmpty { doc.country = r.country }
             if !hasExpiry, let e = r.expiry { hasExpiry = true; expiry = e }
             if !r.codes.isEmpty { doc.codes = r.codes }
             if !r.flights.isEmpty, flights.allSatisfy(\.isEmpty) { flights = r.flights; rail = nil }
@@ -330,6 +344,11 @@ struct EditDoc: View {
         Section {
             CardFace(doc: doc, cover: newCover ?? (doc.hasCover ? cover : nil))
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+            if doc.kind != .passport { coverTools }
+        } header: { Text(L("الغلاف")) } footer: { if doc.kind == .passport { Text(L("غلاف كل جواز من بلده، ولا يتغيّر.")) } }
+        .sheet(isPresented: $studio) { Studio(given: doc, cover: newCover ?? (doc.hasCover ? cover : nil)) { doc.wear($0, since: $1) } }
+    }
+    @ViewBuilder private var coverTools: some View {
             if doc.wears { Button { studio = true } label: { Label(L("شكل البطاقة"), systemImage: "paintpalette") } }
             PhotosPicker(selection: $coverPhoto, matching: .images) { Label(L("غلاف من الصور"), systemImage: "photo") }
             if Native.canScan {
@@ -340,8 +359,6 @@ struct EditDoc: View {
             if newCover != nil || doc.hasCover {
                 Button(L("ارجع إلى الغلاف الأصلي"), role: .destructive) { newCover = nil; doc.hasCover = false; doc.tint = nil }
             }
-        } header: { Text(L("الغلاف")) }
-        .sheet(isPresented: $studio) { Studio(given: doc, cover: newCover ?? (doc.hasCover ? cover : nil)) { doc.wear($0, since: $1) } }
     }
 
     private func setCover(_ p: PhotosPickerItem) async {

@@ -21,6 +21,7 @@ struct Nation: Decodable, Identifiable, Hashable {
     let tones: [[Double]]       // لونا علمها
     let scene: String           // منظرها على الغلاف: معالمها وأرضها
     let tile: String            // نقشة بلاطها خلفه
+    let skin: [Double]?         // لون قماش جوازها. له غلاف مرسوم
 
     /// اسم البلد كما يُعرض. والمحفوظ في الوثيقة يبقى اسمه العربي
     var label: String { Lingo.arabic ? name : Lingo.locale.localizedString(forRegionCode: id) ?? en }
@@ -28,6 +29,8 @@ struct Nation: Decodable, Identifiable, Hashable {
     var flag: String { "Nations/flag-" + id }
     var map: String { "Nations/map-" + id }
     var pattern: String { "Tiles/" + tile }
+    /// غلاف جوازها
+    var jacket: String? { skin == nil ? nil : "Passports/" + id }
     /// المنظر يتبدّل مع الوثيقة: طريق للرخصة وأوراق السيارة، ومدينة للإقامة، ومعالم البلد لغيرها
     func view(_ k: DocKind) -> String {
         "Scenes/" + ([.license, .car].contains(k) ? scene + "-road" : k == .residence && scene == "roma" ? "firenze" : scene)
@@ -195,7 +198,7 @@ extension Doc {
         guard let n = nation else { return kind.rgb }
         func mix(_ a: [Double], _ b: [Double], _ k: Double) -> [Double] { zip(a, b).map { $0 * (1 - k) + $1 * k } }
         switch kind {
-        case .passport: return n.green ? kind.rgb : n.eu ? [0.36, 0.07, 0.13] : [0.07, 0.11, 0.27]
+        case .passport: return n.skin ?? (n.green ? kind.rgb : n.eu ? [0.36, 0.07, 0.13] : [0.07, 0.11, 0.27])
         case .license: return n.eu ? [0.44, 0.15, 0.26] : mix(kind.rgb, n.deep, 0.45)
         case .residence: return mix(kind.rgb, n.deep, 0.25)
         case .car: return mix(kind.rgb, n.deep, 0.40)

@@ -27,7 +27,7 @@ final class KhaznaTests: XCTestCase {
         }
         let j = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "lines", withExtension: "json")))) as? [String: Any])
         XCTAssertGreaterThan((j["trips"] as? [Any])?.count ?? 0, 300)
-        for n in ["NetDoor", "RideBus", "RideTrain"] { XCTAssertNotNil(UIImage(named: n), n) }
+        for n in ["RideBus", "RideTrain"] { XCTAssertNotNil(UIImage(named: n), n) }
         XCTAssertGreaterThan(NetMap.words.count, 60)
         for g in ["wax", "gold", "dot", "pit", "rim", "board", "ice", "frame", "frost", "parch"] { XCTAssertNotNil(UIImage(contentsOfFile: try XCTUnwrap(Bundle.main.path(forResource: "gown-\(g)", ofType: "webp"), g)), g) }
         for g in ["wax", "gold", "dot", "paper", "board", "ice"] { for k in ["tap", "sel", "open", "done"] { XCTAssertNotNil(Bundle.main.url(forResource: "gown-\(g)-\(k)", withExtension: "m4a"), g + k) } }
@@ -707,9 +707,52 @@ final class KhaznaTests: XCTestCase {
         XCTAssertEqual(Doc(kind: .contract, country: "إيطاليا").name, "عقد")
         XCTAssertEqual(Doc(kind: .license, title: "رخصتي", country: "إيطاليا").name, "رخصتي")
         XCTAssertEqual(Doc(kind: .passport).bundledCover, "TunisiaPassport")
-        XCTAssertNil(Doc(kind: .passport, country: "إيطاليا").bundledCover)
+        XCTAssertEqual(Doc(kind: .passport, country: "إيطاليا").bundledCover, "Passports/IT")
+        XCTAssertNil(Doc(kind: .residence, country: "إيطاليا").bundledCover)
         for n in Nation.all { XCTAssertNotNil(UIImage(named: n.flag), n.id); XCTAssertNotNil(UIImage(named: n.map), n.id) }
     }
+    /// كل جواز يُعرف بلده من سطوره، فيلبس غلاف بلده، ولا يقبل غيره
+    @MainActor func testPassportCovers() {
+        func sum(_ t: String) -> String {
+            let v = t.enumerated().reduce(0) { a, e in a + [7, 3, 1][e.offset % 3] * (e.element.wholeNumberValue ?? (e.element == "<" ? 0 : Int(e.element.asciiValue!) - 55)) }
+            return String(v % 10)
+        }
+        func pad(_ t: String, _ n: Int) -> String { t.padding(toLength: n, withPad: "<", startingAt: 0) }
+        let mine = Nation.all.filter { $0.jacket != nil }
+        XCTAssertEqual(mine.count, 58)
+        for n in mine {
+            let code = n.iso == "DEU" ? "D" : n.iso, no = "L898902C3", born = "740812", end = "320415", own = pad("ZE184226B", 14)
+            let a = pad("P<" + pad(code, 3) + "ERIKSSON<<ANNA<MARIA", 44)
+            let body = no + sum(no) + pad(code, 3) + born + sum(born) + "F" + end + sum(end) + own + sum(own)
+            let b = body + sum(no + sum(no) + born + sum(born) + end + sum(end) + own + sum(own))
+            let m = MRZ.parse([a, b])
+            XCTAssertEqual(m.flatMap { Nation.named($0.country)?.id }, n.id, n.iso)
+            var d = Doc(kind: .passport, country: n.name)
+            XCTAssertEqual(d.bundledCover, "Passports/" + n.id)
+            XCTAssertNotNil(UIImage(named: d.bundledCover ?? ""), n.id)
+            XCTAssertEqual(d.rgb, n.skin)
+            // لا لون ولا صورة ولا شكل يبدّله
+            d.tint = [1, 0, 0]
+            d.hasCover = true
+            d.guise = Guise.velvet.rawValue
+            XCTAssertEqual(d.rgb, n.skin)
+            XCTAssertEqual(d.outfit, .seal)
+            XCTAssertFalse(d.wears)
+            XCTAssertNil(Vault.shared.cover(d))
+        }
+    }
+
+    /// والخريطة مغلقة: مكان الحافلة على طريقها يقول كم تأخرت، والقطار تقوله محطته
+    func testRideAlone() throws {
+        let t = try XCTUnwrap(RideDesk.Trail(["trip": "7", "zero": 1_000_000.0, "plan": 1_030_400.0, "stop": "it:22021:36", "way": [[46.60, 10.50, 30_000], [46.61, 10.50, 30_100], [46.62, 10.50, 30_200]]]))
+        XCTAssertEqual(t.late(46.61, 10.5003, 30_220), 120)
+        XCTAssertNil(t.late(46.80, 10.50, 30_220))
+        let feed = #"{"entity":[{"vehicle":{"trip":{"trip_id":"9"}}},{"vehicle":{"trip":{"trip_id":"7"},"position":{"latitude":46.62,"longitude":10.5},"timestamp":1030290}}]}"#
+        XCTAssertEqual(t.late(at: Data(feed.utf8)), 90)
+        let rail = #"{"leg":{"stopSequence":[{"id":"x"},{"id":"1","parent":{"id":"it:22021:36"},"arrivalTimeEstimated":"2027-01-02T13:00:00Z"}]}}"#
+        XCTAssertEqual(t.arrival(Data(rail.utf8)), 1_798_894_800)
+    }
+
     /// البطاقات المحفوظة من قبل تُعرف من نصها، وما اخترته أنت يبقى
     func testOldCardsGetTheirCountry() async throws {
         func paper(_ l: [String]) -> Data {

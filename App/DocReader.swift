@@ -33,6 +33,7 @@ enum DocReader {
             out.number = m.number
             out.country = m.countryName.isEmpty ? m.country : m.countryName
             out.expiry = m.expiry
+            out.stamped = m.kind == .passport
             return out
         }
         if hint == nil || hint == .ticket, ticket(text, &out) || ticket(all, &out) { return out }

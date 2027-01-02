@@ -35,6 +35,15 @@ extension EnvironmentValues {
 }
 private struct LeaveKey: EnvironmentKey { static let defaultValue: (() -> Void)? = nil }
 
+extension EnvironmentValues {
+    /// ما يأخذه شريط الخانتين من أسفل الشاشة
+    var foot: CGFloat {
+        get { self[FootKey.self] }
+        set { self[FootKey.self] = newValue }
+    }
+}
+private struct FootKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+
 /// الصفحة تقول إنها جهزت، فتذوب الصورة التي كبرت فوقها
 struct PageReady: PreferenceKey {
     static let defaultValue = false

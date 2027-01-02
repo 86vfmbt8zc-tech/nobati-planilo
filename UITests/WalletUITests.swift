@@ -569,7 +569,7 @@ final class WalletUITests: XCTestCase {
         sleep(6)
         shot("191-sky-ground")
         app.buttons["إغلاق"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["door-net"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab-net"].waitForExistence(timeout: 10))
         open("-trip", "-fly")
         XCTAssertTrue(app.buttons["travel-bar"].waitForExistence(timeout: 25))
         app.buttons["travel-bar"].tap()
@@ -1069,7 +1069,7 @@ final class WalletUITests: XCTestCase {
     /// بطاقة المواصلات في آخر القائمة: أغلفتها الأربعة، وما تحت كل واحد وهو مقفل، ثم تبادلها وحدها
     /// خريطة الحافلات والقطارات: من مربعها في أول شاشة، ومن بطاقة المواصلات
     func test9Net() {
-        let door = app.buttons["door-net"].firstMatch
+        let door = app.buttons["tab-net"].firstMatch
         for (i, s) in ["over.me.real.storm@14:02:20", "rail.side.real@14:52:20", "bus.side.real@14:03:30"].enumerated() {
             open("-trip", "-dark", "-net", s)
             if i == 0 { sleep(40) } // أول تشغيل على جهاز التجارب بطيء
@@ -1116,20 +1116,57 @@ final class WalletUITests: XCTestCase {
         shot("3292-net-weather")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.096)).tap()
         sleep(3)
-        // الإغلاق يرجع إلى أول شاشة
-        for _ in 0..<3 where !door.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.087, dy: 0.093)).tap()
-            for _ in 0..<8 where !door.isHittable { sleep(2) }
-        }
-        XCTAssertTrue(door.isHittable)
+        // المحفظة من خانتها، والخريطة تُغلق
+        app.buttons["tab-wallet"].tap()
+        sleep(2)
+        XCTAssertFalse(app.webViews.firstMatch.exists)
         shot("330-net-back")
-        // مرة ثانية: الخريطة نفسها تصحو، فتفتح أسرع
         door.tap()
         for k in 0..<3 { sleep(k == 0 ? 2 : 5); shot("33\(k + 1)-net-again") }
         // الغلاف نفسه
         open("-door")
         sleep(4)
         shot("340-cover")
+    }
+
+    /// الخانتان في كل هاتف، حتى الفارغ. واحدة تفتح فتُغلق الأخرى
+    func test9Tabs() {
+        open("-empty")
+        let net = app.buttons["tab-net"], wallet = app.buttons["tab-wallet"], web = app.webViews.firstMatch
+        XCTAssertTrue(net.waitForExistence(timeout: 60))
+        sleep(6)
+        shot("400-empty")
+        net.tap()
+        for k in 0..<7 { shot("401-in\(k)"); usleep(200_000) }
+        XCTAssertTrue(web.waitForExistence(timeout: 30))
+        sleep(40)
+        shot("402-net")
+        XCTAssertFalse(app.buttons["add"].exists)
+        wallet.tap()
+        for k in 0..<3 { shot("403-out\(k)"); usleep(150_000) }
+        sleep(2)
+        shot("404-back")
+        XCTAssertFalse(web.exists)
+        XCTAssertTrue(app.buttons["add"].exists)
+        // كل جواز بغلاف بلده
+        for (i, l) in ["SA,IT,JP,BR", "DZ,FR,MA,CA,TN", "AE,DE,EG,GB,EG"].enumerated() {
+            open("-cards", "-pass=" + l, i == 1 ? "-dark" : "-light")
+            XCTAssertTrue(app.buttons["card-passport"].firstMatch.waitForExistence(timeout: 40))
+            sleep(3)
+            shot("41\(i)-passes")
+        }
+        app.buttons["card-passport"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        sleep(3)
+        shot("414-open")
+        XCTAssertFalse(net.isHittable)
+        // ووثائق كثيرة وتذكرة: الشريط لا يغطي آخرها
+        open("-trip", "-dark")
+        XCTAssertTrue(net.waitForExistence(timeout: 40))
+        sleep(3)
+        shot("420-trip")
+        app.swipeUp()
+        sleep(1)
+        shot("421-trip-end")
     }
 
     func test9Station() {
@@ -1279,7 +1316,7 @@ final class WalletUITests: XCTestCase {
     /// تذكرة القطار بأشكالها الثلاثة، والبطاقتان في أول شاشة، ومن معك في الرحلة
     func test9Rail() {
         open("-trip")
-        XCTAssertTrue(app.buttons["door-net"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.buttons["tab-net"].waitForExistence(timeout: 25))
         sleep(3)
         app.swipeUp()
         sleep(1)
@@ -1314,7 +1351,7 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         shot("166-rail-hers")
         open("-trip")
-        XCTAssertTrue(app.buttons["door-net"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.buttons["tab-net"].waitForExistence(timeout: 25))
         sleep(2)
         app.swipeUp()
         sleep(1)
