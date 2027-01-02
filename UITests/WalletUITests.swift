@@ -197,6 +197,9 @@ final class WalletUITests: XCTestCase {
         app.swipeUp()
         sleep(1)
         shot("10-settings")
+        for _ in 0..<5 where !app.switches["ear"].firstMatch.isHittable { app.swipeUp(velocity: .slow); sleep(1) }
+        XCTAssertTrue(app.switches["ear"].firstMatch.exists)
+        shot("101-settings-guard")
     }
 
     /// التذكرة: الخريطة، ثم العودة برمزها، ثم الرمز كبيرًا
@@ -922,6 +925,19 @@ final class WalletUITests: XCTestCase {
         sleep(1)
         XCTAssertFalse(trust.exists)
         shot("214-clear")
+        // عين الحارس فوق الوثيقة، ولمسها يفتح السجل: فيه المرة التي غطّى فيها وأنك سمحت
+        let mark = app.buttons["guard-mark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 8))
+        mark.tap()
+        XCTAssertTrue(any("guard-page").waitForExistence(timeout: 10))
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["هاتف موجّه إلى شاشتك"].firstMatch.exists)
+        shot("215-guard-page")
+        app.buttons["ليس صحيحًا"].firstMatch.tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["ليس صحيحًا"].firstMatch.exists)
+        app.buttons["تم"].firstMatch.tap()
+        sleep(1)
         let lost = app.buttons["door-lost"].firstMatch
         for _ in 0..<4 where !lost.isHittable { app.swipeUp(velocity: .slow) }
         lost.tap()

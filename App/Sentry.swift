@@ -110,7 +110,7 @@ final class Ear: NSObject, SNResultsObserving, @unchecked Sendable {
             reader = a
             engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: f) { [weak self] b, t in
                 guard let self else { return }
-                line.async { self.reader?.analyze(b, atAudioFramePosition: t.sampleTime) }
+                self.line.async { self.reader?.analyze(b, atAudioFramePosition: t.sampleTime) }
             }
             engine.prepare()
             if (try? engine.start()) == nil { close() }

@@ -1,3 +1,5 @@
-KhaznaTests/KhaznaTests/testTransit
+KhaznaTests/KhaznaTests/testFolkAndTries
+KhaznaTests/KhaznaTests/testExitNeverWaits
 KhaznaTests/KhaznaTests/testNet
-KhaznaUITests/WalletUITests/test9Net
+KhaznaUITests/WalletUITests/test9Guard
+KhaznaUITests/WalletUITests/test3Settings

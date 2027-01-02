@@ -54,8 +54,9 @@ final class Eye {
         if name { all.append(thing) }
         if people { all.append(bodies) }
         let arms = turn % 8 == 3
-        if arms { all.append(pose) }
         try? h.perform(all)
+        // وحدها: إن لم يعرفها هذا الهاتف فلا تضيع معها بقية النظرة
+        if arms { try? h.perform([pose]) }
         var hits = Self.phones(near) + (name ? Self.things(thing) : [])
         let l = (faces.results ?? []).filter { $0.confidence > 0.4 }.sorted { $0.boundingBox.width > $1.boundingBox.width }
         // وجهك قريب فهو كبير. ووجه صغير وحده ليس وجهك

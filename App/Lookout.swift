@@ -275,7 +275,7 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
     /// متى نغطي ومتى نكشف
     struct Judge {
         /// الغطاء لا يرفع فور أن يختفي من رأيناه: قد يكون مال بوجهه لحظة. ولمستك ترفعه متى شئت
-        static let stay = 6.0
+        static let stay = 9.0
         private var now = Around()
         private var doubt = -9.0        // آخر مرة رأينا فيها شيئًا غير واضح
         private var last = -9.0         // آخر مرة رأينا فيها آلة تصوير

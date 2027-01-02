@@ -786,7 +786,7 @@ struct NetDoor: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("door-net")
-        .fullScreenCover(isPresented: $open) { Grow(from: spot, patience: 5, alive: true, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
+        .fullScreenCover(isPresented: $open) { Grow(from: spot, patience: 30, alive: true, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
         // والمربع أمامك: الخريطة تجهز خلف الشاشة، فتفتح حيّة من أول لحظة
         .task(id: scene) { guard scene == .active, !open else { return }; try? await Task.sleep(for: .seconds(1.6)); if !Task.isCancelled, !open { NetWeb.warm() } }
     }
