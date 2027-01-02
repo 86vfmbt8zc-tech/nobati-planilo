@@ -36,15 +36,38 @@ while go:  # الجسر المقسوم في الخريطة جسر واحد
         if len(v) == 2 and v[0][0] != v[1][0] and not {v[0][0], v[1][0]} & used: (i, a), (j, b) = v; A = chains[i][0] if a == -1 else chains[i][0][::-1]; B_ = chains[j][0] if b == 0 else chains[j][0][::-1]; used |= {i, j}; new.append([np.vstack([A, B_[1:]]), chains[i][1], max(chains[i][2], chains[j][2]), chains[i][3], None]); go = True
     chains = [c for i, c in enumerate(chains) if i not in used] + new
 S25 = np.load('/tmp/d_s.npy', mmap_mode='r')
+# أنفاق تتفرّع تحت الجبل: ارتفاع المفرق من أبوابها، لا من الجبل فوقه
+TN = [c for c in chains if c[1] == 3]; key = lambda p: (round(float(p[0]), 0), round(float(p[1]), 0)); ALL = [(key(q), i) for i, c in enumerate(TN) for q in c[0]]; cnt = {}
+for k, i in ALL: cnt.setdefault(k, set()).add(i)
+# نقسم النفق عند كل مفرق
+cut = []
+for i, c in enumerate(TN):
+    a = 0
+    for j in range(1, len(c[0])):
+        if j == len(c[0]) - 1 or len(cnt[key(c[0][j])]) > 1: cut.append([c[0][a:j + 1], *c[1:]]); a = j
+deg = {}
+for c in cut:
+    for q in (0, -1): deg.setdefault(key(c[0][q]), []).append(c)
+hn = {}; free = []
+for k, v in deg.items():
+    p = next(c[0][q] for c in v for q in (0, -1) if key(c[0][q]) == k); hn[k] = float(nd.map_coordinates(soil, [[(p[1] - GZ0) / S], [(p[0] - GX0) / S]], order=1, mode='nearest')[0])
+    if len(v) > 1: free.append(k)
+for _ in range(400):
+    for k in free:
+        a = b = 0.
+        for c in deg[k]:
+            o = key(c[0][-1]) if key(c[0][0]) == k else key(c[0][0]); w = 1 / max(1., float(np.hypot(*np.diff(c[0], axis=0).T).sum())); a += w * hn[o]; b += w
+        hn[k] = a / b
+chains = [c for c in chains if c[1] != 3] + cut; inner = set(free); print('tunnel joints', len(free), flush=True)
 def dsm(x, z): e, n = P0.transform(x / KX + LO0, -z / KY + LA0); r, c = np.clip(((5177000 - n) / 2.5).astype(int), 0, S25.shape[0] - 1), np.clip(((e - 613000) / 2.5).astype(int), 0, S25.shape[1] - 1); return np.array([S25[i, j] for i, j in zip(r, c)])
 for P, k, w, rl, _ in chains:
     l = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
     if l[-1] < 3 or not ((P[:, 0] > GX0 + 60) & (P[:, 0] < 45540) & (P[:, 1] > GZ0 + 60) & (P[:, 1] < 4340)).all(): continue
     if k == 2 and l[-1] < 6: continue
-    d0, d1 = P[0] - P[min(1, len(P) - 1)], P[-1] - P[-2]; d0 /= np.hypot(*d0); d1 /= np.hypot(*d1); ex = 5. if k != 3 else 0.; A = P[0] + d0 * ex, P[-1] + d1 * ex; PP = np.vstack([A[0], P, A[1]]) if ex else P; l = np.r_[0, np.cumsum(np.hypot(*np.diff(PP, axis=0).T))]; n = max(2, int(math.ceil(l[-1] / 9)) + 1); u = np.linspace(0, l[-1], n); x, z = np.interp(u, l, PP[:, 0]), np.interp(u, l, PP[:, 1]); g = nd.map_coordinates(soil, gi(x, z), order=1, mode='nearest'); h = g[0] + (g[-1] - g[0]) * u / l[-1]
+    d0, d1 = P[0] - P[min(1, len(P) - 1)], P[-1] - P[-2]; d0 /= np.hypot(*d0); d1 /= np.hypot(*d1); ex = 5. if k != 3 else 0.; A = P[0] + d0 * ex, P[-1] + d1 * ex; PP = np.vstack([A[0], P, A[1]]) if ex else P; l = np.r_[0, np.cumsum(np.hypot(*np.diff(PP, axis=0).T))]; n = max(2, int(math.ceil(l[-1] / 9)) + 1); u = np.linspace(0, l[-1], n); x, z = np.interp(u, l, PP[:, 0]), np.interp(u, l, PP[:, 1]); g = nd.map_coordinates(soil, gi(x, z), order=1, mode='nearest'); ga, gb = (hn.get(key(P[0]), g[0]), hn.get(key(P[-1]), g[-1])) if k == 3 else (g[0], g[-1]); h = ga + (gb - ga) * u / l[-1]
     if k != 3 and n > 3:
         s = dsm(x, z); s = nd.median_filter(s, 3); ok = np.isfinite(s) & (np.abs(s - h) < 1.5 + l[-1] * .035); h2 = np.where(ok, s, h); h2[0], h2[-1] = g[0], g[-1]; h = nd.gaussian_filter1d(h2, 1.) if n > 5 else h2; h[0], h[-1] = g[0], g[-1]
-    spans.append((k, w, rl, np.column_stack([x, z, h]), g))
+    spans.append((k, w, rl, np.column_stack([x, z, h]), (int(key(P[0]) in inner) + 2 * int(key(P[-1]) in inner)) if k == 3 else 0))
 print('spans', len(spans), {k: sum(s[0] == k for s in spans) for k in range(4)}, 'longest', max(round(float(np.hypot(*np.diff(s[3][:, :2], axis=0).T).sum())) for s in spans), flush=True)
 from scipy.spatial import cKDTree
 SP = cKDTree(np.vstack([np.column_stack([np.interp(v, l, s[3][:, 0]), np.interp(v, l, s[3][:, 1])]) for s in spans for l in [np.r_[0, np.cumsum(np.hypot(*np.diff(s[3][:, :2], axis=0).T))]] for v in [np.arange(0, l[-1] + .1, 2.)]]))
@@ -78,5 +101,5 @@ for c in sorted(on):
         for j in (-1, 1):
             if (c[0] + i, c[1] + j) not in on: a = u if i < 0 else 400 - u; b = u if j < 0 else 400 - u; w *= np.clip(np.hypot(*np.meshgrid(a, b)) / 30, 0, 1)
     d *= w; k = max(.02, float(np.abs(d).max()) / 127); idx.append([c[0], c[1], round(k, 5)]); fine.append(np.round(d / round(k, 5)).clip(-127, 127).astype(np.int8))
-h = json.dumps(dict(near=near, far=far, cell=CELL, k=K, fine=idx, span=[[k, w, int(rl)] + [round(float(v), 1) for p in Q_ for v in (p[0], p[1], p[2] - 890)] for k, w, rl, Q_, _ in spans]), separators=(',', ':')).encode(); h += b' ' * (-(len(h) + 4) % 4); open(OUT, 'wb').write(np.uint32(len(h)).tobytes() + h + N.tobytes() + R.tobytes() + b''.join(f.tobytes() for f in fine)); print('relief', nx, nz, len(fine), 'fine cells', os.path.getsize(OUT) // 1024, 'KB, scale max', max(i[2] for i in idx))
+h = json.dumps(dict(near=near, far=far, cell=CELL, k=K, fine=idx, span=[[k, w, int(rl) + 2 * in_] + [round(float(v), 1) for p in Q_ for v in (p[0], p[1], p[2] - 890)] for k, w, rl, Q_, in_ in spans]), separators=(',', ':')).encode(); h += b' ' * (-(len(h) + 4) % 4); open(OUT, 'wb').write(np.uint32(len(h)).tobytes() + h + N.tobytes() + R.tobytes() + b''.join(f.tobytes() for f in fine)); print('relief', nx, nz, len(fine), 'fine cells', os.path.getsize(OUT) // 1024, 'KB, scale max', max(i[2] for i in idx))
 np.save('/tmp/soil.npy', soil)

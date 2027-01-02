@@ -114,6 +114,7 @@ if not quick:
     bad = rf.rasterize([(q.buffer(1.6), 1) for q, *_ in haus.PARTS], shp, transform=tr, all_touched=True, dtype=np.uint8); road = []
     und = lambda p: str(p.get('LOC_IT') or '').startswith(('in gal', 'sotto'))
     for lay in ('TrasRoadArea-Polygon', 'TrasRailway-Polygon'): road += [(shape(q['geometry']).buffer(.4), 1) for q in load(lay).values() if not und(q['properties'])]
+    for lay in ('HydrWaterCourse-Polygon', 'HydrWaterBody-Polygon'): road += [(g_, 1) for q in load(lay).values() if 'sotterranea' not in str(q['properties']) for g_ in [shape(q['geometry']).buffer(-1.5)] if not g_.is_empty]
     bad |= rf.rasterize(road, shp, transform=tr, dtype=np.uint8); wood = np.zeros(shp, np.uint8); wl = []
     for q in load('VegeAgrFor-Polygon').values():
         t = q['properties']['TYPE_IT']
