@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.127",
-   "date": "2027-01-02T06:56:51Z",
-   "size": 137083319,
-   "sha256": "fba8be91800bde7b3d785a59943c31deeffcdedf5ceaaa51fd24a8068aaae285",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-127/Khazna.ipa",
+   "version": "1.129",
+   "date": "2027-01-02T07:28:29Z",
+   "size": 137926388,
+   "sha256": "f2bca668ca86b82dc801edeb21d30c08682d0d70e6e8654c51e9db98b1591567",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-129/Khazna.ipa",
    "notes": {
-    "ar": "الوادي كله إلى ميرانو: مبانٍ بأسقفها الحقيقية، وأرض وثلج بالتفصيل، وكم نزل وكم ذاب بالساعة"
+    "ar": "سبعة أشكال كاملة للمواصلات بحركتها وصوتها، وزرّا المنزل والعمل"
    }
   },
   {
