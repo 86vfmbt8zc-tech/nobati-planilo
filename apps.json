@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.130",
-   "date": "2027-01-02T09:14:56Z",
-   "size": 138007562,
-   "sha256": "f1c5f709b42f8002c5e3ec21d8c0ead637d8a389ca20067c8f12eaeed8c3f418",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-130/Khazna.ipa",
+   "version": "1.133",
+   "date": "2027-01-02T10:59:37Z",
+   "size": 141450614,
+   "sha256": "9ee8fbf7a70d5f7d9ed185f92c60338b477235d8baf3c96baba9928b355b39e3",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-133/Khazna.ipa",
    "notes": {
-    "ar": "الحارس الجديد: يحس بالحركة ويسمع القريب ويتعلم، ورقم الرصيف في المحطات"
+    "ar": "المواصلات أسرع وبلا توقف، و١٢٠ إطارًا، وتلفريك سولدا وترافوي وحالته"
    }
   },
   {
