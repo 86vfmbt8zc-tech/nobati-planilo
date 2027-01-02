@@ -8,13 +8,13 @@
     "en": "Khazna"
    },
    "icon": "https://raw.githubusercontent.com/86vfmbt8zc-tech/nobati-planilo/store/icons/khazna.png",
-   "version": "1.129",
-   "date": "2027-01-02T07:28:29Z",
-   "size": 137926388,
-   "sha256": "f2bca668ca86b82dc801edeb21d30c08682d0d70e6e8654c51e9db98b1591567",
-   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-129/Khazna.ipa",
+   "version": "1.130",
+   "date": "2027-01-02T09:14:56Z",
+   "size": 138007562,
+   "sha256": "f1c5f709b42f8002c5e3ec21d8c0ead637d8a389ca20067c8f12eaeed8c3f418",
+   "url": "https://github.com/86vfmbt8zc-tech/nobati-planilo/releases/download/khazna-130/Khazna.ipa",
    "notes": {
-    "ar": "سبعة أشكال كاملة للمواصلات بحركتها وصوتها، وزرّا المنزل والعمل"
+    "ar": "الحارس الجديد: يحس بالحركة ويسمع القريب ويتعلم، ورقم الرصيف في المحطات"
    }
   },
   {
