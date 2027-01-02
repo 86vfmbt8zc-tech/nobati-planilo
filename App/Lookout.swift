@@ -236,6 +236,8 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
 
     /// متى نغطي ومتى نكشف
     struct Judge {
+        /// الغطاء لا يرفع فور أن يختفي من رأيناه: قد يكون مال بوجهه لحظة. ولمستك ترفعه متى شئت
+        static let stay = 6.0
         private var now = Around()
         private var doubt = -9.0        // آخر مرة رأينا فيها شيئًا غير واضح
         private var last = -9.0         // آخر مرة رأينا فيها آلة تصوير
@@ -251,7 +253,7 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
             if let h = clear ?? (again || now.lens != nil ? faint : nil) {
                 last = t
                 if now.lens == nil { now.lens = h.lens }
-            } else if t - last > 1.2 { now.lens = nil }
+            } else if t - last > Self.stay { now.lens = nil }
             // من يمر أمامك لا ينظر: نعدّه ناظرًا بعد ربع ثانية، والبعيد بعد أكثر من نصفها
             let p = all.filter { $0.lens == .person }
             if !p.isEmpty {
@@ -259,7 +261,7 @@ final class Watch: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
                 if came == nil { came = t; distant = true }
                 if p.contains(where: { !$0.far }) { distant = false }
                 if t - (came ?? t) >= (distant ? 0.6 : 0.25) { now.person = true }
-            } else if t - left > (now.person ? 1.2 : distant ? 0.8 : 0.2) { came = nil; now.person = false }
+            } else if t - left > (now.person ? Self.stay : distant ? 0.8 : 0.2) { came = nil; now.person = false }
             return now == was ? nil : now
         }
     }

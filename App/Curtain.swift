@@ -25,14 +25,14 @@ enum Curtain {
     /// زر على الباب حين لا تنجح البصمة. بلا فعل: يختفي
     static func handle(note: String? = nil, _ go: (() -> Void)?) { (window?.rootViewController as? Doors)?.handle(note, go) }
 
-    static func lift() {
+    static func lift(quick: Bool = false) {
         guard let w = window else { return }
         window = nil
         w.isUserInteractionEnabled = false              // ما تحته يُلمس من أول لحظة
         let first = fresh
         fresh = false
         guard first, !UIAccessibility.isReduceMotionEnabled, let d = w.rootViewController as? Doors else {
-            UIView.animate(withDuration: 0.18, animations: { w.alpha = 0 }, completion: { _ in w.isHidden = true })
+            UIView.animate(withDuration: quick ? 0.1 : 0.18, animations: { w.alpha = 0 }, completion: { _ in w.isHidden = true })
             return
         }
         d.open { w.isHidden = true }

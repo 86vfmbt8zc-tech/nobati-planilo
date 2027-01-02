@@ -279,14 +279,14 @@ struct DocDetail: View {
     private func ask() async {
         guard step == .shut, up else { return }
         withAnimation(.easeOut(duration: 0.2)) { step = .asking; note = nil; failed = false }
-        let answer: FaceGate.Answer = await Door.shared.used() ? .ok : FaceGate.ask(L("لفتح «%@»", doc.name))
+        let known = Door.shared.trusted, answer: FaceGate.Answer = await Door.shared.used() || known ? .ok : FaceGate.ask(L("لفتح «%@»", doc.name))
         switch answer {
         case .ok:
             Task { await look.start(ask: false) }          // ينظر قبل أن تنفتح، فلا تفوته أول لحظة
             withAnimation(.spring(duration: 0.3)) { step = .done }
             Task { if rides { strike() } else { try? await Task.sleep(for: .seconds(0.24 * Demo.pace)); haptic(.success) } }       // مع اكتمال علامة النجاح
             // الصفحات تُقرأ أثناء علامة النجاح، فتنفتح مع إصبعك بلا انتظار
-            async let seen: Void? = try? Task.sleep(for: .seconds((rides ? 0.95 : 0.85) * Demo.pace))
+            async let seen: Void? = try? Task.sleep(for: .seconds((known ? 0.3 : rides ? 0.95 : 0.85) * Demo.pace))
             await load()
             _ = await seen
             guard !Task.isCancelled, up, step == .done else { return }

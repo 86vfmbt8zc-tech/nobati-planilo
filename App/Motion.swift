@@ -46,6 +46,8 @@ struct Grow<Art: View, Page: View>: View {
     let from: CGRect
     /// كم ننتظر الصفحة والصورة ظاهرة، بالثواني
     var patience = 0.9
+    /// الصفحة نفسها تكبر من الباب وهي حيّة، والصورة ليست إلا غطاء حتى ترسم أول إطار
+    var alive = false
     let done: () -> Void
     @ViewBuilder let art: Art
     @ViewBuilder let page: Page
@@ -67,8 +69,19 @@ struct Grow<Art: View, Page: View>: View {
             ZStack {
                 Color.black.opacity(open ? 0.45 : 0).ignoresSafeArea()
                 if born {
-                    page.environment(\.leave, leave).opacity(shown ? 1 : 0.001).allowsHitTesting(shown)
-                        .onPreferenceChange(PageReady.self) { v in if v { ready = true } }
+                    if alive {
+                        page.environment(\.leave, leave).frame(width: all.width, height: all.height)
+                            .scaleEffect(max(r.width / max(1, all.width), r.height / max(1, all.height)))
+                            .frame(width: r.width, height: r.height)
+                            .clipShape(RoundedRectangle(cornerRadius: open ? 0 : 20, style: .continuous))
+                            .position(x: r.midX, y: r.midY)
+                            .ignoresSafeArea()
+                            .allowsHitTesting(full && !going)
+                            .onPreferenceChange(PageReady.self) { v in if v { ready = true } }
+                    } else {
+                        page.environment(\.leave, leave).opacity(shown ? 1 : 0.001).allowsHitTesting(shown)
+                            .onPreferenceChange(PageReady.self) { v in if v { ready = true } }
+                    }
                 }
                 art.frame(width: all.width, height: all.height)
                     .scaleEffect(max(r.width / max(1, all.width), r.height / max(1, all.height)))
@@ -89,6 +102,18 @@ struct Grow<Art: View, Page: View>: View {
     }
 
     private func enter() async {
+        if alive {
+            born = true                         // جاهزة خلف الشاشة، فتظهر في الباب نفسه وهو يكبر
+            try? await Task.sleep(for: .milliseconds(30))
+            withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.62, bounce: 0.06)) { open = true }
+            try? await Task.sleep(for: .seconds(calm ? 0.2 : 0.45))
+            full = true
+            try? await Task.sleep(for: .seconds(0.9))
+            if !ready { withAnimation(.easeOut(duration: 0.25)) { long = true } }
+            try? await Task.sleep(for: .seconds(patience))
+            ready = true
+            return
+        }
         withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.46, bounce: 0.08)) { open = true }
         // الصفحة ثقيلة: تبدأ حين تكاد الصورة تملأ الشاشة، فلا تتعثر الحركة
         try? await Task.sleep(for: .seconds(calm ? 0.1 : 0.34))
@@ -104,15 +129,16 @@ struct Grow<Art: View, Page: View>: View {
         ready = true
     }
     private func reveal() {
-        guard full, ready, !shown, !going else { return }
-        withAnimation(.easeInOut(duration: 0.38)) { shown = true }
+        guard full || alive, ready, !shown, !going else { return }
+        withAnimation(.easeInOut(duration: alive ? 0.24 : 0.38)) { shown = true }
     }
     private func leave() {
         guard !going else { return }
         going = true
-        withAnimation(.easeOut(duration: 0.15)) { shown = false }
+        // الصفحة الحيّة ترجع إلى بابها كما خرجت منه، والصورة تحل محلها في آخر الطريق
+        withAnimation(alive ? .easeIn(duration: 0.22).delay(0.1) : .easeOut(duration: 0.15)) { shown = false }
         Task {
-            try? await Task.sleep(for: .seconds(0.13))
+            if !alive { try? await Task.sleep(for: .seconds(0.13)) }
             withAnimation(calm ? .easeOut(duration: 0.2) : .spring(duration: 0.40, bounce: 0.10)) { open = false }
             try? await Task.sleep(for: .seconds(calm ? 0.2 : 0.36))
             var t = Transaction()

@@ -120,12 +120,18 @@ struct WalletView: View {
         case .background:
             Curtain.drop(force: true)
             Door.shared.leave()
+            // بصمتك باقية: ترجع إلى الوثيقة كما تركتها، والستار فوقها ما دمت خارجًا
+            guard !Door.shared.trusted else { return }
             guard let s = shown, vault.docs.first(where: { $0.id == s.id })?.sensitive == true else { return }
             // تعديل لم تحفظه يبقى مكانه: الباب وحده يكفيه
             if case .edit = sheet { if FaceGate.ready { return }; sheet = nil }
             Native.closePreview()
             hide(false)
         case .active:
+            // مضت المهلة وأنت خارج: نغلق ما كان مفتوحًا قبل أن نسأل
+            if door.shut, !door.trusted, let s = shown, vault.docs.first(where: { $0.id == s.id })?.sensitive == true {
+                if case .edit = sheet {} else { Native.closePreview(); hide(false) }
+            }
             Task { await door.come() }
         @unknown default: break
         }

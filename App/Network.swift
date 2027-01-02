@@ -242,7 +242,8 @@ struct NetMap: View {
             "أنت خارج هذه الخريطة": L("أنت خارج هذه الخريطة"),
             "جانب": L("جانب"),
             "خلف": L("خلف"),
-            "فوق": L("فوق"),
+            "الشمال": L("الشمال"),
+            "ش": L("ش"),
             "السائق": L("السائق"),
             "تدور": L("تدور"),
             "الكل": L("الكل"),
@@ -531,8 +532,31 @@ private struct NetWeb: UIViewRepresentable {
         static var ear: Weak?
         static var nap: Task<Void, Never>?
         static var tongue = ""
-        static func drop() { view = nil; ear = nil; nap?.cancel(); nap = nil }
+        static var stage: Hand?         // يسمع الصفحة وهي تجهز وراء الشاشة
+        /// ضاقت ذاكرة الهاتف والخريطة ليست أمامك: نتركها
+        static let ear_: NSObjectProtocol = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { if view?.window == nil || stage != nil { drop() } } }
+        static func drop() { if let v = view, stage != nil { v.removeFromSuperview() }; view = nil; ear = nil; stage = nil; nap?.cancel(); nap = nil }
     }
+    /// نجهّز الخريطة قبل أن تُطلب: في النافذة نفسها خلف كل شيء، وتنام حين تكتمل
+    static func warm() {
+        guard Kept.view == nil, trial.isEmpty, !Demo.on, ProcessInfo.processInfo.physicalMemory > 5_000_000_000, !ProcessInfo.processInfo.isLowPowerModeEnabled, ProcessInfo.processInfo.thermalState.rawValue < 2,
+              let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        let h = Hand(NetWeb(spot: nil, way: nil, asked: false, ready: .constant(false), said: { o in if let p = o["prefs"] as? String { NetMap.keep(p) }; if let s = o["snow"] as? String { NetSnow.keep(s) } }))
+        let v = build(h)
+        Kept.stage = h
+        h.warmed = { [weak v] in
+            v?.evaluateJavaScript("Net.rest()")
+            Kept.stage = nil
+            if v?.superview === w { v?.removeFromSuperview() }
+            Kept.nap?.cancel()
+            Kept.nap = Task { try? await Task.sleep(for: .seconds(600)); if !Task.isCancelled { Kept.drop() } }
+        }
+        v.frame = w.bounds
+        v.isUserInteractionEnabled = false
+        v.accessibilityElementsHidden = true
+        w.insertSubview(v, at: 0)
+    }
+
     static func dismantleUIView(_ v: WKWebView, coordinator h: Hand) {
         guard h.live, v === Kept.view else { return }
         v.evaluateJavaScript("Net.rest()")
@@ -542,24 +566,41 @@ private struct NetWeb: UIViewRepresentable {
 
     func makeCoordinator() -> Hand { Hand(self) }
     func makeUIView(context: Context) -> WKWebView {
-        let c = WKWebViewConfiguration(), h = context.coordinator
-        let tongue = Lingo.code + "\(phoneUsesArabicDigits)"
+        let h = context.coordinator, tongue = Lingo.code + "\(phoneUsesArabicDigits)"
+        // ما زالت تجهز خلف الشاشة: نأخذها كما هي وتكمل أمامك
+        if let v = Kept.view, let ear = Kept.ear, let s = Kept.stage, Kept.tongue == tongue, Self.trial.isEmpty {
+            s.warmed = nil
+            Kept.stage = nil
+            v.removeFromSuperview()
+            v.isUserInteractionEnabled = true
+            v.accessibilityElementsHidden = false
+            ear.to = h
+            v.navigationDelegate = h
+            h.view = v
+            return v
+        }
         if let v = Kept.view, let ear = Kept.ear, v.superview == nil, Kept.tongue == tongue, Self.trial.isEmpty {
             Kept.nap?.cancel()
             ear.to = h
             v.navigationDelegate = h
             h.view = v
+            v.isUserInteractionEnabled = true
+            v.accessibilityElementsHidden = false
             v.evaluateJavaScript("Net.wake(\(NetPlace.last.map { "\($0.latitude),\($0.longitude)" } ?? ""))")
             return v
         }
+        return Self.build(h)
+    }
+    private static func build(_ h: Hand) -> WKWebView {
         Kept.drop()
-        let ear = Weak(h)
+        _ = Kept.ear_
+        let c = WKWebViewConfiguration(), tongue = Lingo.code + "\(phoneUsesArabicDigits)", ear = Weak(h)
         c.websiteDataStore = .nonPersistent()
         c.setURLSchemeHandler(NetDesk(), forURLScheme: NetDesk.name)
         c.userContentController.add(ear, name: "khazna")
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 59, near = NetPlace.last.map { ",spot:[\($0.latitude),\($0.longitude)]" } ?? ""
         let clock = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "", words = (try? JSONEncoder().encode(NetMap.words)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,prefs:\(NetMap.kept)\(near)\(Self.trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        c.userContentController.addUserScript(WKUserScript(source: "window.NET={words:\(words),arabic:\(phoneUsesArabicDigits),h24:\(!Lingo.arabic && !clock.contains("a")),latin:\(!Lingo.arabic),top:\(Int(top)),asked:false,prefs:\(NetMap.kept)\(near)\(trial)};document.documentElement.dir='\(Lingo.arabic ? "rtl" : "ltr")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let v = WKWebView(frame: .zero, configuration: c), night = UIColor(red: 16 / 255, green: 26 / 255, blue: 38 / 255, alpha: 1)
         v.isOpaque = false; v.backgroundColor = night; v.scrollView.backgroundColor = night
         v.scrollView.isScrollEnabled = false; v.scrollView.contentInsetAdjustmentBehavior = .never
@@ -593,6 +634,8 @@ private struct NetWeb: UIViewRepresentable {
         var live: Bool { up }
         private var told: CLLocationCoordinate2D?
         private var faced: Double?
+        /// جهزت الصفحة وهي خلف الشاشة
+        var warmed: (() -> Void)?
         init(_ p: NetWeb) { parent = p }
 
         func tell() {
@@ -603,7 +646,7 @@ private struct NetWeb: UIViewRepresentable {
         }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             guard let o = m.body as? [String: Any] else { return }
-            if o["ready"] != nil { up = true; parent.ready = true; tell() }
+            if o["ready"] != nil { up = true; if let w = warmed { warmed = nil; w() } else { parent.ready = true; tell() } }
             parent.said(o)
         }
         /// أغلق النظام الصفحة ليوفّر الذاكرة ونحن في الخلفية
@@ -650,6 +693,7 @@ struct NetDoor: View {
     var high: CGFloat = 96
     @State private var open = false
     @State private var spot = CGRect.zero
+    @Environment(\.scenePhase) private var scene
 
     var body: some View {
         Button {
@@ -677,7 +721,9 @@ struct NetDoor: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("door-net")
-        .fullScreenCover(isPresented: $open) { Grow(from: spot, patience: 5, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
+        .fullScreenCover(isPresented: $open) { Grow(from: spot, patience: 5, alive: true, done: { open = false }) { art } page: { NetMap() }.presentationBackground(.clear) }
+        // والمربع أمامك: الخريطة تجهز خلف الشاشة، فتفتح حيّة من أول لحظة
+        .task(id: scene) { guard scene == .active, !open else { return }; try? await Task.sleep(for: .seconds(1.6)); if !Task.isCancelled, !open { NetWeb.warm() } }
     }
     @ObservedObject private var shot = NetShot.shared
     @ViewBuilder private var art: some View { if let i = shot.image { Image(uiImage: i).resizable().scaledToFill() } else { Image("NetDoor").resizable().scaledToFill() } }

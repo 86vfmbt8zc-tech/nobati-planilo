@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("reminders") private var reminders = true
     @AppStorage(Shield.slot) private var shield = true
+    @AppStorage(Door.slot) private var minutes = 15
     @AppStorage(Lookout.slot) private var lookout = true
     @AppStorage(Lookout.people) private var peek = true
     @AppStorage(Foley.slot) private var foley = true
@@ -140,6 +141,11 @@ struct SettingsView: View {
     /// ما يحمي الوثيقة وهي مفتوحة
     private var guards: some View {
         group {
+            PortalRow(icon: "faceid", title: L("اسأل عن بصمتي بعد")) {
+                Picker("", selection: $minutes) { ForEach(Door.choices, id: \.self) { m in Text(m == 0 ? L("كل مرة") : m == 60 ? L("ساعة") : minutesText(m)).tag(m) } }.labelsHidden().tint(.secondary)
+            }
+            .accessibilityIdentifier("gate-minutes")
+            rule
             Toggle(isOn: $shield) { HStack(spacing: 13) { PortalBadge(icon: "eye.slash"); Text(L("امنع لقطة الشاشة")) } }
                 .tint(.green).padding(.horizontal, 14).padding(.vertical, 10).accessibilityIdentifier("shield")
             rule
